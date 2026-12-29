@@ -24,7 +24,7 @@ interface SearchTicket {
   createdTime?: string;
   /** Changes on any edit, so a ticket's scope entry is read again only when it changes. */
   modifiedTime?: string;
-  status?: string;
+  status: string;
   /** When the customer last wrote, or null after an agent replied. */
   customerResponseTime?: string | null;
   assigneeId: string | null;
@@ -258,7 +258,8 @@ export class ZohoSource implements Source {
 
   /**
    * Reads the Open tickets in scope, filtered by the search: yours are assigned, unclaimed ones are the pool.
-   * A current ticket this search omits is read on its own and kept while it is still Open and in scope. A failed team read, and a search or
+   * A current ticket this search omits, or returns as not Open or outside the scope value, is read on its own and kept while it is still Open
+   * and in scope, because the search index can lag the ticket. A failed team read, and a search or
    * read without the fields that decide scope, fails the poll.
    */
   async poll(current: readonly Ticket[] = []): Promise<PollResult> {
@@ -284,7 +285,7 @@ export class ZohoSource implements Source {
 
       const tickets: PolledTicket[] = [];
 
-      for (const ticket of rows.filter((row) => this.inScope(row))) {
+      for (const ticket of rows) {
         const holder = this.classify(ticket.assigneeId, teamOf);
 
         // Another engineer's ticket is neither assigned nor in the pool, so it is left out.
@@ -307,7 +308,7 @@ export class ZohoSource implements Source {
     }
   }
 
-  /** Every Open ticket with the scope value, oldest first; null past maxPages. */
+  /** Every ticket the search returns that is Open and has the scope value, oldest first; null past maxPages. */
   private async search(): Promise<SearchTicket[] | null> {
     const filter = encodeURIComponent(`${this.config.scopeField}:${this.config.scopeValue}`);
     const rows: SearchTicket[] = [];
@@ -327,7 +328,7 @@ export class ZohoSource implements Source {
         throw new DeskError(UNEXPECTED);
       }
 
-      rows.push(...data.map((row) => this.scoped(row)));
+      rows.push(...data.map((row) => this.scoped(row)).filter((ticket) => this.inScope(ticket)));
 
       if (data.length < PAGE) {
         return rows;
@@ -357,27 +358,23 @@ export class ZohoSource implements Source {
 
     const ticket = this.scoped(body);
 
-    if (typeof ticket.status !== 'string') {
-      throw new DeskError(`Zoho Desk returned ticket ${id} without its status.`);
-    }
-
-    return ticket.status === 'Open' && this.inScope(ticket) ? ticket : null;
+    return this.inScope(ticket) ? ticket : null;
   }
 
-  /** The ticket when it has the fields that decide scope: its ID, its assignee and its scope field, the last two null when unset. */
+  /** The ticket when it has the fields that decide scope: its ID, its status, its assignee and its scope field, the last two null when unset. */
   private scoped(value: unknown): SearchTicket {
     const field = this.config.scopeField;
     const scope = isRecord(value) && isRecord(value.cf) ? value.cf[field] : undefined;
 
-    if (!isRecord(value) || !['string', 'number'].includes(typeof value.id) || !(value.assigneeId === null || ['string', 'number'].includes(typeof value.assigneeId)) || !(scope === null || typeof scope === 'string')) {
-      throw new DeskError(`Zoho Desk returned a ticket without its ID, assignee or ${field}.`);
+    if (!isRecord(value) || !['string', 'number'].includes(typeof value.id) || typeof value.status !== 'string' || !(value.assigneeId === null || ['string', 'number'].includes(typeof value.assigneeId)) || !(scope === null || typeof scope === 'string')) {
+      throw new DeskError(`Zoho Desk returned a ticket without its ID, status, assignee or ${field}.`);
     }
 
     return value as unknown as SearchTicket;
   }
 
   private inScope(ticket: SearchTicket): boolean {
-    return ticket.cf?.[this.config.scopeField] === this.config.scopeValue;
+    return ticket.status === 'Open' && ticket.cf?.[this.config.scopeField] === this.config.scopeValue;
   }
 
   private async polled(ticket: SearchTicket, holder: AssigneeClass): Promise<PolledTicket> {

@@ -110,11 +110,13 @@ describe('ZohoSource.poll', () => {
   });
 
   it('pages until a short page and fails past maxPages', async () => {
-    const full = { json: { data: Array.from({ length: 100 }, (_, n) => ({ id: String(n), ticketNumber: String(n), subject: 's', webUrl: 'u', assigneeId: null, cf: { cf_queue: null } })) } };
-    const get = desk({ [SEARCH]: full, [SEARCH_2]: { empty: true } });
+    const full = { json: { data: Array.from({ length: 100 }, (_, n) => ({ id: String(n), ticketNumber: String(n), subject: 's', webUrl: 'u', status: 'Open', assigneeId: null, cf: { cf_queue: null } })) } };
+    const get = desk({ [SEARCH]: full, [SEARCH_2]: { json: { data: [{ id: '100', ticketNumber: '100', subject: 's', webUrl: 'u', status: 'Open', assigneeId: SELF, cf: { cf_queue: 'Support' } }] } } });
 
-    expect(await new ZohoSource(CONFIG, get).poll()).toEqual({ tickets: [] });
-    expect(get).toHaveBeenCalledTimes(3);
+    // The full first page holds no ticket in scope, and the poll still reads the second.
+    expect(await new ZohoSource(CONFIG, get).poll()).toMatchObject({ tickets: [{ sourceKey: '100', assigned: true }] });
+    // The teams, the two pages and the listed ticket's history.
+    expect(get).toHaveBeenCalledTimes(4);
 
     expect(await new ZohoSource({ ...CONFIG, maxPages: 1 }, desk({ [SEARCH]: full })).poll()).toEqual({
       error: 'More than 1 pages of Open tickets in scope; raise sources.zoho.maxPages.',
@@ -131,7 +133,7 @@ describe('ZohoSource.poll', () => {
   });
 
   it('marks your own ticket assigned and not in the pool', async () => {
-    const mine = { json: { data: [{ id: '1', ticketNumber: '9', subject: 's', webUrl: 'u', assigneeId: SELF, cf: { cf_queue: 'Support' } }] } };
+    const mine = { json: { data: [{ id: '1', ticketNumber: '9', subject: 's', webUrl: 'u', status: 'Open', assigneeId: SELF, cf: { cf_queue: 'Support' } }] } };
 
     expect(await new ZohoSource(CONFIG, desk({ [SEARCH]: mine })).poll()).toEqual({
       tickets: [{ sourceKey: '9', ref: '#9', repo: '', sourceId: '1', title: 's', url: 'u', assigned: true, pool: false, sortAt: null, enteredAt: null }],
@@ -277,18 +279,28 @@ describe('ZohoSource.poll', () => {
     expect(details()).toEqual(['/tickets/1', '/tickets/2', '/tickets/3', '/tickets/4', '/tickets/5', '/tickets/1', '/tickets/1']);
   });
 
-  it('fails the poll when the search answers without its list or with a row that lacks its ID, assignee or scope field, so no ticket leaves', async () => {
-    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', assigneeId: SELF, cf: { cf_queue: 'Support' } };
+  it('leaves out a ticket the search returns with another status than Open, and reads a current one on its own, which decides', async () => {
+    const row = (id: string, status: string) => ({ id, ticketNumber: `9${id}`, subject: 's', webUrl: 'u', status, assigneeId: SELF, cf: { cf_queue: 'Support' } });
+    const get = desk({ [SEARCH]: { json: { data: [row('1', 'Closed'), row('2', 'Closed'), row('3', 'Closed')] } }, '/tickets/1': { json: row('1', 'Closed') }, '/tickets/2': { json: row('2', 'Open') } });
+
+    expect(await new ZohoSource(CONFIG, get).poll([{ sourceId: '1' }, { sourceId: '2' }] as Ticket[])).toMatchObject({ tickets: [{ sourceKey: '92', assigned: true }] });
+    // Ticket 3 is not a current one, so it is not read.
+    expect(get).not.toHaveBeenCalledWith('/tickets/3');
+  });
+
+  it('fails the poll when the search answers without its list or with a row that lacks its ID, status, assignee or scope field, so no ticket leaves', async () => {
+    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', status: 'Open', assigneeId: SELF, cf: { cf_queue: 'Support' } };
     const poll = (answer: DeskResult) => new ZohoSource(CONFIG, desk({ [SEARCH]: answer })).poll();
     const { cf: _cf, ...noCf } = row;
     const { assigneeId: _assignee, ...noAssignee } = row;
     const { id: _id, ...noId } = row;
+    const { status: _status, ...noStatus } = row;
 
     expect(await poll({ json: {} })).toEqual({ error: 'Zoho Desk returned an unexpected response.' });
     expect(await poll({ json: null })).toEqual({ error: 'Zoho Desk returned an unexpected response.' });
 
-    for (const bad of [noCf, { ...row, cf: {} }, { ...row, cf: { cf_queue: 7 } }, noAssignee, noId, null]) {
-      expect(await poll({ json: { data: [bad] } })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
+    for (const bad of [noCf, { ...row, cf: {} }, { ...row, cf: { cf_queue: 7 } }, noAssignee, noId, noStatus, null]) {
+      expect(await poll({ json: { data: [bad] } })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, status, assignee or cf_queue.' });
     }
 
     // No content and an empty list are valid empty answers.
@@ -304,10 +316,10 @@ describe('ZohoSource.poll', () => {
     const { assigneeId: _assignee, ...noAssignee } = row;
 
     expect(await poll({ empty: true })).toEqual({ error: 'Zoho Desk returned an unexpected response.' });
-    expect(await poll({ json: {} })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
-    expect(await poll({ json: noCf })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
-    expect(await poll({ json: noAssignee })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
-    expect(await poll({ json: noStatus })).toEqual({ error: 'Zoho Desk returned ticket 1 without its status.' });
+    expect(await poll({ json: {} })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, status, assignee or cf_queue.' });
+    expect(await poll({ json: noCf })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, status, assignee or cf_queue.' });
+    expect(await poll({ json: noAssignee })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, status, assignee or cf_queue.' });
+    expect(await poll({ json: noStatus })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, status, assignee or cf_queue.' });
 
     // A complete read still decides: kept while Open and in scope, gone when closed or in the trash, whatever else it carries.
     expect(await poll({ json: row })).toMatchObject({ tickets: [{ sourceKey: '91', assigned: true }] });
@@ -331,7 +343,7 @@ describe('ZohoSource.poll', () => {
     expect(await poll({ empty: true })).toEqual({ error: 'Zoho Desk returned no teams, so sources.zoho.poolTeams cannot be matched.' });
     expect(await poll({ empty: true }, { ...CONFIG, poolTeams: [] })).toMatchObject({ tickets: expect.any(Array) });
     // A team without derivedAgents or with null ones, and agents given as objects, still place their members.
-    const mine = { [SEARCH]: { json: { data: [{ id: '1', ticketNumber: '9', subject: 's', webUrl: 'u', assigneeId: '3', cf: { cf_queue: 'Support' } }] } } };
+    const mine = { [SEARCH]: { json: { data: [{ id: '1', ticketNumber: '9', subject: 's', webUrl: 'u', status: 'Open', assigneeId: '3', cf: { cf_queue: 'Support' } }] } } };
     const { derivedAgents: _derived, ...plain } = team;
     for (const teams of [[plain], [{ ...team, derivedAgents: null }]]) {
       expect(await new ZohoSource(CONFIG, desk({ ...mine, '/teams': { json: { teams } } })).poll()).toMatchObject({ tickets: [{ sourceKey: '9', pool: true }] });
@@ -339,7 +351,7 @@ describe('ZohoSource.poll', () => {
   });
 
   it('fails the poll when a listed ticket lacks its number, subject or link, or a history page is malformed, naming what was wrong', async () => {
-    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', assigneeId: SELF, cf: { cf_queue: 'Support' } };
+    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', status: 'Open', assigneeId: SELF, cf: { cf_queue: 'Support' } };
     const poll = (rows: object[], history: DeskResult = { json: [] }) => new ZohoSource(CONFIG, desk({ [SEARCH]: { json: { data: rows } }, '/tickets/1/history?from=1&limit=100': history })).poll();
     const { ticketNumber: _number, ...noNumber } = row;
     const { subject: _subject, ...noSubject } = row;
