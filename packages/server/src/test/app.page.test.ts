@@ -651,7 +651,7 @@ describe('createServerApp', () => {
     expect(status(2)).toBe('done');
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.', code: 'not-offered' } });
 
-    // Done long ago, the selected work item leaves the list the server builds, so no control of its row is offered.
+    // Done long ago, the selected work item leaves the list the server builds; the time range still shows its row, whose controls run.
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
@@ -659,7 +659,10 @@ describe('createServerApp', () => {
     // Another work item builds a list without it.
     promptRow(app, 'Third');
     await app.activity.settled();
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'mark-done' })).toMatchObject({ status: 409, body: { code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a9', workItemId: 2, id: 'reopen' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect(status(2)).not.toBe('done');
   });
 
   it("customizes the selected work item through its row's Customize… and Pin…, refuses a pin without a tile and a sixth pin, and resets it, on every page's list", async () => {

@@ -95,6 +95,31 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(root.querySelector('button.actions'));
     page.close();
   });
+  it('runs the action of an open older row the time range found, and asks for the older rows again', async () => {
+    localStorage.setItem('volant.searchRange', '3');
+    localStorage.setItem('volant.groups', JSON.stringify({ done: true }));
+
+    const old = listRow(1, { title: 'Old work', actions: [{ id: 'delete' as const, label: 'Delete', icon: 'trash', group: 'state' as const, form: null }] });
+
+    answers['/page-search'] = { status: 200, body: { rows: [old], more: false, through: 0 } };
+
+    const { page, source } = start();
+
+    await hello(source, { groups: [listGroup('done', [])], header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: [] } });
+    await vi.waitFor(() => expect(root.querySelector('#list .row-title')?.textContent).toBe('Old work'));
+    // The header of the open work item has the older row's actions.
+    await click('button.actions');
+    expect(root.querySelector('.actions-menu [data-id="delete"]')).not.toBeNull();
+    await click('button.actions');
+    act(() => void root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await rendered();
+    answers['/page-search'] = { status: 200, body: { rows: [], more: false, through: 0 } };
+    posts = [];
+    await click('.row-menu [data-id="delete"]');
+    await vi.waitFor(() => expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 1, id: 'delete' }));
+    await vi.waitFor(() => expect(root.querySelector('#list .list-row')).toBeNull());
+    page.close();
+  });
   it('chooses On when a date is picked in Snooze, keeps the dialog on its date box for a date before tomorrow, and sends a later date at 6am', async () => {
     // Monday 5 October 2026, 9:54.
     const { page, source } = start(undefined, { now: () => new Date(2026, 9, 5, 9, 54).getTime() });

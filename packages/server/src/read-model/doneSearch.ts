@@ -7,9 +7,10 @@ import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import type { WorkActions } from '../work-item-actions/workActions.js';
-import { pageRow, searchText } from './readModel.js';
-import type { PageRow } from './readModel.js';
+import { listedRow, pageRow, searchText } from './readModel.js';
+import type { PageRow, ReadModel } from './readModel.js';
 import { doneSince } from './rows.js';
+import type { RowTarget } from './rowTarget.js';
 import { workItemViews } from './snapshot.js';
 import type { Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
 
@@ -79,10 +80,32 @@ export class DoneSearch {
     const oldest = views.at(-1);
 
     return {
-      rows: views.map((item) => pageRow(snapshot, item, 'done', inputs.now, windows, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
+      rows: views.map((item) => this.#row(snapshot, inputs, item, windows)),
       more,
       through: more && oldest !== undefined ? (oldest.doneAt ?? oldest.createdAt) : since,
     };
+  }
+
+  /** The current list for a command on `target`'s row: with that row added when it is a Done work item from before the Done list, which the page shows too. */
+  listFor<T extends { model: Pick<ReadModel, 'groups'>; snapshot: Snapshot }>(current: T, target: RowTarget, store: Store, inputs: SnapshotInputs, windows: string): Pick<T, 'snapshot'> & { model: Pick<ReadModel, 'groups'> } {
+    const { model, snapshot } = current;
+    const found = 'workItemId' in target && listedRow(model, target) === null ? store.work.workItem(target.workItemId) : null;
+
+    if (found === null || found.status !== 'done') {
+      return current;
+    }
+
+    const { views } = workItemViews(store, inputs, this.harnesses, [found]);
+    const rows = views.map((item) => this.#row(snapshot, inputs, item, windows));
+
+    return {
+      model: { groups: model.groups.map((group) => (group.key === 'done' ? { ...group, rows: [...group.rows, ...rows] } : group)) },
+      snapshot: { ...snapshot, workItems: [...snapshot.workItems, ...views] },
+    };
+  }
+
+  #row(snapshot: Snapshot, inputs: SnapshotInputs, item: WorkItemView, windows: string): PageRow {
+    return pageRow(snapshot, item, 'done', inputs.now, windows, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions);
   }
 
   #entries(store: Store, snapshot: Snapshot, since: number, until: number): Array<{ id: number; text: string }> {

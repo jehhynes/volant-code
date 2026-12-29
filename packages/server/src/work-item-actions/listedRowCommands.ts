@@ -16,7 +16,8 @@ import { runAction } from './workActions.js';
 import type { SentControl, WorkActions } from './workActions.js';
 
 interface ListedRowCommandsDeps {
-  views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };
+  /** The list as it is now, with the row of `target` when the page can show one. */
+  views(target: RowTarget): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };
   workActions: WorkActions;
   send(event: FlowEvent): string | null;
   launch: Pick<Launcher, 'openCode' | 'openUrl'>;
@@ -24,11 +25,11 @@ interface ListedRowCommandsDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** The page's row commands, checked against the current list. */
+/** The page's row commands, checked against the current list and the older Done rows. */
 export function listedRowCommands({ views, workActions, send, launch, windows, log }: ListedRowCommandsDeps): RowCommands {
   /** Runs the action on the current row. Uses `gone` if the row is missing and `cannot` if parsing rejects the event before dispatch. */
   const runListed = (target: RowTarget, id: string, sent: SentControl, gone: string, cannot: string) => {
-    const { model, snapshot } = views();
+    const { model, snapshot } = views(target);
     const row = actionRowOf(model, snapshot, target);
 
     return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(workActions, row, id, sent, { send: (event) => {
@@ -47,7 +48,7 @@ export function listedRowCommands({ views, workActions, send, launch, windows, l
     poolAction: (ticketId, name, extra) => runListed({ ticketId }, name.id, extra, t('row.goneTicket.error'), t('row.notOfferedTicket.error')),
     // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder.
     async rowCommand(workItemId) {
-      const { model, snapshot } = views();
+      const { model, snapshot } = views({ workItemId });
       const item = listedRow(model, { workItemId }) === null ? undefined : snapshot.workItems.find((one) => one.id === workItemId);
       const window = item === undefined ? null : windowOf(item, windows, snapshot.repoKeys.labels);
 
@@ -73,7 +74,7 @@ export function listedRowCommands({ views, workActions, send, launch, windows, l
     },
     // The installed page's link, opened in the default browser only when its row holds it now.
     rowOpen: (listed, url) => {
-      const row = listedRow(views().model, listed);
+      const row = listedRow(views(listed).model, listed);
       const target = row === null ? null : rowOpenUrl(row, url);
 
       if (target === null) {

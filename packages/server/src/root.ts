@@ -864,6 +864,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const titles = conversationTitles(store.work, (event) => flow.send(event));
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
+  const doneSearch = new DoneSearch(registered.all(), linkKinds, workActions);
   // What a page that names no project sees, as `PAGE_LIST` reads it: the first project, or the work of none while settings name none.
   const firstProject = (): string[] => (Object.keys(settings().projects).length === 0 ? [''] : Object.keys(settings().projects).slice(0, 1));
   // The page's list, as `PAGE_LIST` answers it and the list stream sends it.
@@ -1140,7 +1141,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, secrets, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
-    ...listHeaderRoutes({ sources, setAutoStart, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
+    ...listHeaderRoutes({ sources, setAutoStart, notices, doneSearch, store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
     ...linkCommands({
@@ -1249,7 +1250,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     consoleRoute(pageConsole),
     // A row command is checked against the state as it is now, not the last build the page was sent.
-    ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
+    ...workItemActionRoutes(listedRowCommands({ views: (target) => doneSearch.listFor(builder.current(), target, store, services.snapshotInputs(), windows), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current(), stopRefusal: (key, sessionId) => scopes.projectRefusal(key, { session: 'id' }, { id: sessionId })?.body.error ?? null }),
     ...updateRoutes(updates, activity),
     ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context), baseSources, intentGroups),

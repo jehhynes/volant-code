@@ -124,14 +124,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const views = mainViews({ settings, held, worktrees, apps });
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
-  /** A row by its key: the list's, else a Done row a search found further back, which names its environment too. */
+  /** A row by its key: the list's, else an older Done row, which names its environment too. */
   const rowOf = (key: string): ListRow | null => listed.rowByKey(key) ?? search.get().older.find((row) => rowKey(row) === key) ?? null;
+  /** The row of a work item in the environment shown, older Done rows included. */
+  const openRow = (id: number | null): ListRow | null =>
+    id === null ? null : ([...listed.get().groups.flatMap((group): readonly ListRow[] => group.rows), ...search.get().older].find((one) => one.workItemId === id && (one.environment ?? null) === selection.wantedEnvironment()) ?? null);
   /** The key of the row of the work item open, or opening, in its environment; null with none or while the list lacks it. */
   const openRowKey = (): string | null => {
-    const id = selection.pending() ?? session.scope()?.workItemId ?? null;
-    const row = id === null ? undefined : listed.get().groups.flatMap((group) => group.rows).find((one) => one.workItemId === id && (one.environment ?? null) === selection.wantedEnvironment());
+    const row = openRow(selection.pending() ?? session.scope()?.workItemId ?? null);
 
-    return row === undefined ? null : rowKey(row);
+    return row === null ? null : rowKey(row);
   };
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
