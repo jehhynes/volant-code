@@ -1094,7 +1094,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const answer = await call(deps.post, SETTINGS_PROJECT_AUTO_START, { project, enabled });
 
     if (state !== current || current === null) return;
-    current.barErrors = 'failed' in answer ? [String(answer.failed.body['error'] ?? 'Auto-start was not changed.')] : [];
+    current.barErrors = 'failed' in answer ? [String(answer.failed.body['error'] ?? t('settings.autoStartNotChanged.error'))] : [];
     await reload();
     draw();
   };

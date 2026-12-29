@@ -1,6 +1,6 @@
 # Settings
 
-Open Settings with the gear icon. Changes wait until you select **Save**; **Discard** drops them.
+Open Settings with the gear icon. Most changes wait until you select **Save**; **Discard** drops them. A project's **Auto-start** and changes to devices and environments apply at once.
 
 ## Find a setting
 

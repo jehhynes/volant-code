@@ -382,7 +382,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
    * Whether every server took it.
    */
   const setAutoStart = (keys: readonly string[]) => async (enabled: boolean): Promise<boolean> => {
-    const sent = keys.map((key) => command(() => call(postOf(key), AUTO_START_SET, key.startsWith('@') ? { enabled } : { enabled, project: key }), 'Auto-start was not changed.'));
+    const sent = keys.map((key) => command(() => call(postOf(key), AUTO_START_SET, key.startsWith('@') ? { enabled } : { enabled, project: key }), 'Could not change "Auto-start".'));
 
     return (await Promise.all(sent)).every((taken) => taken);
   };

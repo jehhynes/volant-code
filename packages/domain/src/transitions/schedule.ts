@@ -12,7 +12,7 @@ import { AUTO_START_OFF } from './triage.js';
  * returns the changes the caller writes.
  */
 
-/** When the schedule runs, in words, such as `every week on fri at 12:00`; History shows its changes. */
+/** When the schedule runs, in words, such as `every week on fri at 12:00`; History shows its changes. Not in the language files, since the store keeps the words and a check compares them. */
 export function scheduleText(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>): string {
   const { every, day, at } = schedule;
 

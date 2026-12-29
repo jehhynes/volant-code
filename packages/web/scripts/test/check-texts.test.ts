@@ -19,9 +19,10 @@ describe('check-texts', () => {
       "throw new Error('The log is gone.');",
       "item(state, one.name, one.on ? undefined : 'Off');",
       'const declares = [`Settings: ${fields}`];',
+      "errors = [String(body.error ?? 'Auto-start was not changed.')];",
     ].join('\n');
 
-    expect(codeTexts('a.tsx', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(codeTexts('a.tsx', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   });
 
   it('refuses a text looked up while the file loads', () => {

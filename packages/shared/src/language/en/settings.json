@@ -33,6 +33,7 @@
   "settings.appearance.scheme.light.label": "Light",
   "settings.appearance.scheme.system.label": "System",
   "settings.autoStartHeld.note": "Off while Settings › Sessions › Auto-start is off; turn that on to let work items start by themselves.",
+  "settings.autoStartNotChanged.error": "Could not change \"Auto-start\".",
   "settings.background.blur.help": "Softens the image, so that text is easier to read.",
   "settings.background.blur.label": "Blur",
   "settings.background.dim.help": "Fades the image toward the page's color.",

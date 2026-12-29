@@ -70,7 +70,7 @@ export function codeTexts(path, text) {
   const visit = (node) => {
     const own = words(node);
 
-    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || (/^\p{Lu}(?:[\p{L}'’]* |[\p{L}'’]+(?:[:.…]|$))/u.test(own) && !logged(node) && !coded(node)))) lines.add(line(node.end));
+    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || (/^\p{Lu}(?:[\p{L}'’-]* |[\p{L}'’-]+(?:[:.…]|$))/u.test(own) && !logged(node) && !coded(node)))) lines.add(line(node.end));
     if (loadedEarly(node)) lines.add(line(node.end));
     node.forEachChild(visit);
   };

@@ -426,6 +426,7 @@ export interface Messages {
   'settings.appearance.scheme.light.label': null;
   'settings.appearance.scheme.system.label': null;
   'settings.autoStartHeld.note': null;
+  'settings.autoStartNotChanged.error': null;
   'settings.background.blur.help': null;
   'settings.background.blur.label': null;
   'settings.background.dim.help': null;
