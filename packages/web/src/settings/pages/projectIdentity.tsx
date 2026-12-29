@@ -16,7 +16,7 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
   const path = `projects.${project}.managedBy`;
   const errors = state.errors.filter((issue) => issue.path === path || issue.path.startsWith(`${path}.`)).map(fieldMessage);
   const others = environment === undefined ? [] : state.runners(project);
-  const nameOf = (id: string): string => (id === environment?.id ? 'this environment' : (others.find((one) => one.id === id)?.name ?? (id === manager.id ? manager.value : `environment ${id}`)));
+  const nameOf = (id: string): string => (id === environment?.id ? t('settings.thisEnvironment.label') : (others.find((one) => one.id === id)?.name ?? (id === manager.id ? manager.value : t('settings.environmentNamed.label', { id }))));
   // Those that name another than this environment does, or none, which leaves two managing environments, or a ticket that starts in one alone.
   const differ = manager.id === '' ? [] : others.filter((one) => one.managedBy !== manager.id);
   const oldAddress = manager.stale && !manager.other && manager.id !== '';

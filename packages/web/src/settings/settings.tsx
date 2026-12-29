@@ -778,7 +778,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       if (view.pluginAdd !== dialog) return;
       dialog.busy = false;
       if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? t('settings.pluginFolderNotRead.error'));
-      else if (isObject(named) && Object.hasOwn(named, answer.value.plugin.id)) dialog.error = `settings.json already names the plugin ${answer.value.plugin.id}.`;
+      else if (isObject(named) && Object.hasOwn(named, answer.value.plugin.id)) dialog.error = t('settings.pluginAlreadyNamed.error', { plugin: answer.value.plugin.id });
       // Its saved folder could be loaded from the new one before Save.
       else if (isObject(saved) && Object.hasOwn(saved, answer.value.plugin.id)) dialog.error = t('settings.pluginStillNamed.error', { plugin: answer.value.plugin.id });
       else dialog.found = answer.value;

@@ -52,6 +52,9 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 - Name the noun in the same UI text before any "it", "its", "they" or "this" that stands for the noun: "The plugin's server code runs with your account's access", not "Its server code runs with your account's access". A text cannot rely on another text to name the noun, because each text is translated, moved and reused alone.
 - Add no other words to repeat what the control beside a UI text shows. A setting's help does not name the setting: "When off, the work waits", not "With "Auto-start" off, the work waits". A status, a tooltip or a History entry can leave out its subject: "Not installed", "Reported done".
 - Use the future tense for a result that has not happened yet.
+- Start the text of a failure that gives no reason with "Could not": "Could not rename the device."
+- Write "ticket" for what is assigned, pooled, snoozed, claimed or blocked, and "work item" for what starts, runs, waits or is done.
+- Use straight quotes and apostrophes.
 - Give the reason when Volant Code cannot do what the operator asked.
 - Write the name of a button, field, list, page or other UI element exactly as the UI shows the name.
 - Put the name of a UI element in double quotes in UI text, errors and logs: `select "Turn on sources"`.
@@ -62,7 +65,8 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 
 [architecture.md](docs/architecture.md#ui-text) says where UI text is kept and lists the kinds a key ends in.
 
-- In the folders [check-texts.mjs](packages/web/scripts/check-texts.mjs) lists, put UI text in `packages/shared/src/language/en/`, not in code.
+- Put UI text in `packages/shared/src/language/en/`, not in code. [check-texts.mjs](packages/web/scripts/check-texts.mjs) refuses UI text in the page's code, except in the folders it lists as not converted yet.
+- End a line with `// not UI text: <why>` only when the check refuses a string that the operator never sees.
 - Put a text that one feature uses in that feature's file, whether the page or the server writes the text, and a text that several features use in `common.json`.
 - Name in the key the condition, state or action the text describes, in the fewest words that tell the key apart from the other keys in its file and, together with the text, give its full meaning: `log.skipped.note` is enough for "Some lines were skipped while paused; showing the newest."
 - When only a long key would give the full meaning, improve the text instead.

@@ -527,6 +527,7 @@ export interface Messages {
   'settings.environmentId.copiedFrom.help': { id: string | number };
   'settings.environmentId.help': null;
   'settings.environmentId.label': null;
+  'settings.environmentNamed.label': { id: string | number };
   'settings.environmentShown.tip': { id: string | number };
   'settings.environments.help': null;
   'settings.environments.label': null;
@@ -725,6 +726,8 @@ export interface Messages {
   'settings.playbook.approvePublishes.label': null;
   'settings.playbook.autoStart.help': null;
   'settings.playbook.autoStart.label': null;
+  'settings.playbook.badConcurrency.error': null;
+  'settings.playbook.badModel.error': null;
   'settings.playbook.classifier.help': { variable: string | number };
   'settings.playbook.classifier.label': null;
   'settings.playbook.concurrency.help': null;
@@ -751,6 +754,9 @@ export interface Messages {
   'settings.playbook.new.label': null;
   'settings.playbook.new.placeholder': null;
   'settings.playbook.notAnObject.error': null;
+  'settings.playbook.notList.error': { key: string | number };
+  'settings.playbook.notSwitch.error': { key: string | number };
+  'settings.playbook.notText.error': { key: string | number };
   'settings.playbook.pageToOpen.any.label': null;
   'settings.playbook.pageToOpen.help': null;
   'settings.playbook.pageToOpen.label': null;
@@ -825,6 +831,7 @@ export interface Messages {
   'settings.plugin.updateTo.label': { version: string | number };
   'settings.plugin.useFolder.label': null;
   'settings.plugin.useRelease.label': null;
+  'settings.pluginAlreadyNamed.error': { plugin: string | number };
   'settings.pluginFolder.help': null;
   'settings.pluginFolder.label': null;
   'settings.pluginFolder.placeholder': null;
@@ -1013,6 +1020,7 @@ export interface Messages {
   'settings.secret.set.status': null;
   'settings.secretNotRemoved.error': { field: string | number };
   'settings.secretNotSaved.error': { field: string | number };
+  'settings.sectionNotAnObject.error': { section: string | number };
   'settings.sessions.artifactsFolder.help': null;
   'settings.sessions.artifactsFolder.label': null;
   'settings.sessions.autoStart.help': null;

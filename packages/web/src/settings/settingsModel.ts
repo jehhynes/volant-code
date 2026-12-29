@@ -213,7 +213,7 @@ export class EditorState {
     const entries = value?.[section];
 
     if (value === null || (entries !== undefined && !isObject(entries))) {
-      return `settings.json must hold an object with a ${section} object.`;
+      return t('settings.sectionNotAnObject.error', { section });
     }
 
     return entries !== undefined && Object.hasOwn(entries, name) ? t('settings.nameTaken.error', { kind, name }) : null;

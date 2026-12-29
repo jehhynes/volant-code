@@ -320,7 +320,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
       return value;
     }
 
-    error ??= `${key} must be a string.`;
+    error ??= t('settings.playbook.notText.error', { key });
     return null;
   };
   const flag = (key: string): boolean => {
@@ -334,7 +334,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
       return value;
     }
 
-    error ??= `${key} must be true or false.`;
+    error ??= t('settings.playbook.notSwitch.error', { key });
     return false;
   };
   const list = (key: string): string[] => {
@@ -348,7 +348,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
       return value as string[];
     }
 
-    error ??= `${key} must be a list of strings.`;
+    error ??= t('settings.playbook.notList.error', { key });
     return [];
   };
   const concurrencyOf = (): number | string | null => {
@@ -356,7 +356,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
 
     if (value === undefined || value === null) return null;
     if (typeof value === 'number' || typeof value === 'string') return value;
-    error ??= 'concurrency must be a whole number of at least 1.';
+    error ??= t('settings.playbook.badConcurrency.error');
     return null;
   };
   const modelOf = (): string | { follow: string } | null => {
@@ -369,7 +369,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     if (typeof value === 'string') return value;
 
     if (ref !== undefined && 'follow' in ref) return { follow: ref.follow };
-    error ??= 'model must be a model ID or {"follow": family}.';
+    error ??= t('settings.playbook.badModel.error');
     return null;
   };
   const kind = textOf('kind') ?? 'task';

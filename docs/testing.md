@@ -40,7 +40,7 @@ Follow the [CI results rule](../.agents/skills/volant-ship/SKILL.md#ci-results) 
 - **Git config guard ([tools/git-guard.mjs](../tools/git-guard.mjs)):** Runs checks without caller `GIT_*` variables and fails if a test mutates shared git config (or HEAD/index during pre-commit).
 - **Slice ownership (`packages/web`):** Web typecheck verifies slice ownership rules ([check-slice-ownership.mjs](../packages/web/scripts/check-slice-ownership.mjs)).
 - **Tooltips (`packages/web`):** Web typecheck fails on a `title` attribute on an element, which the page's tooltip replaces with `data-tip`; an iframe's and an option's title stay ([check-tips.mjs](../packages/web/scripts/check-tips.mjs)).
-- **UI text in code (`packages/web`):** Web typecheck fails on UI text written in the code of a folder whose text is in the language files ([check-texts.mjs](../packages/web/scripts/check-texts.mjs)). It finds JSX text, text attributes and properties, and strings that start with a capitalized word. The pseudo-language tests find other text that shows.
+- **UI text in code (`packages/web`):** Web typecheck fails on UI text written in the page's code, except in the folders that [check-texts.mjs](../packages/web/scripts/check-texts.mjs) lists as not converted yet. It finds JSX text, text attributes and properties, strings that start with a capitalized word, and strings with two words in a row. It passes class names, selectors, styles, markup and strings that code compares, and a line that ends with `// not UI text: <why>`. The pseudo-language tests find other text that shows.
 
 ## Writing tests
 

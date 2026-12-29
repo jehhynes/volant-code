@@ -25,6 +25,36 @@ describe('check-texts', () => {
     expect(codeTexts('a.tsx', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   });
 
+  it('refuses wording in lower case, whole or around a value, wherever it is written', () => {
+    const text = [
+      "const side = old ? 'old side' : 'new side';",
+      'const why = `${name} did not answer.`;',
+      "facts.push('stacked under this branch');",
+      'error ??= `${key} must be true or false.`;',
+      'const said = `model must be an ID or {"follow": family}.`;',
+      "const parts = [count, 'tool calls'].join(' ');",
+    ].join('\n');
+
+    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('passes class names, selectors, styles, markup and texts that are looked for', () => {
+    const text = [
+      '<p class={open ? "row is open" : "row"} style="display: flex" />;',
+      'const line = `settings-row repo with-base${on ? " with-commands" : ""}`;',
+      "host.querySelector('.settings-nav button.current, .settings-nav-entry');",
+      'const html = `<a class="card link" href="${url}">`;',
+      "const color = `--harness: light-dark(${light}, ${dark})`;",
+      "if (note.includes('changed since install') || said.startsWith('must be ')) load();",
+    ].join('\n');
+
+    expect(codeTexts('a.tsx', text)).toEqual([]);
+  });
+
+  it('passes a line marked as no UI text, and refuses a mark that a line does not need', () => {
+    expect(codeTexts('a.ts', "const why = 'the browser took the touch'; // not UI text: a log line\nconst n = 1; // not UI text: a number\nconst two = 'two words'; // not UI text:\n")).toEqual([2, 3]);
+  });
+
   it('refuses a text looked up while the file loads', () => {
     const text = ["const LABELS = { off: t('common.off.label') };", "const label = () => t('common.off.label');", "function name() { return t('common.off.label'); }", "const page = { view() { return t('common.off.label'); } };"].join('\n');
 
