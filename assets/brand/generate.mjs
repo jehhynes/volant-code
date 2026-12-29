@@ -8,6 +8,8 @@ import { chromium } from 'playwright-core';
 const DIR = dirname(fileURLToPath(import.meta.url));
 /** The transparent PNGs, `pwa/icons/icon-<size>.png`. */
 export const PNG_SIZES = [16, 32, 48, 72, 96, 128, 144, 192, 256, 512];
+/** The notification badge, `pwa/icons/badge-<size>.png`: 24 dp at Android's highest density. */
+export const BADGE_SIZE = 96;
 /** The frames of `pwa/favicon.ico`, for browser tabs. */
 export const FAVICON_SIZES = [16, 32, 48];
 /** The frames of `pwa/volant-code.ico`, for a Windows shortcut at 100% to 200% scaling. */
@@ -95,6 +97,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const browser = await chromium.launch({ channel: 'chrome' });
   const png = new Map();
   for (const size of new Set([...PNG_SIZES, ...FAVICON_SIZES, ...WINDOWS_SIZES])) png.set(size, await render(browser, drawing(size), size));
+  writeFileSync(resolve(DIR, `pwa/icons/badge-${BADGE_SIZE}.png`), await render(browser, readFileSync(resolve(DIR, 'svg/volant-code-mark-white.svg'), 'utf8'), BADGE_SIZE));
   await browser.close();
   for (const size of PNG_SIZES) writeFileSync(resolve(DIR, `pwa/icons/icon-${size}.png`), png.get(size));
   writeFileSync(resolve(DIR, 'pwa/favicon.ico'), ico(FAVICON_SIZES.map((size) => ({ size, png: png.get(size) }))));
@@ -104,5 +107,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   manifest.icons = [...PNG_SIZES.map((size) => ({ src: `/icons/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any' })),
     ...manifest.icons.filter((icon) => icon.purpose === 'maskable')];
   writeFileSync(resolve(DIR, 'pwa/manifest.webmanifest'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`Wrote ${PNG_SIZES.length} PNGs, 3 SVGs, 2 .ico files and the manifest's icons.`);
+  console.log(`Wrote ${PNG_SIZES.length + 1} PNGs, 3 SVGs, 2 .ico files and the manifest's icons.`);
 }

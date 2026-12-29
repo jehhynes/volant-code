@@ -58,7 +58,8 @@ export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: numb
   }
 
   for (const item of items) {
-    const options = { body: needsText(item.message), tag: `volant-needs-${tagOf(item.workItemId)}`, silent: true };
+    // Android draws the badge in its status bar from the image's alpha alone, so the badge is the V without the tile.
+    const options = { body: needsText(item.message), tag: `volant-needs-${tagOf(item.workItemId)}`, silent: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' };
 
     try {
       const notice = new Notice('Volant Code', options);

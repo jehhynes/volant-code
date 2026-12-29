@@ -158,7 +158,7 @@ describe('the page in use', () => {
     await rendered();
     oscillators.mockClear();
     await needs(1, 'Volant Code: Fix it — Answer a question');
-    expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Fix it — Answer a question', tag: 'volant-needs-1', silent: true }]]);
+    expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Fix it — Answer a question', tag: 'volant-needs-1', silent: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' }]]);
     expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).not.toBe('Fix it — Answer a question');
     expect(oscillators).not.toHaveBeenCalled();
     notices[0]!.onclick!();
@@ -197,7 +197,7 @@ describe('the page in use', () => {
     onTestFinished(() => void Reflect.deleteProperty(navigator, 'serviceWorker'));
     await needs(4, 'Volant Code: Fourth — Review, then approve');
     await flush();
-    expect(shown).toHaveBeenCalledWith('Volant Code', { body: 'Fourth — Review, then approve', tag: 'volant-needs-4', silent: true, data: { url: `${location.origin}${location.pathname}#w=4` } });
+    expect(shown).toHaveBeenCalledWith('Volant Code', { body: 'Fourth — Review, then approve', tag: 'volant-needs-4', silent: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { url: `${location.origin}${location.pathname}#w=4` } });
     page.close();
     vi.unstubAllGlobals();
   });

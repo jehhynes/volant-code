@@ -149,7 +149,7 @@ describe('the installable page', () => {
       expect(worker).toContain(`"/page/${PAGE_ASSETS[name]!.hashed}"`);
     }
 
-    for (const icon of ['favicon.ico', 'icons/icon-16.png', 'icons/icon-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png']) {
+    for (const icon of ['favicon.ico', 'icons/icon-16.png', 'icons/icon-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png', 'icons/badge-96.png']) {
       expect(worker).toContain(`"/page/${icon}"`);
     }
     expect(worker).toContain('"/page/"');

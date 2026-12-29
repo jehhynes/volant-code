@@ -10,6 +10,7 @@ The Volant Code icon is a rounded cobalt tile with a white V and a brace point a
 | File | Made by | Used by |
 |---|---|---|
 | `pwa/icons/icon-<size>.png`, 16, 32, 48, 72, 96, 128, 144, 192, 256 and 512 px, transparent | generate.mjs | The page's manifest (purpose `any`) and head; the page header and connection screen (16, 32, 48, 96 and 144); both extensions (16, 32, 48 and 128); the Linux app launcher (256) |
+| `pwa/icons/badge-96.png`, the white V on transparent | generate.mjs, from `svg/volant-code-mark-white.svg` | The badge of the page's notifications, which Android draws in its status bar from the alpha alone |
 | `pwa/favicon.ico`, 16, 32 and 48 px | generate.mjs | The page's tab icon |
 | `pwa/volant-code.ico`, 16, 20, 24, 32, 40, 48, 64 and 256 px | generate.mjs | The Windows app shortcut, copied into the Chrome extension as `volant.ico` |
 | `pwa/manifest.webmanifest` | generate.mjs writes its icon list | Copied into the page's own manifest |
