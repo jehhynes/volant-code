@@ -22,27 +22,51 @@ const STARTED = ' server: started on build ';
 /** The server's own line, and the tray's when it could not start one, with why. */
 const FAILED = / (?:server:|tray: the server) did not start: (.*)$/;
 
-/** The last failed start in the end of a server log, the server's or the tray's, when it is newer than the last start; its time and the first line of why. */
+/** The timestamp that starts each log entry; an entry's later lines have none. */
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z /;
+
+/** The last failed start in the end of a server log, the server's or the tray's, when it is newer than the last start; its time and why, without a stack. */
 export function failedStart(log: string): { at: number; reason: string } | null {
   let started = -Infinity;
   let failed: { at: number; reason: string } | null = null;
+  let inReason = false;
 
-  for (const line of log.split('\n')) {
-    const at = Date.parse(line.slice(0, 24));
-    const reason = FAILED.exec(line.trimEnd())?.[1];
+  for (const line of log.split('\n').map((one) => one.trimEnd())) {
+    if (!STAMP.test(line)) {
+      if (inReason && failed !== null && line !== '' && !/^\s+at /.test(line)) {
+        failed.reason += `\n${line}`;
+      }
 
-    if (Number.isNaN(at)) {
       continue;
     }
+
+    const at = Date.parse(line.slice(0, 24));
+    const reason = FAILED.exec(line)?.[1];
+
+    inReason = reason !== undefined;
 
     if (line.includes(STARTED)) {
       started = at;
     } else if (reason !== undefined) {
-      failed = { at, reason: reason.length > REASON_CHARS ? `${reason.slice(0, REASON_CHARS - 1)}…` : reason };
+      failed = { at, reason };
     }
   }
 
   return failed !== null && failed.at > started ? failed : null;
+}
+
+/** Why the server of a Volant Code folder did not start at or after `since`, from its log; null when the log gives no reason. */
+export function startFailure(home: string, since: number): string | null {
+  const failed = failedStart(logTail(serverLogPath(home)));
+
+  return failed !== null && failed.at >= since ? failed.reason : null;
+}
+
+/** The first line of a reason, shortened to what a menu line shows. */
+function menuReason(reason: string): string {
+  const line = reason.split('\n')[0]!;
+
+  return line.length > REASON_CHARS ? `${line.slice(0, REASON_CHARS - 1)}…` : line;
 }
 
 function logTail(path: string): string {
@@ -132,7 +156,9 @@ export async function readServer(home: string, bundle: string, build: (bundle: s
   watch.since = null;
 
   if (failed !== null && (stopped === null || failed.at > stopped.at)) {
-    return { kind: 'did-not-start', reason: failed.reason, settings: failed.reason.includes('settings.json') };
+    const reason = menuReason(failed.reason);
+
+    return { kind: 'did-not-start', reason, settings: reason.includes('settings.json') };
   }
 
   return stopped === null ? { kind: 'not-running' } : { kind: 'stopped', at: stopped.at };

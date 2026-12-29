@@ -390,6 +390,28 @@ describe('setup and uninstall', () => {
     }
   }, 120_000);
 
+  it('says why the first start failed', async () => {
+    const home = join(root, 'home-failed-start');
+    const env = { ...withFakeAgents(join(home, 'bin')), ...isolatedHarnesses(home) };
+    const settings = join(volantFolderOf(home), 'settings.json');
+    const setup = (...flags: string[]) => run([join(copy, 'server.js'), 'setup', '--no-open', '--page-port=0', '--extension-port=0', `--home=${home}`, ...flags], env);
+
+    mkdirSync(volantFolderOf(home), { recursive: true });
+    writeFileSync(settings, JSON.stringify({ projects: { app: { name: 7 } } }));
+
+    try {
+      const failed = await setup('--no-autostart');
+
+      expect(failed.code).toBe(4);
+      expect(failed.stderr).toContain(`The server did not start: ${settings} has errors`);
+      // The error itself is on a later line of the log entry.
+      expect(failed.stderr).toMatch(/^- .*projects\.app\.name/m);
+      expect(failed.stderr).toContain(`See ${serverLogPath(home)}.`);
+    } finally {
+      await run([join(copy, 'server.js'), 'uninstall', '--yes', `--home=${home}`], env);
+    }
+  }, 120_000);
+
   it('refuses a build older than the database, leaving the installed server', async () => {
     const home = join(root, 'home-newer');
 

@@ -30,7 +30,7 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { gitProblem, stableNode, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, tailscaleCli, tailscaleIdentity, workingSessions, autostartOn, refreshAutostartPath, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { gitProblem, stableNode, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, tailscaleCli, tailscaleIdentity, workingSessions, autostartOn, refreshAutostartPath, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, startFailure, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -503,6 +503,7 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
     return 0;
   }
 
+  const since = Date.now();
   const launched = await launchServer(home, passed);
 
   if ('error' in launched) {
@@ -533,7 +534,9 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
     }
 
     if (ended.code !== null) {
-      process.stderr.write(`The server exited with code ${ended.code}; see ${serverLogPath(home)}.\n`);
+      const reason = startFailure(home, since);
+
+      process.stderr.write(reason === null ? `The server exited with code ${ended.code}; see ${serverLogPath(home)}.\n` : `The server did not start: ${reason}\nSee ${serverLogPath(home)}.\n`);
       return 4;
     }
   }

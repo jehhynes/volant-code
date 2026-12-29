@@ -9,7 +9,7 @@ import { holderLockAddress, recordPath } from '@volant/holder';
 import { START_WAIT_MS } from '../../lifecycle/start.js';
 import { holdServerLock, releaseServerLock } from '../../lifecycle/serverLock.js';
 import { writeStopped } from '../../lifecycle/supervise.js';
-import { failedStart, readHolder, readServer } from '../services.js';
+import { failedStart, readHolder, readServer, startFailure } from '../services.js';
 import type { StartWatch } from '../services.js';
 
 const NOW = Date.parse('2026-12-14T12:00:00.000Z');
@@ -52,11 +52,21 @@ describe('failedStart', () => {
     expect(failedStart(line(NOW, 'info', 'supervisor: could not start the server: no server is installed'))).toBeNull();
   });
 
-  it('shortens a long reason to one menu line and reads the first line of a reason that goes on', () => {
-    const found = failedStart(`${line(NOW, 'error', `server: did not start: ${'x'.repeat(300)}`)}    at stack line\n`);
+  it('reads every line of a reason up to the next log entry, without a stack', () => {
+    const errors = `${line(NOW, 'error', 'server: did not start: settings.json has errors:\n- 1 is not a port\n- web 2\n    at load (main.js:1:2)')}${line(NOW + 1, 'info', 'supervisor: waiting')}not of the reason\n`;
 
-    expect(found?.reason).toHaveLength(80);
-    expect(found?.reason.endsWith('…')).toBe(true);
+    expect(failedStart(errors)).toEqual({ at: NOW, reason: 'settings.json has errors:\n- 1 is not a port\n- web 2' });
+  });
+});
+
+describe('startFailure', () => {
+  it('gives the reason of a start that failed since the given time, not of an earlier one', () => {
+    const home = testHome();
+
+    expect(startFailure(home, NOW)).toBeNull();
+    writeFileSync(serverLogPath(home), line(NOW, 'error', 'server: did not start: the store is locked'));
+    expect(startFailure(home, NOW)).toBe('the store is locked');
+    expect(startFailure(home, NOW + 1)).toBeNull();
   });
 });
 
@@ -80,6 +90,13 @@ describe('readServer', () => {
 
     writeFileSync(serverLogPath(home), line(NOW, 'error', 'server: did not start: C:\\me\\settings.json has errors, so the server did not start:'));
     expect(await read(home)).toEqual({ kind: 'did-not-start', reason: 'C:\\me\\settings.json has errors, so the server did not start:', settings: true });
+  });
+
+  it('shortens a long reason of several lines to one menu line', async () => {
+    const home = testHome();
+
+    writeFileSync(serverLogPath(home), line(NOW, 'error', `server: did not start: ${'x'.repeat(300)}\n- second line`));
+    expect(await read(home)).toEqual({ kind: 'did-not-start', reason: `${'x'.repeat(79)}…`, settings: false });
   });
 
   it('shows a start the tray made as starting until it answers or fails, and a failure since then at once', async () => {

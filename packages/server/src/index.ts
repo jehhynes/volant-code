@@ -44,6 +44,7 @@ export { SchemaVersionRefused } from './db/store.js';
 export { databaseVersion, PreflightStop } from './settings/preflight.js';
 export { FIRST_VERSION, SCHEMA_VERSION } from './db/schema.js';
 export * from './tray/tray.js';
+export { startFailure } from './tray/services.js';
 export { NPM_REGISTRY } from './updates/updates.js';
 export { trayHost } from './tray/hosts.js';
 export { browserCommand } from './launch.js';
