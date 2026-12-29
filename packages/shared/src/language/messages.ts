@@ -526,8 +526,7 @@ export interface Messages {
   'conversation.start.listerOld.error': null;
   'conversation.start.managing.note': null;
   'conversation.start.mayBeChanged.note': null;
-  'conversation.start.mayBeStartedList.note': null;
-  'conversation.start.mayBeStartedRow.note': null;
+  'conversation.start.mayBeStarted.note': null;
   'conversation.start.noFiles.error': null;
   'conversation.start.noPrompt.error': null;
   'conversation.start.noSuchHarness.error': { harness: string | number };

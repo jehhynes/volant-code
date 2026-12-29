@@ -126,7 +126,7 @@ export interface ChoiceText {
   readonly model: string;
   /** ["High", "Fast"]: the effort and a speed other than the standard one it runs at (`levelOn`); empty with neither. */
   readonly levels: readonly string[];
-  /** Why the chosen model cannot run as listed, such as "Not in Models shown"; null when it shows. */
+  /** Why the chosen model cannot run as listed, such as `Not in "Models shown"`; null when it shows. */
   readonly note: string | null;
 }
 

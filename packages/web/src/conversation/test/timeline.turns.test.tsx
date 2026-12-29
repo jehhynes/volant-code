@@ -288,7 +288,7 @@ describe("a chapter's calls", () => {
     expect(await (async () => {
       const { host } = opened(3, { gone: true });
 
-      await vi.waitFor(() => expect(host.querySelector('.calls-note')?.textContent).toBe('The tool call list is no longer available.'));
+      await vi.waitFor(() => expect(host.querySelector('.calls-note')?.textContent).toBe('The tool calls are no longer available.'));
       return host.querySelector('.call');
     })()).toBeNull();
 

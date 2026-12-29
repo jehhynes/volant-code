@@ -125,7 +125,7 @@ describe('a mic on any provider', () => {
     });
 
     throwing.dictation.start();
-    expect(throwing.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: no audio');
+    expect(throwing.failed).toHaveBeenCalledExactlyOnceWith('Could not start dictation: no audio');
     expect(throwing.ended).toHaveBeenCalledExactlyOnceWith('failed');
     expect(throwing.state()).toBe('off');
 

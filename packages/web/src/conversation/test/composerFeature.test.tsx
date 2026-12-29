@@ -327,7 +327,7 @@ describe('the composer', () => {
     await click('[data-action="permission-menu"]');
     await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
     await click('[data-action="model-picker"]');
-    expect(line()).toBe('Your next message restarts this session with Accept edits permissions. This ends its background work (1 shell).Undo');
+    expect(line()).toBe('Your next message restarts this session with Accept edits permissions. The session\'s background work (1 shell) will end.Undo');
     type('Push it.');
     act(() => send().click());
     await flush();
@@ -335,7 +335,7 @@ describe('the composer', () => {
     // No answer: the chip keeps the operation, and Send sends it again as it went, whatever the box holds now.
     pending[0]!.fail(503, 'The server did not answer.');
     await flush();
-    expect(line()).toBe('Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.Undo');
+    expect(line()).toBe('The server did not answer, so your last send may have gone through. "Send" will repeat the same send, which takes effect only once.Undo');
     expect(send().dataset['tip']).toBe('Send again');
     type('Something else.');
     act(() => send().click());
@@ -350,7 +350,7 @@ describe('the composer', () => {
     await flush();
     expect(box.value).toBe('Something else.\n\nPush it.');
     expect(error()).toBe('The session ended.');
-    expect([line(), send().dataset['tip']]).toEqual(['Your next message restarts this session with Accept edits permissions. This ends its background work (1 shell).Undo', 'Send and restart this session']);
+    expect([line(), send().dataset['tip']]).toEqual(['Your next message restarts this session with Accept edits permissions. The session\'s background work (1 shell) will end.Undo', 'Send and restart this session']);
     act(() => send().click());
     await flush();
     expect(sends()[2]).toMatchObject({ text: 'Something else.\n\nPush it.', choice: { permissionMode: 'acceptEdits' }, endsBackgroundWork: true });
@@ -1315,7 +1315,7 @@ describe('the box while a message is on its way', () => {
     expect(sends()[1]).toMatchObject({ text: 'second\n\n> a line and this', dictated: true });
   });
 
-  it.each([[409, 'The session ended.', 'The session ended.'], [503, 'Gone.', 'The server did not answer, so your message may have gone. Gone.']])('puts a message answered %i back above what was typed since, with why', async (status, error, said) => {
+  it.each([[409, 'The session ended.', 'The session ended.'], [503, 'Gone.', 'The server did not answer, so your message may have been sent. Gone.']])('puts a message answered %i back above what was typed since, with why', async (status, error, said) => {
     const page = start();
 
     page.typeIn('first');
@@ -1507,7 +1507,7 @@ describe('the box while a message is on its way', () => {
     written.typeIn('Then this.');
     written.pending.shift()!.fail(503, 'Gone.');
     await flush();
-    expect([written.box.value, written.error()]).toEqual(['Push it.\n\nThen this.', 'The server did not answer, so your message may have gone. Gone.']);
+    expect([written.box.value, written.error()]).toEqual(['Push it.\n\nThen this.', 'The server did not answer, so your message may have been sent. Gone.']);
     written.key('Enter');
     await flush();
     expect(written.sends()[1]).toMatchObject({ text: 'Push it.\n\nThen this.', choice: { permissionMode: 'acceptEdits' } });
@@ -2320,8 +2320,8 @@ describe('attaching files from the composer', () => {
 
     it.each([
       ['holds only text', async () => [item('text/plain')], 'The clipboard holds no image.'],
-      ['is refused', () => Promise.reject(new DOMException('denied', 'NotAllowedError')), 'Not pasted: NotAllowedError: denied'],
-      ['changes before the image is read', async () => [{ types: ['image/png'], getType: () => Promise.reject(new DOMException('changed', 'InvalidStateError')) }], 'Not pasted: InvalidStateError: changed'],
+      ['is refused', () => Promise.reject(new DOMException('denied', 'NotAllowedError')), 'Could not paste: NotAllowedError: denied'],
+      ['changes before the image is read', async () => [{ types: ['image/png'], getType: () => Promise.reject(new DOMException('changed', 'InvalidStateError')) }], 'Could not paste: InvalidStateError: changed'],
     ])('says why when the clipboard %s', async (_case, read, said) => {
       const { fetch, waiting: uploads } = heldFetch();
       const { host, error } = start({}, { fetch });
@@ -2372,7 +2372,7 @@ describe('attaching files from the composer', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(0);
-      expect([error(), uploads, read.mock.calls.length]).toEqual(['Not pasted: NotAllowedError: Document is not focused.', [], 1]);
+      expect([error(), uploads, read.mock.calls.length]).toEqual(['Could not paste: NotAllowedError: Document is not focused.', [], 1]);
     });
 
     it('does not ask again when the operator blocks the clipboard', async () => {
@@ -2384,7 +2384,7 @@ describe('attaching files from the composer', () => {
       Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'denied' }) } });
       onTestFinished(() => void Reflect.deleteProperty(navigator, 'permissions'));
       await press(host);
-      expect([error(), read.mock.calls.length]).toEqual(['Not pasted: NotAllowedError: denied', 1]);
+      expect([error(), read.mock.calls.length]).toEqual(['Could not paste: NotAllowedError: denied', 1]);
     });
 
     it('attaches nothing once another work item shows', async () => {
@@ -2397,7 +2397,7 @@ describe('attaching files from the composer', () => {
       page.show({ scope: { ...scope, workItemId: 2 } });
       give([item('image/png')]);
       await flush();
-      expect([error(), uploads]).toEqual(['Not pasted: another message shows now.', []]);
+      expect([error(), uploads]).toEqual(['Could not paste: another message shows now.', []]);
     });
   });
 

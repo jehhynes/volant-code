@@ -121,7 +121,7 @@ describe('the conversation status row and question card', () => {
 
     card.innerHTML = html(h(TimelineActionsContext.Provider, { value: timelineHandlers() }, prompt));
     expect(card.querySelectorAll('.qc-option')).toHaveLength(0);
-    expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer it in the terminal.');
+    expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer the prompt in the terminal.');
 
     card.innerHTML = html(h(TimelineActionsContext.Provider, { value: { ...timelineHandlers(), openConsole: () => {} } }, prompt));
     expect(card.querySelector('[data-action="open-console"]')!.textContent).toBe('Open console');

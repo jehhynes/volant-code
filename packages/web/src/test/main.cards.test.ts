@@ -291,7 +291,7 @@ describe('the page in use', () => {
       await flush();
       await flush();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(2);
-      expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
+      expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
 
       // So does a read answered in a form the page does not read, here one that says whether there is more in words: the reply it holds is not taken.
@@ -306,7 +306,7 @@ describe('the page in use', () => {
       expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/history answered in another form: more: Expected true or false.']]);
       warn.mockRestore();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(3);
-      expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
+      expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;

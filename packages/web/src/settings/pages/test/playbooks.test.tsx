@@ -369,7 +369,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="playbook.model"] .mp-rail [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-rail [data-harness="claude"]')!.click();
     await settle();
-    expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Models and harnesses lists them.');
+    expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Models and harnesses lists the models.');
   });
 
   it("writes a playbook's session concurrency as a whole number, leaves it out when emptied, and shows the server's error on the field", async () => {

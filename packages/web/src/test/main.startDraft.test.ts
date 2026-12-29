@@ -220,7 +220,7 @@ describe("a not-started work item's start draft", () => {
     await open(source);
     await type('Build #1 without a plan.');
     await playbook('dev:fix');
-    expect([root.querySelector('.dialog-title')?.textContent, root.querySelector('.dialog p')?.textContent]).toEqual(['Replace the prompt?', 'Your changes are replaced with dev:fix\'s prompt.']);
+    expect([root.querySelector('.dialog-title')?.textContent, root.querySelector('.dialog p')?.textContent]).toEqual(['Replace the prompt?', 'Your changes will be replaced with dev:fix\'s prompt.']);
     await click('[data-action="start-replace-keep"]');
     expect([root.querySelector('.dialog'), box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent]).toEqual([null, 'Build #1 without a plan.', expect.stringContaining('dev:build')]);
 
@@ -719,7 +719,7 @@ describe("a not-started work item's start draft", () => {
     pending = {};
     await playbook('dev:fix');
     await vi.waitFor(() => expect(box().value).toBe('Fix #1.\nSee the trace.'));
-    expect([button().disabled, root.querySelector('#note .start-note')?.textContent, attached()]).toEqual([true, 'This environment does not save files sent with Start. Remove them, or update Volant Code here.', ['image.png']]);
+    expect([button().disabled, root.querySelector('#note .start-note')?.textContent, attached()]).toEqual([true, 'This environment\'s version of Volant Code cannot start work with attached files. Remove the files, or update Volant Code.', ['image.png']]);
     await click('#composer .attachment-remove');
     expect(button().disabled).toBe(false);
 

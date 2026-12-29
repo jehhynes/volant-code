@@ -912,15 +912,15 @@ describe('the page in use', () => {
     expect([note(), tone()]).toEqual(['Earlier session.', 'tone-attention']);
     // What a reply does is the box's placeholder, which a phone shows too.
     expect(box().disabled).toBe(false);
-    expect(box().placeholder).toBe("Reply to make it the current session…");
+    expect(box().placeholder).toBe("Reply to make this the current session…");
     expect(root.querySelector('.session-note [data-action="stop-earlier"]')).toBeNull();
     expect(root.querySelector('.session-note [data-action="select"]')!.textContent!.trim()).toBe('Show current session');
 
     // The current session still in its turn in the same folder: the note says the reply runs beside it.
     source.emit('session', { session: session({ id: 's1', title: 'Task session s1', state: 'ended', earlier: 'beside' }) });
     await rendered();
-    expect(note()).toBe('Earlier session. The current one still runs in this folder.');
-    expect(box().placeholder).toBe("Reply to make it current beside the other…");
+    expect(note()).toBe('Earlier session. The current session still runs in this folder.');
+    expect(box().placeholder).toBe("Reply to make this session current beside the other…");
 
     // The reply goes to the earlier session the page shows; the server makes it the work item's session.
     box().value = 'Carry on here';
@@ -935,7 +935,7 @@ describe('the page in use', () => {
     source.emit('session', { session: session({ id: 's1', title: 'Task session s1', state: 'running', earlier: 'running' }) });
     await rendered();
     expect(note()).toBe('Earlier session, still running.');
-    expect(box().placeholder).toBe("Reply to make it current again…");
+    expect(box().placeholder).toBe("Reply to make this session current again…");
     await click('.session-note [data-action="stop-earlier"]');
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/session-stop')).map((post) => [post.body['sessionId'], post.body['scopeGen']])).toEqual([['s1', 4]]);

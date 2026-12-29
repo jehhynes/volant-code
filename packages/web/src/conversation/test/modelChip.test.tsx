@@ -182,12 +182,12 @@ describe("a running session's model chip", () => {
 
     if (plan === null || 'error' in plan) throw new Error('no plan');
     t.chip.begin(plan);
-    expect(t.chip.chip()!.frozen).toBe('Your change is on its way with Send.');
+    expect(t.chip.chip()!.frozen).toBe('Your change is being sent.');
     expect(t.chip.busy()).toBe(true);
     // Picks wait for it, and a second Send plans nothing new.
     t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
     expect(t.chip.chip()!.value).toMatchObject({ model: { id: 'gpt-b' } });
-    expect(t.chip.plan(t.box('Again'))).toEqual({ error: 'A change is still on its way.' });
+    expect(t.chip.plan(t.box('Again'))).toEqual({ error: 'An earlier change is still being sent.' });
     t.chip.settle(plan, { taken: 'm1' });
     t.show({ ...t.page.state.session! });
     t.page.state = { ...t.page.state, items: [{ type: 'message', id: 'm1', delivery: 'open' } as never] };
@@ -239,7 +239,7 @@ describe("a running session's model chip", () => {
 
     const first = await t.send('Go on', { lost: 'Your message was not sent. The server did not answer.' });
 
-    expect(t.chip.chip()).toMatchObject({ frozen: 'Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.', warning: 'Your message was not sent. The server did not answer.' });
+    expect(t.chip.chip()).toMatchObject({ frozen: 'The server did not answer, so your last send may have gone through. "Send" will repeat the same send, which takes effect only once.', warning: 'Your message was not sent. The server did not answer.' });
     expect(t.chip.ahead()).toMatchObject({ performs: true, label: 'Send again', empty: 'Send again' });
     expect(noteOf(t.chip).retry).toBe(true);
     // A pick waits; the box changed; Send sends the operation as it went.
@@ -267,7 +267,7 @@ describe("a running session's model chip", () => {
     t.chip.follow();
     await flush();
     t.modes('codex')!.pick('bypassPermissions');
-    expect(t.line()).toBe('Your next message restarts this session with Bypass permissions. This ends its background work (1 shell).');
+    expect(t.line()).toBe('Your next message restarts this session with Bypass permissions. The session\'s background work (1 shell) will end.');
     expect(t.chip.ahead()).toMatchObject({ performs: false, empty: null, label: 'Send and restart this session' });
     expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { permissionMode: 'bypassPermissions' }, consent: { endsBackgroundWork: true } });
   });
@@ -363,9 +363,9 @@ describe("a running session's model chip", () => {
     expect(t.chip.ahead()).toMatchObject({ blocked: true });
     expect(t.line()).toBe('Reading what a handoff to Claude carries…');
     expect(t.chip.plan(t.box('Go'))).toEqual({ error: 'Reading what a handoff to Claude carries…' });
-    answers.shift()!({ failed: { status: 0, body: { error: 'The conversation could not be read.' }, failure: 'network' } });
+    answers.shift()!({ failed: { status: 0, body: { error: 'Could not read the conversation.' }, failure: 'network' } });
     await flush();
-    expect(t.line()).toBe('The conversation could not be read. Open the model chip to read it again.');
+    expect(t.line()).toBe('Could not read the conversation. Open the model chip to try again.');
     t.chip.chip()!.onOpen!();
     await flush();
     expect(answers).toHaveLength(1);
@@ -393,7 +393,7 @@ describe("a running session's model chip", () => {
     await flush();
     t.pick({ harness: 'claude', model: { id: 'opus' } });
     expect((await t.send('Note')).outcome).toEqual({ lost: 'The server did not answer.' });
-    expect(t.line()).toBe('Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.');
+    expect(t.line()).toBe('The server did not answer, so your last send may have gone through. "Send" will repeat the same send, which takes effect only once.');
     expect((await t.send('Changed note')).outcome).toEqual({ done: true });
     expect(t.sentTo('/handoff').map((one) => [(one as { opId: string }).opId, (one as { note: string }).note])).toEqual([['op1', 'Note'], ['op1', 'Note']]);
 
@@ -513,7 +513,7 @@ describe("a running session's model chip", () => {
     await flush();
     expect(t.modes('claude')!.chosen).toBe('auto');
     t.pick({ harness: 'claude', model: { id: 'opus' } });
-    expect(t.line()).toBe('Sending continues in a new Claude session, with a summary of this one. It also stops Codex s4 (2 shells), lint.');
+    expect(t.line()).toBe('Sending continues in a new Claude session, with a summary of this one. Sending also stops Codex s4 (2 shells), lint.');
   });
 
   it('on an ended session that resumes, keeps the choice for the reply; one that cannot resume takes no pick in its harness, drops one waiting there, and still hands off', async () => {

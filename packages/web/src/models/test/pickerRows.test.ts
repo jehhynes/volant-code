@@ -112,7 +112,7 @@ describe('choiceText', () => {
   it('notes a model its harness does not list, one Models shown hides, and a harness that cannot run', () => {
     expect(text({ harness: 'claude', model: { id: 'claude-x' } })).toEqual({ harness: 'claude', model: 'claude-x', levels: [], note: 'Not listed by Claude' });
     expect(text({ harness: 'claude', model: { follow: 'haiku' } })).toEqual({ harness: 'claude', model: 'Newest Haiku', levels: [], note: 'Not listed by Claude' });
-    expect(text({ harness: 'claude', model: { id: 'claude-opus-5-1' } })).toEqual({ harness: 'claude', model: 'Opus 5.1', levels: [], note: 'Not in Models shown' });
+    expect(text({ harness: 'claude', model: { id: 'claude-opus-5-1' } })).toEqual({ harness: 'claude', model: 'Opus 5.1', levels: [], note: 'Not in "Models shown"' });
     expect(choiceText({ harness: 'codex', model: { id: 'gpt-6.2' } }, [{ ...codex, unavailable: 'Codex is not installed.' }]).note).toBe('Codex is not installed.');
     // A harness whose list has not been read cannot say.
     expect(choiceText({ harness: 'claude', model: { id: 'claude-x' } }, [{ ...claude, list: null }]).note).toBeNull();

@@ -74,7 +74,7 @@ describe('attachment uploads', () => {
 
     files.load('1');
     files.add('1', pageKey('page-1'), 3, since);
-    expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt'), file(902, 'b.txt', '/tmp/b.txt'), file(903, 'c.txt', '/tmp/c.txt')])).toBe('A message takes at most 10 files; not put back: b.txt, c.txt.');
+    expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt'), file(902, 'b.txt', '/tmp/b.txt'), file(903, 'c.txt', '/tmp/c.txt')])).toBe('A message takes at most 10 files. These files were not put back: b.txt, c.txt.');
     expect(files.of('1').map((one) => one.name)).toEqual(['a.txt', ...since.map((one) => one.name)]);
     expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt')])).toBeNull();
   });
@@ -122,7 +122,7 @@ describe('attachment uploads', () => {
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(files.of('1')).toEqual([]);
-    expect(refused).toHaveBeenCalledWith('1', 'shot.png was not attached: the server did not answer (TypeError: Load failed).');
+    expect(refused).toHaveBeenCalledWith('1', 'Could not attach shot.png: the server did not answer (TypeError: Load failed).');
   });
 
   it('does not retry a server refusal', async () => {
@@ -191,7 +191,7 @@ describe('attachment uploads', () => {
     await vi.waitFor(() => expect(deadlines).toHaveLength(1));
     deadlines[0]!();
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-    expect(refused).toHaveBeenCalledWith('1', 'shot.png was not attached: the server did not answer (TimeoutError: The server took too long to answer.).');
+    expect(refused).toHaveBeenCalledWith('1', 'Could not attach shot.png: the server did not answer (TimeoutError: The server took too long to answer.).');
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(files.of('1')).toEqual([]);
   });

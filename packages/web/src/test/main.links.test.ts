@@ -604,12 +604,12 @@ describe('the page in use', () => {
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/prompt'))).toEqual([]);
     expect(root.querySelector('.prompt-card')).toBeNull();
-    expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it there.');
+    expect(root.querySelector('.working-detail')!.textContent).toBe('Claude waits for an answer in the terminal.');
 
     source.emit('session', { session: session({ harness: 'codex', state: 'waiting', waitingFor: 'permission' }) });
     await rendered();
     await flush();
-    expect(root.querySelector('.working-detail')!.textContent).toBe('Codex asks in its terminal; answer it there.');
+    expect(root.querySelector('.working-detail')!.textContent).toBe('Codex waits for an answer in the terminal.');
     page.close();
   });
 

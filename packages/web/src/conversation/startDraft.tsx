@@ -590,13 +590,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       const client = poolClient(row);
 
       if (client === null) return { refused: t('conversation.start.listerGone.error') };
-      return outcomeOf(await client.callRoute({ ...POOL_ACTION, ...timed }, { ticketId: row.ticketId ?? -1, ...start }), t('conversation.start.failed.error'), t('conversation.start.mayBeStartedList.note'));
+      return outcomeOf(await client.callRoute({ ...POOL_ACTION, ...timed }, { ticketId: row.ticketId ?? -1, ...start }), t('conversation.start.failed.error'), t('conversation.start.mayBeStarted.note'));
     }
 
     // A page that moved to another work item meanwhile sends a scope generation the server refuses, so it never starts there.
     const answer = await server.callRoute({ ...ROW_ACTION, ...timed }, { scopeGen: scope?.workItemId === row.workItemId ? scope.scopeGen : -1, workItemId: row.workItemId!, ...start });
 
-    return outcomeOf(answer, t('conversation.start.failed.error'), t('conversation.start.mayBeStartedRow.note'));
+    return outcomeOf(answer, t('conversation.start.failed.error'), t('conversation.start.mayBeStarted.note'));
   };
   /** A send's outcome by its answer: only the server's refusal says nothing happened; any other failure, such as an answer the page could not read, may follow it. */
   const outcomeOf = (answer: Called<{ done: true }, Answer>, failed: string, unknown: string): DraftOutcome => {

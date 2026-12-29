@@ -479,11 +479,11 @@ describe("ModelPicker as a running session's chip", () => {
 
     act(() => void vi.advanceTimersByTime(200));
     // Refining the label under the same readingKey at 200 ms does not restart the 300 ms wait.
-    show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading how it starts…', readingKey: 'w1' });
+    show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading how the session starts…', readingKey: 'w1' });
     expect(field()).toBe('');
 
     act(() => void vi.advanceTimersByTime(READ_DELAY_MS - 200));
-    expect(field()).toBe('Reading how it starts…');
+    expect(field()).toBe('Reading how the session starts…');
     // A shown spinner stays when the label changes under the same readingKey.
     show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading harnesses…', readingKey: 'w1' });
     expect(field()).toBe('Reading harnesses…');
