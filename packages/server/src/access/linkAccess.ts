@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
@@ -45,7 +46,7 @@ export function proofHolds(secret: string, parts: ProofParts, given: string): bo
 }
 
 /** Why a pairing's peer is refused when it calls from another machine than the one it paired from. */
-export const otherMachine = (pair: LinkPair, caller: LinkCallerIdentity): string => `Paired with ${pair.peer} on ${pair.machine}, not ${caller.machine}. Forget and pair again.`;
+export const otherMachine = (pair: LinkPair, caller: LinkCallerIdentity): string => t('link.otherMachine.error', { paired: pair.peer, machine: pair.machine, caller: caller.machine });
 
 /**
  * The answering side of pairing between environments: link codes, which live in memory for `PAIR_MS` and are bound to the host they were given

@@ -1,6 +1,7 @@
 // Verifying a listed plugin release's scan record (design § 2.5): one `gh attestation verify` call bound to the scan workflow, the
 // release's tag and commit and the zip, then each returned record checked on its own against the bundled scan version policy, and one
 // chosen whole; and the scan line the confirm and an installed plugin show.
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec } from '@volant/domain/contract/harness';
 import type { InstallRecord } from './installs.js';
 
@@ -59,10 +60,6 @@ export interface ScannedRelease {
   sha256: string;
 }
 
-const NO_RECORD = 'No valid scan record found for this zip.';
-const WITHDRAWN = 'Scanned only by a withdrawn scan version. Ask the author to rescan.';
-const UNKNOWN = 'This Volant Code does not recognize the scan version. Update Volant Code, or ask the author to rescan.';
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
@@ -106,16 +103,16 @@ function check(record: unknown, release: ScannedRelease, policy: ScanPolicy): Ch
   const times = isObject(result) && Array.isArray(result['verifiedTimestamps']) ? result['verifiedTimestamps'].map((one: unknown) => Date.parse(isObject(one) && isText(one['timestamp']) ? one['timestamp'] : '')) : [];
   const predicate = isObject(statement) ? statement['predicate'] : undefined;
 
-  if (!isText(signerDigest) || !isText(runUrl) || times.length === 0 || times.some(Number.isNaN)) return { standing: 'mismatch', why: 'a record without its signer, run or verified time' };
-  if (!isObject(statement) || statement['predicateType'] !== SCAN_PREDICATE || !isPredicate(predicate)) return { standing: 'mismatch', why: 'a record whose predicate is not a scan record' };
+  if (!isText(signerDigest) || !isText(runUrl) || times.length === 0 || times.some(Number.isNaN)) return { standing: 'mismatch', why: t('plugins.scan.noSigner.error') };
+  if (!isObject(statement) || statement['predicateType'] !== SCAN_PREDICATE || !isPredicate(predicate)) return { standing: 'mismatch', why: t('plugins.scan.notRecord.error') };
 
   const scan = predicate as unknown as { scanVersion: string; route: ScanSummary['route']; tag: string; commit: string; zipSha256: string; tools: { model: string }; files: { notRead: ScanSummary['notRead'] }; hits: ScanHit[]; findings: ScanFinding[] };
 
-  if (scan.tag !== release.tag || scan.commit !== release.commit || scan.zipSha256 !== release.sha256) return { standing: 'mismatch', why: `a record of ${scan.tag} at ${scan.commit.slice(0, 12)} with zip ${scan.zipSha256.slice(0, 12)}` };
+  if (scan.tag !== release.tag || scan.commit !== release.commit || scan.zipSha256 !== release.sha256) return { standing: 'mismatch', why: t('plugins.scan.otherZip.error', { tag: scan.tag, commit: scan.commit.slice(0, 12), sum: scan.zipSha256.slice(0, 12) }) };
 
   const version = policy.versions.find((one) => one.commit === signerDigest);
 
-  if (version !== undefined && version.version !== scan.scanVersion) return { standing: 'mismatch', why: `a record that says scan version ${scan.scanVersion} from the commit of ${version.version}` };
+  if (version !== undefined && version.version !== scan.scanVersion) return { standing: 'mismatch', why: t('plugins.scan.otherVersion.error', { version: scan.scanVersion, commitVersion: version.version }) };
 
   return {
     standing: version?.status ?? 'unknown',
@@ -144,16 +141,16 @@ export async function verifyScan(exec: Exec, release: ScannedRelease, policy: Sc
   const result = await exec('gh', [...args, '--predicate-type', SCAN_PREDICATE, '--deny-self-hosted-runners', '--format', 'json'], { timeoutMs: 60_000 });
   const said = result.stderr.trim();
 
-  if (result.missing || /gh auth login/.test(said)) return { error: 'Install the GitHub CLI and run gh auth login.' };
-  if (result.timedOut) return { error: 'gh gave no answer in 60 s.' };
-  if (result.code !== 0) return { error: NO_RECORD, diagnostic: said || `gh exited with ${result.code}` };
+  if (result.missing || /gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
+  if (result.timedOut) return { error: t('plugins.scan.ghNoAnswer.error') };
+  if (result.code !== 0) return { error: t('plugins.scan.noRecord.error'), diagnostic: said || t('plugins.gh.exited.error', { code: String(result.code) }) };
 
   let records: unknown;
 
   try {
     records = JSON.parse(result.stdout);
   } catch {
-    return { error: NO_RECORD, diagnostic: 'gh\'s answer is not JSON.' };
+    return { error: t('plugins.scan.noRecord.error'), diagnostic: t('plugins.scan.notJson.error') };
   }
 
   const checked = (Array.isArray(records) ? records : []).map((record) => check(record, release, policy));
@@ -164,9 +161,9 @@ export async function verifyScan(exec: Exec, release: ScannedRelease, policy: Sc
   const accepted = latest('accepted');
 
   if (accepted !== undefined) return { scan: accepted.summary };
-  if (latest('withdrawn') !== undefined) return { error: WITHDRAWN };
-  if (latest('unknown') !== undefined) return { error: UNKNOWN };
-  return { error: NO_RECORD, diagnostic: checked.length === 0 ? 'gh returned no records.' : `gh returned ${checked.flatMap((one) => (one.standing === 'mismatch' ? [one.why] : [])).join('; ')}.` };
+  if (latest('withdrawn') !== undefined) return { error: t('plugins.scan.withdrawn.error') };
+  if (latest('unknown') !== undefined) return { error: t('plugins.scan.unknownVersion.error') };
+  return { error: t('plugins.scan.noRecord.error'), diagnostic: checked.length === 0 ? t('plugins.scan.noRecords.error') : t('plugins.scan.records.error', { records: checked.flatMap((one) => (one.standing === 'mismatch' ? [one.why] : [])).join('; ') }) };
 }
 
 /** The standing of an installed release's scan under `policy`, as each Volant Code update re-checks it; null for a release with no scan. */
@@ -175,8 +172,6 @@ export function scanStanding(record: InstallRecord, policy: ScanPolicy = SCAN_PO
 
   return scan === undefined ? null : (policy.versions.find((one) => one.commit === scan.signerDigest)?.status ?? 'unknown');
 }
-
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** A model ID as people name it: claude-opus-5-5 is Claude Opus 5.5. */
 export function modelName(id: string): string {
@@ -187,22 +182,22 @@ export function modelName(id: string): string {
   return [...words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)), numbers.join('.')].filter((part) => part !== '').join(' ');
 }
 
-const reported = (scan: ScanSummary): string => (scan.findings.length === 0 ? 'reported no findings' : `reported ${plural(scan.findings.length, 'finding')}`);
+const reported = (scan: ScanSummary): string => (scan.findings.length === 0 ? t('plugins.scan.noFindings.status') : t('plugins.scan.findings.status', { count: scan.findings.length }));
 
 /** The confirm's scan line: "Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported no findings". */
 export function scanLine(scan: ScanSummary): string {
-  return `Author-run automated scan (v${scan.version.split('.')[0]}, ${modelName(scan.model)} via ${scan.route === 'anthropic' ? 'Anthropic' : 'Copilot'}) ${reported(scan)}`;
+  return t('plugins.scan.line.note', { version: scan.version.split('.')[0]!, model: modelName(scan.model), route: scan.route === 'anthropic' ? 'Anthropic' : 'Copilot', result: reported(scan) });
 }
 
 /** The confirm's scan details: each finding, each hit the model did not explain, the files not read, and the scan version and policy revision. */
 export function scanDetails(scan: ScanSummary): string[] {
-  const at = (file: string | null, line: number | null): string => (file === null ? 'the release' : line === null ? file : `${file}:${line}`);
+  const at = (file: string | null, line: number | null): string => (file === null ? t('plugins.scan.theRelease.label') : line === null ? file : `${file}:${line}`);
 
   return [
-    ...scan.findings.map((one) => `Finding at ${at(one.file, one.line)} (${one.kind}): ${one.text}`),
-    ...scan.hits.map((one) => `Unexplained ${one.tool} hit ${one.rule} at ${at(one.file, one.line)}: ${one.reason}`),
-    ...(scan.notRead.length === 0 ? [] : [`Not read: ${scan.notRead.map((one) => `${one.path} (${one.type})`).join(', ')}`]),
-    `Scan version ${scan.version}, policy revision ${scan.policyRevision}`,
+    ...scan.findings.map((one) => t('plugins.scan.finding.note', { place: at(one.file, one.line), kind: one.kind, text: one.text })),
+    ...scan.hits.map((one) => t('plugins.scan.hit.note', { tool: one.tool, rule: one.rule, place: at(one.file, one.line), reason: one.reason })),
+    ...(scan.notRead.length === 0 ? [] : [t('plugins.scan.notRead.note', { files: scan.notRead.map((one) => `${one.path} (${one.type})`).join(', ') })]),
+    t('plugins.scan.versions.note', { version: scan.version, policy: String(scan.policyRevision) }),
   ];
 }
 
@@ -215,7 +210,7 @@ export function installedScanLine(record: InstallRecord, policy: ScanPolicy = SC
 
   if (scan === undefined) return null;
 
-  const line = `Scan verified at install (${new Date(record.release.installedAt).toISOString().slice(0, 10)}): ${reported(scan)}`;
+  const line = t('plugins.scan.atInstall.note', { date: new Date(record.release.installedAt).toISOString().slice(0, 10), result: reported(scan) });
 
-  return scanStanding(record, policy) === 'withdrawn' ? `${line}. The scan verified at install used a withdrawn scan version` : line;
+  return scanStanding(record, policy) === 'withdrawn' ? t('plugins.scan.withdrawnAtInstall.note', { scan: line }) : line;
 }

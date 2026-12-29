@@ -1,7 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
-import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
 import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
-import { NO_PROJECT_HERE, PageScopes } from '../pageScopes.js';
+import { PageScopes } from '../pageScopes.js';
 
 /** Work items 1 and 2 of tickets in acme and contoso, a session of each, and a source of each, as one environment runs both. */
 function scopesOf(keys: string[] = ['acme', 'contoso']) {
@@ -61,7 +61,7 @@ describe("a page's projects", () => {
 
   it("refuses a route's work item, session, ticket, source or project key of a project the page does not show", () => {
     const { scopes, key } = scopesOf();
-    const refused = { status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } };
+    const refused = { status: 403, body: { error: t('access.otherProject.error'), code: 'out-of-scope' } };
 
     scopes.bindProjects(key, ['acme']);
     expect(scopes.projectRefusal(key, { workItem: 'workItemId' }, { workItemId: 2 })).toEqual(refused);
@@ -100,7 +100,7 @@ describe("a page's projects", () => {
   it("refuses the stored work of a project settings no longer name, as after Remove project", () => {
     const { scopes, key } = scopesOf();
 
-    expect(scopes.projectRefusal(key, { workItem: 'workItemId' }, { workItemId: 3 })).toEqual({ status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } });
+    expect(scopes.projectRefusal(key, { workItem: 'workItemId' }, { workItemId: 3 })).toEqual({ status: 403, body: { error: t('access.otherProject.error'), code: 'out-of-scope' } });
   });
 
   it("refuses a route that acts in the page's project where this environment runs none of the page's projects", () => {
@@ -108,7 +108,7 @@ describe("a page's projects", () => {
 
     expect(scopes.projectRefusal(key, 'page', {})).toBeNull();
     scopes.bindProjects(key, ['home-lab']);
-    expect(scopes.projectRefusal(key, 'page', {})).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
+    expect(scopes.projectRefusal(key, 'page', {})).toEqual({ status: 403, body: { error: t('access.noProjectHere.error'), code: 'out-of-scope' } });
     // A plugin is the machine's: its speech server hears a page that shows only another machine's projects.
     expect(scopes.projectRefusal(key, PLUGIN_CALL.access.project!, { plugin: 'speech-server', route: 'step' })).toBeNull();
   });
@@ -119,12 +119,12 @@ describe("a page's projects", () => {
 
     scopes.bindProjects(key, ['acme', 'contoso']);
     expect(scopes.projectRefusal(key, declared, { project: 'contoso' })).toBeNull();
-    expect(scopes.projectRefusal(key, declared, { project: 'home-lab' })).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
+    expect(scopes.projectRefusal(key, declared, { project: 'home-lab' })).toEqual({ status: 403, body: { error: t('access.noProjectHere.error'), code: 'out-of-scope' } });
     expect(scopes.projectRefusal(key, declared, {})).toBeNull();
     scopes.bindProjects(key, ['acme']);
-    expect(scopes.projectRefusal(key, declared, { project: 'contoso' })).toEqual({ status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } });
+    expect(scopes.projectRefusal(key, declared, { project: 'contoso' })).toEqual({ status: 403, body: { error: t('access.otherProject.error'), code: 'out-of-scope' } });
     scopes.bindProjects(key, ['home-lab']);
-    expect(scopes.projectRefusal(key, declared, {})).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
+    expect(scopes.projectRefusal(key, declared, {})).toEqual({ status: 403, body: { error: t('access.noProjectHere.error'), code: 'out-of-scope' } });
   });
 
   it("says whether a work item is in one of the page's projects", () => {

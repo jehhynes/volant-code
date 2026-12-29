@@ -33,7 +33,6 @@ import { uploadFolder } from '../conversation/uploads.js';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { CONSOLE_INPUT, RESUME } from '@volant/shared/routes/sessionInputRoutes';
 import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
-import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import { DONE_SEARCH, PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -203,7 +202,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session })).toEqual(first);
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task })).toEqual(firstTask);
     // The operation ID with other details is refused, and another device's is its own.
-    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
+    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open the form again to send these details.' } };
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task, prompt: 'Sweep the other logs' })).toEqual(reused);
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session, harness: 'claude', permissionMode: 'auto' })).toEqual(reused);
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
@@ -245,7 +244,7 @@ describe('createServerApp', () => {
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(await send(app, app.page!.opened(false, 'sign-in-a'), 'Start over')).toEqual(made);
-    expect(await send(app, page, 'Start again')).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
+    expect(await send(app, page, 'Start again')).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open the form again to send these details.' } });
     await app.activity.settled();
     await app.close();
 
@@ -499,7 +498,7 @@ describe('createServerApp', () => {
     expect(await local(drafts)).toEqual(outside);
     // A page that shows no work item reads nothing; a paired device is told what it may read.
     expect(await routeOf(app, LOCAL_FILE.path)({ path: report }, { key: app.page!.opened(), remote: false })).toEqual(outside);
-    expect(await routeOf(app, LOCAL_FILE.path)({ path: join(drafts, 'other.md') }, { key: page, remote: true })).toEqual({ status: 404, body: { error: LOCAL_FILES_PAIRED_ONLY } });
+    expect(await routeOf(app, LOCAL_FILE.path)({ path: join(drafts, 'other.md') }, { key: page, remote: true })).toEqual({ status: 404, body: { error: t('files.local.paired.error') } });
     // A file that is one of the work item's artifacts says so once it is announced, not before, so the page shows its artifact's tab.
     const plan = join(worktree, '.wip', 'artifacts', 'w1', 'chat', 'plan.md');
 
@@ -607,7 +606,7 @@ describe('createServerApp', () => {
     rmSync(drafts, { recursive: true });
     symlinkSync(other, drafts, 'junction');
     expect(await local(reply)).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
-    expect(await routeOf(app, LOCAL_FILE.path)({ path: reply }, { key: page, remote: true })).toEqual({ status: 404, body: { error: LOCAL_FILES_PAIRED_ONLY } });
+    expect(await routeOf(app, LOCAL_FILE.path)({ path: reply }, { key: page, remote: true })).toEqual({ status: 404, body: { error: t('files.local.paired.error') } });
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
     expect(await local(join(other, 'reply.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });

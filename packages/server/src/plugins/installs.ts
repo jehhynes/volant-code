@@ -1,5 +1,6 @@
 // Plugins installed from a GitHub release on this computer: each one's install record, kept beside its folders in ~/.volant/plugins/<id>
 // and never in settings.json, which environments share, and the inventory of its files, checked before each import.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,7 +51,7 @@ export function readInstall(home: string, id: string): InstallRecord | null | { 
   try {
     text = readFileSync(recordFile(home, id), 'utf8');
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : { error: `its install record could not be read: ${(error as Error).message}` };
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : { error: t('plugins.record.unread.error', { why: (error as Error).message }) };
   }
 
   try {
@@ -66,7 +67,7 @@ export function readInstall(home: string, id: string): InstallRecord | null | { 
     // Reported below.
   }
 
-  return { error: `its install record ~/.volant/plugins/${id}/install.json is damaged; install it again.` };
+  return { error: t('plugins.record.damaged.error', { plugin: id }) };
 }
 
 /** Writes plugin `id`'s install record, or deletes it for null; throws where the write fails. */
@@ -105,7 +106,7 @@ export function ownFolder(home: string, ...parts: string[]): string {
     const stat = lstatSync(folder);
 
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      throw new Error(`~/.volant/${parts.slice(0, parts.indexOf(part) + 1).join('/')} is a link or a file; Volant Code installs plugins only into folders of its own.`);
+      throw new Error(t('plugins.install.linkedFolder.error', { folder: parts.slice(0, parts.indexOf(part) + 1).join('/') }));
     }
   }
 
@@ -127,7 +128,7 @@ function filesOf(folder: string, under = ''): Map<string, InventoryFile> {
     } else if (stat.isFile()) {
       files.set(path, { path, size: stat.size, sha256: sha256Of(join(folder, path)) });
     } else {
-      throw new Error(`${path} is a link or a special file`);
+      throw new Error(t('plugins.files.special.error', { file: path }));
     }
   }
 
@@ -146,17 +147,17 @@ export function inventoryChanges(folder: string, inventory: readonly InventoryFi
   try {
     files = filesOf(folder);
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'the folder is missing' : (error as Error).message;
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? t('plugins.files.noFolder.error') : (error as Error).message;
   }
 
   const changes = inventory.flatMap((want) => {
     const have = files.get(want.path);
 
     files.delete(want.path);
-    return have === undefined ? [`${want.path} missing`] : have.size !== want.size || have.sha256 !== want.sha256 ? [`${want.path} changed`] : [];
+    return have === undefined ? [t('plugins.files.missing.label', { file: want.path })] : have.size !== want.size || have.sha256 !== want.sha256 ? [t('plugins.files.changed.label', { file: want.path })] : [];
   });
 
-  changes.push(...[...files.keys()].map((path) => `${path} added`));
+  changes.push(...[...files.keys()].map((path) => t('plugins.files.added.label', { file: path })));
   return changes.length === 0 ? null : changes.join(', ');
 }
 

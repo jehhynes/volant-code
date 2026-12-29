@@ -1,6 +1,7 @@
 // A tool call as the page shows it: one line naming the tool and what it acts on, for the turn row's running calls and a chapter's call list.
 // Each harness picks the target from its own input shape; this module formats it the same way for all.
 
+import { t } from '@volant/shared/language/serverTexts';
 import { redactCredentials } from '../reports/credential.js';
 
 /** The most characters of a call's target a label shows, enough to fill the page's one line; a path keeps its end, with the file's name. */
@@ -21,7 +22,7 @@ export function toolLabel(name: string, target: string, path = false): string {
 export function runningLabel(labels: readonly string[]): string | null {
   const newest = labels.at(-1);
 
-  return newest === undefined ? null : labels.length === 1 ? newest : `${newest} and ${labels.length - 1} more`;
+  return newest === undefined ? null : labels.length === 1 ? newest : t('conversation.tools.running.status', { tool: newest, more: labels.length - 1 });
 }
 
 /** A pattern for one word of a command line, quoted or not: a file matching `name`, in any folder. */

@@ -1,16 +1,17 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
-import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
+import { PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { folderPlaces } from '../folders.js';
 import { harnessChoiceError, newSessionRoutes } from '../newSession.js';
 import type { NewSessionDeps } from '../newSession.js';
 import type { ModelRef } from '@volant/shared/models';
 import type { RouteContext } from '../../routes/routeHandler.js';
-import { OPERATION_REUSED, operationKey, record } from '../../routes/operations.js';
+import { operationKey, record } from '../../routes/operations.js';
 import { declared } from '../../routes/test/declared.js';
 import { HARNESSES } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
@@ -99,11 +100,11 @@ describe("the New session form's routes", () => {
     expect(changed()).toBe(1);
     // A repeat, from the page reconnected under a new key too, answers the first; with other details it is refused; another sign-in's is its own.
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'codex', model: ' gpt-6.2-sol ' }, { key: 'k2' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder) } });
-    expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'claude' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
+    expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'claude' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open the form again to send these details.' } });
     expect(created).toHaveLength(1);
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'claude' }, { key: 'k3' })).toMatchObject({ status: 200, body: { workItemId: 52 } });
     // A page key with no sign-in is refused, not kept under the key.
-    expect(await answer(NEW_SESSION.path, { opId: 's9', folder, harness: 'claude' }, { key: 'gone' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
+    expect(await answer(NEW_SESSION.path, { opId: 's9', folder, harness: 'claude' }, { key: 'gone' })).toEqual({ status: 403, body: { error: t('access.pageGone.error'), code: 'page-closed' } });
     expect(created).toHaveLength(2);
     // A first message as the conversation's first turn.
     expect(await answer(NEW_SESSION.path, { opId: 's2', folder, harness: 'claude', prompt: '  Find the bug  ' })).toMatchObject({ status: 200 });
@@ -286,7 +287,7 @@ describe("the New session form's routes", () => {
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', harness: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
     // The same opId with another message or harness, or from a page showing another work item, is refused.
-    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
+    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open the form again to send these details.' } };
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', harness: 'codex' })).toEqual(reused);
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
     scopes.select(again, 2);
@@ -298,7 +299,7 @@ describe("the New session form's routes", () => {
 
     scopes.select(unsigned, 3);
     signIn = null;
-    expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', harness: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
+    expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', harness: 'codex' })).toEqual({ status: 403, body: { error: t('access.pageGone.error'), code: 'page-closed' } });
     expect(made).toHaveLength(1);
   });
 
@@ -450,8 +451,8 @@ describe("the New session form's routes", () => {
     const first = ask(png.toString('base64'));
     const retry = ask(png.toString('base64'));
 
-    expect(await ask(png.toString('base64'), 'auto')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
-    expect(await ask('b3RoZXI=')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
+    expect(await ask(png.toString('base64'), 'auto')).toEqual({ status: 409, body: { error: t('app.operationReused.error') } });
+    expect(await ask('b3RoZXI=')).toEqual({ status: 409, body: { error: t('app.operationReused.error') } });
     finish!();
     expect(await first).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(await retry).toEqual(await first);

@@ -1,0 +1,22 @@
+{
+  "sources.assignmentTimedOut.error": "Reading the ticket's assignment timed out.",
+  "sources.badLookup.error": "The source returned an invalid ticket: {{why}}",
+  "sources.badPoll.error": "The source returned an invalid list of tickets: {{why}}",
+  "sources.changed.error": "The {{source}} source changed during the lookup.",
+  "sources.changedRetry.error": "The {{source}} source changed during the lookup. Try again.",
+  "sources.lookupFailed.error": "Could not look up {{ticket}}: {{why}}",
+  "sources.lookupSlow.error": "The {{source}} source took longer than {{seconds}} seconds to look up the ticket.",
+  "sources.lookupTimedOut.error": "The ticket lookup timed out.",
+  "sources.noAssignment.error": "The {{source}} source cannot read the assignment of {{ticket}}.",
+  "sources.noLookup.error": "The {{source}} source cannot look up one ticket.",
+  "sources.noLookupManaged.error": "The {{source}} source cannot look up one ticket, so work on its tickets can start only in the managing environment.",
+  "sources.noRepository.error": "Choose the repository for the source's tickets (sources.{{source}}.repository is not set), then retry.",
+  "sources.none.error": "settings.json has no source named {{source}}.",
+  "sources.noneOn.note": "No source is on.",
+  "sources.notItsUrl.error": "The {{source}} source does not read {{url}}.",
+  "sources.notOnBoard.error": "No source that is on has {{url}} on its board.",
+  "sources.off.error": "The {{source}} source is off or not configured here.",
+  "sources.otherTicket.error": "The {{ticket}} lookup returned {{found}}.",
+  "sources.ownerOff.error": "{{url}} belongs to the {{source}} source, which is off. Turn on the source in the list's header.",
+  "sources.repositoryNotListed.error": "{{repository}} is not in Settings › Repositories. Add the repository with its folder, then retry."
+}

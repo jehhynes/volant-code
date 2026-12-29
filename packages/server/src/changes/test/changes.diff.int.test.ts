@@ -159,7 +159,7 @@ describe('PageChanges.diff', gitTimeout, () => {
     expect((await changes.diff('p1', '../outside.txt')).status).toBe(400);
     expect((await changes.diff('p1', 'C:/Windows/win.ini')).status).toBe(400);
     expect((await changes.diff('p1', null)).status).toBe(400);
-    expect(await changes.diff('p1', 'src/kept.ts')).toEqual({ status: 404, body: { error: 'src/kept.ts is not one of the changes now.' } });
+    expect(await changes.diff('p1', 'src/kept.ts')).toEqual({ status: 404, body: { error: 'src/kept.ts no longer has changes.' } });
     expect((await keyedChanges({ isPage: () => false, scope: () => scope(repo.root) }).diff('p1', 'edited.md')).status).toBe(403);
   });
 
@@ -269,7 +269,7 @@ describe('the file view', gitTimeout, () => {
     expect(await changes.file('p1', 'src/kept.ts', 'disk')).toMatchObject({ status: 200, etag: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect((await changes.file('p1', 'src/kept.ts', 'index')).status).toBe(400);
     expect((await changes.file('p1', '../x', 'disk')).status).toBe(400);
-    expect(await changes.file('p1', 'ignored.log', 'disk')).toEqual({ status: 404, body: { error: 'ignored.log is not a file of this worktree.' } });
+    expect(await changes.file('p1', 'ignored.log', 'disk')).toEqual({ status: 404, body: { error: 'ignored.log is not a file in this worktree.' } });
   });
 
   const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);

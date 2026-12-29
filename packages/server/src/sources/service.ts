@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import type { AssignmentLookup, PolledTicket, PollResult, Source, TicketLookup } from '@volant/domain/contract/source';
 import type { Ticket } from '@volant/domain/model';
@@ -99,7 +100,7 @@ export class SourcesService {
   /** Turns a configured source on or off and starts or stops its polls; returns why it could not, or null. */
   setEnabled(name: string, enabled: boolean): string | null {
     if (this.deps.config().settings.sources[name] === undefined) {
-      return `settings.json has no source named ${name}.`;
+      return t('sources.none.error', { source: name });
     }
 
     if (!enabled) this.unproven.delete(name);
@@ -123,7 +124,7 @@ export class SourcesService {
     if (names.length === 0) {
       const errors = Object.entries(this.errors).filter(([name]) => polled(name)).map(([name, error]) => `${name}: ${error}`);
 
-      return errors.length > 0 ? errors.join(' ') : 'No source is on.';
+      return errors.length > 0 ? errors.join(' ') : t('sources.noneOn.note');
     }
 
     this.restartPolls(names);
@@ -152,12 +153,12 @@ export class SourcesService {
         const lookup = await this.assignmentRead(source, url, name === owner);
         if (lookup === null) return null;
         if ('error' in lookup) return { error: lookup.error };
-        if (!this.current(name, source)) return { error: `The ${name} source changed during the lookup.` };
+        if (!this.current(name, source)) return { error: t('sources.changed.error', { source: name }) };
         return { value: apply(name, lookup) };
       });
       if (result !== null) return result;
     }
-    return { error: `No enabled source has ${url} on its board.` };
+    return { error: t('sources.notOnBoard.error', { url }) };
   }
 
   /**
@@ -168,7 +169,7 @@ export class SourcesService {
     const source = this.sources.get(name);
 
     if (source?.lookup === undefined) {
-      return { error: source === undefined ? `The ${name} source is off or not configured here.` : `The ${name} source cannot look up one ticket, so work on its tickets starts only in the managing environment.`, retry: false };
+      return { error: source === undefined ? t('sources.off.error', { source: name }) : t('sources.noLookupManaged.error', { source: name }), retry: false };
     }
 
     return this.operation(name, async () => {
@@ -180,7 +181,7 @@ export class SourcesService {
       const lookup = await this.lookupRead(source, url);
 
       if ('error' in lookup) return { error: lookup.error, retry: !('unread' in lookup) };
-      if (!this.current(name, source)) return { error: `The ${name} source changed during the lookup. Try again.`, retry: true };
+      if (!this.current(name, source)) return { error: t('sources.changedRetry.error', { source: name }), retry: true };
       return { value: apply(lookup) };
     });
   }
@@ -205,7 +206,7 @@ export class SourcesService {
     const source = this.sources.get(ticket.source);
 
     if (source?.lookup === undefined) {
-      return { failed: source === undefined ? `The ${ticket.source} source is off or not configured here.` : `The ${ticket.source} source cannot look up one ticket.` };
+      return { failed: source === undefined ? t('sources.off.error', { source: ticket.source }) : t('sources.noLookup.error', { source: ticket.source }) };
     }
 
     // One deadline covers the wait behind other reads and both lookups, so the report's answer stays within the report command's timeout.
@@ -215,12 +216,12 @@ export class SourcesService {
 
       if (expired) return { failed: '' };
       if ('error' in looked) return { failed: looked.error };
-      if (!this.current(ticket.source, source)) return { failed: `The ${ticket.source} source changed during the lookup.` };
+      if (!this.current(ticket.source, source)) return { failed: t('sources.changed.error', { source: ticket.source }) };
 
       this.deps.send({ type: 'poll', source: ticket.source, tickets: [looked.entry], lookup: true });
       return looked.entry.assigned;
     });
-    const late = { failed: `The ${ticket.source} lookup took over ${REPORT_CHECK_MS / 1000} s.` };
+    const late = { failed: t('sources.lookupSlow.error', { source: ticket.source, seconds: REPORT_CHECK_MS / 1000 }) };
 
     return Promise.race([check, this.deps.sleep(REPORT_CHECK_MS).then(() => ((expired = true), late))]);
   }
@@ -280,10 +281,10 @@ export class SourcesService {
   private async lookupRead(source: Source, url: string): Promise<TicketLookup | { error: string; unread: true }> {
     const read = await Promise.race([
       (source.lookup?.(url) ?? Promise.resolve(null)).then(
-        (value) => (value === null ? { error: `The ${source.name} source does not read ${url}.`, unread: true as const } : value),
+        (value) => (value === null ? { error: t('sources.notItsUrl.error', { source: source.name, url }), unread: true as const } : value),
         (error: unknown) => ({ error: String(error) }),
       ),
-      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: 'The ticket lookup timed out.' })),
+      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: t('sources.lookupTimedOut.error') })),
     ]);
     if ('unread' in read) {
       return read;
@@ -291,7 +292,7 @@ export class SourcesService {
 
     const parsed = lookupResult.parse(read);
 
-    return 'error' in parsed ? { error: `Invalid ticket lookup: ${parsed.error}` } : parsed.value;
+    return 'error' in parsed ? { error: t('sources.badLookup.error', { why: parsed.error }) } : parsed.value;
   }
 
   /**
@@ -305,11 +306,11 @@ export class SourcesService {
       read = await this.lookupRead(source, ticket.url);
 
       if ('error' in read) {
-        return { error: `Could not look up ${ticket.ref}: ${read.error}` };
+        return { error: t('sources.lookupFailed.error', { ticket: ticket.ref, why: read.error }) };
       }
 
       if ('ticket' in read && read.ticket.sourceKey !== ticket.sourceKey) {
-        return { error: `The lookup of ${ticket.ref} answered for ${read.ticket.ref}.` };
+        return { error: t('sources.otherTicket.error', { ticket: ticket.ref, found: read.ticket.ref }) };
       }
 
       if ('ticket' in read && read.ticket.assigned) {
@@ -334,7 +335,7 @@ export class SourcesService {
     let failed: string | null = null;
 
     for (const ticket of this.deps.store.work.openTickets(name)) {
-      const looked = source.lookup === undefined ? { error: `The ${name} source cannot look up one ticket.` } : await this.lookUpTicket(source, ticket);
+      const looked = source.lookup === undefined ? { error: t('sources.noLookup.error', { source: name }) } : await this.lookUpTicket(source, ticket);
 
       if ('error' in looked) {
         failed ??= looked.error;
@@ -356,7 +357,7 @@ export class SourcesService {
     if (source.assignmentAt === undefined) return null;
     return Promise.race([
       source.assignmentAt(url, anyBoard).catch((error: unknown) => ({ error: String(error) })),
-      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: 'The assignment read timed out.' })),
+      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: t('sources.assignmentTimedOut.error') })),
     ]);
   }
 
@@ -371,7 +372,7 @@ export class SourcesService {
     return {
       sources: [...this.sources].sort(([a], [b]) => Number(b === owner) - Number(a === owner)),
       owner,
-      refusal: off ? `${url} belongs to ${owner}, which is off. Turn it on in the header.` : null,
+      refusal: off ? t('sources.ownerOff.error', { url, source: owner }) : null,
     };
   }
 
@@ -514,7 +515,7 @@ export class SourcesService {
       for (const ticket of store.work.claimedTickets(name)) {
         const assignment = await this.assignmentRead(source, ticket.url, true);
         if (assignment === null || 'error' in assignment) {
-          const error = assignment === null ? `The ${name} source cannot read the assignment of ${ticket.ref}.` : assignment.error;
+          const error = assignment === null ? t('sources.noAssignment.error', { source: name, ticket: ticket.ref }) : assignment.error;
           if (this.sources.get(name) === source) {
             this.pollFailed(name, error);
           }

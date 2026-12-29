@@ -16,8 +16,6 @@ export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;
 export const LOCAL_RAW_MAX_BYTES = 32 * 1024 * 1024;
 /** The most entries a folder's listing holds. */
 export const LOCAL_DIR_MAX = 500;
-/** Why a paired device gets no folder and no file outside its session's working folder and work item's checkouts. */
-export const LOCAL_FILES_PAIRED_ONLY = 'On a paired device, only files in the session’s working folder, the ticket’s worktree and repository, the session’s artifacts and files attached from the composer open, not folders or files elsewhere.';
 
 const MARKDOWN = new Set(['md', 'markdown']);
 

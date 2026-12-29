@@ -97,7 +97,7 @@ export class AgyAcp {
     const id = randomUUID();
     const call = deferred<Json>();
     this.#calls.set(id, call);
-    const timer = setTimeout(() => call.reject(new Error('Antigravity did not confirm ' + method + '.')), 15000);
+    const timer = setTimeout(() => call.reject(new Error(t('antigravity.callUnconfirmed.error', { method }))), 15000);
     try {
       void this.#write({ id, method, params }).catch(call.reject);
       return await call.promise;
@@ -139,7 +139,7 @@ export class AgyAcp {
     this.#modelUpdate = (options) => {
       if (current(options, 'model') === model && (effort === null || current(options, 'thought_level') === effort)) update.resolve();
     };
-    const timer = setTimeout(() => update.reject(new Error('Antigravity did not confirm ' + variant + '. Check the session before continuing.')), 15000);
+    const timer = setTimeout(() => update.reject(new Error(t('antigravity.modelUnconfirmed.error', { model: variant }))), 15000);
     try {
       await Promise.all([this.#call('session/set_model', { sessionId: this.conversation, modelId: variant }), update.promise]);
       this.variant = variant;

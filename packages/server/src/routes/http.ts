@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -13,12 +14,12 @@ import { LINK_PATHS } from '@volant/shared/routes/linkRoutes';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
-import { NO_ARTIFACT } from './commandResult.js';
+import { noArtifact } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
 import { PAGE_LINK, PAGE_OPEN_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
 import { deviceLabel, fromThisMachine, pageCookie, pageCookieHeader, pageOrigin, publicPageFile, tailnetOrigin, tailnetPage } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
-import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
+import { pageClosed } from '../access/pageScopes.js';
 import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
 import { deviceRoutes } from '../access/deviceRoutes.js';
 import { pairPage, refuseSignedOut, signInPage } from '../access/pageSignIn.js';
@@ -139,7 +140,7 @@ const PAGE_PORT_WAIT_MS = 3_000;
 /** The answer to a preflight of another environment's page in this tailnet. */
 const CORS_PREFLIGHT = { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, If-None-Match', 'Access-Control-Max-Age': '600' };
 /** Why a read or a command is refused once remote access no longer allows the device it came from. */
-const DEVICE_GONE: RefusalBody = { error: 'Remote access no longer allows this device.', code: REFUSAL.device };
+const deviceGone = (): RefusalBody => ({ error: t('access.deviceNotAllowed.error'), code: REFUSAL.device });
 
 /**
  * Loopback HTTP server. `/server` is public identity; everything else requires the token from `server.json`.
@@ -218,7 +219,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       const download = page.browser?.download(remote ? caller!.origin : null) ?? null;
 
       return download === null
-        ? { status: 404, body: { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' } }
+        ? { status: 404, body: { error: t('app.noExtension.error') } }
         : { status: 200, body: null, download };
     }),
     ...deviceRoutes({ access: page.access, remote: remoteOf, ...(page.unserved === undefined ? {} : { unserved: page.unserved }), signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn), ...(page.relayedBy === undefined ? {} : { relayedBy: page.relayedBy }) }),
@@ -381,7 +382,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         // A malformed name is not found.
       }
 
-      const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote, scopes: page.scopes }) : Promise.resolve(NO_ARTIFACT);
+      const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote, scopes: page.scopes }) : Promise.resolve(noArtifact());
 
       const asked = { origin: request.headers.origin, files: `${origin.origin}${artifactRoute.route.path}${key}/` };
 
@@ -459,7 +460,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
      * stream of the same sign-in and from the same place, so one device never reads what another device's page has open.
      */
     const keyRefusal = (key: unknown): RefusalBody | null =>
-      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !streams.heldBy(key, origin, caller?.hash ?? null) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
+      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !streams.heldBy(key, origin, caller?.hash ?? null) ? { error: t('access.otherSignIn.error'), code: REFUSAL.otherSignIn } : null;
     /**
      * Why a declared route is refused before its input is read: a `POST` from another origin than the page's, or a local-only route from a paired
      * device; null otherwise. A read needs no `Origin`, which a browser leaves off a same-origin `GET`.
@@ -468,7 +469,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       route.method === 'POST' && asked !== (caller?.pageOrigin ?? origin.origin)
         ? { error: 'The page posts only from its own origin.', code: REFUSAL.origin }
         : !local && route.access.localOnly
-          ? { error: 'Do this from the page on the computer that runs Volant Code.', code: REFUSAL.localOnly }
+          ? { error: t('access.onlyOnComputer.error'), code: REFUSAL.localOnly }
           : null;
     /** Why a route is refused for its page key: null for one that names none, or for this sign-in's own open page. */
     const scopeRefusal = (access: Pick<Access, 'scope'>): RefusalBody | null => (access.scope === 'none' ? null : keyRefusal(pageKey));
@@ -541,7 +542,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
             // once it is answered.
             if (declared.route.access.scope === 'none' && !stillAllowed()) {
               unsent();
-              json(response, 403, DEVICE_GONE);
+              json(response, 403, deviceGone());
             } else if (route.access.scope === 'none' && (caller === null || !page.access.signedIn(caller.hash, origin))) {
               unsent();
               json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
@@ -563,7 +564,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       readJson(request, false, FILE_ROUTES.has(declared.route.path) ? SESSION_FILE_BODY_LIMIT : undefined).then(
         (body) => {
           const key = (body as { pageKey?: unknown } | null)?.pageKey;
-          const now = stillAllowed() ? keyRefusal(key) : DEVICE_GONE;
+          const now = stillAllowed() ? keyRefusal(key) : deviceGone();
 
           if (typeof key === 'string' && now === null) {
             Promise.resolve(declared.answer(body, { key, remote: remoteCaller, scopes: page.scopes })).then(

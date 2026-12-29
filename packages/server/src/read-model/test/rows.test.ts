@@ -355,7 +355,7 @@ describe('doneStamp and doneBand', () => {
   it('bands by local day, with weeks starting on Monday', () => {
     const times = [at(7), at(6, 23), at(6), at(5), at(4, 23), new Date(2026, 8, 28).getTime(), new Date(2026, 8, 27, 23).getTime()];
 
-    expect(times.map((time) => doneBand(time, now))).toEqual(['Today', 'Yesterday', 'Yesterday', 'Earlier this week', 'Last week', 'Last week', 'Two weeks ago']);
+    expect(times.map((time) => doneBand(time, now))).toEqual(['common.today.label', 'common.yesterday.label', 'common.yesterday.label', 'list.band.thisWeek.label', 'list.band.lastWeek.label', 'list.band.lastWeek.label', 'list.band.twoWeeksAgo.label']);
   });
 
   it('lists Done from the Monday two weeks before this week’s, so Two weeks ago is a whole week', () => {
@@ -363,12 +363,12 @@ describe('doneStamp and doneBand', () => {
     expect(doneSince(at(5))).toBe(new Date(2026, 8, 21).getTime());
     expect(doneSince(at(11, 23))).toBe(new Date(2026, 8, 21).getTime());
     expect(doneSince(at(12))).toBe(new Date(2026, 8, 28).getTime());
-    expect(doneBand(doneSince(now), now)).toBe('Two weeks ago');
+    expect(doneBand(doneSince(now), now)).toBe('list.band.twoWeeksAgo.label');
   });
 
   it('puts Monday’s yesterday in Yesterday, not Last week', () => {
-    expect(doneBand(at(4, 12), at(5, 9))).toBe('Yesterday');
-    expect(doneBand(at(3, 12), at(5, 9))).toBe('Last week');
+    expect(doneBand(at(4, 12), at(5, 9))).toBe('common.yesterday.label');
+    expect(doneBand(at(3, 12), at(5, 9))).toBe('list.band.lastWeek.label');
   });
 
   it('stamps a done time as 24-hour HH:mm today and m/d before today, in local time', () => {
@@ -531,7 +531,7 @@ describe('errorNotices and setupNotices', () => {
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'forum', project: 'p', kind: 'forum', label: 'Forum', enabled: true }] }))).toEqual([]);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], playbooks: [] })).map(({ id, text, action }) => ({ id, text, action }))).toEqual([
       { id: 'setup:sources', text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } },
-      { id: 'setup:playbooks', text: 'No playbooks are loaded. Add playbooks under "playbooks" in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
+      { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add task playbooks under "playbooks" in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
     ]);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is set up. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is set up. Add one in /home/me/.claude/volant/settings.json.']);

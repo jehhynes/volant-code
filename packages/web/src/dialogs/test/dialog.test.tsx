@@ -77,7 +77,7 @@ describe('the dialogs over the page', () => {
     expect(host.querySelector('.dialog-subtitle')?.textContent).toBe('Fix it');
     expect(host.querySelector('legend')?.textContent).toBe('Snooze until');
     expect(texts('.dialog-card > .dialog-choice .dialog-choice-label')).toEqual(['Tomorrow', 'In 2 days', 'In 3 days', 'Next week', 'In 2 weeks', 'In 4 weeks', 'On', 'Never']);
-    expect(texts('.dialog-card > .dialog-choice')).toContain('NeverUntil you unsnooze it');
+    expect(texts('.dialog-card > .dialog-choice')).toContain('NeverUntil you unsnooze the work item');
     expect(texts('.dialog-card > .dialog-choice')[0]).toBe('TomorrowTue, Oct 6, 6:00 AM');
     // Never sends no wake time: its radio is the choice whose until is null.
     expect(dialog.days[Number(host.querySelector<HTMLInputElement>('.dialog-card > .dialog-choice:last-child input')!.value)]!.until).toBeNull();

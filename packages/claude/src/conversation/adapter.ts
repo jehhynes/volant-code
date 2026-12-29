@@ -327,7 +327,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         if (!isStructured(session) || this.deps.structured === undefined || session.state === 'starting' || session.state === 'ended') return true;
         const live = this.deps.structured.sessions.live(session.id);
 
-        return live !== undefined && live.launch === session.launchId && live.replayed && live.uncertain !== t('claude.checking.note');
+        return live !== undefined && live.launch === session.launchId && live.replayed && !live.recovering;
       },
       answer: (session, id, answer, from, guard) => {
         if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error(t('session.noPermissionPrompts.error'))) : this.#answerStructured(session, id, answer, from, () => guard.check());

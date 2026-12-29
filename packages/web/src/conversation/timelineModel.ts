@@ -1,3 +1,4 @@
+import { t } from '../language/pageTexts.js';
 import { parseActivity, parseSender } from '@volant/domain/conversation/sender';
 import type { ChapterView, ItemView, MessageView, ReplyView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
@@ -245,7 +246,7 @@ export function workedFor(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
   const minutes = Math.round(seconds / 60);
 
-  return seconds < 60 ? `${seconds}s` : minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  return seconds < 60 ? t('conversation.duration.seconds.label', { seconds }) : minutes < 60 ? t('conversation.duration.minutes.label', { minutes }) : t('conversation.duration.hours.label', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
 /**

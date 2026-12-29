@@ -9,7 +9,7 @@ import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
-import { checkScope, NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
+import { checkScope, PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW as VIEW_NOW, session } from '../../test/viewFixtures.js';
@@ -306,7 +306,7 @@ describe('the page console keys', () => {
     await tick();
     t.scopes.set('page-1', { sessionId: 's2', scopeGen: 4 });
     release();
-    expect(await answer).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await answer).toEqual({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.', code: 'out-of-scope' } });
     expect(t.calls).toEqual(['reserve s1 L1', 'release s1']);
 
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 4 });
@@ -371,8 +371,8 @@ describe('the page console keys', () => {
     expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 80 })).status).toBe(400);
     expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 0, rows: 30 })).status).toBe(400);
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: '' })).status).toBe(400);
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', pageKey: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', pageKey: 'window-1' })).toEqual({ status: 403, body: { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.', code: 'out-of-scope' } });
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: text('session.restartedWhileTyping.error') } });
     t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null }));
@@ -431,7 +431,7 @@ describe('console keys whose page moves while they wait for the session’s lane
   }
 
   const moves: Array<[string, (t: ReturnType<typeof world3>) => void, { error: string; code: string }]> = [
-    ['another session selected', ({ scopes, page }) => void scopes.select(page, 2), { error: NOT_SHOWN, code: 'out-of-scope' }],
+    ['another session selected', ({ scopes, page }) => void scopes.select(page, 2), { error: text('access.notShown.error'), code: 'out-of-scope' }],
     [
       'the session ended and a new one is current',
       ({ store, scopes, view }) => {
@@ -439,7 +439,7 @@ describe('console keys whose page moves while they wait for the session’s lane
         store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as Session);
         scopes.update(view.view);
       },
-      { error: NOT_SHOWN, code: 'out-of-scope' },
+      { error: text('access.notShown.error'), code: 'out-of-scope' },
     ],
     [
       'the work item deleted',
@@ -447,7 +447,7 @@ describe('console keys whose page moves while they wait for the session’s lane
         store.work.deleteWorkItem(3);
         scopes.update(view.view);
       },
-      { error: NOTHING_OPEN, code: 'out-of-scope' },
+      { error: text('access.nothingOpen.error'), code: 'out-of-scope' },
     ],
   ];
 
@@ -467,9 +467,9 @@ describe('console keys whose page moves while they wait for the session’s lane
     const stale = { pageKey: t.page, scopeGen: 0, opId: 'o', sessionId: 's3', launch: null, data: 'y' };
 
     t.release();
-    expect(await consoleInputVia(t.pageConsole, stale)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(await consoleInputVia(t.pageConsole, stale)).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
     t.scopes.select(t.page, 2);
-    expect(await consoleInputVia(t.pageConsole, stale)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(await consoleInputVia(t.pageConsole, stale)).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
     expect(t.calls).toEqual([]);
   });
 

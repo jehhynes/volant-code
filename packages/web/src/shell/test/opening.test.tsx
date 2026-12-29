@@ -1,5 +1,5 @@
+import { t } from '../../language/pageTexts.js';
 import { describe, expect, it } from 'vitest';
-import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
 import { renderOpening } from '../opening.js';
 import { html } from '../../test/html.js';
 
@@ -15,9 +15,9 @@ describe('a failed open', () => {
   });
 
   it("offers only Back to work items, as its one action, for a work item of a project the page has not selected", () => {
-    const markup = failed(OTHER_PROJECT);
+    const markup = failed(t('access.otherProject.error'));
 
-    expect(markup).toContain(OTHER_PROJECT);
+    expect(markup).toContain(t('access.otherProject.error'));
     expect(markup).not.toContain('open-retry');
     expect(markup).toContain('class="conn-primary" data-action="open-back"');
   });

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Session } from '../model.js';
 import type { ConversationMessage } from './conversation.js';
 import { childLine } from './sender.js';
@@ -56,9 +57,7 @@ export function resultMessage(harness: string, id: string, result: Pick<ChildRes
 
 /** The note in a gone parent's conversation that its child's result did not reach it. */
 export function undeliveredNote(child: string, parentHarness: string, outcome: ChildResult['outcome']): string {
-  const ended = outcome === 'done' ? 'finished' : outcome === 'failed' ? 'failed' : 'was stopped';
-
-  return `The ${child} ${ended}; its result did not reach the ${parentHarness} session.`;
+  return t(outcome === 'done' ? 'session.childFinishedUndelivered.note' : outcome === 'failed' ? 'session.childFailedUndelivered.note' : 'session.childStoppedUndelivered.note', { child, parent: parentHarness });
 }
 
 /**

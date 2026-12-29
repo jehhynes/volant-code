@@ -70,9 +70,6 @@ export const SEEN: Route<Seen, { unread: number }> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** Why the server refuses to show, or act on, a work item, ticket, source or schedule of a project the page has not selected (403). */
-export const OTHER_PROJECT = "This work item is in a project you haven't selected.";
-
 /**
  * The projects the page shows (docs/multi-environment.md § Projects), each key it chose, sent whole to every environment: this environment keeps
  * those it runs, sends the page a fresh `hello` with their list and header, raises its `scopeGen` and ends its selection when its work item is

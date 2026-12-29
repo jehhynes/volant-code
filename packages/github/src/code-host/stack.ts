@@ -1,3 +1,5 @@
+import { stopsReads } from '../gh.js';
+import { t } from '@volant/shared/language/serverTexts';
 import type { PullStack, StackPull, StackResult } from '@volant/domain/contract/codeHost';
 import type { PullState } from '@volant/shared/routes/changeRoutes';
 import { isRecord, nodesOf, ResponseError } from '../response.js';
@@ -127,7 +129,7 @@ function foundPull(raw: RawPull): StackPull {
 
 /** Why gh failed, and whether to stop reading GitHub for this read: signing in or the rate limit. */
 function unavailable(error: string): StackResult {
-  return { state: 'unavailable', reason: error, stop: /not signed in|rate limit|submitted too quickly|HTTP 403/i.test(error) };
+  return { state: 'unavailable', reason: error, stop: stopsReads(error) };
 }
 
 /** GraphQL's answer as data, or why it is not one. */
@@ -135,7 +137,7 @@ function dataOf(json: unknown): { repository: Record<string, unknown> | null } |
   const body = json as { data?: { repository?: Record<string, unknown> | null }; errors?: { message?: string; type?: string }[] } | null;
 
   if (body?.data == null || (body.data.repository == null && body.errors?.[0]?.message !== undefined)) {
-    return body?.errors?.[0]?.message ?? 'GitHub returned no data.';
+    return body?.errors?.[0]?.message ?? t('github.noData.error');
   }
 
   return { repository: body.data.repository ?? null };
@@ -159,7 +161,7 @@ export async function readPullStack(gh: Gh, target: { owner: string; name: strin
   }
 
   if (data.repository === null) {
-    return unavailable(`GitHub has no repository ${target.owner}/${target.name} this sign-in can read.`);
+    return unavailable(t('github.noRepository.error', { owner: target.owner, name: target.name }));
   }
 
   const ours = (raw: RawPull) => typeof raw.headRepository?.nameWithOwner === 'string' && raw.headRepository.nameWithOwner.toLowerCase() === target.headRepo.toLowerCase();

@@ -1,5 +1,6 @@
 // What the Model and harness selector lists: a harness's rows, grouped by model provider where they span more than one, and how a pick becomes a
 // model choice. Pure, so the component only draws it.
+import type { PlainKey } from '@volant/shared/language/texts';
 import { t } from '../language/pageTexts.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
@@ -112,8 +113,10 @@ export function inheritedChoice(
 
 const capital = (text: string): string => (text === '' ? text : text[0]!.toUpperCase() + text.slice(1));
 
-/** An effort as the selector shows it, such as High or Extra high. */
-export const effortLabel = (effort: string): string => (effort === 'xhigh' ? t('models.extraHigh.label') : capital(effort));
+const EFFORT_KEYS: Readonly<Record<string, PlainKey>> = { minimal: 'models.minimal.label', low: 'models.low.label', medium: 'models.medium.label', high: 'models.high.label', xhigh: 'models.extraHigh.label', max: 'models.max.label' };
+
+/** An effort as the selector shows it, such as High or Extra high; one without a name in the language files shows its ID. */
+export const effortLabel = (effort: string): string => (Object.hasOwn(EFFORT_KEYS, effort) ? t(EFFORT_KEYS[effort]!) : capital(effort));
 
 /** A speed as the selector shows it: its label where the model names one, such as Fast, Standard for the standard tier. */
 export function speedLabel(speed: string, model: Pick<ShownModel, 'speedLabels'> | undefined): string {

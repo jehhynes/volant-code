@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { connect } from 'node:net';
 import type { Socket } from 'node:net';
 import { START_TIMEOUT_MS } from './nodePty.js';
@@ -17,11 +18,8 @@ export class HolderError extends Error {
 }
 
 function otherProtocol(protocol: number): string {
-  return `The terminal host speaks protocol ${protocol}, not ${SUPPORTED_PROTOCOLS.join(' or ')}.`;
+  return t('session.host.protocol.error', { protocol, supported: SUPPORTED_PROTOCOLS.join(' or ') });
 }
-
-/** Why a holder of a supported protocol without pipe programs refuses one. */
-export const NO_PIPES = 'Structured sessions start once the terminal host restarts.';
 
 export interface Welcome {
   protocol: number;
@@ -53,7 +51,7 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
     const reader = new LineReader(MAX_HOST_LINE_BYTES);
     let welcome: Welcome | null = null;
     let closed = false;
-    const timer = setTimeout(() => fail(new HolderError('The terminal host did not answer.')), options.timeoutMs ?? 5_000);
+    const timer = setTimeout(() => fail(new HolderError(t('session.host.silent.error'))), options.timeoutMs ?? 5_000);
 
     function fail(error: HolderError): void {
       if (closed) {
@@ -72,8 +70,8 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
     }
 
     socket.on('connect', () => socket.write(encode({ type: 'hello', token: options.token })));
-    socket.on('error', (error) => fail(new HolderError(`The terminal host could not be reached: ${error.message}`)));
-    socket.on('close', () => fail(new HolderError('The terminal host closed the connection.')));
+    socket.on('error', (error) => fail(new HolderError(t('session.host.unreachable.error', { why: error.message }))));
+    socket.on('close', () => fail(new HolderError(t('session.host.closed.error'))));
     socket.on('data', (chunk: Buffer) => {
       const lines = reader.push(chunk);
 
@@ -228,7 +226,7 @@ export class HolderClient {
     }
 
     if (this.welcome.protocol < PIPE_PROTOCOL || !this.compatible) {
-      return Promise.reject(new HolderError(this.compatible ? NO_PIPES : otherProtocol(this.welcome.protocol), false, true));
+      return Promise.reject(new HolderError(this.compatible ? t('session.host.noPipes.error') : otherProtocol(this.welcome.protocol), false, true));
     }
 
     return PipeTail.open({ port: this.#options.port, token: this.#options.token, ...(this.#options.timeoutMs === undefined ? {} : { timeoutMs: this.#options.timeoutMs }), ...options });
@@ -277,7 +275,7 @@ export class HolderClient {
     }
 
     if (minimum !== undefined && this.welcome.protocol < minimum) {
-      return Promise.reject(new HolderError(NO_PIPES, false, true));
+      return Promise.reject(new HolderError(t('session.host.noPipes.error'), false, true));
     }
 
     const id = this.#nextId++;
@@ -286,7 +284,7 @@ export class HolderClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#pending.delete(id);
-        reject(new HolderError(`The terminal host did not answer ${request.type} within ${ms / 1000} seconds; it may have acted on it.`));
+        reject(new HolderError(t('session.host.slow.error', { request: request.type, seconds: ms / 1000 })));
       }, ms);
 
       this.#pending.set(id, {
@@ -516,7 +514,7 @@ export class PipeTail {
 
     if (!SUPPORTED_PROTOCOLS.includes(welcome.protocol) || welcome.protocol < PIPE_PROTOCOL) {
       socket.destroy();
-      throw new HolderError(SUPPORTED_PROTOCOLS.includes(welcome.protocol) ? NO_PIPES : otherProtocol(welcome.protocol), false, true);
+      throw new HolderError(SUPPORTED_PROTOCOLS.includes(welcome.protocol) ? t('session.host.noPipes.error') : otherProtocol(welcome.protocol), false, true);
     }
 
     socket.write(encode({ type: 'tail', session: options.session, launch: options.launch, after: options.after }));

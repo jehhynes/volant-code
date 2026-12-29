@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { modelName } from '@volant/shared/models';
 import { object } from './appServer.js';
 import type { Json } from './appServer.js';
@@ -62,11 +63,11 @@ export function settingsDifferences(start: ThreadSettings, now: ThreadSettings, 
   const model = start.model ?? seen;
   const differences: string[] = [];
 
-  if (model !== null && now.model !== null && now.model !== model) differences.push(`model ${modelName(now.model)} (${start.model === null ? 'was' : 'started with'} ${modelName(model)})`);
-  if (now.approvalPolicy !== start.approvalPolicy || now.approvalsReviewer !== start.approvalsReviewer) differences.push(`approvals ${now.approvalPolicy}, reviewed by ${now.approvalsReviewer} (started with ${start.approvalPolicy}, reviewed by ${start.approvalsReviewer})`);
-  if (now.sandbox !== start.sandbox) differences.push(`sandbox ${now.sandbox} (started with ${start.sandbox})`);
-  else if (now.network !== null && start.network !== null && now.network !== start.network) differences.push(`network access ${now.network ? 'on' : 'off'} (started ${start.network ? 'on' : 'off'})`);
-  if (now.mode !== start.mode) differences.push(`${now.mode === 'plan' ? 'Plan' : now.mode} mode`);
+  if (model !== null && now.model !== null && now.model !== model) differences.push(t(start.model === null ? 'codex.changed.modelWas.label' : 'codex.changed.model.label', { now: modelName(now.model), was: modelName(model) }));
+  if (now.approvalPolicy !== start.approvalPolicy || now.approvalsReviewer !== start.approvalsReviewer) differences.push(t('codex.changed.approvals.note', { now: String(now.approvalPolicy), reviewer: String(now.approvalsReviewer), was: String(start.approvalPolicy), wasReviewer: String(start.approvalsReviewer) }));
+  if (now.sandbox !== start.sandbox) differences.push(t('codex.changed.sandbox.label', { now: String(now.sandbox), was: String(start.sandbox) }));
+  else if (now.network !== null && start.network !== null && now.network !== start.network) differences.push(t(now.network ? 'codex.changed.networkOn.label' : 'codex.changed.networkOff.label'));
+  if (now.mode !== start.mode) differences.push(now.mode === 'plan' ? t('codex.changed.planMode.label') : t('codex.changed.mode.label', { mode: String(now.mode) }));
 
   return differences;
 }

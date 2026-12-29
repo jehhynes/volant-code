@@ -783,10 +783,10 @@ describe("Settings › a project's General page", () => {
     const confirm = () => document.querySelector<HTMLButtonElement>('[data-action="remove-project-confirm"]');
 
     expect(document.querySelector('[role="alertdialog"]')?.textContent).toBe('Remove project Contoso?The project will be removed from settings.json on this environment. Its done work items will stay stored.CancelRemove');
-    links['settings-project-remove'] = { status: 409, body: { errors: ['A work item of this project is not done. Mark it done or delete it first.'] } };
+    links['settings-project-remove'] = { status: 409, body: { errors: ['{{count}} work item of this project is not done. First mark the work item done or delete the work item.'] } };
     confirm()!.click();
     await vi.advanceTimersByTimeAsync(0);
-    expect(document.querySelector('.dialog-error')?.textContent).toBe('A work item of this project is not done. Mark it done or delete it first.');
+    expect(document.querySelector('.dialog-error')?.textContent).toBe('{{count}} work item of this project is not done. First mark the work item done or delete the work item.');
     expect(posts.filter((one) => one.name === 'settings-project-remove').map((one) => [one.body['key'], one.body['version']])).toEqual([['contoso', 'v1']]);
 
     links['settings-project-remove'] = { status: 200, body: { saved: true, version: 'v2' } };

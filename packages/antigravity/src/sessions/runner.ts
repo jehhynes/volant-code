@@ -119,7 +119,7 @@ export class AgyRunner {
       return { id: pipe.conversation };
     } catch (error) {
       await holder.kill(session, launch).catch(() => undefined);
-      return { error: 'Antigravity could not open the structured session: ' + (error as Error).message };
+      return { error: t('antigravity.notOpened.error', { why: (error as Error).message }) };
     }
   }
 

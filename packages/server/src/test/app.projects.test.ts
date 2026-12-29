@@ -1,7 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Store } from '../db/store.js';
-import { OTHER_PROJECT, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { SETTINGS_PROJECT_AUTO_START } from '@volant/shared/routes/settingsRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
@@ -78,13 +79,13 @@ describe('several projects in one environment', () => {
     const { app, ids } = await twoProjects();
     const page = pageOf(app);
 
-    expect(await routeOf(app, SELECT.path)({ pageKey: page.key, scopeGen: 0, opId: 'o1', workItemId: ids.contoso })).toEqual({ status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } });
+    expect(await routeOf(app, SELECT.path)({ pageKey: page.key, scopeGen: 0, opId: 'o1', workItemId: ids.contoso })).toEqual({ status: 403, body: { error: t('access.otherProject.error'), code: 'out-of-scope' } });
     expect(await routeOf(app, SELECT.path)({ pageKey: page.key, scopeGen: 0, opId: 'o2', workItemId: ids.acme })).toMatchObject({ status: 200 });
 
     // Choosing the other project ends the selection of a work item in the first.
     await routeOf(app, PAGE_PROJECTS.path)({ pageKey: page.key, projects: ['contoso'] });
     expect(page.frames.filter((frame) => frame.type === 'scope').at(-1)).toMatchObject({ scope: null });
-    expect(await routeOf(app, TICKET_HISTORY.path)({ pageKey: page.key, ticketId: app.store.work.workItem(ids.acme)!.ticketId })).toEqual({ status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } });
+    expect(await routeOf(app, TICKET_HISTORY.path)({ pageKey: page.key, ticketId: app.store.work.workItem(ids.acme)!.ticketId })).toEqual({ status: 403, body: { error: t('access.otherProject.error'), code: 'out-of-scope' } });
   });
 
   it("raises a needs-you alert only on a page that shows the work item's project", async () => {

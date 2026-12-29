@@ -135,7 +135,7 @@ describe('IntentGroups', gitTimeout, () => {
 
     shape = 'broken';
     await service.group(1, repo.root, NO_BASES);
-    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null, error: "Sonnet 5.5 answered in another form than the grouping's schema.", grouping: { intents: [{ id: 1 }] } }));
+    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null, error: "Could not group the changes: the answer of Sonnet 5.5 does not have the expected form.", grouping: { intents: [{ id: 1 }] } }));
   });
 
   it('starts nothing once closed, and ends the grouping running', async () => {

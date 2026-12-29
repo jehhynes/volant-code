@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme, SchemeChoice } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
@@ -174,7 +175,7 @@ export interface WebSettings {
   holdToTalk: boolean;
   /** The key held to talk, `Ctrl+Space` by default. */
   holdToTalkKey: string;
-  /** The language every device shows, or `system` for each browser's own. */
+  /** The language every device shows, or `system` for each browser's own and, in text the server writes, the computer's. */
   language: string;
   /** The color scheme every device shows. */
   appearance: AppearanceSettings;
@@ -184,7 +185,6 @@ export interface WebSettings {
 
 /** A DNS name with at least two labels, lowercase, that is not an IP address: the form a remote host takes. */
 export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
-
 
 /**
  * A repository work runs in: `name` as work names it, such as `acme/app`, `folder`, its main checkout, and `base`, the branch its changes are
@@ -323,7 +323,7 @@ class Reader {
     }
 
     if (!isObject(value)) {
-      this.fail(path, `${path} must be an object.`);
+      this.fail(path, t('settings.check.object.error', { path }));
       return {};
     }
 
@@ -333,7 +333,7 @@ class Reader {
   unknown(section: Json, known: readonly string[], path: string): void {
     for (const key of Object.keys(section)) {
       if (!known.includes(key)) {
-        this.fail(path === ROOT ? key : `${path}.${key}`, `${path}.${key} is not a setting.`);
+        this.fail(path === ROOT ? key : `${path}.${key}`, t('settings.check.unknown.error', { path, key }));
       }
     }
   }
@@ -346,7 +346,7 @@ class Reader {
     }
 
     if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
-      this.fail(`${path}.${key}`, max === Number.MAX_SAFE_INTEGER ? `${path}.${key} must be a whole number of at least ${min}.` : `${path}.${key} must be a whole number from ${min} to ${max}.`);
+      this.fail(`${path}.${key}`, max === Number.MAX_SAFE_INTEGER ? t('settings.check.atLeast.error', { path, key, min: String(min) }) : t('settings.check.between.error', { path, key, min: String(min), max: String(max) }));
       return fallback;
     }
 
@@ -358,7 +358,7 @@ class Reader {
     const value = section[key];
 
     if (typeof value === 'string' && value.length > 200) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a model ID under 200 characters.`);
+      this.fail(`${path}.${key}`, t('settings.check.modelLength.error', { path, key }));
       return fallback;
     }
 
@@ -369,7 +369,7 @@ class Reader {
     const ref = modelRefOf(value);
 
     if (ref === undefined || !('follow' in ref)) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a model ID or {"follow": family}.`);
+      this.fail(`${path}.${key}`, t('settings.check.model.error', { path, key }));
       return fallback;
     }
 
@@ -384,7 +384,7 @@ class Reader {
     }
 
     if (typeof value !== 'string') {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a string.`);
+      this.fail(`${path}.${key}`, t('settings.check.text.error', { path, key }));
       return fallback;
     }
 
@@ -399,7 +399,7 @@ class Reader {
     }
 
     if (typeof value !== 'boolean') {
-      this.fail(`${path}.${key}`, `${path}.${key} must be true or false.`);
+      this.fail(`${path}.${key}`, t('settings.check.onOff.error', { path, key }));
       return fallback;
     }
 
@@ -415,7 +415,7 @@ class Reader {
     }
 
     if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a whole number.`);
+      this.fail(`${path}.${key}`, t('settings.check.whole.error', { path, key }));
       return fallback;
     }
 
@@ -431,7 +431,7 @@ class Reader {
     }
 
     if (!Array.isArray(value) || value.some((one) => typeof one !== 'string')) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a list of strings.`);
+      this.fail(`${path}.${key}`, t('settings.check.list.error', { path, key }));
       return fallback;
     }
 
@@ -447,14 +447,14 @@ class Reader {
     }
 
     if (!isObject(value) || Object.values(value).some((one) => typeof one !== 'string')) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be an object of strings.`);
+      this.fail(`${path}.${key}`, t('settings.check.map.error', { path, key }));
       return {};
     }
 
     const bad = values === undefined ? undefined : Object.entries(value).find(([, one]) => !values.includes(one as string));
 
     if (bad !== undefined) {
-      this.fail(`${path}.${key}.${bad[0]}`, `${path}.${key}.${bad[0]} must be one of ${values!.join(', ')}.`);
+      this.fail(`${path}.${key}.${bad[0]}`, t('settings.check.mapChoice.error', { path, key, entry: bad[0], choices: values!.join(', ') }));
       return {};
     }
 
@@ -470,7 +470,7 @@ class Reader {
     }
 
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a number from ${min} to ${max}.`);
+      this.fail(`${path}.${key}`, t('settings.check.number.error', { path, key, min: String(min), max: String(max) }));
       return fallback;
     }
 
@@ -486,7 +486,7 @@ class Reader {
     }
 
     if (!Array.isArray(value) || value.some((one) => typeof one !== 'string' || !pattern.test(one.trim().toLowerCase()))) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a list of ${what}.`);
+      this.fail(`${path}.${key}`, t('settings.check.listOf.error', { path, key, what }));
       return [];
     }
 
@@ -498,7 +498,7 @@ class Reader {
     const value = this.string(section, key, path, fallback);
 
     if (!(choices as readonly string[]).includes(value)) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be one of ${choices.join(', ')}.`);
+      this.fail(`${path}.${key}`, t('settings.check.choice.error', { path, key, choices: choices.join(', ') }));
       return fallback;
     }
 
@@ -514,7 +514,7 @@ class Reader {
     const value = this.path(section, key, path, fallback).replaceAll('\\', '/');
 
     if (!isNodeCommand(value)) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a path to node or node.exe with no spaces or shell characters.`);
+      this.fail(`${path}.${key}`, t('settings.check.nodePath.error', { path, key }));
       return fallback;
     }
 
@@ -527,7 +527,7 @@ class Reader {
     const refusal = keyComboRefusal(value);
 
     if (refusal !== null) {
-      this.fail(`${path}.${key}`, `${path}.${key} ${refusal}`);
+      this.fail(`${path}.${key}`, `${path}.${key} ${t(refusal)}`);
       return fallback;
     }
 
@@ -539,7 +539,7 @@ class Reader {
     const value = entry[PROJECT_ENTRY_KEY];
 
     if (typeof value !== 'string' || !Object.hasOwn(projects, value)) {
-      this.fail(`${path}.${PROJECT_ENTRY_KEY}`, `${path}.${PROJECT_ENTRY_KEY} must name a project of the project picker in Settings.`);
+      this.fail(`${path}.${PROJECT_ENTRY_KEY}`, t('settings.check.project.named.error', { path, field: PROJECT_ENTRY_KEY }));
       return null;
     }
 
@@ -556,7 +556,7 @@ class Reader {
       const owner = value === undefined || value === '' ? undefined : (key === 'repository' || key === 'repo' ? owners.repos : owners.playbooks).get(value);
 
       if (owner !== undefined && owner !== project) {
-        this.fail(`${path}.${key}`, `${path}.${key} names ${value}, which is in project ${owner}, not ${project}.`);
+        this.fail(`${path}.${key}`, t('settings.check.otherProject.error', { path, key, name: value, owner, project }));
       }
     }
   }
@@ -570,7 +570,7 @@ class Reader {
     }
 
     if (typeof value !== 'string' || value === '') {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a path.`);
+      this.fail(`${path}.${key}`, t('settings.check.path.error', { path, key }));
       return fallback;
     }
 
@@ -588,11 +588,11 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   try {
     root = JSON.parse(text);
   } catch (error) {
-    return { errors: [{ path: '', message: `settings.json is not valid JSON: ${(error as Error).message}`, scope: 'file' }] };
+    return { errors: [{ path: '', message: t('settings.check.notJson.error', { why: (error as Error).message }), scope: 'file' }] };
   }
 
   if (!isObject(root)) {
-    return { errors: [{ path: '', message: 'settings.json must contain a JSON object.', scope: 'file' }] };
+    return { errors: [{ path: '', message: t('settings.check.notObject.error'), scope: 'file' }] };
   }
 
   const read = new Reader();
@@ -613,7 +613,7 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
       const chosen = read.choice(triageIn, 'harness', 'triage', harnesses.map(([id]) => id), '');
       const noTriage = harnesses.find(([id]) => id === chosen)?.[1].noTriage;
       // A harness that does not triage is no choice for it; the reason says why.
-      if (noTriage !== undefined) read.fail('triage.harness', noTriage);
+      if (noTriage !== undefined) read.fail('triage.harness', noTriage());
       return noTriage === undefined ? chosen : '';
     },
   }) as unknown as TriageSettings;
@@ -626,7 +626,7 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   const sources = parseSources(read, read.section(root, 'sources', 'sources'), names, projects, owners);
   const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names, projects, owners);
   if (root['alerts'] !== undefined) {
-    read.warn('alerts', ALERTS_RETIRED);
+    read.warn('alerts', t('settings.check.alertsRetired.note'));
   }
 
   const web = parseWeb(read, read.section(root, 'web', 'web'));
@@ -643,7 +643,7 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
   }
 
   if (!Array.isArray(value)) {
-    read.fail('repos', 'repos must be a list of repositories, each with a name and a folder.');
+    read.fail('repos', t('settings.check.repo.list.error'));
     return [];
   }
 
@@ -653,7 +653,7 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
     const path = `repos[${index}]`;
 
     if (!isObject(entry)) {
-      read.fail(path, `${path} must be an object with a name and a folder.`);
+      read.fail(path, t('settings.check.repo.object.error', { path }));
       return;
     }
 
@@ -669,23 +669,23 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
     const placed = typeof folder === 'string' && absolutePath(folder);
 
     if (!named) {
-      read.fail(`${path}.name`, `${path}.name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.`);
+      read.fail(`${path}.name`, t('settings.check.repo.name.error', { path }));
     } else if (repos.some((one) => one.name === name)) {
-      read.fail(`${path}.name`, `${path}.name: ${name} is listed twice.`);
+      read.fail(`${path}.name`, t('settings.check.repo.twice.error', { path, name }));
     }
 
     if (!placed) {
-      read.fail(`${path}.folder`, `${path}.folder must be an absolute path.`);
+      read.fail(`${path}.folder`, t('settings.check.repo.folder.error', { path }));
     } else {
       const other = repos.find((one) => samePath(one.folder, folder));
 
       if (other !== undefined) {
-        read.fail(`${path}.folder`, `${path}.folder: ${folder} is already listed as ${other.name}.`);
+        read.fail(`${path}.folder`, t('settings.check.repo.folderTwice.error', { path, folder, name: other.name }));
       }
     }
 
     if (base !== '' && !validBaseName(base)) {
-      read.fail(`${path}.base`, `${path}.base must be a branch as git names it, such as origin/develop, or empty for the remote's default branch.`);
+      read.fail(`${path}.base`, t('settings.check.repo.base.error', { path }));
     }
 
     if (named && project !== null) {
@@ -702,13 +702,11 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
 
 /** Why a `repos` name a source or schedule gives is refused: none named, or one the list lacks. */
 function repoNameError(path: string, value: string, names: ReadonlySet<string>): string | null {
-  return value === '' || names.has(value) ? null : `${path} names ${value}, which is not in Settings › Repositories.`;
+  return value === '' || names.has(value) ? null : t('settings.check.repo.notListed.error', { path, repository: value });
 }
 
-/** Why an old `alerts` section is ignored: each device chooses its own alerts. */
-const ALERTS_RETIRED = "alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device.";
 /** Why an old `repoRoot` key is refused. */
-const movedRoot = (path: string) => `${path}.repoRoot is no longer a setting; list its folder in Settings › Repositories.`;
+const movedRoot = (path: string) => t('settings.check.repoRoot.error', { path });
 
 /** The value an unset key takes: its declared default, else empty for its type. */
 function fieldDefault(field: Field): unknown {
@@ -838,15 +836,15 @@ function parseSources(read: Reader, sourcesIn: Json, names: ReadonlySet<string>,
     const entry = builtInSource(name)?.sourcesEntry ?? null;
 
     if (!NAME.test(name)) {
-      read.fail(path, `${path}: a source's name must be lowercase letters, digits and hyphens.`);
+      read.fail(path, t('settings.check.source.name.error', { path }));
     } else if (entry !== null) {
       // A built-in source has no section, so its keys get no checks of their own.
-      read.fail(path, `${path}: ${entry.refused}`);
+      read.fail(path, `${path}: ${t(entry.refused)}`);
       continue;
     }
 
     if (enabled !== undefined) {
-      read.fail(`${path}.enabled`, `${path}.enabled is not a setting; turn a source on and off in the list's header.`);
+      read.fail(`${path}.enabled`, t('settings.check.source.enabled.error', { path }));
     }
 
     if (repoRoot !== undefined) {
@@ -877,7 +875,7 @@ function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<stri
     const path = `schedules.${name}`;
 
     if (!NAME.test(name)) {
-      read.fail(path, `${path}: a schedule's name must be lowercase letters, digits and hyphens.`);
+      read.fail(path, t('settings.check.schedule.name.error', { path }));
       continue;
     }
 
@@ -961,7 +959,7 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
     const entry = read.section(projectsIn, key, path);
 
     if (!NAME.test(key)) {
-      read.fail(path, `${path}: a project's key must be lowercase letters, digits and hyphens.`);
+      read.fail(path, t('settings.check.project.pathKey.error', { path }));
       continue;
     }
 
@@ -970,38 +968,38 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
     const name = read.string(entry, 'name', path, '').trim();
 
     if (name === '' || name.length > PROJECT_NAME_MAX) {
-      read.fail(`${path}.name`, `${path}.name must be a name of 1 to ${PROJECT_NAME_MAX} characters.`);
+      read.fail(`${path}.name`, t('settings.check.project.name.error', { path, max: PROJECT_NAME_MAX }));
     }
 
     const managedBy = entry['managedBy'];
 
     if (managedBy !== undefined && !isObject(managedBy)) {
-      read.fail(`${path}.managedBy`, `${path}.managedBy must be an object.`);
+      read.fail(`${path}.managedBy`, t('settings.check.project.managedBy.error', { path }));
     }
 
     const color = entry['color'] === undefined ? null : read.string(entry, 'color', path, '');
 
     if (color !== null && !isTileColor(color)) {
-      read.fail(`${path}.color`, `${path}.color must be one of ${TILE_COLORS.join(', ')}.`);
+      read.fail(`${path}.color`, t('settings.check.project.color.error', { path, choices: TILE_COLORS.join(', ') }));
     }
 
     const abbreviation = entry['abbreviation'] === undefined ? null : read.string(entry, 'abbreviation', path, '');
 
     if (abbreviation !== null && (abbreviation === '' || /\s/u.test(abbreviation) || characters(abbreviation).length > MAX_LETTER_CHARS)) {
-      read.fail(`${path}.abbreviation`, `${path}.abbreviation must be one or two characters, without spaces.`);
+      read.fail(`${path}.abbreviation`, t('settings.check.project.abbreviation.error', { path }));
     }
 
     const messagesFrom = read.strings(entry, 'messagesFrom', path, []);
     const notKey = messagesFrom.find((one) => !NAME.test(one));
 
     if (notKey !== undefined) {
-      read.fail(`${path}.messagesFrom`, `${path}.messagesFrom: "${notKey}" is not a project's key, which is lowercase letters, digits and hyphens.`);
+      read.fail(`${path}.messagesFrom`, t('settings.check.project.messagesFrom.error', { path, name: notKey }));
     }
 
     const commandFolder = parseCommandFolder(read, entry, path);
 
     if (entry['autoStart'] !== undefined) {
-      read.warn(`${path}.autoStart`, `${path}.autoStart is ignored, because the database keeps each project's auto-start. Remove it once every computer that uses this file runs a version that says so.`);
+      read.warn(`${path}.autoStart`, t('settings.check.project.autoStart.note', { path }));
     }
 
     projects[key] = {
@@ -1024,7 +1022,7 @@ function parseCommandFolder(read: Reader, entry: Json, path: string): string {
 
   if (folder === '' || absolutePath(folder)) return folder;
 
-  read.fail(`${path}.commandFolder`, `${path}.commandFolder must be an absolute path, or empty.`);
+  read.fail(`${path}.commandFolder`, t('settings.check.commandFolder.error', { path }));
   return '';
 }
 
@@ -1036,11 +1034,11 @@ function parseManagedBy(read: Reader, entry: Json, path: string): ManagedBy {
   const address = given === null ? null : environmentAddress(given);
 
   if (!ENVIRONMENT_ID.test(id)) {
-    read.fail(`${path}.id`, `${path}.id must be an environment's ID, as Settings › This environment shows it.`);
+    read.fail(`${path}.id`, t('settings.check.manager.id.error', { path }));
   }
 
   if (given !== null && address === null) {
-    read.fail(`${path}.address`, `${path}.address must be an environment's page address, such as https://pc.tailnet.ts.net, with no port or path.`);
+    read.fail(`${path}.address`, t('settings.check.manager.address.error', { path }));
   }
 
   return { id, address };
@@ -1055,8 +1053,8 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
     'web',
     WEB_FIELDS,
     {
-      allowedHosts: () => read.names(web, 'allowedHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
-      allowedLogins: () => read.names(web, 'allowedLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
+      allowedHosts: () => read.names(web, 'allowedHosts', 'web', REMOTE_HOST, t('settings.check.web.hosts.note')),
+      allowedLogins: () => read.names(web, 'allowedLogins', 'web', /^[^\s,;]+$/, t('settings.check.web.logins.note')),
     },
   );
 
@@ -1085,7 +1083,7 @@ function parseExplorerFolders(read: Reader, value: unknown, path: string): strin
   const folders = Array.isArray(value) ? value.map((one) => (typeof one === 'string' ? one.trim().replace(/\/+$/, '') : '')) : null;
 
   if (folders === null || folders.some(invalidExplorerFolder)) {
-    read.fail(`${path}.explorerFolders`, `${path}.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.`);
+    read.fail(`${path}.explorerFolders`, t('settings.check.explorerFolders.error', { path }));
     return [];
   }
 
@@ -1127,14 +1125,14 @@ export const REPOSITORY_NAME = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 function parsePluginRepositories(read: Reader, value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) {
-    read.warn('pluginRepositories', 'pluginRepositories must be a list of GitHub repositories, as ["octo/volant-notes"].');
+    read.warn('pluginRepositories', t('settings.check.pluginRepositories.list.error'));
     return [];
   }
 
   const names: string[] = [];
 
   value.forEach((one: unknown, index) => {
-    if (typeof one !== 'string' || !REPOSITORY_NAME.test(one)) read.warn(`pluginRepositories[${index}]`, 'Each of pluginRepositories names a GitHub repository as owner/name.');
+    if (typeof one !== 'string' || !REPOSITORY_NAME.test(one)) read.warn(`pluginRepositories[${index}]`, t('settings.check.pluginRepositories.name.error'));
     else if (!names.some((name) => name.toLowerCase() === one.toLowerCase())) names.push(one);
   });
 
@@ -1147,12 +1145,12 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
   }
 
   if (Array.isArray(value)) {
-    read.warn('plugins', 'plugins now maps each plugin\'s ID to its folder; replace the list with "plugins": { "<id>": { "path": "<folder>" } }.');
+    read.warn('plugins', t('settings.check.plugin.oldList.error'));
     return [];
   }
 
   if (!isObject(value)) {
-    read.warn('plugins', 'plugins must map each plugin\'s ID to its folder, as "plugins": { "<id>": { "path": "~/<folder>" } }.');
+    read.warn('plugins', t('settings.check.plugin.map.error'));
     return [];
   }
 
@@ -1160,12 +1158,12 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
     const path = `plugins.${id}`;
 
     if (!PLUGIN_ID.test(id)) {
-      read.warn(path, `${path}: a plugin's ID must be lowercase letters, digits and hyphens.`);
+      read.warn(path, t('settings.check.plugin.id.error', { path }));
       return [];
     }
 
     if (!isObject(entry)) {
-      read.warn(path, `${path} must be an object of the plugin's settings, as "${id}": { "path": "~/volant-plugins/${id}" }.`);
+      read.warn(path, t('settings.check.plugin.object.error', { path, plugin: id }));
       return [];
     }
 
@@ -1174,19 +1172,19 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
     const release = entry['release'];
 
     if (folder !== undefined && (typeof folder !== 'string' || !/^~([\\/]|$)/.test(folder))) {
-      read.warn(`${path}.path`, `${path}.path must be the plugin's folder under your home folder, starting with ~, as "~/volant-plugins/${id}".`);
+      read.warn(`${path}.path`, t('settings.check.plugin.path.error', { path, plugin: id }));
       return [];
     }
 
     if (release !== undefined && !isReleasePin(release)) {
-      read.warn(`${path}.release`, `${path}.release must be { repository, repoId, tag, commit, sha256 } as Volant Code wrote it; install the plugin again.`);
+      read.warn(`${path}.release`, t('settings.check.plugin.release.error', { path }));
       return [];
     }
 
     const { path: _path, off, release: _release, ...options } = entry as Json;
 
     if (off !== undefined && typeof off !== 'boolean') {
-      read.warn(`${path}.off`, `${path}.off must be true or false.`);
+      read.warn(`${path}.off`, t('settings.check.plugin.off.error', { path }));
       return [];
     }
 
@@ -1213,11 +1211,11 @@ function parseSchedule(read: Reader, entry: Json, path: string, names: ReadonlyS
   let at: number | null = null;
 
   if (playbook === '') {
-    read.fail(`${path}.playbook`, `${path}.playbook must name a task playbook.`);
+    read.fail(`${path}.playbook`, t('settings.check.schedule.playbook.error', { path }));
   }
 
   if (repo === '') {
-    read.fail(`${path}.repo`, `${path}.repo must name a repository in Settings › Repositories.`);
+    read.fail(`${path}.repo`, t('settings.check.schedule.repo.error', { path }));
   } else if (repoNameError(`${path}.repo`, repo, names) !== null) {
     read.fail(`${path}.repo`, repoNameError(`${path}.repo`, repo, names)!);
   }
@@ -1228,7 +1226,7 @@ function parseSchedule(read: Reader, entry: Json, path: string, names: ReadonlyS
     day = read.choice(entry, 'day', path, weekdays, 'mon') as Weekday;
 
     if (entry['day'] === undefined) {
-      read.fail(`${path}.day`, `${path}.day must be one of ${weekdays.join(', ')}.`);
+      read.fail(`${path}.day`, t('settings.check.schedule.dayName.error', { path, choices: weekdays.join(', ') }));
     }
   } else if (every === 'month') {
     const { min = 1, max } = dayField('integer');
@@ -1236,21 +1234,21 @@ function parseSchedule(read: Reader, entry: Json, path: string, names: ReadonlyS
     day = read.integer(entry, 'day', path, min, min, max);
 
     if (entry['day'] === undefined) {
-      read.fail(`${path}.day`, `${path}.day must be a whole number from ${min} to ${max}.`);
+      read.fail(`${path}.day`, t('settings.check.schedule.dayNumber.error', { path, min, max: max! }));
     }
   } else if (entry['day'] !== undefined) {
-    read.fail(`${path}.day`, `${path}.day applies only to a weekly or monthly schedule.`);
+    read.fail(`${path}.day`, t('settings.check.schedule.dayUnused.error', { path }));
   }
 
   if (every === null) {
     if (entry['at'] !== undefined) {
-      read.fail(`${path}.at`, `${path}.at applies only with every.`);
+      read.fail(`${path}.at`, t('settings.check.schedule.atUnused.error', { path }));
     }
   } else {
     const match = typeof entry['at'] === 'string' ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(entry['at']) : null;
 
     if (match === null) {
-      read.fail(`${path}.at`, `${path}.at must be a time from 00:00 to 23:59, such as 09:00.`);
+      read.fail(`${path}.at`, t('settings.check.schedule.at.error', { path }));
     } else {
       at = Number(match[1]) * 60 + Number(match[2]);
     }

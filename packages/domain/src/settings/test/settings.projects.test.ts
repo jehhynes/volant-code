@@ -34,7 +34,7 @@ describe('the projects that may message a project', () => {
     const read = (messagesFrom: unknown) => parse({ projects: { 'acme-shop': { name: 'ACME Shop', messagesFrom } } });
 
     expect(read(['home-lab'])).toMatchObject({ projects: { 'acme-shop': { messagesFrom: ['home-lab'] } } });
-    expect(read(['Home lab'])).toEqual({ errors: ['projects.acme-shop.messagesFrom: "Home lab" is not a project\'s key, which is lowercase letters, digits and hyphens.'] });
+    expect(read(['Home lab'])).toEqual({ errors: ['projects.acme-shop.messagesFrom: "Home lab" is not a project\'s key. A key is lowercase letters, digits and hyphens.'] });
   });
 });
 

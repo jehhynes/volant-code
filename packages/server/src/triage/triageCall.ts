@@ -27,7 +27,7 @@ export function triageCall(deps: TriageCallDeps, task: string, input: Pick<OneSh
   const change = t('harness.triage.change.note');
 
   if (kind?.oneShot === undefined) {
-    return { error: `${kind === undefined ? t('harness.notHarness.error', { harness }) : (kind.noTriage ?? t('harness.triage.noOneShot.error', { harness: kind.label }))} ${change}` };
+    return { error: `${kind === undefined ? t('harness.notHarness.error', { harness }) : (kind.noTriage?.() ?? t('harness.triage.noOneShot.error', { harness: kind.label }))} ${change}` };
   }
 
   if (deps.detection.status(harness) !== 'ready') {

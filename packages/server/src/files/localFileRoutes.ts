@@ -1,5 +1,6 @@
 // The page's local file routes: a file's or folder's view, and a picture's, PDF's, recording's or
 // video's bytes, read for the page key's selected conversation.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { LOCAL_FILE, LOCAL_FILE_RAW, shownIn } from '@volant/shared/routes/fileRoutes';
 import { handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
@@ -10,7 +11,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import { readInScope, scopeChanged } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
-import { LOCAL_FILES_PAIRED_ONLY, artifactRoots, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
+import { artifactRoots, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
 import type { LocalOpened } from './localFiles.js';
 
 /**
@@ -64,7 +65,7 @@ export function pageLocalFiles({ store, settings, harnessRoots, volantFolder, ar
  * Why a target is not read: on a paired device, what it may read; on this computer, that it is outside the conversation's folders. A page with no
  * work item open has no folders, so it is answered the same.
  */
-const notFound = (remote: boolean) => ({ status: 404 as const, body: { error: remote ? LOCAL_FILES_PAIRED_ONLY : 'No such file in this conversation’s folders.' } });
+const notFound = (remote: boolean) => ({ status: 404 as const, body: { error: remote ? t('files.local.paired.error') : t('files.local.none.error') } });
 const outside = (_why: unknown, { remote }: { remote: boolean }) => notFound(remote);
 
 /**
@@ -123,7 +124,7 @@ export function localFileRoutes(open: OpenLocal): RouteHandler[] {
 
       if (mime === null || found.handle === null || found.view.tooLarge || found.view.size === null) {
         void found.handle?.close();
-        return { status: 404, body: { error: 'Only a picture, a PDF, a recording or a video is sent as a file.' } };
+        return { status: 404, body: { error: t('files.local.onlyMedia.error') } };
       }
 
       return { status: 200, body: null, file: { mime, handle: found.handle, size: found.view.size } };

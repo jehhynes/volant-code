@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Git } from './command.js';
@@ -64,7 +65,7 @@ export async function addChildWorktree(folder: string, git: Git, exists: (path: 
   const main = (await listWorktrees(folder, git))?.[0];
 
   if (main === undefined) {
-    return { error: `git worktree list failed in ${folder}.` };
+    return { error: t('git.worktreeListFailed.error', { folder }) };
   }
 
   let n = 1;
@@ -80,7 +81,7 @@ export async function addChildWorktree(folder: string, git: Git, exists: (path: 
 
   const line = result.stderr.split(/\r?\n/).map((one) => one.trim()).filter((one) => one !== '').at(-1);
 
-  return { error: line ?? `git worktree add ended without a worktree${result.code === null ? ', stopped at its deadline' : ''}.` };
+  return { error: line ?? t(result.code === null ? 'git.worktreeAddSlow.error' : 'git.worktreeNotAdded.error') };
 }
 
 function samePath(a: string, b: string): boolean {

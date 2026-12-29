@@ -81,7 +81,7 @@ export function parseGithubConfig(options: Record<string, unknown>): SourceOptio
   const issue = (path: string, text: string): SourceOptionsParse<GithubConfig> => ({ value: null, issues: [{ path, text }] });
 
   if (unknown.length > 0) {
-    return issue(unknown[0]!, 'is not a setting.');
+    return issue(unknown[0]!, t('settings.check.rule.notSetting.error'));
   }
 
   const {
@@ -100,65 +100,65 @@ export function parseGithubConfig(options: Record<string, unknown>): SourceOptio
   } = options;
 
   if (typeof repo !== 'string' || !REPO.test(repo)) {
-    return issue('repo', 'must be set to owner/name.');
+    return issue('repo', t('settings.check.rule.ownerName.error'));
   }
 
   if (typeof labels !== 'object' || labels === null || Array.isArray(labels)) {
-    return issue('labels', 'must map owner/name to a label.');
+    return issue('labels', t('settings.check.rule.labelMap.error'));
   }
 
   for (const [key, label] of Object.entries(labels)) {
     if (!REPO.test(key)) {
-      return issue(`labels.${key}`, 'must name a repository as owner/name.');
+      return issue(`labels.${key}`, t('settings.check.rule.labelKey.error'));
     }
 
     if (typeof label !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(label)) {
-      return issue(`labels.${key}`, 'must be lowercase letters, digits and hyphens.');
+      return issue(`labels.${key}`, t('settings.check.rule.name.error'));
     }
   }
 
   const loginList = strings(logins);
 
   if (loginList === null || loginList.length === 0) {
-    return issue('logins', 'must list at least one login.');
+    return issue('logins', t('settings.check.rule.oneLogin.error'));
   }
 
   if (typeof requireAssignee !== 'boolean') {
-    return issue('requireAssignee', 'must be true or false.');
+    return issue('requireAssignee', t('settings.check.rule.boolean.error'));
   }
 
   if (typeof waitForBlockers !== 'boolean') {
-    return issue('waitForBlockers', 'must be true or false.');
+    return issue('waitForBlockers', t('settings.check.rule.boolean.error'));
   }
 
   if (typeof includeClosed !== 'boolean') {
-    return issue('includeClosed', 'must be true or false.');
+    return issue('includeClosed', t('settings.check.rule.boolean.error'));
   }
 
   const p = project as { owner?: unknown; number?: unknown; statusField?: unknown } | undefined;
 
   if (typeof p?.owner !== 'string' || p.owner === '' || typeof p.number !== 'number' || !Number.isInteger(p.number)) {
-    return issue('project', 'must give owner and number.');
+    return issue('project', t('settings.check.rule.project.error'));
   }
 
   const statuses = strings(assignedStatuses);
 
   if (statuses === null) {
-    return issue('assignedStatuses', 'must list statuses.');
+    return issue('assignedStatuses', t('settings.check.rule.statuses.error'));
   }
 
   if (typeof ghPath !== 'string' || ghPath === '') {
-    return issue('ghPath', 'must be a path.');
+    return issue('ghPath', t('settings.check.rule.path.error'));
   }
 
   if (typeof maxPages !== 'number' || !Number.isInteger(maxPages) || maxPages < 1) {
-    return issue('maxPages', 'must be a whole number of at least 1.');
+    return issue('maxPages', t('settings.check.rule.atLeastOne.error'));
   }
 
   const rolesPath = typeof rolesFile === 'string' ? rolesFile.trim() : null;
 
   if (rolesPath === null || (rolesPath !== '' && !isAbsolute(rolesPath) && !/^~([\\/]|$)/.test(rolesPath))) {
-    return issue('rolesFile', 'must be an absolute path or start with ~.');
+    return issue('rolesFile', t('settings.check.rule.homePath.error'));
   }
 
   let pattern: RegExp;
@@ -166,7 +166,7 @@ export function parseGithubConfig(options: Record<string, unknown>): SourceOptio
   try {
     pattern = new RegExp(String(branchPattern));
   } catch {
-    return issue('branchPattern', 'is not a valid regular expression.');
+    return issue('branchPattern', t('settings.check.rule.regex.error'));
   }
 
   return {

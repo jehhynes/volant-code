@@ -368,7 +368,7 @@ describe('the page in use', () => {
   it.each([1440, 375].flatMap((width) => addresses.map(([address, tab, kept]) => [width, address, tab, kept] as const)))(
     'restores the tab a saved address names, reads no name an earlier page wrote, and keeps the address it shows: %i wide, %s',
     async (width, address, tab, kept) => {
-      answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
+      answers['/v1/conversation/changes'] = { status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' } };
       answers['/page-history'] = { status: 409, body: { error: 'No such ticket.' } };
       answers['/local-file'] = { status: 404, body: { error: 'not found' } };
       window.innerWidth = width;
@@ -400,7 +400,7 @@ describe('the page in use', () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1&t=changes&f=src%2Fa.ts');
     // The reads' answers do not matter here: only that the page asks for them.
-    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
+    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' } };
     answers['/page-history'] = { status: 409, body: { error: 'No such ticket.' } };
     answers['/local-file'] = { status: 404, body: { error: 'not found' } };
 
@@ -770,7 +770,7 @@ describe('the page in use', () => {
 
   it('keeps the Changes tab and a tab\'s scroll place through a new session of the work item, as Approve starts, reading the tab again, and drops them for another work item', async () => {
     window.innerWidth = 375;
-    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
+    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' } };
 
     const { page, source } = start();
     // The list's reads; the tree reads the uncommitted changes beside it.
@@ -987,7 +987,7 @@ describe('the page in use', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 
     // The Changes tab, kept through a reconnect, reads its list again once the new stream shows the work item.
-    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
+    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' } };
     await click('#head [data-action="diff-tab"]');
     // The list's reads; the tree reads the uncommitted changes beside it.
     const reads = () => posts.filter((post) => post.url.startsWith('/v1/conversation/changes?') && !post.url.endsWith('&from=HEAD&to=worktree')).length;

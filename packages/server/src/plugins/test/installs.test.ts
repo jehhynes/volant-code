@@ -44,7 +44,7 @@ it('makes its own folders, and refuses one that is a junction or a file', () => 
   mkdirSync(join(temp.home, 'elsewhere'));
   symlinkSync(join(temp.home, 'elsewhere'), join(temp.home, '.volant', 'plugins', 'notes'), 'junction');
   writeFileSync(join(temp.home, '.volant', 'staging'), '');
-  expect(() => ownFolder(temp.home, 'plugins', 'notes')).toThrow('~/.volant/plugins/notes is a link or a file; Volant Code installs plugins only into folders of its own.');
+  expect(() => ownFolder(temp.home, 'plugins', 'notes')).toThrow('~/.volant/plugins/notes is a link or a file. Volant Code installs plugins only into its own folders.');
   expect(() => ownFolder(temp.home, 'staging')).toThrow('~/.volant/staging is a link or a file');
 });
 
@@ -52,7 +52,7 @@ it('reads an install record, none, or one that is damaged', () => {
   expect(readInstall(temp.home, 'week-log')).toBeNull();
 
   mkdirSync(installsFolder(temp.home, 'week-log'), { recursive: true });
-  const damaged = { error: 'its install record ~/.volant/plugins/week-log/install.json is damaged; install it again.' };
+  const damaged = { error: 'its install record ~/.volant/plugins/week-log/install.json is damaged. Install the plugin again.' };
 
   writeFileSync(join(installsFolder(temp.home, 'week-log'), 'install.json'), '{ "source": "release" }');
   expect(readInstall(temp.home, 'week-log')).toEqual(damaged);

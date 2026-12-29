@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { skillListing } from './transcript.js';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
@@ -6,9 +7,9 @@ import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
  * Built-in commands the composer lists before the session's skills: those that finish without opening a menu in the terminal, which the view
  * cannot answer.
  */
-export const BUILT_IN_COMMANDS: readonly SlashCommand[] = [
-  { name: 'clear', description: 'Clear the conversation history and free up context' },
-  { name: 'compact', description: 'Clear the conversation history but keep a summary in context. Optional: /compact [instructions]' },
+export const builtInCommands = (): SlashCommand[] => [
+  { name: 'clear', description: t('claude.clearCommand.help') },
+  { name: 'compact', description: t('claude.compactCommand.help') },
 ];
 
 /**
@@ -33,9 +34,9 @@ export class SessionCommands {
       await file!.read(this.#cursor);
     }
 
-    const builtIn = new Set(BUILT_IN_COMMANDS.map((command) => command.name));
+    const builtIn = new Set(builtInCommands().map((command) => command.name));
 
-    return [...BUILT_IN_COMMANDS, ...[...this.#skills].filter(([name]) => !builtIn.has(name)).map(([name, description]) => ({ name, description }))];
+    return [...builtInCommands(), ...[...this.#skills].filter(([name]) => !builtIn.has(name)).map(([name, description]) => ({ name, description }))];
   }
 
   close(): void {

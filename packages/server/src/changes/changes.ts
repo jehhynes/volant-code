@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
@@ -375,9 +376,6 @@ export function commitInfo(sha: string, parents: string, subject: string, author
   return { sha, parent: ids[0] ?? null, subject, authored: Number(authored), committed: Number(committed), ...(ids.length === 2 ? { merge: true as const } : {}) };
 }
 
-/** Why a merge commit's own changes cannot be read: git before 2.36 has no `--remerge-diff`. */
-export const REMERGE_NEEDS_GIT = "Showing a merge commit's own changes needs git 2.36 or later; update git.";
-
 /**
  * git's diff of a range with `options`, limited to `paths`: `git diff <ref> [<to>]`, or for a merge commit chosen alone, `git show --remerge-diff`,
  * which compares the merge with git's automatic re-merge of its parents, so only its conflict resolutions and the edits made in it show.
@@ -419,10 +417,6 @@ export function parseRange(from: unknown, to: unknown): ChangeRange | null {
   return start === end || ((start === 'HEAD' || start === 'upstream') && end !== 'worktree') ? null : { from: start, to: end };
 }
 
-export const NO_UPSTREAM = 'This branch has no upstream now.';
-
-export const COMMIT_GONE = 'The chosen commit is no longer on this branch.';
-
 /**
  * Where Outgoing starts: for an upstream this clone has, where HEAD and it parted (`merge-base`), which is the upstream's tip when HEAD is ahead
  * of it, so a diverged upstream's own commits are left out, as a pull request's diff leaves them; for a branch with no upstream yet, or one that
@@ -463,7 +457,7 @@ export async function readChanges(
   const root = top.stdout.toString('utf8').trim();
 
   if (top.code !== 0 || root === '') {
-    return { error: gitRefusal(top, `${folder} is not in a git repository.`) };
+    return { error: gitRefusal(top, t('git.notInRepository.error', { folder })) };
   }
 
   // Only the folder's own repository: a folder inside another repository, such as a scratch folder in a checkout, shows nothing of it, as the
@@ -471,17 +465,17 @@ export async function readChanges(
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
   if (!sameReal(realRoot, realFolder)) {
-    return { error: `${folder} is not the top of its git repository, ${root}.` };
+    return { error: t('git.notTop.error', { folder, top: root }) };
   }
 
   if (headRead === null) {
-    return { error: 'The repository has no commit yet.' };
+    return { error: t('git.noCommit.error') };
   }
 
   const head = headRead;
 
   if (table === null) {
-    return { error: 'git could not list the branches.' };
+    return { error: t('git.branchesUnread.error') };
   }
 
   const resolved = await resolveBase(root, table, bases, git);
@@ -491,7 +485,7 @@ export async function readChanges(
 
   // Outgoing needs an upstream, or a branch that has none yet.
   if (range.from === 'upstream' && parted === null) {
-    return { error: NO_UPSTREAM, stale: true };
+    return { error: t('changes.noUpstream.error'), stale: true };
   }
 
   // A commit the range names must be one since the base, or a range's start the first parent of one, so only this branch's commits are read.
@@ -506,14 +500,14 @@ export async function readChanges(
   const parentsOf = (listed: Awaited<typeof commitsRead>[1]): string[][] => (typeof listed === 'string' ? [] : listed.stdout.toString('utf8').split('\n').filter((line) => line !== '').map((line) => line.split(' ')));
   const stale = ([log, listed]: Awaited<typeof commitsRead>): { error: string; stale?: true } | null => {
     if (log === null || (typeof listed !== 'string' && listed.code !== 0)) {
-      return { error: 'git could not read the commits since the base.' };
+      return { error: t('git.commitsUnread.error') };
     }
 
     const lines = parentsOf(listed);
     const commitIds = new Set(lines.map(([sha = '']) => sha));
     const starts = new Set([...(base === null ? [] : [base]), ...commitIds, ...lines.map(([, parent = '']) => parent)]);
 
-    return (SHA.test(range.from) && !starts.has(range.from)) || (SHA.test(range.to) && !commitIds.has(range.to)) ? { error: COMMIT_GONE, stale: true } : null;
+    return (SHA.test(range.from) && !starts.has(range.from)) || (SHA.test(range.to) && !commitIds.has(range.to)) ? { error: t('changes.commitGone.error'), stale: true } : null;
   };
   const refused = checked === null ? null : stale(checked);
 
@@ -550,7 +544,7 @@ export async function readChanges(
   const failed = [committed, staged, working, untracked, conflicts, numstat, raw].find((result) => result !== null && result.code !== 0);
 
   if (failed !== undefined) {
-    return { error: merge !== null && failed!.stderr.includes('remerge-diff') ? REMERGE_NEEDS_GIT : `git could not read the changes: ${failed!.stderr.trim() || `exit ${String(failed!.code)}`}` };
+    return { error: merge !== null && failed!.stderr.includes('remerge-diff') ? t('git.remergeNeeds.error') : t('git.changesUnread.error', { why: failed!.stderr.trim() || t('common.exit.error', { code: String(String(failed!.code)) }) }) };
   }
 
   const parsed = (result: GitResult | null): ChangedPath[] => (result === null ? [] : parseNameStatus(result.stdout));
@@ -1044,12 +1038,12 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
   const root = top.stdout.toString('utf8').trim();
 
   if (top.code !== 0 || root === '') {
-    return { error: gitRefusal(top, `${folder} is not in a git repository.`) };
+    return { error: gitRefusal(top, t('git.notInRepository.error', { folder })) };
   }
 
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
-  return sameReal(realRoot, realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
+  return sameReal(realRoot, realFolder) ? { root } : { error: t('git.notTop.error', { folder, top: root }) };
 }
 
 /** The bases a kept read was made with, as text it is matched by. */
@@ -1299,7 +1293,7 @@ export class PageChanges {
       return { status: 409, body: read };
     }
 
-    return diff === null ? { status: 404, body: { error: `${path} is not one of the changes now.` } } : { status: 200, body: diff, etag: etagOf(diff) };
+    return diff === null ? { status: 404, body: { error: t('changes.file.notChanged.error', { file: path }) } } : { status: 200, body: diff, etag: etagOf(diff) };
   }
 
   /**
@@ -1336,7 +1330,7 @@ export class PageChanges {
         return { status: 409, body: root };
       }
 
-      return view === null ? { status: 404, body: { error: `${path} is not a file of this worktree.` } } : { status: 200, body: view, etag: etagOf(view) };
+      return view === null ? { status: 404, body: { error: t('changes.file.notInWorktree.error', { file: path }) } } : { status: 200, body: view, etag: etagOf(view) };
     }
 
     // The base side is a row's: its paths are checked as a diff's are.
@@ -1364,7 +1358,7 @@ export class PageChanges {
       return { status: 409, body: read };
     }
 
-    return view === null ? { status: 404, body: { error: `${path} is not a file of this worktree.` } } : { status: 200, body: view, etag: etagOf(view) };
+    return view === null ? { status: 404, body: { error: t('changes.file.notInWorktree.error', { file: path }) } } : { status: 200, body: view, etag: etagOf(view) };
   }
 
   /**
@@ -1405,7 +1399,7 @@ export class PageChanges {
 
     const raw = answered.value;
 
-    return raw === null ? { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } } : { status: 200, body: null, file: raw };
+    return raw === null ? { status: 404, body: { error: t('changes.file.onlyPictures.error') } } : { status: 200, body: null, file: raw };
   }
 
   /**
@@ -1461,7 +1455,7 @@ export class PageChanges {
 
   async #tick(scope: TabsTarget, path: string, hash: string, viewed: boolean, range: ChangeRange, bases: Bases): Promise<Ticked> {
     if (this.deps.viewed === undefined || scope.workItemId === null || scope.tickKey === null) {
-      return { status: 409, body: { error: 'This server keeps no viewed ticks.' } };
+      return { status: 409, body: { error: t('changes.viewed.notKept.error') } };
     }
 
     const workItemId = scope.workItemId;
@@ -1482,11 +1476,11 @@ export class PageChanges {
     const row = read.view.rows.find((one) => one.path === path);
 
     if (row === undefined) {
-      return { status: 404, body: { error: `${path} is not one of the changes now.` } };
+      return { status: 404, body: { error: t('changes.file.notChanged.error', { file: path }) } };
     }
 
     if (row.hash !== hash || row.hash === 'unreadable') {
-      return { status: 409, body: { error: `${path} changed since it was shown; read it again.`, hash: row.hash } };
+      return { status: 409, body: { error: t('changes.file.changedSince.error', { file: path }), hash: row.hash } };
     }
 
     this.deps.viewed.set(workItemId, worktree, read.tickRange, path, viewed ? hash : null);

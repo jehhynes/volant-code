@@ -34,7 +34,7 @@ describe('readRolesFile', () => {
     writeFileSync(join(dir, 'bad.json'), '{');
 
     expect(await readRolesFile('~/gc/roster.json', dir)).toEqual({ roles: new Map([['qatester', ['tester']]]) });
-    expect(await readRolesFile(join(dir, 'missing.json'), dir)).toEqual({ error: `Roles file ${join(dir, 'missing.json')} could not be read: ENOENT.` });
-    expect(await readRolesFile(join(dir, 'bad.json'), dir)).toEqual({ error: `Roles file ${join(dir, 'bad.json')} is not JSON.` });
+    expect(await readRolesFile(join(dir, 'missing.json'), dir)).toEqual({ error: `Could not read the roles file ${join(dir, 'missing.json')}: ENOENT.` });
+    expect(await readRolesFile(join(dir, 'bad.json'), dir)).toEqual({ error: `The roles file ${join(dir, 'bad.json')} is not JSON.` });
   });
 });

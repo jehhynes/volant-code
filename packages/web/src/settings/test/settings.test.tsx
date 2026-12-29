@@ -761,7 +761,7 @@ describe('Settings on the web page', () => {
     expect(row().querySelector('.settings-value-text')?.textContent).toBe('1.2.0');
     expect(field<HTMLInputElement>('updates.check').checked).toBe(true);
 
-    answers['page-update-check'] = { status: 200, body: { ...version, error: 'The npm registry gave no version: it answered 503' } };
+    answers['page-update-check'] = { status: 200, body: { ...version, error: 'Could not get the latest version from the npm registry: it answered 503' } };
     row().querySelector<HTMLElement>('[data-action="update-check"]')!.click();
     await settle();
     expect(row().textContent).toContain('it answered 503');
@@ -977,13 +977,13 @@ describe('Settings on the web page', () => {
     answers['harnesses/status'] = pickable();
     const { pane } = await opened();
 
-    answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } };
+    answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'] } };
     await go('triage');
     await pickModel('triage.model', 'haiku');
     button('Save').click();
     await settle();
     expect(pane.isOpen()).toBe(true);
-    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after the editor read it. Discard your changes to load it.']);
+    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.']);
     expect(pane.state()?.draft).toEqual({ sessions: { nodePath: 'node' }, triage: { harness: 'claude', model: 'haiku' } });
 
     // The page reads the file again when it comes back into view; another version under the draft turns Save off.
@@ -1010,7 +1010,7 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { settings: { path: 'p', version: 'v7', value: { sessions: { nodePath: 'node' } }, error: null } }) };
     await pane.reload();
     expect(named('page-settings-read')).toHaveLength(reads);
-    release({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } });
+    release({ status: 409, body: { errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'] } });
     await settle();
     expect(named('page-settings-read')).toHaveLength(reads + 1);
     expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard your changes to load the updated file.');
@@ -1202,7 +1202,7 @@ describe('Settings on the web page', () => {
   ])('stays open with the refusal and sends no second save when the save already running is refused, %s', async (_, readDue) => {
     const { pane, closed } = await opened();
     let release: (answer: Answer) => void = () => {};
-    const refusal = 'settings.json changed on disk after the editor read it. Discard your changes to load it.';
+    const refusal = 'settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.';
 
     answers['page-settings-save'] = () => new Promise<Answer>((resolve) => (release = resolve)) as never;
     type('sessions.artifactsFolder', 'opus');
@@ -2284,7 +2284,7 @@ describe('Settings on the web page', () => {
     await settle();
 
     // A theme of its ID in the folder: Import asks, and Replace goes ahead.
-    answers['theme-import'] = (body) => (body['replace'] === true ? { status: 200, body: { theme: monokai, notes: ["Its token colors are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colors."] } } : { status: 409, body: { error: 'C:/cfg/themes/monokai.css is there already.', id: 'monokai' } });
+    answers['theme-import'] = (body) => (body['replace'] === true ? { status: 200, body: { theme: monokai, notes: ["The theme's token colors are in ./m.tmTheme, a .tmTheme file, which \"Import\" does not read. Code will show the colors of the 2026 theme."] } } : { status: 409, body: { error: 'C:/cfg/themes/monokai.css is there already.', id: 'monokai' } });
     go().click();
     await settle();
     expect([go().textContent, texts(`${dialog} .dialog-error`)]).toEqual(['Replace', ['C:/cfg/themes/monokai.css is there already. Replace the theme?']]);
@@ -2294,7 +2294,7 @@ describe('Settings on the web page', () => {
     expect(texts('.dialog-body p')).toEqual([
       'Imported Monokai as C:/cfg/themes/monokai.css, a dark theme.',
       "39 of 86 colors. The other 47 come from 2026 Dark.",
-      "Its token colors are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colors.",
+      "The theme's token colors are in ./m.tmTheme, a .tmTheme file, which \"Import\" does not read. Code will show the colors of the 2026 theme.",
       "One color pair has less contrast than the page needs:",
     ]);
     expect(texts('.dialog-body li')).toEqual(['Link: 3.2:1, under 4.5:1 (--vc-link on --vc-content)']);
@@ -2892,10 +2892,10 @@ describe('Settings on the web page', () => {
 
         field.value = 'octo/nothing';
         field.dispatchEvent(new Event('input', { bubbles: true }));
-        answers['plugin-repository-add'] = { status: 409, body: { error: 'GitHub says this repository is not found or not accessible with your gh account.' } };
+        answers['plugin-repository-add'] = { status: 409, body: { error: 'GitHub cannot find this repository, or your gh account cannot access the repository.' } };
         button('Add').click();
         await settle();
-        expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('GitHub says this repository is not found or not accessible with your gh account.');
+        expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('GitHub cannot find this repository, or your gh account cannot access the repository.');
 
         answers['plugin-repository-add'] = { status: 200, body: { plugins: [added] } };
         button('Add').click();
@@ -2953,12 +2953,12 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('.settings-ask')?.textContent).toContain('"Install and turn on" will save your unsaved changes first.');
 
         answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
-        answers['plugin-release-install'] = { status: 200, body: { done: false, message: 'v1.0.0 failed to start: Its create failed: boom. It was taken out of settings.json, and nothing was installed.' } };
+        answers['plugin-release-install'] = { status: 200, body: { done: false, message: 'v1.0.0 failed to start: Its create failed: boom. The plugin was removed from settings.json, and nothing was installed.' } };
         button('Install and turn on').click();
         await settle();
         expect(named('page-settings-save')).toHaveLength(1);
         expect(named('plugin-release-install')).toHaveLength(1);
-        expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 failed to start: Its create failed: boom. It was taken out of settings.json, and nothing was installed.');
+        expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 failed to start: Its create failed: boom. The plugin was removed from settings.json, and nothing was installed.');
 
         button('Retry').click();
         await settle();
@@ -2993,11 +2993,11 @@ describe('Settings on the web page', () => {
         button('Back').click();
         await settle();
 
-        const changed = { ...weekLog, problem: 'files in ~/.volant/plugins/week-log/aaa changed since install: index.mjs changed. The plugin is off.', release: { ...release, changed: true, development: true } };
+        const changed = { ...weekLog, problem: 'files in ~/.volant/plugins/week-log/aaa changed since the plugin was installed: index.mjs changed. The plugin is off.', release: { ...release, changed: true, development: true } };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log', release: {} } } }, { plugins: [notes, changed] }) };
         await opened(true, 'plugins');
-        expect(card('week-log')?.querySelector('.plugin-card-problem')?.textContent).toContain('changed since install');
+        expect(card('week-log')?.querySelector('.plugin-card-problem')?.textContent).toContain('changed since the plugin was installed');
         answers['plugin-source'] = { status: 200, body: { plugins: [notes, { ...changed, release: { ...changed.release, source: 'development' } }], problem: null } };
         expect(await cardMenu('week-log', 'Use development folder')).toEqual(['Reload', 'Reinstall…', 'Use development folder', 'Remove…']);
         expect(named('plugin-source').map((one) => one.body)).toEqual([{ id: 'week-log', source: 'development' }]);
@@ -3010,7 +3010,7 @@ describe('Settings on the web page', () => {
       });
 
       it('offers Use release where this computer chose a development folder settings.json no longer names', async () => {
-        const gone = { ...weekLog, problem: 'settings.json names no development folder for it; choose Use release.', release: { ...release, source: 'development', development: false } };
+        const gone = { ...weekLog, problem: 'settings.json names no development folder for the plugin. Select "Use release".', release: { ...release, source: 'development', development: false } };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, gone] }) };
         await opened(true, 'plugins');
@@ -3069,9 +3069,9 @@ describe('Settings on the web page', () => {
           await settle();
           expect(host.querySelector('.settings-ask')).toBeNull();
 
-          answers['plugin-updates'] = { status: 200, body: { updates: [{ id: 'week-log', latest: null, note: 'The v1.0.0 tag or zip changed since install.' }] } };
+          answers['plugin-updates'] = { status: 200, body: { updates: [{ id: 'week-log', latest: null, note: 'The v1.0.0 tag or zip changed since the plugin was installed.', changed: true }] } };
           await opened(true, 'plugins');
-          expect(cardState('week-log')).toBe('The v1.0.0 tag or zip changed since install');
+          expect(cardState('week-log')).toBe('The v1.0.0 tag or zip changed since the plugin was installed');
           answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, installed: 'v1.0.0', changed: { commit: 'd'.repeat(40), sha256: 'e'.repeat(64), since: 'install' } } };
           await cardMenu('week-log', 'Reinstall…');
           expect(host.querySelector('.settings-ask')?.textContent).toContain(`The v1.0.0 tag or zip changed since you installed the release: it was commit ${'d'.repeat(40)}, zip SHA-256 ${'e'.repeat(64)}.`);
@@ -3149,7 +3149,7 @@ describe('Settings on the web page', () => {
           expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'octo/volant-week-log', tag: 'v1.0.0' });
           expect(host.querySelector('#settings-ask-title')?.textContent).toBe('Pin Week log v1.0.0?');
           expect(host.querySelector('.settings-ask')?.textContent).toContain('This computer will keep running the development folder.');
-          answers['plugin-release-install'] = { status: 200, body: { done: true, message: 'settings.json pins v1.0.0; this computer runs the development folder, as before.', others: [] } };
+          answers['plugin-release-install'] = { status: 200, body: { done: true, message: 'settings.json pins v1.0.0. This computer still runs the development folder.', others: [] } };
           button('Set release pin').click();
           await settle();
           expect(named('plugin-release-install').map((one) => one.body)).toEqual([{ token: 't1', pinOnly: true }]);

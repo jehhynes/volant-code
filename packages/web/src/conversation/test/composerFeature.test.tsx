@@ -335,7 +335,7 @@ describe('the composer', () => {
     // No answer: the chip keeps the operation, and Send sends it again as it went, whatever the box holds now.
     pending[0]!.fail(503, 'The server did not answer.');
     await flush();
-    expect(line()).toBe('The server did not answer, so your last send may have gone through. "Send" will repeat the same send, which takes effect only once.Undo');
+    expect(line()).toBe('The server did not answer, so your last send may have gone through. "Send again" will repeat the same send, which takes effect only once.Undo');
     expect(send().dataset['tip']).toBe('Send again');
     type('Something else.');
     act(() => send().click());

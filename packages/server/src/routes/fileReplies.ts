@@ -12,7 +12,7 @@ import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { pageCsp } from '../access/pageAccess.js';
 import type { PageOrigin, RemoteAccess } from '../access/pageAccess.js';
 import { json, takesGzip, vary } from './jsonReplies.js';
-import { NO_ARTIFACT } from './commandResult.js';
+import { noArtifact } from './commandResult.js';
 
 /** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
 export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
@@ -72,7 +72,7 @@ export interface ArtifactRequest {
 
 /**
  * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox with a
- * `connect-src` of its page key's files; for none, `NO_ARTIFACT`'s error as plain text, which the frame that asked shows as a line. The file
+ * `connect-src` of its page key's files; for none, `noArtifact`'s error as plain text, which the frame that asked shows as a line. The file
  * comes open, checked as the file listed, and is read from that handle, at most its checked size. An HTML page is followed by what lets it
  * scroll (`ARTIFACT_PAGE_END`).
  *
@@ -83,8 +83,8 @@ export interface ArtifactRequest {
  */
 export function sendArtifact(response: ServerResponse, file: ArtifactFile | null, asked: ArtifactRequest): void {
   if (file === null) {
-    response.writeHead(NO_ARTIFACT.status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    response.end(NO_ARTIFACT.body.error);
+    response.writeHead(noArtifact().status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end(noArtifact().body.error);
     return;
   }
 

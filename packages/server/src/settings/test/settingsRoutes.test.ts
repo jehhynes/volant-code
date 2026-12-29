@@ -1,10 +1,11 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { PluginEntry } from '@volant/domain/settings/settings';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
-import { PROJECT_MANAGER_SET, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { pageRoute } from '../../test/appFixtures.js';
 import { PluginRegistry, pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
@@ -119,7 +120,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     // Remote check with a remote-supplied plugin path is refused before plugins.check is called.
     expect(await check.answer({ settings: { plugins: { evil: { path: '~/evil' } } } }, { key: 'p2', remote: true })).toEqual({
       status: 403,
-      body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+      body: { error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' },
     });
     expect(resolve).not.toHaveBeenCalled();
 
@@ -129,7 +130,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
     expect(await save.answer({ value: { plugins: { evil: { path: '~/evil' } } }, version }, { key: 'p2', remote: true })).toEqual({
       status: 403,
-      body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+      body: { error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' },
     });
     expect(resolve).not.toHaveBeenCalled();
 
@@ -148,7 +149,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
   });
 
   it('names the harnesses that do not triage, which Triage does not offer', async () => {
-    const { read } = setup({}, [...BUILT_IN_HARNESSES, ['other', { ...BUILT_IN_HARNESSES[1]![1], noTriage: 'Other does not triage.' }]]);
+    const { read } = setup({}, [...BUILT_IN_HARNESSES, ['other', { ...BUILT_IN_HARNESSES[1]![1], noTriage: () => 'Other does not triage.' }]]);
 
     expect(SETTINGS_READ.response.parse((await read.answer({}, { key: 'p1', remote: false })).body)).toMatchObject({ value: { noTriage: ['other'] } });
   });
@@ -175,11 +176,11 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
   it("refuses a page of an earlier build, which reads and writes settings.json's earlier shape, until it reloads, and writes nothing", async () => {
     const { configDir, read, check, save } = setup({ models: { default: { harness: 'codex' } }, sessions: { concurrency: 2 } });
     const before = readFileSync(join(configDir, 'settings.json'), 'utf8');
-    const refused = { status: 409, body: { error: OLDER_SETTINGS_SHAPE } };
+    const refused = { status: 409, body: { error: t('settings.olderShape.error') } };
 
     expect(await read.answer({ shape: undefined }, { key: 'p1', remote: false })).toEqual(refused);
     expect(await check.answer({ settings: {}, shape: 1 }, { key: 'p1', remote: false })).toEqual(refused);
-    expect(await save.answer({ value: { models: { default: { harness: 'claude' } } }, version: null, shape: undefined }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } });
+    expect(await save.answer({ value: { models: { default: { harness: 'claude' } } }, version: null, shape: undefined }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [t('settings.olderShape.error')] } });
     expect(readFileSync(join(configDir, 'settings.json'), 'utf8')).toBe(before);
   });
 
@@ -232,10 +233,10 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const added = { projects: { app: { name: 'App' } }, repos: [{ name: 'gone', folder: missing, projectKey: 'app' }, { name: 'app', folder: app, projectKey: 'app' }] };
 
     expect(await issues(added)).toEqual([
-      { path: 'repos[0].folder', message: `repos[0].folder: ${missing} is not a git checkout's top folder.`, scope: 'warning' },
-      { path: 'repos[1].folder', message: `repos[1].folder: ${app} is not a git checkout's top folder.`, scope: 'file' },
+      { path: 'repos[0].folder', message: `repos[0].folder: ${missing} is not the top folder of a git checkout.`, scope: 'warning' },
+      { path: 'repos[1].folder', message: `repos[1].folder: ${app} is not the top folder of a git checkout.`, scope: 'file' },
     ]);
-    expect(await save.answer({ value: added, version }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [`repos[1].folder: ${app} is not a git checkout's top folder.`] } });
+    expect(await save.answer({ value: added, version }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [`repos[1].folder: ${app} is not the top folder of a git checkout.`] } });
 
     mkdirSync(join(app, '.git'), { recursive: true });
     expect(await save.answer({ value: added, version }, { key: 'p1', remote: false })).toMatchObject({ status: 200, body: { saved: true } });
@@ -301,8 +302,8 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
 
     expect(importModule).not.toHaveBeenCalled();
     expect(issues).toContainEqual({ path: 'plugins.week-log.days', message: 'plugins.week-log.days must be a whole number in its range.', scope: 'warning' });
-    expect(issues).toContainEqual({ path: 'plugins.week-log', message: 'plugins.week-log: volant-plugin.json has hooks, which this Volant Code does not know; update Volant Code.', scope: 'warning' });
-    expect(issues).toContainEqual(expect.objectContaining({ path: 'sources.forum', scope: 'warning', message: expect.stringContaining('The Week log plugin loads when settings are saved.') }));
+    expect(issues).toContainEqual({ path: 'plugins.week-log', message: 'plugins.week-log: volant-plugin.json has hooks, which this version of Volant Code does not know. Update Volant Code.', scope: 'warning' });
+    expect(issues).toContainEqual(expect.objectContaining({ path: 'sources.forum', scope: 'warning', message: expect.stringContaining('The Week log plugin will load when the settings are saved.') }));
   });
 
   it("keeps a plugin's secret someone wrote into settings.json from every page, and takes it out at the next save", async () => {
@@ -313,7 +314,7 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
     writeFileSync(file, JSON.stringify(onDisk));
     const loaded = await plugins.use([{ id: 'week-log', path: '~/volant-plugins/week-log', options: { days: 2, key: 'SYNTHETIC-KEY' } }]);
 
-    expect(loaded.errors.map((one) => one.message)).toContain('plugins.week-log.key is not read from settings.json, which other computers may share. Remove it there and enter it in Settings › Plugins.');
+    expect(loaded.errors.map((one) => one.message)).toContain('plugins.week-log.key is not read from settings.json, which other computers may share. Remove the secret there and enter it in Settings › Plugins.');
 
     for (const remote of [false, true]) {
       const page = { key: 'p1', remote };
@@ -328,7 +329,7 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
     const seen = ((await read.answer({ shape: SETTINGS_SHAPE }, page)).body as { settings: { version: string; value: unknown } }).settings;
     const refused = await save.answer({ value: onDisk, version: seen.version, shape: SETTINGS_SHAPE }, page);
 
-    expect(refused).toEqual({ status: 409, body: { errors: ["plugins.week-log.key is a secret, which settings.json does not hold. Enter it on the plugin's page."] } });
+    expect(refused).toEqual({ status: 409, body: { errors: ["plugins.week-log.key is a secret, which settings.json does not hold. Enter the secret on the plugin's page."] } });
     // Also where the draft moves the plugin to a folder with no manifest.
     expect(await save.answer({ value: { plugins: { 'week-log': { path: '~/gone', key: 'SYNTHETIC-KEY' } } }, version: seen.version, shape: SETTINGS_SHAPE }, page)).toEqual(refused);
     expect(await save.answer({ value: { plugins: { 'week-log': { key: 'SYNTHETIC-KEY' } } }, version: seen.version, shape: SETTINGS_SHAPE }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
@@ -384,7 +385,7 @@ describe('pluginEntryWriter', () => {
 
       // The atomic write's temporary file cannot be made where a folder has its name.
       mkdirSync(`${file}.tmp`);
-      expect(await write('notes', { path: '~/notes' })).toMatch(/^settings\.json was not written: /);
+      expect(await write('notes', { path: '~/notes' })).toMatch(/^Could not write settings\.json: /);
     } finally {
       rmSync(configDir, { recursive: true, force: true });
     }

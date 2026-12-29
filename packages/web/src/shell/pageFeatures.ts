@@ -1,7 +1,7 @@
 // The page's slices and features, built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { OTHER_PROJECT, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { itemKey, ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
@@ -366,7 +366,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       const shows = listed.catalogOf(client.environment.address) === null ? listed.projectOf(client.environment.address) : null;
 
       if (shows !== null && !listed.checked().includes(shows.key)) {
-        return { status: 403, error: OTHER_PROJECT };
+        return { status: 403, error: t('access.otherProject.error') };
       }
 
       const answer = await client.callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });

@@ -11,8 +11,6 @@ import { PermissionAnswers } from '../permissions.js';
 import { settled, setupSend, useTempDir } from './conversationFixtures.js';
 import { permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
-import { OUTCOME_UNKNOWN } from '../../routes/repeats.js';
-import { OPERATION_REUSED } from '../../routes/operations.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { busyWith } from '../../test/helpers.js';
 import { APPROVED_PROMPT } from '@volant/domain/transitions/approval';
@@ -71,7 +69,7 @@ describe('PermissionAnswers', () => {
     expect(await permissionAnswerVia(scopedBy({ answer: t.answers.answer.bind(t.answers) }, pageScopes), ports, body)).toEqual(ok);
     expect(t.answer).toHaveBeenCalledTimes(1);
     // The same opId with another answer is refused, not answered with the first.
-    expect(await permissionAnswerVia(answers, ports, { ...body, decision: 'other' })).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
+    expect(await permissionAnswerVia(answers, ports, { ...body, decision: 'other' })).toEqual({ status: 409, body: { error: text('app.operationReused.error') } });
     store.close();
   });
 
@@ -84,7 +82,7 @@ describe('PermissionAnswers', () => {
 
     void permissionAnswerVia(hanging, ports, body);
     await new Promise((resolve) => setTimeout(resolve));
-    expect(await permissionAnswerVia(restarted, ports, body)).toEqual({ status: 409, body: { error: OUTCOME_UNKNOWN } });
+    expect(await permissionAnswerVia(restarted, ports, body)).toEqual({ status: 409, body: { error: text('app.outcomeUnknown.error') } });
     expect(restarted.answer).not.toHaveBeenCalled();
     store.close();
   });

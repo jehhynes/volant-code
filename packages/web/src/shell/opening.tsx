@@ -6,7 +6,6 @@ import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import { HeaderActionsContext } from '../conversation/header.js';
 import { WorkItemIcon } from './workItemIcon.js';
-import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
 
 /** The work item being opened, and why it could not be, or null while it opens. */
 export interface Opening {
@@ -45,7 +44,7 @@ export interface OpeningActions {
 export function renderOpening(opening: Opening, actions: OpeningActions): VNode {
   if (opening.error !== null) {
     // A work item of a project the page does not show opens on no retry, so Back to work items is its one action.
-    const retries = opening.error !== OTHER_PROJECT;
+    const retries = opening.error !== t('access.otherProject.error');
 
     return (
       <div class="opening-failed" role="alert">

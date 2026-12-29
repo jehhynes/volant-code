@@ -1,7 +1,8 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { describeGithub, githubFields, parseGithubConfig } from '../config.js';
-import { ghArgs, ghError } from '../gh.js';
+import { ghArgs, ghError, stopsReads } from '../gh.js';
+import { setServerLanguage } from '@volant/shared/language/serverTexts';
 
 const VALID = { repo: 'acme/widgets', logins: ['work-login'], project: { owner: 'acme', number: 3 }, assignedStatuses: ['⚒️ Dev'] };
 
@@ -109,11 +110,18 @@ describe('describeGithub', () => {
 
 describe('ghError', () => {
   it('names a missing gh, a sign-in failure and a timeout, and otherwise passes stderr through', () => {
-    expect(ghError('C:/gh.exe', 'ENOENT', false, '')).toBe('The GitHub CLI was not found at C:/gh.exe. Install it or set ghPath in the source\'s settings.');
+    expect(ghError('C:/gh.exe', 'ENOENT', false, '')).toBe('The GitHub CLI was not found at C:/gh.exe. Install the GitHub CLI, or set "gh path" in the source\'s settings.');
     expect(ghError('gh', 4, false, 'To get started with GitHub CLI, please run:  gh auth login')).toBe('The GitHub CLI is not signed in. Run gh auth login.');
     expect(ghError('gh', null, true, '')).toBe('GitHub did not answer within 30 seconds.');
     expect(ghError('gh', 1, false, ' gh: Could not resolve to an Issue \n')).toBe('gh: Could not resolve to an Issue');
     expect(ghError('gh', 1, false, '')).toBe('gh exited with code 1.');
+  });
+
+  it('stops the reads after a sign-in failure in every language, and after a rate limit, but not after another failure', () => {
+    for (const language of ['en-XA', 'en']) {
+      setServerLanguage(language);
+      expect([ghError('gh', 4, false, 'gh auth login'), 'API rate limit exceeded', ghError('gh', null, true, '')].map(stopsReads)).toEqual([true, true, false]);
+    }
   });
 });
 

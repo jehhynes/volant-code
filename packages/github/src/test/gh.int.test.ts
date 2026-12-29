@@ -6,7 +6,7 @@ import { spawnGh } from '../gh.js';
 
 describe('spawnGh', () => {
   it('reports a missing executable', async () => {
-    expect(await spawnGh('D:/no/such/gh.exe')('query', {})).toEqual({ error: 'The GitHub CLI was not found at D:/no/such/gh.exe. Install it or set ghPath in the source\'s settings.' });
+    expect(await spawnGh('D:/no/such/gh.exe')('query', {})).toEqual({ error: 'The GitHub CLI was not found at D:/no/such/gh.exe. Install the GitHub CLI, or set "gh path" in the source\'s settings.' });
   });
 
   it("passes gh's error output through", async () => {
@@ -28,7 +28,7 @@ describe.runIf(process.platform !== 'win32')('spawnGh', () => {
     const answer = spawnGh(slow)('query { viewer { login } }', {}, controller.signal);
 
     setTimeout(() => controller.abort(), 50);
-    expect(await answer).toEqual({ error: 'Stopped before GitHub answered.' });
+    expect(await answer).toEqual({ error: 'The request was stopped before GitHub answered.' });
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 

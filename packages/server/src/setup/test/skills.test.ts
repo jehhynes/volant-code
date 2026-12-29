@@ -68,7 +68,7 @@ describe('the plugin skill', () => {
     const { settings, version } = (await routeOf(app, DRAFT_READ.path)({})).body as { settings: Record<string, unknown>; version: string | null };
     const reload = () => routeOf(app, PLUGIN_LOAD.path)({ id: 'my-tracker' });
 
-    expect(await reload()).toMatchObject({ body: { problem: 'settings.json does not name it.' } });
+    expect(await reload()).toMatchObject({ body: { problem: 'settings.json does not name the plugin.' } });
     expect(await routeOf(app, DRAFT_SAVE.path)({ settings: { ...settings, plugins: { 'my-tracker': { path: '~/volant-plugins/my-tracker' } } }, version })).toMatchObject({ status: 200, body: { saved: true } });
     expect(await reload()).toEqual({ status: 200, body: { problem: null } });
 

@@ -38,7 +38,7 @@ describe('triageCall', () => {
   });
 
   it('says why it cannot run: a harness with no one-shot call, one not Ready, or a call that throws', async () => {
-    expect(triageCall(deps({ noTriage: 'Acme does not triage yet.' }), 'grouping', INPUT)).toEqual({ error: 'Acme does not triage yet. Change Settings › Triage › Model and harness.' });
+    expect(triageCall(deps({ noTriage: () => 'Acme does not triage yet.' }), 'grouping', INPUT)).toEqual({ error: 'Acme does not triage yet. Change Settings › Triage › Model and harness.' });
     expect(triageCall(deps({ oneShot: vi.fn() }, 'signed-out'), 'grouping', INPUT)).toEqual({ error: 'Acme is signed out.' });
 
     const thrown = triageCall(deps({ oneShot: async () => Promise.reject(new Error('spawn failed')) }), 'grouping', INPUT);

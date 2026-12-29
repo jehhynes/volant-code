@@ -1,15 +1,11 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { pathKeyOn } from '../db/work.js';
 import type { PageScope, ScopeRefusal, WorkItemScope } from './pageScopes.js';
 
-/** Why a read names a worktree that is not one of the work item's worktrees now, as after its folder was removed (409). */
-export const WORKTREE_GONE = "That worktree is no longer one of this work item's worktrees.";
-/** Why a read is refused while the work item has no folder yet, before its first session or worktree (409). */
-export const NO_FOLDER = 'This conversation has no folder yet.';
-
 /** The 409 for a worktree that left the work item's list. */
 export function worktreeGone(): ScopeRefusal {
-  return { status: 409, body: { error: WORKTREE_GONE, code: REFUSAL.worktreeGone } };
+  return { status: 409, body: { error: t('access.worktreeGone.error'), code: REFUSAL.worktreeGone } };
 }
 
 /**
@@ -47,7 +43,7 @@ export function listedWorktree(scope: Pick<PageScope, 'worktrees'>, wt: string, 
 /** The target of a work item's read of `wt`: 409 while the work item has no folder, or when `wt` is not one of its worktrees. */
 export function itemTarget(scope: WorkItemScope, wt: string, platform?: NodeJS.Platform): ScopeRefusal | TabsTarget {
   if (scope.worktrees.length === 0) {
-    return { status: 409, body: { error: NO_FOLDER } };
+    return { status: 409, body: { error: t('session.noFolder.error') } };
   }
 
   const folder = listedWorktree(scope, wt, platform);
@@ -85,12 +81,9 @@ export function itemTarget(scope: WorkItemScope, wt: string, platform?: NodeJS.P
   };
 }
 
-/** Why the browser refuses a folder that is not a worktree of a repository in Settings (403). */
-export const NOT_A_LISTED_WORKTREE = 'That folder is not a worktree of a repository in Settings.';
-
 /** The 403 for a folder outside the browser's bound. */
 export function outsideBrowser(): ScopeRefusal {
-  return { status: 403, body: { error: NOT_A_LISTED_WORKTREE, code: REFUSAL.outOfScope } };
+  return { status: 403, body: { error: t('access.notListedWorktree.error'), code: REFUSAL.outOfScope } };
 }
 
 /**

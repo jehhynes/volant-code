@@ -103,11 +103,11 @@ export function collapsedGroups(kept: string | null): Set<string> {
 }
 
 /** The Done bands open until the operator closes them: Today and Yesterday; the older bands start closed. */
-export const OPEN_BANDS: readonly string[] = ['done:Today', 'done:Yesterday'];
+export const openBands = (): readonly string[] => [`done:${t('common.today.label')}`, `done:${t('common.yesterday.label')}`];
 
-/** Whether a band shows its rows: the operator's choice this page load, else `OPEN_BANDS`. */
+/** Whether a band shows its rows: the operator's choice this page load, else `openBands`. */
 export function bandOpen(key: string, bands: ReadonlyMap<string, boolean>): boolean {
-  return bands.get(key) ?? OPEN_BANDS.includes(key);
+  return bands.get(key) ?? openBands().includes(key);
 }
 
 /** What the heads read of the list: whether a row's control runs, so the row's controls wait. */

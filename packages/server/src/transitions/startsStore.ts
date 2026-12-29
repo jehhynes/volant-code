@@ -290,7 +290,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const override = fresh === null ? permission?.mode : fresh.permissionMode;
   const permissionRefusal = permissionStartRefusal(context, harness, override);
   if (permissionRefusal !== null) {
-    fail(store, now, item.id, permission ? `${permissionRefusal} ${t('work.mode.changeStart.error')}` : permissionRefusal);
+    fail(store, now, item.id, permissionRefusal);
     return null;
   }
   const permissionMode = override ?? launchOptions(settings, launchPlaybook, kind, harness, declared).permissionMode;

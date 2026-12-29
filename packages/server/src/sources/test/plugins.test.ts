@@ -120,10 +120,10 @@ describe('PluginRegistry', () => {
 
     expect(problems(set)).toEqual([
       ['plugins.missing', 'plugins.missing: its folder ~/plugins/missing is missing.'],
-      ['plugins.broken', expect.stringMatching(/^plugins\.broken: its server module could not be loaded: /)],
+      ['plugins.broken', expect.stringMatching(/^plugins\.broken: could not load its server module: /)],
       ['plugins.odd', 'plugins.odd: its server module must export default { sources?, create?, parse? }.'],
-      ['plugins.badkind', 'plugins.badkind: a source kind it adds is refused: its kind must be lowercase letters, digits and hyphens.'],
-      ['plugins.renamed', 'plugins.renamed: the plugin at ~/plugins/renamed has the id other; name it other under plugins.'],
+      ['plugins.badkind', 'plugins.badkind: a source kind in the plugin is refused: its kind must be lowercase letters, digits and hyphens.'],
+      ['plugins.renamed', 'plugins.renamed: the plugin in ~/plugins/renamed has the ID other. Name the plugin other under plugins.'],
       ['plugins.nopage', 'plugins.nopage: its page module page.mjs is missing.'],
       ['plugins.github', 'plugins.github: another plugin has kind github.'],
       ['plugins.forum2', 'plugins.forum2: another plugin has kind forum.'],
@@ -201,7 +201,7 @@ describe('PluginRegistry', () => {
     const draft = await registry.check([entry]);
 
     expect(imported).toEqual([]);
-    expect(draft.waits).toEqual(['The Plugin forum plugin loads when settings are saved.']);
+    expect(draft.waits).toEqual(['The Plugin forum plugin will load when the settings are saved.']);
     expect(draft.get('forum')).toBeUndefined();
 
     await registry.use([entry]);
@@ -219,7 +219,7 @@ describe('PluginRegistry', () => {
 
     // A plugin off, or not in force, waits for the save, though its module was imported before, so a draft runs none of its code.
     await registry.use([{ ...entry, off: true }]);
-    expect((await registry.check([entry])).waits).toEqual(['The Plugin forum plugin loads when settings are saved.']);
+    expect((await registry.check([entry])).waits).toEqual(['The Plugin forum plugin will load when the settings are saved.']);
     await registry.use([]);
     expect((await registry.check([entry])).get('forum')).toBeUndefined();
   });
@@ -232,14 +232,14 @@ describe('PluginRegistry', () => {
     expect(imported).toEqual([]);
     expect(set.plugins[0]).toMatchObject({ manifest: { name: 'Plugin forum' }, module: null, error: null });
     expect(set.waits).toEqual(['The Plugin forum plugin is off.']);
-    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has hooks, which this Volant Code does not know; update Volant Code.']]);
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has hooks, which this version of Volant Code does not know. Update Volant Code.']]);
   });
 
   it('asks a plugin to remove a manifest key earlier Volant Codes read, rather than to update Volant Code', async () => {
     const registry = new PluginRegistry(temp.home, async () => ({ default: {} }));
     const set = await registry.use([{ ...writePlugin('forum', '', { protocol: 1 }), off: true }]);
 
-    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has protocol, which Volant Code no longer reads; remove it.']]);
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has protocol, which Volant Code no longer reads. Remove the key.']]);
   });
 
   it('refuses a plugin whose server module file is missing', async () => {
@@ -274,7 +274,7 @@ describe('PluginRegistry with a release pin', () => {
     expect(set.all().map((one) => one.kind)).toContain('forum');
 
     writeFileSync(join(folder, 'extra.js'), '');
-    expect(problems(await registry.resolve([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', `plugins.forum: files in ~/.volant/plugins/forum/${SHA} changed since install: extra.js added. The plugin is off.`]]);
+    expect(problems(await registry.resolve([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', `plugins.forum: files in ~/.volant/plugins/forum/${SHA} changed since the plugin was installed: extra.js added. The plugin is off.`]]);
     // A draft's check imports nothing, so it reads no files.
     expect((await registry.check([{ id: 'forum', release: pin, options: {} }])).errors).toEqual([]);
   });
@@ -285,11 +285,11 @@ describe('PluginRegistry with a release pin', () => {
 
     // With no install record, the development folder runs.
     expect((await registry.use([both])).plugins[0]).toMatchObject({ folder: join(temp.home, 'plugins', 'forum'), release: { source: 'development', installed: null, development: true } });
-    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: it is not installed on this computer; settings.json pins v1.0.0 from https://github.com/octo/volant-forum.']]);
+    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: the plugin is not installed on this computer. settings.json pins v1.0.0 from https://github.com/octo/volant-forum.']]);
 
     installRelease('development');
     expect((await registry.use([both])).plugins[0]).toMatchObject({ folder: join(temp.home, 'plugins', 'forum'), release: { source: 'development', installed: { tag: 'v1.0.0' } } });
-    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json names no development folder for it; choose Use release.']]);
+    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json names no development folder for the plugin. Select "Use release".']]);
   });
 });
 
@@ -316,7 +316,7 @@ describe('parseManifest', () => {
   it('takes a plugin that dictates with its page module, and refuses one without a page', () => {
     expect(error({ dictation: true })).toBeNull();
     expect(error({ dictation: false, page: undefined, app: undefined })).toBeNull();
-    for (const change of [{ dictation: 'yes' }, { dictation: true, page: undefined, app: undefined }]) expect(error(change)).toMatch(/dictation must be true or false, and needs the page module/);
+    for (const change of [{ dictation: 'yes' }, { dictation: true, page: undefined, app: undefined }]) expect(error(change)).toMatch(/dictation must be true or false, and needs a page module/);
   });
 
   it('takes an https setup guide, and no other address', () => {
@@ -431,6 +431,6 @@ describe('PluginRegistry with included plugins', () => {
   it('names a plugin settings.json holds only by its keys, which no one includes, as missing', async () => {
     const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([{ id: 'gone', options: { days: 2 } }]);
 
-    expect(problems(set)).toEqual([['plugins.gone', 'plugins.gone: Volant Code does not include it, and settings.json names no folder or release for it. Install it, or remove its settings.']]);
+    expect(problems(set)).toEqual([['plugins.gone', 'plugins.gone: Volant Code does not include the plugin, and settings.json names no folder or release for the plugin. Install the plugin, or remove its settings.']]);
   });
 });

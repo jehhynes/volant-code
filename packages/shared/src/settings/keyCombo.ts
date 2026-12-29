@@ -1,3 +1,5 @@
+import type { PlainKey } from '../language/texts.js';
+
 // A key combination, such as the hold-to-talk key (`web.holdToTalkKey`): modifiers and one key, written `Ctrl+Space`, matched by the key's
 // place on the keyboard (`KeyboardEvent.code`), so a keyboard layout does not change it.
 
@@ -65,12 +67,12 @@ export function parseKeyCombo(text: string): KeyCombo | null {
 }
 
 /**
- * Why a combination cannot hold to talk, or null when it can: it needs Ctrl, Alt or Meta, so it never types, or is an F-key; never Enter,
+ * The key of why a combination cannot hold to talk, or null when it can: it needs Ctrl, Alt or Meta, so it never types, or is an F-key; never Enter,
  * Esc, Tab or Backspace; and never Alt+Space, which opens the window's menu on Windows.
  */
-export function keyComboRefusal(text: string): string | null {
+export function keyComboRefusal(text: string): PlainKey | null {
   const combo = parseKeyCombo(text);
-  const refused = 'must be a key with Ctrl, Alt or Meta, such as Ctrl+Space, or an F-key; not Enter, Esc, Tab, Backspace or Alt+Space.';
+  const refused = 'settings.check.rule.keyCombo.error';
 
   if (combo === null || REFUSED_CODES.has(combo.code)) {
     return refused;

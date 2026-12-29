@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { absentOr, arrayOf, booleanSchema, isObject, nullOr, numberSchema, objectOf, stringSchema } from '@volant/shared/routes/schema';
 import type { PolledTicket, PollResult, Source, TicketLookup } from '@volant/domain/contract/source';
 import type { Ticket, TicketBlocker } from '@volant/domain/model';
@@ -35,7 +36,7 @@ export async function readPoll(source: Pick<Source, 'poll'>, current: readonly T
   try {
     const parsed = pollResult.parse(await source.poll(current));
 
-    return 'error' in parsed ? { error: `Invalid source poll: ${parsed.error}` } : parsed.value;
+    return 'error' in parsed ? { error: t('sources.badPoll.error', { why: parsed.error }) } : parsed.value;
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

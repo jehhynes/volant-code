@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { RemoteAccess } from './pageAccess.js';
@@ -59,7 +60,7 @@ export class RemoteAccessReader {
    */
   async unserved(): Promise<string | null> {
     if (this.tailscale === null) {
-      return this.problem === null ? null : `Tailscale is on in Settings › Devices, but ${this.problem}.`;
+      return this.problem === null ? null : t('access.tailscale.onBut.error', { why: this.problem });
     }
 
     return tailscaleUnserved(this.deps.exec, this.cli, this.tailscale.host, () => this.deps.port());
@@ -109,7 +110,7 @@ export class RemoteAccessReader {
     this.lastRead = null;
     this.read(web);
     await this.asking;
-    return this.tailscale !== null ? null : this.problem === null ? 'Tailscale is off in Settings › Devices.' : `Tailscale is not ready: ${this.problem}.`;
+    return this.tailscale !== null ? null : this.problem === null ? t('access.tailscale.off.error') : t('access.tailscale.notReady.error', { why: this.problem });
   }
 
   /** Stops asking Tailscale again. */

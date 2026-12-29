@@ -1,6 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { CodeHost, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
 import type { SourceSettings } from '@volant/domain/settings/settings';
-import { spawnGh } from '../gh.js';
+import { spawnGh, stopsReads } from '../gh.js';
 import type { Gh } from '../gh.js';
 import type { LinkState } from '@volant/domain/contract/linkKind';
 import { readPullNumberStack, readPullStack } from './stack.js';
@@ -9,8 +10,6 @@ import { readStates } from './states.js';
 const REMOTE = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
 const ITEM = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/(?:issues|pull)\/\d+(?![\w-])/;
 const PULL_REQUEST = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/i;
-/** gh failures that would fail every other read with the same sign-in. */
-const STOPS = /not signed in|rate limit|submitted too quickly|HTTP 403/i;
 const NUMBERED = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/(?:issues|pull)\/(\d+)$/;
 
 /** `owner/name` of a GitHub remote URL, or null. */
@@ -55,7 +54,7 @@ export class GithubCodeHost implements CodeHost {
       const match = PULL_REQUEST.exec(query.pullRequest);
 
       if (match === null) {
-        return Promise.resolve({ state: 'unavailable', reason: `${query.pullRequest} is not a GitHub pull request.`, stop: false });
+        return Promise.resolve({ state: 'unavailable', reason: t('github.notPullRequest.error', { url: query.pullRequest }), stop: false });
       }
 
       const [owner, name] = [match[1]!, match[2]!];
@@ -98,7 +97,7 @@ export class GithubCodeHost implements CodeHost {
       const read: Awaited<ReturnType<typeof readStates>> = stopped !== null ? { error: stopped } : await readStates(this.spawn(this.ghPathOf(repo)), { owner, name, numbers: [...numbers.keys()] }, signal);
 
       if ('error' in read) {
-        stopped ??= STOPS.test(read.error) ? read.error : null;
+        stopped ??= stopsReads(read.error) ? read.error : null;
 
         for (const url of [...numbers.values()].flat()) {
           unread[url] = read.error;

@@ -1,5 +1,6 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Attachment, HolderClient, HolderError, NO_PIPES, Viewer } from '../client.js';
+import { Attachment, HolderClient, HolderError, Viewer } from '../client.js';
 import type { PipeTail, TailOptions } from '../client.js';
 import { DATA_CHUNK_BYTES, STDERR_TAIL_CHARS } from '../protocol.js';
 import type { SpawnRequest } from '../protocol.js';
@@ -485,7 +486,7 @@ describe('pipe operations against a protocol-3 holder', () => {
   it('are refused as not sent, while every terminal operation still works', async () => {
     const state = await started({ protocol: 3 });
     const client = await connect(state.port);
-    const notSent = (error: unknown) => error instanceof HolderError && error.notSent && error.message === NO_PIPES;
+    const notSent = (error: unknown) => error instanceof HolderError && error.notSent && error.message === t('session.host.noPipes.error');
 
     expect(client.compatible).toBe(true);
     expect(await client.spawn(pipeRequest('s1', 'L1')).catch(notSent)).toBe(true);

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { Store } from '../../db/store.js';
 import { PAGE_CSP, pageCsp, tailnetPage } from '../pageAccess.js';
-import { cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT } from '../pageAccess.js';
+import { cookieValue, deviceLabel, knownDevice, pairHtml, signedOutHtml, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT } from '../pageAccess.js';
 import { PAGE_ASSETS } from '@volant/web';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('the signed-out and pairing pages', () => {
   it('draw at the device width with every text at its set size, which iOS would enlarge in landscape', () => {
-    for (const html of [SIGNED_OUT_HTML, pairHtml(false), pairHtml(true)]) {
+    for (const html of [signedOutHtml(), pairHtml(false), pairHtml(true)]) {
       expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
       expect(html).toContain('<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}');
     }
@@ -37,7 +37,7 @@ describe('the signed-out and pairing pages', () => {
 
     expect(pairHtml(false)).toContain(note);
     expect(pairHtml(false)).toContain('.app{display:none}@media (display-mode:standalone){@supports (-webkit-touch-callout:none){.app{display:block}}}');
-    expect(SIGNED_OUT_HTML).not.toContain(note);
+    expect(signedOutHtml()).not.toContain(note);
   });
 });
 
@@ -324,12 +324,12 @@ describe('remote access', () => {
     // A proxied request is never local, even when it names the loopback, so a tailnet client cannot pass for this computer.
     expect(pageOrigin({ ...proxied, host: '127.0.0.1:5000', 'x-forwarded-host': '127.0.0.1:5000' }, '127.0.0.1', 5000, remote)).toHaveProperty('refused');
     expect(pageOrigin({ host: '127.0.0.1:5000', forwarded: 'for=1.2.3.4' }, '127.0.0.1', 5000, remote)).toHaveProperty('refused');
-    expect(pageOrigin({ ...proxied, host: 'other.tail.ts.net', 'x-forwarded-host': 'other.tail.ts.net' }, '127.0.0.1', 5000, remote)).toEqual({ refused: 'The page is not served as this name. Turn on Tailscale or set Allowed hosts in Settings › Devices.' });
+    expect(pageOrigin({ ...proxied, host: 'other.tail.ts.net', 'x-forwarded-host': 'other.tail.ts.net' }, '127.0.0.1', 5000, remote)).toEqual({ refused: 'The page is not served under this name. Turn on "Tailscale" or set "Allowed hosts" in Settings › Devices.' });
     expect(pageOrigin({ ...proxied, 'x-forwarded-proto': 'http' }, '127.0.0.1', 5000, remote)).toEqual({ refused: 'The page is served to another device only over HTTPS through tailscale serve.' });
     expect(pageOrigin({ ...proxied, 'x-forwarded-proto': undefined }, '127.0.0.1', 5000, remote)).toHaveProperty('refused');
     expect(pageOrigin({ ...proxied, 'x-forwarded-host': 'evil.example' }, '127.0.0.1', 5000, remote)).toHaveProperty('refused');
     expect(pageOrigin({ ...proxied, 'tailscale-funnel-request': '?1' }, '127.0.0.1', 5000, remote)).toEqual({ refused: 'The page is not served through Tailscale Funnel.' });
-    const login = { refused: 'This Tailscale login may not use the page. Set Allowed logins in Settings › Devices.' };
+    const login = { refused: 'This Tailscale login may not use the page. Set "Allowed logins" in Settings › Devices.' };
 
     expect(pageOrigin({ ...proxied, 'tailscale-user-login': undefined }, '127.0.0.1', 5000, remote)).toEqual(login);
     expect(pageOrigin({ ...proxied, 'tailscale-user-login': 'mallory@example.com' }, '127.0.0.1', 5000, remote)).toEqual(login);

@@ -78,7 +78,7 @@ describe('readPullStack', () => {
   it('stops after a sign-in or rate-limit failure', async () => {
     expect(await readPullStack(async () => ({ error: 'The GitHub CLI is not signed in. Run gh auth login.' }), target('s2'))).toMatchObject({ state: 'unavailable', stop: true });
     expect(await readPullStack(async () => ({ error: 'GraphQL: API rate limit exceeded for user ID 1.' }), target('s2'))).toMatchObject({ state: 'unavailable', stop: true });
-    expect(await readPullStack(async () => ({ error: 'Stopped before GitHub answered.' }), target('s2'))).toMatchObject({ state: 'unavailable', stop: false });
+    expect(await readPullStack(async () => ({ error: 'The request was stopped before GitHub answered.' }), target('s2'))).toMatchObject({ state: 'unavailable', stop: false });
   });
 
   it('answers unavailable when a list, the open count or a stack member is missing or malformed, naming it', async () => {

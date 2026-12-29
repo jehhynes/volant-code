@@ -428,7 +428,7 @@ describe('held sessions', () => {
     expect(await h.held.stop(CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one open session: o1, s1.`, status: 409 });
     expect(await h.held.stop('x1')).toEqual({ refused: 'Open session x1 has exited.', status: 409 });
     expect(await h.held.stop('s1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
-    expect(await h.held.stop('o1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
+    expect(await h.held.stop('o1')).toEqual({ refused: 'Could not stop the session: The process did not exit.', status: 409 });
   });
 
   it('ends an orphan in the holder directly and logs it', async () => {

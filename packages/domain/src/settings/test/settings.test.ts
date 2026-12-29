@@ -57,7 +57,7 @@ describe('parseSettings', () => {
   });
 
   it('refuses a harness that does not triage as triage’s harness, with its reason', () => {
-    const quiet: HarnessDeclarations = [...HARNESSES, ['quiet', { ...HARNESSES[0]![1], noTriage: 'Quiet does not triage yet.' }]];
+    const quiet: HarnessDeclarations = [...HARNESSES, ['quiet', { ...HARNESSES[0]![1], noTriage: () => 'Quiet does not triage yet.' }]];
 
     expect(parseIssues(JSON.stringify({ triage: { harness: 'quiet' } }), quiet)).toMatchObject({ errors: [expect.objectContaining({ path: 'triage.harness', message: 'Quiet does not triage yet.' })] });
   });
@@ -114,7 +114,7 @@ describe('parseSettings', () => {
     };
     const folderWarning = (id: string) => [`plugins.${id}.path`, `plugins.${id}.path must be the plugin's folder under your home folder, starting with ~, as "~/volant-plugins/${id}".`];
 
-    expect(parsed(['~/plugins/forum.mjs'])).toEqual({ plugins: [], warnings: [['plugins', 'plugins now maps each plugin\'s ID to its folder; replace the list with "plugins": { "<id>": { "path": "<folder>" } }.']] });
+    expect(parsed(['~/plugins/forum.mjs'])).toEqual({ plugins: [], warnings: [['plugins', 'plugins now maps each plugin\'s ID to its folder. Replace the list with "plugins": { "<id>": { "path": "<folder>" } }.']] });
     expect(parsed('~/plugins')).toEqual({ plugins: [], warnings: [['plugins', 'plugins must map each plugin\'s ID to its folder, as "plugins": { "<id>": { "path": "~/<folder>" } }.']] });
     // An entry with keys alone is kept: an included plugin's settings, or a plugin the registry names as missing.
     expect(parsed({ 'Week Log': { path: '~/week-log' }, abs: { path: 'D:/plugins/abs' }, bare: '~/bare', none: {}, meter: { days: 3 }, 'week-log': { path: '~/volant-plugins/week-log', days: 3 } })).toEqual({
@@ -146,7 +146,7 @@ describe('parseSettings', () => {
 
     expect('settings' in result ? [result.settings.plugins, result.warnings.map((issue) => issue.message)] : result).toEqual([
       [{ id: 'forum', path: '~/plugins/forum', release, off: true, options: { board: 7 } }, { id: 'desk', path: '~/plugins/desk', options: {} }, { id: 'pinned', release, options: {} }],
-      ['plugins.notes.off must be true or false.', 'plugins.torn.release must be { repository, repoId, tag, commit, sha256 } as Volant Code wrote it; install the plugin again.'],
+      ['plugins.notes.off must be true or false.', 'plugins.torn.release must be { repository, repoId, tag, commit, sha256 } as Volant Code wrote it. Install the plugin again.'],
     ]);
   });
 
@@ -214,7 +214,7 @@ describe('parseSettings', () => {
 
   it('reads the hold-to-talk key in its usual form, and refuses one that types, that the page keeps for itself, or that names no key', () => {
     const read = (holdToTalkKey: unknown) => parseSettings(JSON.stringify({ web: { holdToTalkKey } }), HARNESSES);
-    const refused = 'web.holdToTalkKey must be a key with Ctrl, Alt or Meta, such as Ctrl+Space, or an F-key; not Enter, Esc, Tab, Backspace or Alt+Space.';
+    const refused = 'web.holdToTalkKey must be a key with Ctrl, Alt or Meta, such as Ctrl+Space, or an F-key. Enter, Esc, Tab, Backspace and Alt+Space are not allowed.';
 
     for (const [given, taken] of [['F8', 'F8'], ['cmd+space', 'Meta+Space'], ['Alt+Shift+1', 'Alt+Shift+1'], ['Control+Option+Backquote', 'Ctrl+Alt+Backquote']]) {
       expect(read(given), given).toMatchObject({ settings: { web: { holdToTalkKey: taken } } });
@@ -324,7 +324,7 @@ describe('parseSettings', () => {
   });
 
   it('ignores the retired alerts section, whatever it holds, with a warning', () => {
-    const warning = { path: 'alerts', message: "alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device.", scope: 'warning' };
+    const warning = { path: 'alerts', message: "alerts is no longer a setting and is ignored: each device now chooses its alerts in the bell's panel, under \"This device\".", scope: 'warning' };
 
     expect(parseSettings('{"alerts":{"surface":"system","needsYouSound":false}}', HARNESSES)).toMatchObject({ warnings: [warning] });
     expect(parseSettings('{"alerts":"web"}', HARNESSES)).toMatchObject({ warnings: [warning] });
@@ -344,8 +344,8 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), HARNESSES)).toEqual({ errors: ['sources.adhoc: list its folder in Settings › Repositories.'] });
     expect(parseSettings(JSON.stringify({ ...PROJECTS, sources: { github: { projectKey: 'p', repoRoot: 'D:/git/widgets' } }, schedules: { nightly: { projectKey: 'p', playbook: 'ops:x', repoRoot: 'D:/git/widgets' } } }), HARNESSES)).toEqual({
       errors: [
-        'sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
-        'schedules.nightly.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
+        'sources.github.repoRoot is no longer a setting. List the folder in Settings › Repositories.',
+        'schedules.nightly.repoRoot is no longer a setting. List the folder in Settings › Repositories.',
         'schedules.nightly.repo must name a repository in Settings › Repositories.',
       ],
     });
@@ -472,7 +472,7 @@ describe('parseSettings', () => {
         'harnesses.codex.permissionMode must be one of acceptEdits, auto, bypassPermissions.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',
-        "sources.github.enabled is not a setting; turn a source on and off in the list's header.",
+        "sources.github.enabled is not a setting. Turn a source on or off in the list's header.",
         'sources.github.pollIntervalSeconds must be a whole number of at least 10.',
         'sources.zoho must be an object.',
         'sources.zoho.projectKey must name a project of the project picker in Settings.',
@@ -650,8 +650,8 @@ describe('parseSettings issues', () => {
         { path: 'harnesses.codex.sandbox', message: 'harnesses.codex.sandbox is not a setting.', scope: 'file' },
         { path: 'triage.concurrency', message: 'triage.concurrency must be a whole number of at least 1.', scope: 'file' },
         { path: 'sources.Bad', message: "sources.Bad: a source's name must be lowercase letters, digits and hyphens.", scope: 'file' },
-        { path: 'sources.gh.enabled', message: "sources.gh.enabled is not a setting; turn a source on and off in the list's header.", scope: 'file' },
-        { path: 'sources.gh.repoRoot', message: 'sources.gh.repoRoot is no longer a setting; list its folder in Settings › Repositories.', scope: 'file' },
+        { path: 'sources.gh.enabled', message: "sources.gh.enabled is not a setting. Turn a source on or off in the list's header.", scope: 'file' },
+        { path: 'sources.gh.repoRoot', message: 'sources.gh.repoRoot is no longer a setting. List the folder in Settings › Repositories.', scope: 'file' },
         { path: 'schedules.s.playbook', message: 'schedules.s.playbook must name a task playbook.', scope: 'file' },
         { path: 'schedules.s.repo', message: 'schedules.s.repo must name a repository in Settings › Repositories.', scope: 'file' },
         { path: 'schedules.s.day', message: 'schedules.s.day must be one of mon, tue, wed, thu, fri, sat, sun.', scope: 'file' },

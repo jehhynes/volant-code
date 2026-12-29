@@ -9,7 +9,7 @@ import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import type { ComputerPlaces } from '../files/places.js';
-import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
+import { operationKey, record, repeated } from '../routes/operations.js';
 import type { OperationKey, Operations } from '../routes/operations.js';
 import { handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
@@ -170,7 +170,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         const waiting = starting.get(`${actor} ${opId}`);
 
         if (waiting !== undefined) {
-          return waiting.input === operation.input ? waiting.reply : { status: 409, body: { error: OPERATION_REUSED } };
+          return waiting.input === operation.input ? waiting.reply : { status: 409, body: { error: t('app.operationReused.error') } };
         }
 
         const reply = (async (): Promise<ReplyTo<typeof PAGE_SESSION>> => {

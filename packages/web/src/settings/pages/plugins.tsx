@@ -126,7 +126,7 @@ export function pluginActions(state: EditorState, one: PluginInfo): { asked: Pag
     asked,
     more: [
       ...(reload !== null && reload !== asked ? [reload] : []),
-      ...(release?.changed === true || (update?.note?.includes('changed since install') ?? false) ? [{ command: 'reinstall-plugin', label: t('settings.plugin.reinstall.label'), argument: id }] : []),
+      ...(release?.changed === true || update?.changed === true ? [{ command: 'reinstall-plugin', label: t('settings.plugin.reinstall.label'), argument: id }] : []),
       // Use release needs only the installed release, so it is there when the development folder is gone from settings.json.
       ...(release?.installed === true && release.source === 'development' ? [{ command: 'plugin-source', label: t('settings.plugin.useRelease.label'), argument: `${id} release` }] : []),
       ...(release?.installed === true && release.source === 'release' && release.development ? [{ command: 'plugin-source', label: t('settings.plugin.useFolder.label'), argument: `${id} development` }] : []),
@@ -273,7 +273,7 @@ function InstalledCard({ state, one, on }: { state: EditorState; one: PluginInfo
   const release = one.release;
   const method = one.included === true ? t('settings.plugin.included.status') : release !== undefined ? t('settings.plugin.githubRelease.status') : t('settings.plugin.folder.status');
   const meta = [release?.owner ?? null, released(release?.publishedAt), release?.license ?? null, method].filter((part) => part !== null).join(' · ');
-  const withdrawn = release?.scan?.includes('withdrawn scan version') === true ? [t('settings.plugin.scanWithdrawn.status')] : [];
+  const withdrawn = release?.scanWithdrawn === true ? [t('settings.plugin.scanWithdrawn.status')] : [];
   const shown = release === undefined ? [] : releaseState(release, state.pluginUpdates.get(one.id), state.pluginIndex);
   const elsewhere = !state.local && installsHere(release) ? [t('settings.plugin.installElsewhere.note', { state: String(shown.shift()) })] : [];
   const asks = [...(pluginSaved(state, one.id) ? [] : [t('settings.plugin.loadsOnSave.status')]), ...elsewhere, ...shown, ...withdrawn];

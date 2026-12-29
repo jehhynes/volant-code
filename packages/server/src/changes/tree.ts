@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readdir } from 'node:fs/promises';
 import { entryInside, etagOf, fields, ignoredByGit, relativePath } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
@@ -143,7 +144,7 @@ export class PageTree {
     const failed = listed.code !== 0 ? listed : status.code !== 0 ? status : null;
 
     if (failed !== null) {
-      return { status: 409, body: { error: `git could not list the files: ${failed.stderr.trim() || `exit ${String(failed.code)}`}` } };
+      return { status: 409, body: { error: t('git.filesUnread.error', { why: failed.stderr.trim() || t('common.exit.error', { code: String(String(failed.code)) }) }) } };
     }
 
     const all = [...new Set(listed.stdout.toString('utf8').split('\0').filter((path) => path !== '' && !hiddenPath(path)))].sort();
@@ -183,11 +184,11 @@ export class PageTree {
     const { found, entries } = read.value;
 
     if (!found) {
-      return { status: 404, body: { error: `${dir} is not an ignored folder Explore shows in this worktree.` } };
+      return { status: 404, body: { error: t('files.explore.notShown.error', { folder: dir }) } };
     }
 
     if (entries instanceof Error) {
-      return { status: 409, body: { error: `Could not read ${dir}: ${entries.message}` } };
+      return { status: 409, body: { error: t('files.explore.folderUnread.error', { folder: dir, why: entries.message }) } };
     }
 
     const body = { scopeGen: read.target.scopeGen, dir, paths: [], ignored: entries.slice(0, MAX_TREE_PATHS), more: entries.length > MAX_TREE_PATHS };
@@ -215,7 +216,7 @@ export class PageTree {
     const running = this.#searches.get(key);
 
     if (running !== undefined && gen < running.gen) {
-      return { status: 409, body: { error: 'A newer search replaced this one.', gen: running.gen } };
+      return { status: 409, body: { error: t('files.search.replaced.error'), gen: running.gen } };
     }
 
     const pattern = globPattern(glob);
@@ -320,7 +321,7 @@ export class PageTree {
             take(rest);
           }
 
-          settle(stopped ? { files, more, stopped: true } : code === 0 || code === 1 || more ? { files, more } : { files, more, error: stderr.trim() || `git grep exited with code ${String(code)}.` });
+          settle(stopped ? { files, more, stopped: true } : code === 0 || code === 1 || more ? { files, more } : { files, more, error: stderr.trim() || t('git.grepFailed.error', { code: String(String(code)) }) });
         });
       });
 
@@ -340,7 +341,7 @@ export class PageTree {
     const result = searched.value;
 
     if (result.stopped === true) {
-      return { status: 409, body: { error: 'A newer search replaced this one.' } };
+      return { status: 409, body: { error: t('files.search.replaced.error') } };
     }
 
     if (result.error !== undefined) {

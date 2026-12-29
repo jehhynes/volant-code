@@ -1,3 +1,4 @@
+import type { Field } from '@volant/shared/routes/settingsRoutes';
 import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { hostPlatform } from '@volant/domain/git/pathCase';
@@ -26,23 +27,26 @@ export function sharedMode(native: string): string {
 }
 
 export function agySettings(platform: string | undefined = hostPlatform()): HarnessSettings {
-  const program = programFields('Antigravity CLI').map((field) => (platform === 'win32' || field.key !== ENABLED_KEY ? field : { ...field, help: `${field.help} ${t('settings.antigravity.enabled.reports.help')}` }));
-
   return {
-    fields: [
-      { key: 'model', label: t('settings.antigravity.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
-      ...modelFields(),
-      { key: 'mode', label: t('settings.antigravity.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: t('settings.harness.mode.help', { harness: 'Antigravity' }) },
-      {
-        key: 'permissionMode',
-        label: t('settings.antigravity.permissionMode.label'),
-        type: 'select',
-        default: AGY_MODE,
-        options: PERMISSION_MODES,
-        help: t('settings.antigravity.permissionMode.help'),
-      },
-      ...program,
-    ],
+    // Read when it is used, since the server sets its language after this module loads.
+    get fields(): Field[] {
+      const program = programFields('Antigravity CLI').map((field) => (platform === 'win32' || field.key !== ENABLED_KEY ? field : { ...field, help: `${field.help} ${t('settings.antigravity.enabled.reports.help')}` }));
+
+      return [
+        { key: 'model', label: t('settings.antigravity.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
+        ...modelFields(),
+        { key: 'mode', label: t('settings.antigravity.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: t('settings.harness.mode.help', { harness: 'Antigravity' }) },
+        {
+          key: 'permissionMode',
+          label: t('settings.antigravity.permissionMode.label'),
+          type: 'select',
+          default: AGY_MODE,
+          options: PERMISSION_MODES,
+          help: t('settings.antigravity.permissionMode.help'),
+        },
+        ...program,
+      ];
+    },
     permissionModes: PERMISSION_MODES,
     launch: { mode: 'mode', permissionMode: 'permissionMode', model: 'model' },
   };

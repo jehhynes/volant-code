@@ -55,7 +55,7 @@ describe('setUpTailscale', () => {
     // The CLI waits for the approval until its time is up.
     const approval = await run({ serve: { code: null, timedOut: true, stdout: `Serve is not enabled on your tailnet.\nTo enable, visit:\n\n         ${link}\n\n` } });
 
-    expect(approval).toEqual({ done: { error: expect.stringMatching(/approve it, then try again: https:\/\/login\.tailscale\.com\/f\/serve\?node=n1$/) }, ran: ['serve --bg 47616'] });
+    expect(approval).toEqual({ done: { error: expect.stringMatching(/approve the request, then try again: https:\/\/login\.tailscale\.com\/f\/serve\?node=n1$/) }, ran: ['serve --bg 47616'] });
 
     const denied = await run({ serve: { code: 1, stderr: 'error: Access denied: serve config denied' } });
 
@@ -64,9 +64,9 @@ describe('setUpTailscale', () => {
   });
 
   it('runs nothing while Tailscale is signed out, the web UI is off its port, or serve status is unreadable', async () => {
-    expect(await run({ status: STATUS.replace('Running', 'NeedsLogin') })).toEqual({ done: { error: 'Tailscale is not ready: Tailscale is not running (NeedsLogin); start it and sign in.' }, ran: [] });
-    expect(await run({ port: null })).toEqual({ done: { error: expect.stringContaining('the web UI is not on it') }, ran: [] });
-    expect(await run({ before: 'nonsense' })).toEqual({ done: { error: expect.stringContaining('nothing was changed') }, ran: [] });
+    expect(await run({ status: STATUS.replace('Running', 'NeedsLogin') })).toEqual({ done: { error: 'Tailscale is not ready: Tailscale is not running (NeedsLogin). Start Tailscale and sign in.' }, ran: [] });
+    expect(await run({ port: null })).toEqual({ done: { error: expect.stringContaining('The web UI is not on its port') }, ran: [] });
+    expect(await run({ before: 'nonsense' })).toEqual({ done: { error: expect.stringContaining('Nothing was changed') }, ran: [] });
   });
 });
 

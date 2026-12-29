@@ -81,7 +81,7 @@ describe("the web page's row commands in the window scope rule", () => {
 
     expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' })).status).toBe(403);
     expect((await rows.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' })).status).toBe(403);
-    expect(await rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect(actions).toEqual([]);
 
     expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });

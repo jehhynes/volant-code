@@ -239,7 +239,7 @@ describe('pairing', () => {
     // An older laptop sends no token of its own.
     const old = await servePost(() => port)(`${DESK}${LINK_PAIR.path}`, { code, environment: S_ID, protocol: { ...PROTOCOL, capabilities: PROTOCOL.capabilities.filter((one) => one !== 'pair-both') } });
 
-    expect(old).toMatchObject({ status: 409, body: { code: 'incompatible', error: 'laptop.example.ts.net runs an older Volant Code. Update Volant Code on laptop.example.ts.net.' } });
+    expect(old).toMatchObject({ status: 409, body: { code: 'incompatible', error: 'laptop.example.ts.net runs an older version of Volant Code. Update Volant Code on laptop.example.ts.net.' } });
 
     // An older desk answers without the capability.
     const olderDesk: LinkPost = async (url, body) => {
@@ -248,12 +248,12 @@ describe('pairing', () => {
       return { ...answer, body: { ...(answer.body as object), protocol: { ...PROTOCOL, capabilities: ['notice', 'auto-pair'] } } };
     };
 
-    expect(await sender(olderDesk).pairAt('desk.example.ts.net', code)).toBe('desk.example.ts.net runs an older Volant Code. Update Volant Code on desk.example.ts.net.');
+    expect(await sender(olderDesk).pairAt('desk.example.ts.net', code)).toBe('desk.example.ts.net runs an older version of Volant Code. Update Volant Code on desk.example.ts.net.');
     expect(laptopRow()).toBeNull();
   });
 
   it('is refused through anything but serve, and is not kept when another environment answers than the one expected', async () => {
-    expect(await sender(servePost(() => port, { 'X-Forwarded-For': '100.64.0.9' })).pairAt('desk.example.ts.net', manager.access.code('desk.example.ts.net').code)).toMatch(/did not name the calling machine/);
+    expect(await sender(servePost(() => port, { 'X-Forwarded-For': '100.64.0.9' })).pairAt('desk.example.ts.net', manager.access.code('desk.example.ts.net').code)).toMatch(/did not name the computer that called/);
 
     const forged: LinkPost = async (url, body) => {
       const answer = await servePost(() => port)(url, body);
@@ -349,7 +349,7 @@ describe('notices', () => {
     senderStore.link.savePair({ ...laptopRow()!, secret: 'ef'.repeat(32) });
     await one.send();
     expect(manager.calls.at(-1)).toBe('/v1/link/challenge');
-    expect(senderStore.link.notice(requestId)?.lastError).toBe(`desk.example.ts.net did not prove it is environment ${M_ID}, so the token was not sent. Forget and pair again.`);
+    expect(senderStore.link.notice(requestId)?.lastError).toBe(`desk.example.ts.net did not prove that it is environment ${M_ID}, so the token was not sent. Forget the pairing and pair again.`);
     expect(sent.every((url) => url.startsWith(DESK))).toBe(true);
   });
 
@@ -464,7 +464,7 @@ describe('forget', () => {
     expect(await one.forget(M_ID)).toBeNull();
     expect([laptopRow(), deskRow()]).toEqual([null, null]);
     expect(manager.calls.slice(-2)).toEqual(['/v1/link/challenge', '/v1/link/forget']);
-    expect(await one.forget(M_ID)).toMatch(/holds no pairing/);
+    expect(await one.forget(M_ID)).toMatch(/has no pairing/);
   });
 
   it("ends this side's pairing when the other side cannot be reached", async () => {
@@ -584,7 +584,7 @@ describe('the link commands', () => {
     expect(await answer(handlers, LINK_PAIR_AT, { address: DESK, code, manager: M_ID })).toEqual({ status: 200, body: { paired: [{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now, takesMessages: false, takesWork: false }] } });
     expect(await answer(handlers, LINK_TAKE_MESSAGES, { environment: M_ID, on: true })).toEqual({ status: 200, body: { paired: [expect.objectContaining({ environment: M_ID, takesMessages: true })] } });
     expect(await answer(handlers, LINK_TAKE_WORK, { environment: M_ID, on: true })).toEqual({ status: 200, body: { paired: [expect.objectContaining({ environment: M_ID, takesMessages: true, takesWork: true })] } });
-    expect(await answer(handlers, LINK_TAKE_MESSAGES, { environment: 'aaaaaaaa-0000-4000-8000-000000000001', on: true })).toEqual({ status: 409, body: { error: 'This environment holds no pairing with environment aaaaaaaa-0000-4000-8000-000000000001.' } });
+    expect(await answer(handlers, LINK_TAKE_MESSAGES, { environment: 'aaaaaaaa-0000-4000-8000-000000000001', on: true })).toEqual({ status: 409, body: { error: 'This environment has no pairing with environment aaaaaaaa-0000-4000-8000-000000000001.' } });
     expect(await answer(handlers, LINKS, {})).toMatchObject({ body: { paired: [expect.objectContaining({ environment: M_ID })] } });
     expect(await answer(handlers, LINK_FORGET_ENVIRONMENT, { environment: M_ID })).toEqual({ status: 200, body: { paired: [] } });
     expect(await answer(handlers, LINK_FORGET_ENVIRONMENT, { environment: M_ID })).toMatchObject({ status: 409 });
@@ -683,7 +683,7 @@ describe('auto pairing', () => {
     const one = await paired();
 
     // With Auto pairing off the environment refuses, with a code the page reads.
-    expect(await one.pairCode(M_ID, 'abcd1234')).toEqual({ error: 'Auto pairing is off on desk. Add it with a code, or turn it on in Settings › Devices on desk.', refusal: 'auto-pair-off' });
+    expect(await one.pairCode(M_ID, 'abcd1234')).toEqual({ error: '"Auto pairing" is off on desk. Pair with a code, or turn on "Auto pairing" in Settings › Devices on desk.', refusal: 'auto-pair-off' });
     manager.autoPair = true;
 
     const answer = await one.pairCode(M_ID, 'abcd1234');
@@ -706,9 +706,9 @@ describe('auto pairing', () => {
     const calls = manager.calls.length;
 
     senderStore.link.savePair({ ...laptopRow()!, secret: 'ef'.repeat(32) });
-    expect(await one.pairCode(M_ID, 'abcd1234')).toEqual({ error: expect.stringMatching(/did not prove it is environment 6f0d/) });
+    expect(await one.pairCode(M_ID, 'abcd1234')).toEqual({ error: expect.stringMatching(/did not prove that it is environment 6f0d/) });
     expect(manager.calls.slice(calls)).toEqual(['/v1/link/challenge']);
-    expect(await one.pairCode('11111111-2222-4333-8444-555555555555', 'abcd1234')).toEqual({ error: expect.stringMatching(/holds no pairing/) });
+    expect(await one.pairCode('11111111-2222-4333-8444-555555555555', 'abcd1234')).toEqual({ error: expect.stringMatching(/has no pairing/) });
   });
 
   it('refuses a pairing code with no pairing, from another machine, for another environment, or to a caller without auto-pair', async () => {
@@ -735,7 +735,7 @@ describe('auto pairing', () => {
     const handlers = linkCommands({ access: manager.access, sender: one, remote: () => ({ hosts: [], logins: [] }), signInOf: (key) => signIns.get(key) ?? null, relayedThrough: (signIn) => (signIn === 'cd'.repeat(32) ? 'tower' : null) });
     const ask = (key: string) => handlers.find((handler) => handler.route.path === PAGE_PAIR_CODE.path)!.answer({ environment: M_ID, device: 'ffffffff' }, { key, remote: true });
 
-    expect(await ask('k')).toEqual({ status: 409, body: { error: expect.stringMatching(/^Auto pairing is off on desk/), code: 'auto-pair-off' } });
+    expect(await ask('k')).toEqual({ status: 409, body: { error: expect.stringMatching(/^"Auto pairing" is off on desk/), code: 'auto-pair-off' } });
     manager.autoPair = true;
     expect(await ask('k')).toEqual({ status: 200, body: { code: expect.any(String) } });
     expect(await ask('none')).toMatchObject({ status: 409 });
@@ -944,7 +944,7 @@ describe('plugin installs', () => {
   });
 
   it('is refused without the pairing and from another machine, installing nothing', async () => {
-    expect(await sender().installPlugin(M_ID, 'week-log', PIN)).toEqual({ done: false, message: `This environment holds no pairing with environment ${M_ID}.` });
+    expect(await sender().installPlugin(M_ID, 'week-log', PIN)).toEqual({ done: false, message: `This environment has no pairing with environment ${M_ID}.` });
 
     await paired();
     const token = laptopRow()!.token;
@@ -963,18 +963,18 @@ describe("plugins' messages", () => {
     expect(await one.pluginMessage(M_ID, 'week-log', { commit: 'c1' })).toBeNull();
     expect(manager.calls.slice(-2)).toEqual(['/v1/link/challenge', LINK_PLUGIN_MESSAGE.path]);
     expect(manager.pluginMessages).toEqual([['week-log', 'laptop', { commit: 'c1' }]]);
-    expect(await one.pluginMessage(M_ID, 'notes', 1)).toBe('The plugin notes is not on, or takes no messages, on desk.');
+    expect(await one.pluginMessage(M_ID, 'notes', 1)).toBe('The plugin notes is off on desk, or takes no messages there.');
   });
 
   it('name an older build and an unreachable machine, and are refused without the pairing and from another machine', async () => {
-    expect(await sender().pluginMessage(M_ID, 'week-log', 1)).toBe(`This environment holds no pairing with environment ${M_ID}.`);
+    expect(await sender().pluginMessage(M_ID, 'week-log', 1)).toBe(`This environment has no pairing with environment ${M_ID}.`);
 
     await paired();
     const token = laptopRow()!.token;
     const phone = await servePost(() => port, { 'X-Forwarded-For': '100.64.0.3' })(`${DESK}${LINK_PLUGIN_MESSAGE.path}`, { token, id: 'week-log', data: 1, protocol: PROTOCOL });
 
     expect(phone).toMatchObject({ status: 403, body: { error: OTHER_MACHINE } });
-    expect(await sender(async () => Promise.reject(new Error('offline'))).pluginMessage(M_ID, 'week-log', 1)).toBe('desk.example.ts.net could not be reached: offline');
+    expect(await sender(async () => Promise.reject(new Error('offline'))).pluginMessage(M_ID, 'week-log', 1)).toBe('Could not reach desk.example.ts.net: offline');
 
     // A desk of a build before plugin-message proves the pairing with that build's protocol.
     const old = { ...PROTOCOL, capabilities: PROTOCOL.capabilities.filter((one) => one !== 'plugin-message') };
@@ -1117,7 +1117,7 @@ describe('listing and messaging sessions on a paired environment, from the sendi
     const one = await paired();
 
     for (const name of [M_ID, 'desk.example.ts.net', 'desk']) expect(one.named(name)).toEqual({ environment: M_ID, machine: 'desk' });
-    expect(one.named('den')).toEqual({ error: 'This environment is not paired with den. Pair it in Settings › Devices.' });
+    expect(one.named('den')).toEqual({ error: 'This environment is not paired with den. Pair the environments in Settings › Devices.' });
   });
 
   it('refuses a short name two pairings share, naming both machines', async () => {
@@ -1125,7 +1125,7 @@ describe('listing and messaging sessions on a paired environment, from the sendi
     const row = laptopRow()!;
 
     senderStore.link.savePair({ ...row, peer: 'c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'desk.other.ts.net', tokenHash: 'cd'.repeat(32) });
-    expect(one.named('desk')).toEqual({ error: 'desk names more than one paired environment: desk.example.ts.net and desk.other.ts.net. Name it by its full machine name.' });
+    expect(one.named('desk')).toEqual({ error: 'desk names more than one paired environment: desk.example.ts.net and desk.other.ts.net. Use the full machine name.' });
     // While the short name is shared, each is shown by its full name, which `named` takes back.
     expect(one.named('desk.other.ts.net')).toEqual({ environment: 'c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'desk.other.ts.net' });
     expect(one.named(M_ID)).toEqual({ environment: M_ID, machine: 'desk.example.ts.net' });
@@ -1219,7 +1219,7 @@ describe('listing and messaging sessions on a paired environment, from the sendi
     manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
 
     fail = { path: LINK_CHALLENGE.path, with: () => Promise.reject(new Error('connect ECONNREFUSED')) };
-    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ notSent: 'desk.example.ts.net could not be reached: connect ECONNREFUSED' });
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ notSent: 'Could not reach desk.example.ts.net: connect ECONNREFUSED' });
 
     fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.reject(new Error('The operation was aborted due to timeout')) };
     expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk did not answer' });

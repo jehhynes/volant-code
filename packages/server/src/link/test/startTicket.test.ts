@@ -125,12 +125,12 @@ describe('start-ticket on an environment that does not manage the project', () =
       return reply;
     };
 
-    expect(await refused({ project: { name: 'Acme', managedBy: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('leaves out its managing environment') } });
+    expect(await refused({ project: { name: 'Acme', managedBy: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('First name the managing environment') } });
     expect(await refused({ project: { name: 'Acme', managedBy: { id: HERE, address: null } } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('manages Acme') } });
     expect(await refused({}, { kind: 'zoho' })).toMatchObject({ status: 409 });
     // A source of the name and kind in another project here is not the project's source.
-    expect(await refused({ sourceProject: 'contoso' })).toMatchObject({ status: 409, body: { error: "This machine's source github is in contoso, not acme, so it cannot start work on the ticket." } });
-    expect(await refused({ lookup: { ...ASSIGNED, ticket: { ...ASSIGNED.ticket, assigned: false } } })).toMatchObject({ status: 409, body: { error: '#4 is not assigned to you, so work on it cannot start.' } });
+    expect(await refused({ sourceProject: 'contoso' })).toMatchObject({ status: 409, body: { error: "The source github of this environment is in contoso, not acme, so work on the ticket cannot start here." } });
+    expect(await refused({ lookup: { ...ASSIGNED, ticket: { ...ASSIGNED.ticket, assigned: false } } })).toMatchObject({ status: 409, body: { error: '#4 is not assigned to you, so work on the ticket cannot start.' } });
     expect(await refused({ lookup: { ...ASSIGNED, assignmentKey: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('no assignment key') } });
     expect(await refused({ lookup: { missing: true } })).toMatchObject({ status: 409 });
     expect(await refused({ owner: 'other' })).toMatchObject({ status: 409, body: { error: '#4 belongs to the other source here.' } });
@@ -149,7 +149,7 @@ describe('start-ticket on an environment that does not manage the project', () =
   it('refuses with the reason when the lookup failed, and keeps nothing, so the same request runs again', async () => {
     const r = setup({ lookup: { error: 'GitHub is not reachable.', retry: true } });
 
-    expect(await r.answer()).toEqual({ status: 409, body: { error: 'The ticket could not be looked up, so nothing started: GitHub is not reachable.' } });
+    expect(await r.answer()).toEqual({ status: 409, body: { error: 'Nothing started: could not look up the ticket: GitHub is not reachable.' } });
     expect(await r.answer()).toMatchObject({ status: 409 });
     expect(r.notices).toEqual([]);
   });

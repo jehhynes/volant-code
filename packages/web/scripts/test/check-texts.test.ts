@@ -42,9 +42,10 @@ describe('check-texts', () => {
       `const copy = '<button class="copy" aria-label="Copy"></button>';`,
       'const note = `<span class="note">Missing: ${name}</span>`;',
       "if (body.note === 'Reading the file…') load();",
+      "if (note.includes('changed since install')) load();",
     ].join('\n');
 
-    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
   });
 
   it('passes class names, selectors, styles, markup and texts that are looked for', () => {
@@ -60,7 +61,7 @@ describe('check-texts', () => {
       "type Place = Pick<List, 'Rows' | 'Form'>;",
       "soon(() => load(), 'The theme failure toast');",
       "if (['Tab', 'ArrowDown'].includes(event.key)) load();",
-      "if (note.includes('changed since install') || said.startsWith('must be ')) load();",
+      "if (note.includes('changed') || said.startsWith('must ')) load();",
     ].join('\n');
 
     expect(codeTexts('a.tsx', text)).toEqual([]);

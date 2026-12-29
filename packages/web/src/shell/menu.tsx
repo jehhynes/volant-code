@@ -426,7 +426,7 @@ export interface MenuRowProps {
 /** A menu's row (menu.css): the gutter with its icon or check mark, its lead, its label and its note. */
 export function MenuRow({ check, checked = false, icon, lead, label, note, action, data = {}, class: own, disabled, title, unread = false, type, selected = false, onClick, children, href, option = false }: MenuRowProps): VNode {
   const gutter = icon !== undefined ? iconOf(icon) : checked ? <span class="codicon codicon-check"></span> : null;
-  const named = unread || type !== undefined ? [String(label), ...(unread ? ['unread'] : []), ...(type === undefined ? [] : [type]), ...(note === undefined || note === '' ? [] : [String(note)])].join(', ') : undefined;
+  const named = unread || type !== undefined ? [String(label), ...(unread ? [t('app.menu.unread.label')] : []), ...(type === undefined ? [] : [type]), ...(note === undefined || note === '' ? [] : [String(note)])].join(', ') : undefined;
   const Tag = href === undefined ? 'button' : 'a';
 
   return (

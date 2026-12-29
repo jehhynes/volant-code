@@ -23,10 +23,10 @@ describe("Settings › Repositories' Base", gitTimeout, () => {
     expect(await repoBaseIssues(value(['origin/develop']), BUILT_IN_HARNESSES, nodeGit)).toEqual([]);
     expect(await repoBaseIssues(value([undefined]), BUILT_IN_HARNESSES, nodeGit)).toEqual([]);
     expect(await repoBaseIssues(value(['upstream/release']), BUILT_IN_HARNESSES, nodeGit)).toEqual([
-      { path: 'repos[0].base', message: 'upstream/release is not in this clone yet; changes are compared against origin/main until a fetch brings it.', scope: 'warning' },
+      { path: 'repos[0].base', message: 'upstream/release is not in this clone yet. Until a fetch brings the branch, changes will be compared against origin/main.', scope: 'warning' },
     ]);
     expect(await repoBaseIssues(value(['upstream/orphan']), BUILT_IN_HARNESSES, nodeGit)).toEqual([
-      { path: 'repos[0].base', message: `upstream/orphan shares no history with ${repo.root}; changes are compared against origin/main.`, scope: 'warning' },
+      { path: 'repos[0].base', message: `upstream/orphan shares no history with ${repo.root}: changes will be compared against origin/main.`, scope: 'warning' },
     ]);
   });
 

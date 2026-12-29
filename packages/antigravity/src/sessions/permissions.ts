@@ -43,7 +43,7 @@ function decisionOf(label: string): { kind: DecisionKind; label: string } | null
   if (label === 'Yes, run command') return { kind: 'allow-once', label: t('harness.allowOnce.label') };
   if (conversation !== null) return { kind: 'allow-always', label: t('antigravity.allowCommands.tip', { command: conversation[1]! }) };
   if (saved !== null) return { kind: 'allow-always', label: t('antigravity.alwaysAllowCommands.tip', { command: saved[1]! }) };
-  if (label === 'No, cancel') return { kind: 'deny', label: 'Deny' };
+  if (label === 'No, cancel') return { kind: 'deny', label: t('harness.deny.label') };
 
   return null;
 }
@@ -204,7 +204,7 @@ export class AgyPermissions {
     const decisions: PermissionDecision[] = [];
 
     if (prompt.kind === 'subagent') {
-      decisions.push({ id: `approve:${prompt.identity.slice(0, 8)}`, kind: 'allow-once', label: 'Approve' });
+      decisions.push({ id: `approve:${prompt.identity.slice(0, 8)}`, kind: 'allow-once', label: t('harness.approve.label') });
       keys.set(decisions[0]!.id, APPROVE);
     } else {
       const known = prompt.options.map((option) => ({ option, decision: decisionOf(option.label) }));

@@ -48,7 +48,6 @@ import { closeSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { inVolantFolder, realPathSync } from '../files/realPath.js';
-import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { ChildResults } from './childResults.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
@@ -1711,7 +1710,7 @@ export class ConversationService {
     }
 
     // An earlier session's chip takes no choice, but a child's does: it is reached beside its parent.
-    const planned = input.choice === undefined ? null : scope.earlier === true && session.kind !== 'child' ? { error: EARLIER_SESSION } : this.#planChoice(session, input.choice, { endsBackgroundWork: input.endsBackgroundWork === true });
+    const planned = input.choice === undefined ? null : scope.earlier === true && session.kind !== 'child' ? { error: t('session.earlier.note') } : this.#planChoice(session, input.choice, { endsBackgroundWork: input.endsBackgroundWork === true });
 
     if (planned !== null && 'error' in planned) {
       return { status: 409, body: { error: planned.error } };
@@ -1724,7 +1723,7 @@ export class ConversationService {
     }
 
     // A reply in an earlier session first makes it the work item's session, so the message goes to the current session, resuming it if it ended.
-    const picked = scope.earlier !== true ? null : this.deps.pick === undefined ? EARLIER_SESSION : this.deps.pick(session.workItemId, session.id);
+    const picked = scope.earlier !== true ? null : this.deps.pick === undefined ? t('session.earlier.note') : this.deps.pick(session.workItemId, session.id);
 
     if (picked !== null) {
       return { status: 409, body: { error: picked } };
@@ -2430,7 +2429,7 @@ export class ConversationService {
     const marked = this.deps.conversations.markSeen(sessionId, ids, this.deps.now());
 
     if (marked === null) {
-      return { status: 403, body: { error: NOT_IN_SESSION, code: REFUSAL.outOfScope } };
+      return { status: 403, body: { error: t('access.replyNotInSession.error'), code: REFUSAL.outOfScope } };
     }
 
     for (const id of marked) {

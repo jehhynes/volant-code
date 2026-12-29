@@ -85,7 +85,7 @@ describe('PageTree.tree', gitTimeout, () => {
     const made = repo();
     const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2, workItemId: 8 }), ['.wip']) });
 
-    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
   });
 
   it("refuses the session's folder as gone when the work item's first session started in another folder while git listed, listing no other", async () => {
@@ -183,7 +183,7 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     // dist is not shown, so the old scope's answer would be 404.
     const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2, workItemId: 8 }), ['.wip']) });
 
-    expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
   });
 
   it("refuses an ignored folder of the session's folder as gone when the work item's first session started in another folder while it read", async () => {
@@ -345,7 +345,7 @@ describe('PageTree.search', gitTimeout, () => {
     const made = repo();
     const { tree, move } = page(made.root, { spawnGit: (command, args, options) => (move({ scopeGen: 2, workItemId: 8 }), spawn(command, args, options)) });
 
-    expect(await search(tree, 'alpha')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await search(tree, 'alpha')).toMatchObject({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect((await tree.search('other', new URLSearchParams({ q: 'a', gen: '1' }))).status).toBe(403);
   });
 

@@ -169,7 +169,7 @@ describe('the Changes file view', () => {
       if (url.startsWith('/v1/conversation/file?')) {
         const path = new URLSearchParams(url.slice(url.indexOf('?'))).get('path') ?? '';
         const sent = (init?.headers as Record<string, string> | undefined)?.['If-None-Match'] ?? null;
-        const answer = fileAnswers[path] ?? { status: 404, body: { error: `${path} is not a file of this worktree.` } };
+        const answer = fileAnswers[path] ?? { status: 404, body: { error: `${path} is not a file in this worktree.` } };
 
         validators.push(sent);
 
@@ -641,9 +641,9 @@ describe('the Changes file view', () => {
       await start(10);
       await openTab();
       await openLine('src/new.ts', 'new', 1);
-      fileAnswers['src/new.ts'] = { status: 404, body: { error: 'src/new.ts is not a file of this worktree.' } };
+      fileAnswers['src/new.ts'] = { status: 404, body: { error: 'src/new.ts is not a file in this worktree.' } };
       await tick();
-      expect(overlay()!.textContent).toBe('src/new.ts is not a file of this worktree.');
+      expect(overlay()!.textContent).toBe('src/new.ts is not a file in this worktree.');
     });
 
     it('reads nothing while the page is hidden', async () => {

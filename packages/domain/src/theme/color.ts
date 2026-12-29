@@ -1,3 +1,5 @@
+import type { PlainKey } from '@volant/shared/language/texts';
+
 // The colors the page's theme variables hold, as theme.css and a theme file write them, evaluated to sRGB, and the contrast pairs the page's
 // text and marks keep: the build's adapter places the status colors with them, the server lists a theme's failures, theme.test.ts checks 2026's.
 
@@ -297,7 +299,7 @@ export function contrast(one: Rgba, other: Rgba): number {
  * translucent, at `min` or more.
  */
 export interface ContrastPair {
-  label: string;
+  label: PlainKey;
   text: string;
   background: string;
   under?: string;
@@ -306,22 +308,22 @@ export interface ContrastPair {
 
 /** The pairs every theme is measured by: text at 4.5:1, the focus ring and the console's cursor at 3:1 (WCAG 1.4.3 and 1.4.11). */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
-  { label: 'Text on the side bar', text: '--vc-foreground', background: '--vc-chrome', min: 4.5 },
-  { label: 'Text on the editor', text: '--vc-foreground', background: '--vc-content', min: 4.5 },
-  { label: 'Muted text on the side bar', text: '--vc-muted', background: '--vc-chrome', min: 4.5 },
-  { label: 'Muted text on the editor', text: '--vc-muted', background: '--vc-content', min: 4.5 },
-  { label: 'Link on the side bar', text: '--vc-link', background: '--vc-chrome', min: 4.5 },
-  { label: 'Link on the editor', text: '--vc-link', background: '--vc-content', min: 4.5 },
-  { label: 'Code text', text: '--vc-code-foreground', background: '--vc-content', min: 4.5 },
-  { label: 'Selected row', text: '--vc-selection-foreground', background: '--vc-selection', under: '--vc-content', min: 4.5 },
-  { label: 'Menu row', text: '--vc-foreground', background: '--vc-menu-selection', under: '--vc-raised', min: 4.5 },
-  { label: 'Button label', text: '--vc-button-foreground', background: '--vc-button', min: 4.5 },
-  { label: 'Badge label', text: '--vc-badge-foreground', background: '--vc-badge', min: 4.5 },
-  { label: 'Placeholder', text: '--vc-placeholder', background: '--vc-input', min: 4.5 },
-  { label: 'Focus ring on the side bar', text: '--vc-focus', background: '--vc-chrome', min: 3 },
-  { label: 'Focus ring on the editor', text: '--vc-focus', background: '--vc-content', min: 3 },
-  { label: 'Console text', text: '--vc-terminal-foreground', background: '--vc-terminal-background', min: 4.5 },
-  { label: 'Console cursor', text: '--vc-terminal-cursor', background: '--vc-terminal-background', min: 3 },
+  { label: 'settings.contrast.textSideBar.label', text: '--vc-foreground', background: '--vc-chrome', min: 4.5 },
+  { label: 'settings.contrast.textEditor.label', text: '--vc-foreground', background: '--vc-content', min: 4.5 },
+  { label: 'settings.contrast.mutedSideBar.label', text: '--vc-muted', background: '--vc-chrome', min: 4.5 },
+  { label: 'settings.contrast.mutedEditor.label', text: '--vc-muted', background: '--vc-content', min: 4.5 },
+  { label: 'settings.contrast.linkSideBar.label', text: '--vc-link', background: '--vc-chrome', min: 4.5 },
+  { label: 'settings.contrast.linkEditor.label', text: '--vc-link', background: '--vc-content', min: 4.5 },
+  { label: 'settings.contrast.code.label', text: '--vc-code-foreground', background: '--vc-content', min: 4.5 },
+  { label: 'settings.contrast.selectedRow.label', text: '--vc-selection-foreground', background: '--vc-selection', under: '--vc-content', min: 4.5 },
+  { label: 'settings.contrast.menuRow.label', text: '--vc-foreground', background: '--vc-menu-selection', under: '--vc-raised', min: 4.5 },
+  { label: 'settings.contrast.button.label', text: '--vc-button-foreground', background: '--vc-button', min: 4.5 },
+  { label: 'settings.contrast.badge.label', text: '--vc-badge-foreground', background: '--vc-badge', min: 4.5 },
+  { label: 'settings.contrast.placeholder.label', text: '--vc-placeholder', background: '--vc-input', min: 4.5 },
+  { label: 'settings.contrast.focusSideBar.label', text: '--vc-focus', background: '--vc-chrome', min: 3 },
+  { label: 'settings.contrast.focusEditor.label', text: '--vc-focus', background: '--vc-content', min: 3 },
+  { label: 'settings.contrast.consoleText.label', text: '--vc-terminal-foreground', background: '--vc-terminal-background', min: 4.5 },
+  { label: 'settings.contrast.consoleCursor.label', text: '--vc-terminal-cursor', background: '--vc-terminal-background', min: 3 },
 ];
 
 /** A pair under its minimum: the pair and its ratio. */

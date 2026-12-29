@@ -30,7 +30,7 @@ describe('combining committed, staged, and working-tree changes', () => {
   it('reports missing merge base with no uncommitted changes', () => {
     expect(changesPlan(request({ base: null }))).toEqual({
       refusal: 'no-changes',
-      message: '#18941 Inbox badge: no uncommitted changes, and no merge base was found.',
+      message: '#18941 Inbox badge: no uncommitted changes. No merge base was found.',
     });
   });
 

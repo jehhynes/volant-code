@@ -1,8 +1,9 @@
 // The page's routes for a handoff to another harness: its preview and the handoff itself, on the work item the page shows.
+import { t } from '@volant/shared/language/serverTexts';
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { Handoff } from '@volant/shared/routes/handoffRoutes';
 import { pageClosed } from '../access/pageScopes.js';
-import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
+import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
@@ -46,7 +47,7 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
         const waiting = starting.get(`${actor} ${opId}`);
 
         if (waiting !== undefined) {
-          return waiting.input === kept.input ? waiting.reply : { status: 409, body: { error: OPERATION_REUSED } };
+          return waiting.input === kept.input ? waiting.reply : { status: 409, body: { error: t('app.operationReused.error') } };
         }
 
         const reply = (async (): Promise<ReplyTo<typeof HANDOFF>> => {

@@ -1,5 +1,5 @@
 import qrcode from 'qrcode-generator';
-import { DEVICE_NAME_CHARS, deviceName, relayedSwitch } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_NAME_CHARS, deviceName } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { WEB_FIELDS } from '@volant/domain/settings/sections';
 import { timeAt, t } from '../../language/pageTexts.js';
@@ -79,8 +79,8 @@ function DeviceNameField({ device, text, on }: { device: DeviceView; text: strin
  * turns it on or off. `relays` while this environment holds a pairing another environment may have relayed this device's sign-in through.
  */
 function DeviceSwitch({ device, busy, relays, on }: { device: DeviceView; busy: boolean; relays: boolean; on: Handlers }) {
-  const name = deviceName(device);
-  const title = device.current ? t('settings.device.own.note') : device.via !== null ? relayedSwitch(device.via) : [device.enabled ? t('settings.device.isOn.tip', { name }) : t('settings.device.isOff.tip', { name }), ...(relays ? [t('settings.device.relays.note')] : [])].join('. ');
+  const name = deviceName(device, t('settings.device.unnamed.label'));
+  const title = device.current ? t('settings.device.own.note') : device.via !== null ? t('settings.device.relayed.note', { machine: device.via }) : [device.enabled ? t('settings.device.isOn.tip', { name }) : t('settings.device.isOff.tip', { name }), ...(relays ? [t('settings.device.relays.note')] : [])].join('. ');
 
   return (
     <label class="settings-switch settings-harness-switch" data-tip={title}>
@@ -213,7 +213,7 @@ export function DevicesBlock({ remote, relays = false, setUp = false, on }: { re
                   <DeviceNameField device={one} text={remote.naming.text} on={on} />
                 ) : (
                   <span class="device-name">
-                    {deviceName(one)}
+                    {deviceName(one, t('settings.device.unnamed.label'))}
                     {one.current ? ` ${t('settings.device.thisBrowser.label')}` : ''}
                   </span>
                 )}
@@ -225,7 +225,7 @@ export function DevicesBlock({ remote, relays = false, setUp = false, on }: { re
                 {/* Why its switch is off limits, which its tooltip shows too, read with the switch. */}
                 {one.current || one.via !== null ? (
                   <span class="settings-hidden-text" id={`device-${one.id}-own`}>
-                    {one.current ? t('settings.device.own.note') : relayedSwitch(one.via!)}
+                    {one.current ? t('settings.device.own.note') : t('settings.device.relayed.note', { machine: one.via! })}
                   </span>
                 ) : null}
               </span>

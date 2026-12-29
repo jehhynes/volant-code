@@ -595,7 +595,7 @@ export class HeldSessions {
     const failure = !client && owner !== null ? await this.deps.lanes.run(found.session, 'stop', () => this.deps.kill(found.terminal), (deadlineMs) => ({ error: t('session.held.noAnswer.error', { seconds: String(deadlineMs / 1000) }) })) : await this.deps.kill(found.terminal);
 
     if (failure !== null) {
-      return { refused: `Stop failed: ${failure.error}`, status: 409 };
+      return { refused: t('session.held.stopFailedWhy.error', { why: failure.error }), status: 409 };
     }
 
     this.deps.log(`stopped orphaned open session ${found.session}: ${found.label}`);

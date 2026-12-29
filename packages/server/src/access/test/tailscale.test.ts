@@ -55,7 +55,7 @@ describe('tailscaleIdentity', () => {
 
     const calls: string[][] = [];
 
-    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }), [mac]: result({ stdout: STATUS }) }, calls), tailscaleCli('linux'))).toEqual({ error: 'the tailscale command was not found; install it from https://tailscale.com/download' });
+    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }), [mac]: result({ stdout: STATUS }) }, calls), tailscaleCli('linux'))).toEqual({ error: 'the tailscale command was not found. Install Tailscale from https://tailscale.com/download' });
     expect(calls.map((call) => call[0])).toEqual(['tailscale']);
   });
 
@@ -63,10 +63,10 @@ describe('tailscaleIdentity', () => {
     const answer = async (over: Partial<ExecResult>) => tailscaleIdentity(fakeExec({ tailscale: result(over) }, []), tailscaleCli('linux'));
 
     expect(await answer({ code: 1, stderr: 'failed to connect to local tailscaled\n' })).toEqual({ error: 'tailscale status failed: failed to connect to local tailscaled' });
-    expect(await answer({ stdout: STATUS.replace('"Running"', '"Stopped"') })).toEqual({ error: 'Tailscale is not running (Stopped); start it and sign in' });
-    expect(await answer({ stdout: STATUS.replace('PC.tail1234.ts.net.', '') })).toEqual({ error: 'Tailscale gave no machine name (none); turn on MagicDNS' });
+    expect(await answer({ stdout: STATUS.replace('"Running"', '"Stopped"') })).toEqual({ error: 'Tailscale is not running (Stopped). Start Tailscale and sign in' });
+    expect(await answer({ stdout: STATUS.replace('PC.tail1234.ts.net.', '') })).toEqual({ error: 'Tailscale gave no machine name (none). Turn on MagicDNS' });
     expect(await answer({ stdout: STATUS.replace('"Alex@Example.com"', 'null') })).toEqual({ error: "Tailscale named no login for this machine's owner" });
-    expect(await answer({ stdout: 'not json' })).toEqual({ error: 'tailscale status did not answer JSON' });
+    expect(await answer({ stdout: 'not json' })).toEqual({ error: 'the answer of tailscale status is not JSON' });
     // With no Self.UserID, a peer's user is never taken for the owner.
     expect(await answer({ stdout: STATUS.replace('"UserID": 9007199254740993, ', '') })).toEqual({ error: "Tailscale named no login for this machine's owner" });
     // Two users whose IDs read as the same number leave the owner unknown.
@@ -79,7 +79,7 @@ describe('tailscaleUnserved', () => {
   const ask = (over: Partial<ExecResult>) => tailscaleUnserved(fakeExec({ tailscale: result(over) }, []), tailscaleCli('linux'), HOST, async () => 47616);
 
   it('gives the command that serves the page while nothing is served at the root of its name', async () => {
-    const why = `Tailscale does not serve this computer's page yet, so https://${HOST} does not open. Choose Set up Tailscale in Settings › Devices, or run this in a terminal on this computer, then try again: tailscale serve --bg 47616`;
+    const why = `Tailscale does not serve this computer's page yet, so https://${HOST} will not open. Select "Set up Tailscale" in Settings › Devices, or run this command in a terminal on this computer, then try again: tailscale serve --bg 47616`;
 
     expect(await ask({ stdout: '{}\n' })).toBe(why);
     expect(await ask({ stdout: 'null' })).toBe(why);

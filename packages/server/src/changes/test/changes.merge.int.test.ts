@@ -1,7 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { readChanges, readDiff, readMoves, REMERGE_NEEDS_GIT } from '../changes.js';
+import { readChanges, readDiff, readMoves } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
 import type { WorktreeChanges } from '../changes.js';
@@ -157,7 +158,7 @@ describe('a merge commit chosen alone', gitTimeout, () => {
     const { repo, ours, merge } = merged('b', 'B-side', (one) => one.git('merge', '-q', '--no-ff', '-m', 'Merge side', 'side'));
     const old: Git = (args, cwd, options) => (args.includes('--remerge-diff') ? Promise.resolve({ code: 129, stdout: Buffer.alloc(0), stderr: 'fatal: unrecognized argument: --remerge-diff', tooLarge: false }) : nodeGit(args, cwd, options));
 
-    expect(await readChanges(repo.root, old, true, { from: ours, to: merge })).toEqual({ error: REMERGE_NEEDS_GIT });
+    expect(await readChanges(repo.root, old, true, { from: ours, to: merge })).toEqual({ error: t('git.remergeNeeds.error') });
     // Every other range reads as before.
     expect('error' in (await readChanges(repo.root, old, true, { from: 'base', to: merge }))).toBe(false);
   });

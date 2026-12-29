@@ -1,5 +1,6 @@
 // The plugins' page routes: the calls their page modules make; their page modules' files; what `hello` says of them; what Settings › Plugins
 // lists of each; Add plugin folder…'s look at a folder, its link, and Reload; and Install from GitHub…, Reinstall and the choice of source.
+import { t } from '@volant/shared/language/serverTexts';
 import { lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domain/contract/plugin';
@@ -19,7 +20,7 @@ import type { PluginHost } from './pluginHost.js';
 import type { PluginIndex } from './pluginIndex.js';
 import type { PluginSecrets } from './pluginSecrets.js';
 import type { PluginReleases } from './releases.js';
-import { installedScanLine, scanDetails, scanLine } from './scans.js';
+import { installedScanLine, scanDetails, scanLine, scanStanding } from './scans.js';
 
 /**
  * The page module the page imports for plugin `id` (`plugin/<id>.mjs` under `/page/`): the bytes of the file its manifest names as the registry
@@ -44,7 +45,7 @@ export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
 
     const off = plugin.waits !== undefined || plugin.disabled === true;
     // Keys that do not check leave it without an instance, so its page module neither loads nor is served.
-    const keys = plugin.error === null && plugin.settings === null && !off ? set.errors.filter((issue) => issue.path === `plugins.${plugin.id}` || issue.path.startsWith(`plugins.${plugin.id}.`)).map((issue) => issue.message).join(' ') || 'its settings do not check.' : null;
+    const keys = plugin.error === null && plugin.settings === null && !off ? set.errors.filter((issue) => issue.path === `plugins.${plugin.id}` || issue.path.startsWith(`plugins.${plugin.id}.`)).map((issue) => issue.message).join(' ') || t('plugins.settings.invalid.error') : null;
     const problem = plugin.error ?? keys ?? host.error(plugin.id);
     // An off plugin names no page module; the page shows it off where it would draw.
     const native = plugin.page === undefined && !off ? {} : { native: { hash: off || plugin.page === undefined ? null : plugin.page.hash, ...(off ? { off: true as const } : {}), ...(plugin.manifest.app === undefined ? {} : { app: { icon: plugin.manifest.app.icon } }) } };
@@ -57,10 +58,10 @@ export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
 export function pluginFailure(set: PluginSet, host: Pick<PluginHost, 'error'>, id: string): string | null {
   const plugin = set.plugins.find((one) => one.id === id);
 
-  if (plugin === undefined) return 'settings.json does not name it.';
+  if (plugin === undefined) return t('plugins.notNamed.error');
   if (plugin.error !== null) return plugin.error;
   if (plugin.waits !== undefined) return plugin.waits;
-  if (plugin.disabled === true) return `The ${plugin.manifest?.name ?? id} plugin is off in this environment.`;
+  if (plugin.disabled === true) return t('plugins.offHere.error', { plugin: plugin.manifest?.name ?? id });
   if (plugin.settings === null) return set.errors.filter((issue) => issue.path === `plugins.${id}` || issue.path.startsWith(`plugins.${id}.`)).map((issue) => issue.message).join(' ');
 
   return host.error(id);
@@ -68,9 +69,9 @@ export function pluginFailure(set: PluginSet, host: Pick<PluginHost, 'error'>, i
 
 /** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its page module, its app and dictation. */
 function addsOf(manifest: PluginManifest | null, module: PluginModule | null): string[] {
-  const kinds = module !== null ? (module.sources ?? []).map((source) => `Source kind ${source.label}`) : manifest?.server === undefined ? [] : [`Server module ${manifest.server}`];
+  const kinds = module !== null ? (module.sources ?? []).map((source) => t('plugins.adds.source.label', { source: source.label })) : manifest?.server === undefined ? [] : [t('plugins.adds.server.label', { file: manifest.server })];
 
-  return [...kinds, ...(manifest?.page === undefined ? [] : [`Page module ${manifest.page}`]), ...(manifest?.app === undefined ? [] : ['App']), ...(manifest?.dictation === true ? ['Dictation'] : [])];
+  return [...kinds, ...(manifest?.page === undefined ? [] : [t('plugins.adds.page.label', { file: manifest.page })]), ...(manifest?.app === undefined ? [] : [t('plugins.adds.app.label')]), ...(manifest?.dictation === true ? [t('plugins.adds.dictation.label')] : [])];
 }
 
 /** What Settings › Plugins shows of a pinned plugin's release: the one installed here, else the pin. */
@@ -91,6 +92,7 @@ function releaseInfo({ pin, installed, source, development, changed }: NonNullab
     repoId,
     listed: installed?.listed === true,
     scan: installed === null ? null : installedScanLine({ id, source, release: installed }),
+    scanWithdrawn: installed !== null && scanStanding({ id, source, release: installed }) === 'withdrawn',
     owner: installed?.shown?.owner ?? null,
     publishedAt: installed?.shown?.publishedAt ?? null,
     license: installed?.shown?.license ?? null,
@@ -176,7 +178,7 @@ export function inspectFolder(home: string, typed: string, includes: (id: string
   const folder = folderOf(home, typed.trim());
 
   if (folder === null) {
-    return { error: "Type the plugin folder's full path, or one that starts with ~." };
+    return { error: t('plugins.folder.typePath.error') };
   }
 
   const read = readManifest(folder, typed.trim());
@@ -196,7 +198,7 @@ export function inspectFolder(home: string, typed: string, includes: (id: string
   const linked = join(home, 'volant-plugins', manifest.id);
 
   if (link && taken(linked) && !leadsTo(linked, folder)) {
-    return { error: `~/volant-plugins/${manifest.id} is another folder. Move or rename it, or add the plugin from there.` };
+    return { error: t('plugins.folder.taken.error', { plugin: manifest.id }) };
   }
 
   return {
@@ -212,7 +214,7 @@ export function linkFolder(home: string, typed: string, id: string, includes: (i
   const linked = join(home, 'volant-plugins', id);
 
   if (folder === null || !PLUGIN_ID.test(id)) {
-    return { error: 'Name the plugin folder by its full path, and the plugin by its ID.' };
+    return { error: t('plugins.folder.nameBoth.error') };
   }
 
   if (includes(id)) {
@@ -220,14 +222,14 @@ export function linkFolder(home: string, typed: string, id: string, includes: (i
   }
 
   if (taken(linked)) {
-    return leadsTo(linked, folder) ? { path: `~/volant-plugins/${id}` } : { error: `~/volant-plugins/${id} is another folder. Move or rename it, or add the plugin from there.` };
+    return leadsTo(linked, folder) ? { path: `~/volant-plugins/${id}` } : { error: t('plugins.folder.taken.error', { plugin: id }) };
   }
 
   try {
     mkdirSync(dirname(linked), { recursive: true });
     symlinkSync(folder, linked, 'junction');
   } catch (error) {
-    return { error: `~/volant-plugins/${id} was not made: ${(error as Error).message}` };
+    return { error: t('plugins.folder.linkFailed.error', { plugin: id, why: (error as Error).message }) };
   }
 
   return { path: `~/volant-plugins/${id}` };
@@ -266,16 +268,16 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
     handleRoute(PLUGIN_REPOSITORY_ADD, async ({ repository }) => {
       const name = repository.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '');
 
-      if (!REPOSITORY_NAME.test(name)) return { status: 409, body: { error: 'Type the repository as owner/name, such as octo/volant-notes.' } };
+      if (!REPOSITORY_NAME.test(name)) return { status: 409, body: { error: t('plugins.repository.type.error') } };
 
       const has = (names: readonly string[]): boolean => names.some((one) => one.toLowerCase() === name.toLowerCase());
-      const already = `Browse already has ${name}.`;
+      const already = t('plugins.repository.listed.error', { repository: name });
       const listing = await index.read();
 
       if (has(repositories.get())) return { status: 409, body: { error: already } };
       // A plugin the index lists is installed from its card, as listed, with its scan.
       if ('value' in listing && listing.value.entries.some((entry) => entry.repository.toLowerCase() === `https://github.com/${name}`.toLowerCase())) {
-        return { status: 409, body: { error: `The plugin index lists ${name}; install it from Browse.` } };
+        return { status: 409, body: { error: t('plugins.repository.inIndex.error', { repository: name }) } };
       }
 
       const read = await releases.added(name);
@@ -297,13 +299,13 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
     handleRoute(PLUGIN_SECRET, async ({ id, key, value }) => {
       const plugin = plugins().plugins.find((one) => one.id === id);
 
-      if (!secretKeys(plugin?.manifest ?? null).includes(key)) return { status: 409, body: { error: `The plugin ${id} takes no secret ${key}.` } };
+      if (!secretKeys(plugin?.manifest ?? null).includes(key)) return { status: 409, body: { error: t('plugins.noSecret.error', { plugin: id, key }) } };
 
       secrets.set(id, key, value);
       return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets) } };
     }),
     handleRoute(PLUGIN_ENABLE, async ({ id, on }) => {
-      if (!includes(id)) return { status: 409, body: { error: `Volant Code includes no plugin ${id}.` } };
+      if (!includes(id)) return { status: 409, body: { error: t('plugins.noIncluded.error', { plugin: id }) } };
 
       // The choice is written, then the settings are put in force again; where they are refused the choice before is written back, so the
       // stored choice and what runs never differ.
@@ -313,7 +315,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
       const refused = await activate();
 
       if (refused !== null) enabled.set(id, before);
-      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem: refused === null ? null : t('settings.notInForce.error', { why: refused }) } };
     }),
     handleRoute(PLUGIN_RELEASE_INSPECT, async ({ repository, tag }) => {
       const staged = await releases.inspect(repository, tag);
@@ -375,7 +377,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
     handleRoute(PLUGIN_RELOAD, async () => {
       const refused = await reload();
 
-      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem: refused === null ? null : t('settings.notInForce.error', { why: refused }) } };
     }),
     handleRoute(PLUGIN_CALL, async ({ plugin, route, input }, { key, remote }) => {
       const answer = await host.call(plugin, route, input, { projects: projectsOf(key), local: !remote });

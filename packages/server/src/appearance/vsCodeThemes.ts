@@ -1,5 +1,6 @@
 // VS Code's color themes on this computer, for Import VS Code theme…: the themes in the extensions VS Code, VS Code Insiders and VSCodium
 // installed and ship, and a theme file read as VS Code reads it, JSONC with its `include` chain resolved.
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { parse, printParseErrorCode } from 'jsonc-parser';
@@ -37,10 +38,10 @@ export function readJsonc(path: string): Record<string, unknown> {
   if (errors.length > 0) {
     const line = text.slice(0, errors[0]!.offset).split('\n').length;
 
-    throw new Error(`${path}, line ${line}: ${printParseErrorCode(errors[0]!.error)}.`);
+    throw new Error(t('settings.themeFile.atLine.error', { file: path, line: String(line), why: printParseErrorCode(errors[0]!.error) }));
   }
 
-  if (!isObject(value)) throw new Error(`${path} is not a JSON object.`);
+  if (!isObject(value)) throw new Error(t('settings.themeFile.notObject.error', { file: path }));
   return value;
 }
 
@@ -224,19 +225,19 @@ export interface ReadTheme {
 export function readVsCodeTheme(file: string, platform: NodeJS.Platform = process.platform): ReadTheme {
   const path = resolve(file);
 
-  if (!existsSync(path)) throw new Error(`${path} does not exist.`);
+  if (!existsSync(path)) throw new Error(t('settings.themeFile.noFile.error', { file: path }));
   const notes: string[] = [];
   let tmTheme = false;
   const load = (at: string, chain: string[]): VsCodeTheme => {
-    if (chain.includes(at)) throw new Error(`${at} includes itself: ${[...chain, at].join(' → ')}.`);
-    if (!existsSync(at)) throw new Error(`${at}, which ${chain.at(-1)} includes, does not exist.`);
+    if (chain.includes(at)) throw new Error(t('settings.themeFile.includesItself.error', { file: at, chain: [...chain, at].join(' → ') }));
+    if (!existsSync(at)) throw new Error(t('settings.themeFile.includeMissing.error', { file: at, from: chain.at(-1)! }));
     const json = readJsonc(at);
     const parent = typeof json['include'] === 'string' ? load(resolve(dirname(at), json['include']), [...chain, at]) : {};
     const own = json['tokenColors'];
 
     if (typeof own === 'string') {
       tmTheme = true;
-      notes.push(`Its token colors are in ${own}, a .tmTheme file, which Import does not read; code shows 2026's colors.`);
+      notes.push(t('settings.themeFile.tmTheme.note', { file: own }));
     }
 
     return {
@@ -251,7 +252,7 @@ export function readVsCodeTheme(file: string, platform: NodeJS.Platform = proces
   if (tmTheme) theme.tokenColors = [];
   const tokens = theme.tokenColors!.length > 0;
 
-  if (!tmTheme && !tokens) notes.push("It sets no token colors; code shows 2026's colors.");
+  if (!tmTheme && !tokens) notes.push(t('settings.themeFile.noTokens.note'));
   if (theme.type === undefined) theme.type = from?.scheme ?? 'dark';
 
   return { theme, label: from?.label ?? theme.name ?? basename(path).replace(/(-color-theme)?\.json$/i, ''), source: from === null ? path : `${from.extension}, ${path}`, tokens, notes };

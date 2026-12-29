@@ -1,10 +1,10 @@
 // The page's sign-in as a browser meets it: the link or pairing code exchanged for its cookie, and the answer without one.
+import { t } from '@volant/shared/language/serverTexts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PAGE_PAIR_PAGE, PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { failed, json, readJson } from '../routes/jsonReplies.js';
-import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
-import { DEVICE_OFF_HTML, deviceLabel, PAGE_CSP, pageCookie, pageCookieHeader, PAIR_CSP, pairHtml, SIGNED_OUT_HTML, tailnetPage } from './pageAccess.js';
+import { deviceOffHtml, deviceLabel, PAGE_CSP, pageCookie, pageCookieHeader, PAIR_CSP, pairHtml, signedOutHtml, tailnetPage } from './pageAccess.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from './pageAccess.js';
 
 /**
@@ -59,7 +59,7 @@ export async function signInPage(request: IncomingMessage, response: ServerRespo
 
   if (cookie === null) {
     response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('This link was used or has expired. Open a new one with server.js web.\n');
+    response.end(`${t('access.linkUsed.error')}\n`);
     return;
   }
 
@@ -75,10 +75,10 @@ export async function signInPage(request: IncomingMessage, response: ServerRespo
 export function refuseSignedOut(response: ServerResponse, page: boolean, remote: boolean, off = false): void {
   if (page) {
     response.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': remote && !off ? PAIR_CSP : PAGE_CSP });
-    response.end(off ? DEVICE_OFF_HTML : remote ? pairHtml(false) : SIGNED_OUT_HTML);
+    response.end(off ? deviceOffHtml() : remote ? pairHtml(false) : signedOutHtml());
   } else {
     response.writeHead(401, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify(off ? { error: DEVICE_OFF, code: REFUSAL.deviceOff } : { error: 'unauthorized', code: REFUSAL.signedOut }));
+    response.end(JSON.stringify(off ? { error: t('access.deviceOff.error'), code: REFUSAL.deviceOff } : { error: 'unauthorized', code: REFUSAL.signedOut }));
   }
 }
 
@@ -91,7 +91,7 @@ export function pairPage(request: IncomingMessage, response: ServerResponse, ori
 
   // Checked before the body is read, so a refused origin uses no code and no attempt.
   if (!tailnetPage(asked, origin, remote) || environment === null || !/^application\/json\b/.test(request.headers['content-type'] ?? '')) {
-    json(response, 403, { error: 'Pair another page from a page in this tailnet, reached through tailscale serve.', code: REFUSAL.origin });
+    json(response, 403, { error: t('access.pairPage.origin.error'), code: REFUSAL.origin });
     return;
   }
 
@@ -106,7 +106,7 @@ export function pairPage(request: IncomingMessage, response: ServerResponse, ori
 
       // A relayed code does not replace a sign-in whose device is turned off, as Pair a device's code does.
       if (access.relayedOff(input.value.code, request.headers.cookie, asked)) {
-        json(response, 403, { error: `This device is turned off on ${origin.host?.split('.')[0] ?? 'that environment'}.`, code: REFUSAL.deviceOff });
+        json(response, 403, { error: t('access.deviceOffOn.error', { environment: origin.host?.split('.')[0] ?? t('access.thatEnvironment.label') }), code: REFUSAL.deviceOff });
         return;
       }
 
@@ -115,7 +115,7 @@ export function pairPage(request: IncomingMessage, response: ServerResponse, ori
       const cookie = access.exchangeCode(input.value.code, request.headers.cookie, origin, deviceLabel(request.headers['user-agent']), asked);
 
       if (cookie === null) {
-        json(response, 403, { error: 'That code is wrong or has expired. Take a new one from Pair a device on that environment.', code: REFUSAL.wrongCode });
+        json(response, 403, { error: t('access.pairPage.wrongCode.error'), code: REFUSAL.wrongCode });
         return;
       }
 

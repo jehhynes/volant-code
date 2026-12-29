@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { LinuxShortcut, WindowsShortcut } from '@volant/shared/routes/pageRoutes';
 import { appShortcut, linuxAppShortcut } from '../install/appShortcut.js';
 import { zip } from '../install/browserExtension.js';
@@ -11,6 +12,6 @@ export function shortcutDownload(options: WindowsShortcut | LinuxShortcut, origi
 
     return { status: 200, body: null, download };
   } catch {
-    return { status: 400, body: { error: 'Could not create the app shortcut.' } };
+    return { status: 400, body: { error: t('app.shortcutFailed.error') } };
   }
 }

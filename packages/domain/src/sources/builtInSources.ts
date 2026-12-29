@@ -1,5 +1,6 @@
 // Volant Code's built-in sources: the ad-hoc source, whose tickets New session makes, and
 // schedules, with one ticket per schedule. Neither polls or is configured under `sources`. Their names are stored as a ticket's source and show in its key, its workspace file's name and `{{ticket.source}}`, so they never change; only this module names them.
+import type { PlainKey } from '@volant/shared/language/texts';
 
 /** The ad-hoc source's name. */
 export const ADHOC_SOURCE = 'adhoc';
@@ -10,9 +11,9 @@ export const SCHEDULE_SOURCE = 'schedule';
 export interface BuiltInSource {
   name: string;
   /** What the list's source filter calls it. */
-  label: string;
+  label: PlainKey;
   /** Why settings.json may not hold `sources.<name>`. */
-  sourcesEntry: { refused: string };
+  sourcesEntry: { refused: PlainKey };
   /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key. */
   folderKeys: boolean;
   /** Whether its work items without a playbook are session work items: standalone conversations, titled by their conversation. */
@@ -24,11 +25,11 @@ export interface BuiltInSource {
 }
 
 const BUILT_IN: readonly BuiltInSource[] = [
-  { name: ADHOC_SOURCE, label: 'Ad-hoc', sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, sessions: true, scheduledRuns: false, fixedPlaybook: false },
+  { name: ADHOC_SOURCE, label: 'list.source.adhoc.label', sourcesEntry: { refused: 'settings.check.source.adhoc.error' }, folderKeys: true, sessions: true, scheduledRuns: false, fixedPlaybook: false },
   {
     name: SCHEDULE_SOURCE,
-    label: 'Schedule',
-    sourcesEntry: { refused: 'schedules are set under schedules.' },
+    label: 'list.source.schedule.label',
+    sourcesEntry: { refused: 'settings.check.source.schedules.error' },
     folderKeys: false,
     sessions: false,
     scheduledRuns: true,

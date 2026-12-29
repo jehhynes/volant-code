@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PICKER_FILES } from '@volant/shared/routes/sessionInputRoutes';
@@ -73,7 +74,7 @@ export async function findFiles(folder: string, query: string): Promise<PageFile
 
 /** `files` (`PICKER_FILES`): the `@` picker's files under the page's selected conversation's folder; 403 before it has a folder. */
 export function pickerFilesRoute(): RouteHandler {
-  const none = { status: 403 as const, body: { error: 'This page has no conversation folder to list files from.' } };
+  const none = { status: 403 as const, body: { error: t('files.picker.noFolder.error') } };
 
   return handleWorkItemRoute(
     PICKER_FILES,

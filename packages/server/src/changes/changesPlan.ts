@@ -1,4 +1,5 @@
 // The rows of a worktree's changes from its merge base to disk, for the web page's Changes list.
+import { t } from '@volant/shared/language/serverTexts';
 /** Change type within one stage. */
 export type ChangeKind = 'added' | 'modified' | 'deleted';
 
@@ -103,7 +104,7 @@ export function changesPlan(request: ChangesRequest): ChangesPlan {
   if (rows.length === 0) {
     return {
       refusal: 'no-changes',
-      message: request.base === null ? `${request.label}: no uncommitted changes, and no merge base was found.` : `${request.label}: no changes since the merge base.`,
+      message: request.base === null ? t('changes.plan.noneUncommitted.note', { range: request.label }) : t('changes.plan.none.note', { range: request.label }),
     };
   }
 
@@ -112,8 +113,8 @@ export function changesPlan(request: ChangesRequest): ChangesPlan {
   rows.sort((a, b) => (pathOf(a) < pathOf(b) ? -1 : pathOf(a) > pathOf(b) ? 1 : 0));
 
   const shown = rows.slice(0, MAX_ROWS);
-  const scope = request.base === null ? 'uncommitted only, no merge base' : `since ${request.base.slice(0, 7)}`;
-  const cut = shown.length === rows.length ? '' : `, first ${shown.length} of ${rows.length}`;
+  const scope = request.base === null ? t('changes.plan.uncommitted.label') : t('changes.plan.since.label', { commit: request.base.slice(0, 7) });
+  const cut = shown.length === rows.length ? '' : t('changes.plan.first.label', { shown: shown.length, total: rows.length });
 
   // The editor appends the file count.
   return { title: `${request.label} — ${scope}${cut}`, rows: shown, shown: shown.length, total: rows.length };

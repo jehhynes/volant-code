@@ -154,9 +154,9 @@ describe('PluginHost', () => {
     const slow = made.call('week-log', 'slow', null, PAGE);
 
     await vi.advanceTimersByTimeAsync(PLUGIN_CALL_MS);
-    expect(await slow).toEqual({ error: `gave no answer in ${PLUGIN_CALL_MS / 1000} s.` });
-    expect(await made.call('week-log', 'big', null, PAGE)).toEqual({ error: `its answer is larger than ${PLUGIN_ANSWER_MAX} characters.` });
-    expect(logs).toEqual(['plugins: week-log: route broken: no board', `plugins: week-log: route slow: gave no answer in ${PLUGIN_CALL_MS / 1000} s.`, `plugins: week-log: route big: its answer is larger than ${PLUGIN_ANSWER_MAX} characters.`]);
+    expect(await slow).toEqual({ error: `gave no answer within ${PLUGIN_CALL_MS / 1000} seconds.` });
+    expect(await made.call('week-log', 'big', null, PAGE)).toEqual({ error: `its answer is larger than ${PLUGIN_ANSWER_MAX.toLocaleString('en-US')} characters.` });
+    expect(logs).toEqual(['plugins: week-log: route broken: no board', `plugins: week-log: route slow: gave no answer within ${PLUGIN_CALL_MS / 1000} seconds.`, `plugins: week-log: route big: its answer is larger than ${PLUGIN_ANSWER_MAX.toLocaleString('en-US')} characters.`]);
   });
 
   it('makes a plugin again after its keys change, stopping the one before, and stops each it no longer names and all at shutdown', async () => {

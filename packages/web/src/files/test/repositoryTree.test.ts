@@ -245,7 +245,7 @@ describe('the repository tree', () => {
     fixture.ignoredTop = ['.wip/', 'out/', 'src/match/pool.log'];
     fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false } });
     fixture.folderAnswers.set('.wip/artifacts', { status: 200, body: { scopeGen: 3, dir: '.wip/artifacts', paths: [], ignored: [], more: false } });
-    fixture.folderAnswers.set('out', { status: 404, body: { error: 'out is not an ignored folder Explore shows in this worktree.' } });
+    fixture.folderAnswers.set('out', { status: 404, body: { error: 'out is not an ignored folder that "Explore" shows in this worktree.' } });
     await fixture.start();
     await fixture.openTab();
     await fixture.openFilesTab();
@@ -282,7 +282,7 @@ describe('the repository tree', () => {
     await rendered();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.tree().querySelector('.tree-note.error')!.textContent).toBe('out is not an ignored folder Explore shows in this worktree.');
+    expect(fixture.tree().querySelector('.tree-note.error')!.textContent).toBe('out is not an ignored folder that "Explore" shows in this worktree.');
 
     // An ignored file in a listed folder is muted too; the name filter leaves out what git ignores, as VS Code's file search does.
     fixture.row('src').querySelector<HTMLElement>('.tree-row')!.click();

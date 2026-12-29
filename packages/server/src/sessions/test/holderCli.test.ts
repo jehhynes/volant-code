@@ -42,7 +42,7 @@ function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: S
 
       // As the holder client fails a request at its deadline.
       if (state.shutdownHangs) {
-        throw new HolderError('The terminal host did not answer shutdown within 5 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer the request (shutdown) within 5 seconds. The terminal host may still have done what was asked.');
       }
 
       if (state.shutdownRefused) {

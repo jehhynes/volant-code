@@ -1,3 +1,5 @@
+import type { PlainKey } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -25,38 +27,38 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
   const plugin = value as Partial<SourcePlugin> | null;
 
   if (typeof plugin !== 'object' || plugin === null) {
-    return { error: 'it is not a source plugin.' };
+    return { error: t('plugins.source.notSource.error') };
   }
 
   if (typeof plugin.kind !== 'string' || !KIND.test(plugin.kind)) {
-    return { error: 'its kind must be lowercase letters, digits and hyphens.' };
+    return { error: t('plugins.source.kind.error') };
   }
 
   if (typeof plugin.label !== 'string' || plugin.label === '' || typeof plugin.settings?.parse !== 'function' || typeof plugin.create !== 'function') {
-    return { error: 'it needs a label, settings with a parse, and create.' };
+    return { error: t('plugins.source.needs.error') };
   }
 
   if (plugin.describe !== undefined && typeof plugin.describe !== 'function') {
-    return { error: 'its describe must be a function.' };
+    return { error: t('plugins.source.describe.error') };
   }
 
   if (plugin.icon !== undefined && !isIcon(plugin.icon)) {
-    return { error: 'its icon needs a numeric viewBox with positive dimensions, a path, and optional color (hex, or {dark, light} in hex), width from 1 to 64, fillRule of nonzero or evenodd, outline true and keyColor ({dark, light} in hex).' };
+    return { error: t('plugins.source.icon.error') };
   }
 
   if (plugin.keyLabel !== undefined && (typeof plugin.keyLabel !== 'string' || !/^\S+$/.test(plugin.keyLabel))) {
-    return { error: 'its keyLabel must be text without spaces.' };
+    return { error: t('plugins.source.keyLabel.error') };
   }
 
   if (!Array.isArray(plugin.settings.fields) || !plugin.settings.fields.every((field) => isField(field))) {
-    return { error: 'its settings.fields must list fields, each with a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help and hint, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
+    return { error: t('plugins.source.fields.error') };
   }
 
   // A key every source has is read before the plugin sees its keys, so the plugin's own would never reach it.
   const common = plugin.settings.fields.find((field) => SOURCE_FIELDS.some((one) => one.key === field.key.split('.')[0]));
 
   if (common !== undefined) {
-    return { error: `its settings.fields declares ${common.key}, which every source has.` };
+    return { error: t('plugins.source.commonKey.error', { key: common.key }) };
   }
 
   return { value: plugin as SourcePlugin };
@@ -202,10 +204,10 @@ export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonl
 
     for (const plugin of entry.module?.sources ?? []) {
       if (kinds.get(plugin.kind) !== undefined) {
-        warn(entry.id, `another plugin has kind ${plugin.kind}.`);
+        warn(entry.id, t('plugins.source.kindTaken.error', { kind: plugin.kind }));
       } else if (keyClash(plugin, kinds.all().map(([, one]) => one))) {
         // Keys start with the kind's key label, else its name, and name workspace files, so two kinds never start keys alike.
-        warn(entry.id, `another plugin's keys start with ${plugin.keyLabel ?? plugin.kind}.`);
+        warn(entry.id, t('plugins.source.keysTaken.error', { label: plugin.keyLabel ?? plugin.kind }));
       } else {
         kinds.add(plugin.kind, plugin);
       }
@@ -214,13 +216,13 @@ export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonl
 
   // An included plugin off here explains a source of an unknown kind only by name, so it never turns every unknown kind into a warning.
   const off = loaded.filter((entry) => entry.disabled === true).map((entry) => entry.manifest?.name ?? entry.id);
-  const offNote = off.length === 0 ? [] : [`Included plugins that are off in this environment: ${off.join(', ')}.`];
+  const offNote = off.length === 0 ? [] : [t('plugins.source.offIncluded.note', { plugins: off.join(', ') })];
 
   return { get: (kind) => kinds.get(kind), all: () => kinds.all().map(([, plugin]) => plugin), plugins: loaded, errors, waits: loaded.flatMap((entry) => entry.waits ?? []), offNote };
 }
 
 /** Why a plugin of an ID Volant Code includes is refused: one ID, one plugin. */
-export const includedRefusal = (id: string): string => `Volant Code includes a plugin with the ID ${id}.`;
+export const includedRefusal = (id: string): string => t('plugins.included.error', { plugin: id });
 
 /** The manifest's file in a plugin's folder. */
 export const MANIFEST = 'volant-plugin.json';
@@ -235,7 +237,7 @@ const DROPPED_KEYS: readonly string[] = ['protocol', 'ui', 'routes'];
 export function unknownManifestKeys(manifest: object): string[] {
   return Object.keys(manifest)
     .filter((key) => !MANIFEST_KEYS.includes(key))
-    .map((key) => (DROPPED_KEYS.includes(key) ? `${MANIFEST} has ${key}, which Volant Code no longer reads; remove it.` : `${MANIFEST} has ${key}, which this Volant Code does not know; update Volant Code.`));
+    .map((key) => (DROPPED_KEYS.includes(key) ? t('plugins.manifest.dropped.note', { file: MANIFEST, key }) : t('plugins.manifest.unknown.note', { file: MANIFEST, key })));
 }
 
 /** Whether `path`, relative to a plugin's folder, stays inside `folder`, also relative to it. */
@@ -250,47 +252,47 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
   const manifest = value as Partial<PluginManifest> | null;
 
   if (typeof manifest !== 'object' || manifest === null || typeof manifest.id !== 'string' || !PLUGIN_ID.test(manifest.id)) {
-    return { error: `${MANIFEST} needs an id of lowercase letters, digits and hyphens.` };
+    return { error: t('plugins.manifest.id.error', { file: MANIFEST }) };
   }
 
   if (typeof manifest.name !== 'string' || manifest.name.trim() === '' || typeof manifest.version !== 'string') {
-    return { error: `${MANIFEST} needs a name and a version.` };
+    return { error: t('plugins.manifest.name.error', { file: MANIFEST }) };
   }
 
   if (manifest.description !== undefined && typeof manifest.description !== 'string') {
-    return { error: `${MANIFEST}'s description must be text.` };
+    return { error: t('plugins.manifest.description.error', { file: MANIFEST }) };
   }
 
   if (manifest.guide !== undefined && !(typeof manifest.guide === 'string' && manifest.guide.startsWith('https://') && URL.canParse(manifest.guide))) {
-    return { error: `${MANIFEST}'s guide must be an https address.` };
+    return { error: t('plugins.manifest.guide.error', { file: MANIFEST }) };
   }
 
   if (manifest.icon !== undefined && !isPluginIcon(manifest.icon)) {
-    return { error: `${MANIFEST}'s icon must be a codicon's name or SVG data.` };
+    return { error: t('plugins.manifest.icon.error', { file: MANIFEST }) };
   }
 
   const at = (path: unknown): string | null => (typeof path === 'string' && path !== '' ? resolve(folder, path) : null);
 
   if ((manifest.server !== undefined && (at(manifest.server) === null || !inside(folder, at(manifest.server)!))) || (manifest.page !== undefined && (at(manifest.page) === null || !inside(folder, at(manifest.page)!) || !manifest.page.endsWith('.mjs')))) {
-    return { error: `${MANIFEST}'s server and page must name files inside the plugin's folder, its page a .mjs file.` };
+    return { error: t('plugins.manifest.files.error', { file: MANIFEST }) };
   }
 
   if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every((field) => isField(field, true)) || manifest.fields.some((field) => PLUGIN_RESERVED_KEYS.includes(field.key) || field.key.includes('.')))) {
-    return { error: `${MANIFEST}'s fields must list fields as a source kind's do, each keyed by one plain key other than ${PLUGIN_RESERVED_KEYS.join(', ')}.` };
+    return { error: t('plugins.manifest.fields.error', { file: MANIFEST, keys: PLUGIN_RESERVED_KEYS.join(', ') }) };
   }
 
   if (manifest.defaultOn !== undefined && typeof manifest.defaultOn !== 'boolean') {
-    return { error: `${MANIFEST}'s defaultOn must be true or false.` };
+    return { error: t('plugins.manifest.defaultOn.error', { file: MANIFEST }) };
   }
 
   if (manifest.dictation !== undefined && (typeof manifest.dictation !== 'boolean' || (manifest.dictation && manifest.page === undefined))) {
-    return { error: `${MANIFEST}'s dictation must be true or false, and needs the page module that dictates.` };
+    return { error: t('plugins.manifest.dictation.error', { file: MANIFEST }) };
   }
 
   const app = manifest.app;
 
   if (app !== undefined && (typeof app !== 'object' || app === null || !isPluginIcon(app.icon) || manifest.page === undefined)) {
-    return { error: `${MANIFEST}'s app needs an icon, a codicon's name or SVG data, and the page module that draws it.` };
+    return { error: t('plugins.manifest.app.error', { file: MANIFEST }) };
   }
 
   return { value: manifest as PluginManifest };
@@ -303,14 +305,14 @@ function parseModule(value: unknown): Result<PluginModule> {
   const module = value as Partial<PluginModule> | null;
 
   if (typeof module !== 'object' || module === null || (module.sources !== undefined && !Array.isArray(module.sources)) || (module.create !== undefined && typeof module.create !== 'function') || (module.parse !== undefined && typeof module.parse !== 'function')) {
-    return { error: 'its server module must export default { sources?, create?, parse? }.' };
+    return { error: t('plugins.module.shape.error') };
   }
 
   for (const source of module.sources ?? []) {
     const parsed = parsePlugin(source);
 
     if ('error' in parsed) {
-      return { error: `a source kind it adds is refused: ${parsed.error}` };
+      return { error: t('plugins.module.source.error', { why: parsed.error }) };
     }
   }
 
@@ -321,7 +323,7 @@ function parseModule(value: unknown): Result<PluginModule> {
 export const secretKeys = (manifest: PluginManifest | null): string[] => (manifest?.fields ?? []).filter((field) => field.type === 'secret').map((field) => field.key);
 
 /** What a field's type takes, in words. */
-const TYPE_WORDS: Readonly<Record<string, string>> = { integer: 'a whole number in its range', boolean: 'true or false', list: 'a list of text', map: 'a map of text' };
+const TYPE_WORDS: Readonly<Record<string, PlainKey>> = { integer: 'plugins.setting.integer.label', boolean: 'plugins.setting.boolean.label', list: 'plugins.setting.list.label', map: 'plugins.setting.map.label' };
 
 /** Whether `value` is of a field's type, as settings.json holds it. */
 function ofType(field: Field, value: unknown): boolean {
@@ -348,10 +350,10 @@ function pluginSettings(entry: PluginEntry, manifest: PluginManifest, module: Pl
   const issues: Issue[] = Object.entries(entry.options).flatMap(([key, value]): Issue[] => {
     const field = fields.find((one) => one.key === key);
 
-    if (field === undefined) return [{ path: `${path}.${key}`, message: `${path}.${key} is not a setting of ${manifest.name}.`, scope: 'warning' }];
-    if (field.type === 'secret') return [{ path: `${path}.${key}`, message: `${path}.${key} is not read from settings.json, which other computers may share. Remove it there and enter it in Settings › Plugins.`, scope: 'warning' }];
+    if (field === undefined) return [{ path: `${path}.${key}`, message: t('plugins.setting.unknown.error', { path, key, plugin: manifest.name }), scope: 'warning' }];
+    if (field.type === 'secret') return [{ path: `${path}.${key}`, message: t('plugins.setting.secret.error', { path, key }), scope: 'warning' }];
 
-    return ofType(field, value) ? [] : [{ path: `${path}.${key}`, message: `${path}.${key} must be ${field.type === 'select' ? `one of ${(field.options ?? []).join(', ')}` : (TYPE_WORDS[field.type] ?? 'text')}.`, scope: 'warning' }];
+    return ofType(field, value) ? [] : [{ path: `${path}.${key}`, message: t('plugins.setting.wrongType.error', { path, key, what: field.type === 'select' ? t('plugins.setting.oneOf.label', { choices: (field.options ?? []).join(', ') }) : t(TYPE_WORDS[field.type] ?? 'plugins.setting.text.label') }), scope: 'warning' }];
   });
 
   if (issues.length > 0 || module?.parse === undefined) {
@@ -366,7 +368,7 @@ function pluginSettings(entry: PluginEntry, manifest: PluginManifest, module: Pl
 /** The manifest in `folder`, which settings name `shown`, read as data, with a warning for each key this Volant Code does not read; or why it is refused. */
 export function readManifest(folder: string, shown: string): { manifest: PluginManifest; warnings: string[] } | { error: string } {
   if (!existsSync(folder)) {
-    return { error: `its folder ${shown} is missing.` };
+    return { error: t('plugins.folder.missing.error', { folder: shown }) };
   }
 
   let text: string;
@@ -374,7 +376,7 @@ export function readManifest(folder: string, shown: string): { manifest: PluginM
   try {
     text = readFileSync(join(folder, MANIFEST), 'utf8');
   } catch {
-    return { error: `no ${MANIFEST} at ${shown}.` };
+    return { error: t('plugins.folder.noManifest.error', { file: MANIFEST, folder: shown }) };
   }
 
   let value: unknown;
@@ -382,7 +384,7 @@ export function readManifest(folder: string, shown: string): { manifest: PluginM
   try {
     value = JSON.parse(text);
   } catch (error) {
-    return { error: `${MANIFEST} is not valid JSON: ${(error as Error).message}` };
+    return { error: t('plugins.manifest.notJson.error', { file: MANIFEST, why: (error as Error).message }) };
   }
 
   const parsed = parseManifest(value, folder);
@@ -435,7 +437,7 @@ export class PluginRegistry {
     try {
       return { source: plugin.create(name, parsed.value, { bash: this.bash, findLinks: (texts) => linksIn(linkKinds, texts) }) };
     } catch (error) {
-      return { error: `sources.${name}: the ${settings.kind} plugin's create failed: ${(error as Error).message}` };
+      return { error: t('plugins.source.createFailed.error', { source: name, kind: settings.kind, why: (error as Error).message }) };
     }
   }
 
@@ -496,13 +498,13 @@ export class PluginRegistry {
    */
   private where(entry: PluginEntry & { included?: true }, check: boolean): { folder: string; shown: string; release?: ReleaseState } | { error: string; release?: ReleaseState } {
     if (entry.included === true) {
-      return { folder: join(this.included.folder!, entry.id), shown: `the included ${entry.id}` };
+      return { folder: join(this.included.folder!, entry.id), shown: t('plugins.folder.included.label', { plugin: entry.id }) };
     }
 
     const development = entry.path === undefined ? null : { folder: join(this.home, entry.path.slice(1)), shown: entry.path };
 
     if (entry.release === undefined) {
-      return development ?? { error: 'Volant Code does not include it, and settings.json names no folder or release for it. Install it, or remove its settings.' };
+      return development ?? { error: t('plugins.where.none.error') };
     }
 
     const record = readInstall(this.home, entry.id);
@@ -516,16 +518,16 @@ export class PluginRegistry {
     const release: ReleaseState = { pin: entry.release, installed: record?.release ?? null, source, development: development !== null, changed: changes !== null };
 
     if (source === 'development') {
-      return development === null ? { error: 'settings.json names no development folder for it; choose Use release.', release } : { ...development, release };
+      return development === null ? { error: t('plugins.where.noFolder.error'), release } : { ...development, release };
     }
 
     if (record === null) {
-      return { error: `it is not installed on this computer; settings.json pins ${entry.release.tag} from ${entry.release.repository}.`, release };
+      return { error: t('plugins.where.notInstalled.error', { tag: entry.release.tag, repository: entry.release.repository }), release };
     }
 
     const shown = shownFolder(entry.id, record.release.sha256);
 
-    return changes !== null ? { error: `files in ${shown} changed since install: ${changes}. The plugin is off.`, release } : { folder: join(installsFolder(this.home, entry.id), record.release.sha256), shown, release };
+    return changes !== null ? { error: t('plugins.where.changed.error', { folder: shown, changes }), release } : { folder: join(installsFolder(this.home, entry.id), record.release.sha256), shown, release };
   }
 
   private async load(entry: PluginEntry & { included?: true }, imports: 'none' | 'new' | 'rebuilt'): Promise<LoadedPlugin> {
@@ -547,23 +549,23 @@ export class PluginRegistry {
 
     const { manifest } = read;
     // An included plugin runs from its own folder whatever settings.json says of a folder or release for its ID.
-    const ignored = entry.included === true && (entry.path !== undefined || entry.release !== undefined) ? [`Volant Code includes ${entry.id}, so plugins.${entry.id}.path and release are not used.`] : [];
+    const ignored = entry.included === true && (entry.path !== undefined || entry.release !== undefined) ? [t('plugins.where.ignored.note', { plugin: entry.id })] : [];
     const warnings = [...read.warnings, ...ignored];
     const base = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings, ...release, ...included };
 
     if (manifest.id !== entry.id) {
-      return failed(`the plugin at ${shown} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
+      return failed(t('plugins.where.otherId.error', { folder: shown, plugin: manifest.id }), manifest);
     }
 
     if (entry.included === true ? !this.included.enabled(entry.id, manifest.defaultOn === true) : entry.off === true) {
-      return entry.included === true ? { ...base, disabled: true } : { ...base, waits: `The ${manifest.name} plugin is off.` };
+      return entry.included === true ? { ...base, disabled: true } : { ...base, waits: t('plugins.where.off.note', { plugin: manifest.name }) };
     }
 
     // Read only for a plugin that runs: an off one's page module is neither read nor served.
     const page = manifest.page === undefined ? undefined : pageModule(folder, manifest.page);
 
     if (page === null) {
-      return failed(`its page module ${manifest.page} is missing.`, manifest);
+      return failed(t('plugins.module.noPage.error', { file: manifest.page! }), manifest);
     }
 
     const plugin: LoadedPlugin = page === undefined ? base : { ...base, page };
@@ -578,13 +580,13 @@ export class PluginRegistry {
     try {
       mtime = statSync(file).mtimeMs;
     } catch {
-      return failed(`its server module ${manifest.server} is missing.`, manifest);
+      return failed(t('plugins.module.noServer.error', { file: manifest.server }), manifest);
     }
 
     if (imports === 'none') {
       const running = this.current.plugins.find((one) => one.id === entry.id && one.folder === folder && one.module !== null);
 
-      return running === undefined ? { ...plugin, waits: `The ${manifest.name} plugin loads when settings are saved.` } : { ...plugin, module: running.module };
+      return running === undefined ? { ...plugin, waits: t('plugins.where.onSave.note', { plugin: manifest.name }) } : { ...plugin, module: running.module };
     }
 
     const cached = this.modules.get(file);
@@ -609,7 +611,7 @@ export class PluginRegistry {
       return parseModule(((await this.importModule(`${pathToFileURL(file).href}?build=${mtime}`)) as { default?: unknown }).default);
     } catch (error) {
       // Node names the importing file, the server's own bundle, which says nothing of the plugin.
-      return { error: `its server module could not be loaded: ${(error as Error).message.replace(/ imported from .*$/s, '')}` };
+      return { error: t('plugins.module.notLoaded.error', { why: (error as Error).message.replace(/ imported from .*$/s, '') }) };
     }
   }
 }
@@ -652,7 +654,7 @@ function includedPlugins(folder: string | null): Array<{ id: string; name: strin
 
 /** A source's own keys as its kind's parse reads them ({@link parseOptions}). */
 export function sourceOptions(plugin: SourcePlugin, name: string, options: Record<string, unknown>): { value: unknown } | { issues: Issue[] } {
-  return parseOptions((value) => plugin.settings.parse(value), `sources.${name}`, `the ${plugin.kind} plugin's settings.parse`, options, 'source');
+  return parseOptions((value) => plugin.settings.parse(value), `sources.${name}`, t('plugins.parse.owner.label', { kind: plugin.kind }), options, 'source');
 }
 
 /**
@@ -661,20 +663,20 @@ export function sourceOptions(plugin: SourcePlugin, name: string, options: Recor
  * path and a text, is an issue at `path`, naming `owner`.
  */
 export function parseOptions(parse: (options: Record<string, unknown>) => unknown, path: string, owner: string, options: Record<string, unknown>, scope: Issue['scope']): { value: unknown } | { issues: Issue[] } {
-  const refused = (why: string): { issues: Issue[] } => ({ issues: [{ path, message: `${path}: ${owner} ${why}`, scope }] });
+  const refused = (message: string): { issues: Issue[] } => ({ issues: [{ path, message, scope }] });
   let parsed: Partial<SourceOptionsParse<unknown>> | null;
 
   try {
     parsed = parse(options) as Partial<SourceOptionsParse<unknown>> | null;
   } catch (error) {
-    return refused(`failed: ${(error as Error).message}`);
+    return refused(t('plugins.parse.failed.error', { path, owner, why: (error as Error).message }));
   }
 
   const issues = typeof parsed === 'object' && parsed !== null && 'value' in parsed && Array.isArray(parsed.issues) ? Array.from(parsed.issues) : null;
   const valid = (issue: SourceOptionsIssue | undefined): boolean => typeof issue?.path === 'string' && typeof issue.text === 'string' && issue.text.trim() !== '';
 
   if (issues === null || (issues.length > 0 && parsed!.value !== null) || !issues.every(valid)) {
-    return refused('must give a value and no issues, or null and issues that each give a path and a text.');
+    return refused(t('plugins.parse.shape.error', { path, owner }));
   }
 
   return issues.length === 0 ? { value: parsed!.value } : { issues: issues.map((issue) => ({ path: `${path}.${issue.path}`, message: `${path}.${issue.path} ${issue.text}`, scope })) };
@@ -682,5 +684,5 @@ export function parseOptions(parse: (options: Record<string, unknown>) => unknow
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */
 export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
-  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors.map((issue) => issue.message), ...plugins.waits, ...(plugins.offNote ?? [])].join(' ');
+  return [t('plugins.source.noKind.error', { kind }), ...plugins.errors.map((issue) => issue.message), ...plugins.waits, ...(plugins.offNote ?? [])].join(' ');
 }

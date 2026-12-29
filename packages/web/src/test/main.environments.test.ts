@@ -329,8 +329,8 @@ describe('a page that reaches two environments', () => {
       await rendered();
 
       // A refusal shows its reason, and Start comes back.
-      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so work on it cannot start.' } });
-      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start work on #7: #7 is not assigned to you, so work on it cannot start.'));
+      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so work on the ticket cannot start.' } });
+      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start work on #7: #7 is not assigned to you, so work on the ticket cannot start.'));
       expect(root.querySelector('.row-main')?.textContent).toBe('Start');
 
       // No answer says where to look, and the draft stays read-only with no Start until Cancel drops it; nothing is sent again by itself.
@@ -1468,7 +1468,7 @@ describe('a page that reaches two environments', () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
-    await vi.waitFor(() => expect(root.querySelector('#panel .opening-why')?.textContent).toBe("This work item is in a project you haven't selected."));
+    await vi.waitFor(() => expect(root.querySelector('#panel .opening-why')?.textContent).toBe("This work item is in a project that is not selected."));
     expect(posted('/select')).toEqual([]);
     expect(root.querySelector('[data-action="open-retry"]')).toBeNull();
     page.close();

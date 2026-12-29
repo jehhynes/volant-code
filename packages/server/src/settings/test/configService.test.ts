@@ -101,8 +101,8 @@ describe('ConfigService.open', () => {
     const config = (await open()).current();
 
     expect(config).toMatchObject({ settingsError: null, settings: { sources: { board: { kind: 'board' } } } });
-    expect(config.settingsWarnings).toContain(`repos[0].folder: ${app} is not a git checkout's top folder.`);
-    expect(logs).toContain(`settings: settings.json: repos[0].folder: ${app} is not a git checkout's top folder.`);
+    expect(config.settingsWarnings).toContain(`repos[0].folder: ${app} is not the top folder of a git checkout.`);
+    expect(logs).toContain(`settings: settings.json: repos[0].folder: ${app} is not the top folder of a git checkout.`);
   });
 
   it('loads the rest of the file at startup when a plugin folder is missing, warning of it', async () => {

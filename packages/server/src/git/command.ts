@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -34,21 +35,19 @@ export type Git = (args: string[], cwd: string, options?: GitOptions) => Promise
 /** Starts a process the way node's `spawn` does; tests replace it. */
 export type SpawnGit = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 
-/** What `stderr` says when the server finds no git. */
+/** What `stderr` says when the server finds no git, which `gitRefusal` tells by these words. */
 export const GIT_MISSING = "Git was not found on Volant Code's PATH. Install it from https://git-scm.com/downloads, then stop Volant Code and start it from a new terminal.";
-/** What a Mac needs when its `/usr/bin/git` only asks for Apple's tools. */
-export const GIT_STUB = "Git needs Apple's Command Line Tools: run xcode-select --install in a terminal.";
 
 /** Why a git command failed: git is missing, or is macOS's placeholder for it; else `otherwise`. */
 export function gitRefusal(result: Pick<GitResult, 'stderr'>, otherwise: string): string {
-  return result.stderr === GIT_MISSING ? GIT_MISSING : /^(xcode-select|xcrun): /m.test(result.stderr) ? GIT_STUB : otherwise;
+  return result.stderr === GIT_MISSING ? t('git.missing.error') : /^(xcode-select|xcrun): /m.test(result.stderr) ? t('git.stub.error') : otherwise;
 }
 
 /** Why the `git` found on PATH does not run, as macOS's placeholder for it does not; null when it does. */
 export async function gitProblem(exec: Exec, launch: Launch): Promise<string | null> {
   const result = await runLaunch(exec, launch, ['--version']);
 
-  return result.code === 0 ? null : gitRefusal(result, `${launch.file} --version failed: ${result.stderr.trim() || (result.timedOut ? 'no answer in time' : `exit ${String(result.code)}`)}`);
+  return result.code === 0 ? null : gitRefusal(result, t('git.versionFailed.error', { file: launch.file, why: result.stderr.trim() || (result.timedOut ? t('git.noAnswer.error') : t('common.exit.error', { code: String(String(result.code)) })) }));
 }
 
 const GIT_TIMEOUT_MS = 30_000;
@@ -109,7 +108,7 @@ export const nodeGit: Git = (args, cwd, options = {}) =>
       child.stdout?.destroy();
       child.stderr?.destroy();
     };
-    const timer = setTimeout(() => stop(`git timed out after ${timeoutMs} ms.`), timeoutMs);
+    const timer = setTimeout(() => stop(t('git.timedOut.error', { ms: String(timeoutMs) })), timeoutMs);
 
     child.stdout!.on('data', (chunk: Buffer) => {
       if (settled) {
@@ -118,7 +117,7 @@ export const nodeGit: Git = (args, cwd, options = {}) =>
 
       if (bytes + chunk.length > maxBytes) {
         chunks.push(chunk.subarray(0, maxBytes - bytes));
-        stop(`git output passed ${maxBytes} bytes.`, true);
+        stop(t('git.tooLarge.error', { bytes: maxBytes }), true);
         return;
       }
 
@@ -130,5 +129,5 @@ export const nodeGit: Git = (args, cwd, options = {}) =>
     });
     // A missing working folder fails with ENOENT too.
     child.on('error', (error: NodeJS.ErrnoException) => finish(null, error.code === 'ENOENT' && existsSync(cwd) ? GIT_MISSING : error.message));
-    child.on('close', (code) => finish(code, code === 0 ? '' : `git exited with code ${String(code)}.`));
+    child.on('close', (code) => finish(code, code === 0 ? '' : t('git.exited.error', { code: String(String(code)) })));
   });

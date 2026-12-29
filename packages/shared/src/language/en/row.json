@@ -60,6 +60,7 @@
   "row.pin.label": "Pin",
   "row.pin.question": "Pin work item",
   "row.pinWith.label": "Pin…",
+  "row.priority.tip": "Urgency: {{urgency}}   Severity: {{severity}}",
   "row.reopen.label": "Reopen",
   "row.retrySetup.help": "Worktree setup will start now in the harness you choose. The task session after the setup runs in the playbook's harness.",
   "row.retrySetup.label": "Retry setup in another harness…",

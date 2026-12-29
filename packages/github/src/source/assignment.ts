@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { isRecord, checkNodes, ResponseError } from '../response.js';
 import type { AssignmentLookup, TicketLookup } from '@volant/domain/contract/source';
 import type { TicketBlocker } from '@volant/domain/model';
@@ -94,7 +95,7 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
     if (!isRecord(issue[list]) || !isRecord(issue[list].pageInfo)) throw new ResponseError(`GitHub returned ${name} of ${ref} without their page state.`);
   }
   if (typeof issue.id !== 'string' || issue.number !== number || typeof issue.title !== 'string' || typeof issue.url !== 'string' || !['OPEN', 'CLOSED'].includes(issue.state) || typeof issue.updatedAt !== 'string' || issue.assignees.pageInfo.hasNextPage !== false) {
-    return { error: 'GitHub returned incomplete assignment data.' };
+    return { error: t('github.assignment.incomplete.error') };
   }
   checkNodes(issue.assignees, `the assignees of ${ref}`, `an assignee of ${ref}`, 'login', (assignee) => typeof assignee.login === 'string');
   checkNodes(issue.timelineItems, `the assignment events of ${ref}`, `an assignment event of ${ref}`, 'type, ID or assignee', (event) => {
@@ -103,7 +104,7 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
     return ['AssignedEvent', 'UnassignedEvent'].includes(event.__typename as string) && typeof event.id === 'string' && (assignee === null || (isRecord(assignee) && (assignee.login === undefined || typeof assignee.login === 'string')));
   });
   const names = issue.assignees.nodes.map(({ login }) => login.toLowerCase()).sort();
-  if (issue.projectItems.pageInfo.hasNextPage !== false) return { error: 'GitHub returned incomplete project membership.' };
+  if (issue.projectItems.pageInfo.hasNextPage !== false) return { error: t('github.assignment.noProjects.error') };
   const item = boardItem(issue.projectItems, (project) => {
     // A project the token cannot see could be the board, so it fails the read.
     if (project === null) throw new Error('GitHub returned a project the token cannot see.');
@@ -146,7 +147,7 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
     }
     return { assigned: read.assigned, keyed: config.requireAssignee ? hasOperator(config, read.names) : read.statusKey !== null };
   } catch (error) {
-    return { error: error instanceof ResponseError ? error.message : 'GitHub returned unexpected assignment data.' };
+    return { error: error instanceof ResponseError ? error.message : t('github.assignment.unexpected.error') };
   }
 }
 
@@ -165,7 +166,7 @@ export async function readLookup(config: GithubConfig, gh: Gh, id: IssueId): Pro
   const walked = await walkAssignment(config, gh, id, false);
 
   if (walked === null) {
-    return { error: 'GitHub returned no assignment.' };
+    return { error: t('github.assignment.none.error') };
   }
 
   if ('error' in walked || 'missing' in walked) {
@@ -199,7 +200,7 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
     return walked;
   }
 
-  return 'missing' in walked ? { error: `Issue ${refOf(config.repo, id.repo, id.number)} was not found.` } : walked.lookup;
+  return 'missing' in walked ? { error: t('github.issueNotFound.error', { issue: refOf(config.repo, id.repo, id.number) }) } : walked.lookup;
 }
 
 type Walked = { lookup: Exclude<AssignmentLookup, { error: string }>; issue: AssignmentIssue } | { missing: true } | { error: string } | null;
@@ -226,7 +227,7 @@ async function walkAssignment(config: GithubConfig, gh: Gh, id: IssueId, onBoard
       const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, number: String(number), repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
       if (!config.requireAssignee) return { lookup: { ticket, assignmentKey: read.statusKey, assigned }, issue };
       const current = JSON.stringify([issue.updatedAt, names]);
-      if (snapshot !== null && snapshot !== current) return { error: `Assignment changed while reading ${ref}; retry.` };
+      if (snapshot !== null && snapshot !== current) return { error: t('github.assignment.changed.error', { ticket: ref }) };
       snapshot = current;
       held ??= new Set(names.filter((login) => own.has(login)));
       if (held.size === 0) return { lookup: { ticket, assignmentKey: null, assigned }, issue };
@@ -244,8 +245,8 @@ async function walkAssignment(config: GithubConfig, gh: Gh, id: IssueId, onBoard
       if (info.hasPreviousPage !== true || typeof info.startCursor !== 'string' || !info.startCursor || info.startCursor === before) break;
       before = info.startCursor;
     }
-    return { error: `Could not establish the operator assignment for ${ref}; assignment history is incomplete.` };
+    return { error: t('github.assignment.historyCut.error', { ticket: ref }) };
   } catch (error) {
-    return { error: error instanceof ResponseError ? error.message : 'GitHub returned unexpected assignment data.' };
+    return { error: error instanceof ResponseError ? error.message : t('github.assignment.unexpected.error') };
   }
 }

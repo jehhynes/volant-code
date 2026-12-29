@@ -330,7 +330,7 @@ describe('createServerApp', () => {
     app.attachPageUrl!(async () => 'http://127.0.0.1:5555/page/');
     expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:5555', 'http://localhost:5555'] } });
     app.attachPageUrl!(() => Promise.reject(new Error('not served')));
-    expect(await extension(app, IFRAME)).toEqual({ status: 503, body: { error: "The web page's address is unknown: Error: not served", enabled: false, origins: [] } });
+    expect(await extension(app, IFRAME)).toEqual({ status: 503, body: { error: "Could not read the address of the web page: Error: not served", enabled: false, origins: [] } });
   });
 
   it("names this computer's page at its tailnet name once Tailscale names it, and lets that page reach the installed extension", async () => {
@@ -447,7 +447,7 @@ describe('createServerApp', () => {
 
     const value = inProject({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': playbook } });
 
-    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: { ...value, playbooks: { 'dev:develop': { ...playbook, projectKey: TEST_PROJECT.key, reports: ['nope'] } } }, version: first.settings.version })).toMatchObject({ status: 409 });
     expect(file()).toEqual({ harnesses: CHOSEN });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
@@ -457,7 +457,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version, shape?}.', code: 'invalid-input' } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({
       status: 409,
-      body: { errors: [`The config folder is now ${join(temp.home, '.volant')}, not D:/old. Settings reads it again; make your change there.`] },
+      body: { errors: [`The config folder is now ${join(temp.home, '.volant')}, not D:/old. "Settings" will read the new folder. Make your change there.`] },
     });
     expect(app.routes.find((one) => one.route.path === '/config/delete')).toBeUndefined();
     // The Settings routes are page commands only.
@@ -603,7 +603,7 @@ describe('createServerApp', () => {
     for (const settings of disallowedDrafts) {
       expect(await checkRoute.answer({ settings }, { key: 'page-2', remote: true })).toEqual({
         status: 403,
-        body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+        body: { error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' },
       });
     }
 
@@ -650,7 +650,7 @@ describe('createServerApp', () => {
     for (const value of disallowedDrafts) {
       expect(await saveRoute.answer({ value, version: version3 }, { key: 'page-2', remote: true })).toEqual({
         status: 403,
-        body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+        body: { error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' },
       });
     }
   });

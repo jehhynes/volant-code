@@ -459,6 +459,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
       return machine === null ? t(opens ? 'list.startOpen.label' : 'common.start.label') : t(opens ? 'list.startInOpen.label' : 'list.startIn.label', { environment: machine });
     },
+    startOpens: (key) => {
+      const row = rowOf(key);
+      const item = draftKey(row);
+
+      return item !== null && startOpens(row!, item);
+    },
     startPending: (key) => {
       const item = draftKey(rowOf(key));
 

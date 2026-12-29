@@ -82,7 +82,7 @@ describe('an update check', () => {
 
     latest.status = 503;
     await updates.checkDue();
-    expect(updates.info()).toMatchObject({ latest: null, checkedAt: null, error: 'The npm registry gave no version: it answered 503' });
+    expect(updates.info()).toMatchObject({ latest: null, checkedAt: null, error: 'Could not get the latest version from the npm registry: the registry answered 503' });
     latest.status = 200;
     await updates.checkDue();
     expect(updates.info()).toMatchObject({ latest: '1.3.0', error: null });
@@ -109,7 +109,7 @@ describe('an update', () => {
 
     latest.integrity = `sha512-${createHash('sha512').update('another file').digest('base64')}`;
     await updates.check();
-    expect(await updates.install('1.3.0')).toBe('Version 1.3.0 was not installed: the downloaded file does not match its checksum');
+    expect(await updates.install('1.3.0')).toBe('Could not install version 1.3.0: the downloaded file does not match its checksum');
     expect(state.runs).toEqual([]);
     expect(updates.notice()).toEqual({ version: '1.3.0', installed: false });
   });
@@ -119,7 +119,7 @@ describe('an update', () => {
     const { updates } = setup(async (_file, args) => (args.includes('install') ? { ...OK, code, stderr: 'Another install is running.\n' } : OK));
 
     await updates.check();
-    expect(await updates.install('1.3.0')).toBe('Version 1.3.0 was not installed: its installer failed: Another install is running.');
+    expect(await updates.install('1.3.0')).toBe('Could not install version 1.3.0: its installer failed: Another install is running.');
     code = 0;
     expect(await updates.install('1.3.0')).toBeNull();
   });
@@ -127,6 +127,6 @@ describe('an update', () => {
   it('refuses a version the last check did not find', async () => {
     const { updates } = setup();
 
-    expect(await updates.install('1.3.0')).toMatch(/not the latest any more/);
+    expect(await updates.install('1.3.0')).toMatch(/no longer the latest version/);
   });
 });

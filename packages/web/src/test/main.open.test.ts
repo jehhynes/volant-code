@@ -299,7 +299,7 @@ describe('the page in use', () => {
     };
 
     await type('Ship it');
-    answers['/send'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
+    answers['/send'] = { status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' } };
     await click('button.send');
     await flush();
     await flush();
@@ -321,10 +321,10 @@ describe('the page in use', () => {
     await vi.waitFor(() => expect(box().value).toBe(''));
     await type('Next');
     // The page knows this refusal by its code, not its text, which it says in its own words.
-    answers['/send'] = { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } };
+    answers['/send'] = { status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } };
     await click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Next'));
-    await vi.waitFor(() => expect(root.querySelector('#toast .toast-text')?.textContent).toBe('You switched to another session, so that was not done. Try again.'));
+    await vi.waitFor(() => expect(root.querySelector('#toast .toast-text')?.textContent).toBe('Nothing was done: you switched to another session. Try again.'));
     const stale = sends().at(-1)!.body['opId'];
 
     expect(JSON.parse(localStorage.getItem('volant.sendOps')!)).toEqual({ '1': { key: expect.stringContaining('Next'), opId: stale } });

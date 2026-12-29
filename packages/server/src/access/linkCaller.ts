@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Exec } from '@volant/domain/contract/harness';
 import { REMOTE_HOST } from '@volant/domain/settings/settings';
@@ -86,41 +87,41 @@ export async function linkCaller(headers: IncomingHttpHeaders, peer: string | un
   const login = headers['tailscale-user-login'];
 
   if (!loopbackPeer(peer) || typeof forwarded !== 'string') {
-    return { refused: 'Another environment calls this one only through tailscale serve.' };
+    return { refused: t('link.caller.onlyServe.error') };
   }
 
   if (!remote.hosts.includes(host)) {
-    return { refused: 'This environment is not served as this name. Turn on Tailscale or set Allowed hosts in Settings › Devices.' };
+    return { refused: t('link.caller.otherName.error') };
   }
 
   if (headers['x-forwarded-proto'] !== 'https' || (headers['x-forwarded-host'] !== undefined && headers['x-forwarded-host'] !== headers.host)) {
-    return { refused: 'Another environment calls this one only over HTTPS through tailscale serve.' };
+    return { refused: t('link.caller.onlyHttps.error') };
   }
 
   if (headers['tailscale-funnel-request'] !== undefined) {
-    return { refused: 'This environment is not reached through Tailscale Funnel.' };
+    return { refused: t('link.caller.funnel.error') };
   }
 
   const address = forwarded.trim();
 
   if (forwarded.includes(',') || (remote.machine?.addresses ?? []).includes(address)) {
-    return { refused: 'Another environment must call from its own computer.' };
+    return { refused: t('link.caller.ownComputer.error') };
   }
 
   const found = await whois(address);
 
   if (found === null) {
-    return { refused: 'Tailscale did not name the calling machine.' };
+    return { refused: t('link.caller.noMachine.error') };
   }
 
   if (found.tagged) {
-    return { refused: `${found.machine} is a tagged Tailscale machine, which carries no login. Remove its tags so it carries your login.` };
+    return { refused: t('link.caller.tagged.error', { machine: found.machine }) };
   }
 
   const given = typeof login === 'string' ? login.toLowerCase() : null;
 
   if (given === null || given !== found.login || !remote.logins.includes(given)) {
-    return { refused: 'This Tailscale login may not call this environment. Set Allowed logins in Settings › Devices.' };
+    return { refused: t('link.caller.login.error') };
   }
 
   return { host, machine: found.machine, login: given };

@@ -237,7 +237,7 @@ describe('the Changes list', () => {
         await ticksGate;
         gets.push(`VIEWED ${String(sent['path'])} ${String(sent['hash'])} ${String(sent['viewed'])} ${String(sent['scopeGen'])}`);
         return (sent['path'] === 'logo.png'
-          ? { status: 409, ok: false, json: async () => ({ error: 'logo.png changed since it was shown; read it again.' }) }
+          ? { status: 409, ok: false, json: async () => ({ error: 'logo.png changed since the page showed it. Read the file again.' }) }
           : { status: 200, ok: true, json: async () => ({ path: sent['path'], hash: sent['hash'], viewed: sent['viewed'] }) }) as unknown as Response;
       }
 

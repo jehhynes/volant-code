@@ -117,7 +117,7 @@ export class TriageRunner {
       : kind === undefined
         ? Promise.resolve({ error: t('harness.triage.needsHarness.error', { harness, setting: deps.settings().triage.harness === '' ? t('harness.triage.defaultSetting.note') : t('harness.triage.setting.note') }) })
         : kind.oneShot === undefined
-          ? Promise.resolve({ error: t('harness.triage.cannotRunChange.error', { why: kind.noTriage ?? t('harness.triage.none.error', { harness: kind.label }) }) })
+          ? Promise.resolve({ error: t('harness.triage.cannotRunChange.error', { why: kind.noTriage?.() ?? t('harness.triage.none.error', { harness: kind.label }) }) })
           : refusal !== null
             ? Promise.resolve({ error: t('harness.triage.cannotRun.error', { why: refusal }) })
             : leftMs <= 0

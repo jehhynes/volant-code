@@ -315,7 +315,7 @@ function hookNote(hook: Json): LineNote {
   const command = String(hook['command'] ?? '');
   // Claude Code's own words, before the hook's error output or in place of it.
   const said = String(hook['stderr'] ?? '').replace(/^Failed with non-blocking status code: /, '').replace(/^No stderr output$/, '').trim();
-  const code = typeof hook['exitCode'] === 'number' ? ` (exit code ${hook['exitCode']})` : '';
+  const code = typeof hook['exitCode'] === 'number' ? ` (${t('common.exit.error', { code: String(hook['exitCode']) })})` : '';
 
   return { text: redactCredentials(t('claude.hookFailed.note', { hook: name, code, why: said || command })).slice(0, NOTE_CHARS), perLaunch: `hook ${name} ${command}` };
 }

@@ -62,6 +62,8 @@ export interface RowMenuActions {
   act(row: string, id: string, list?: boolean): unknown;
   /** Start's label on a row, in the list's own row menu with `list`: "Start", or "Start…" where it shows the start draft instead. */
   startLabel(row: string, list?: boolean): string;
+  /** Whether Start in the header shows the row's start draft instead of starting. */
+  startOpens(row: string): boolean;
   /** Whether a start of the row is on its way: its menus show no Start then, and the header's waits. */
   startPending(row: string): boolean;
   /** Open in VS Code. */
@@ -203,7 +205,7 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
   // Start's label says whether it shows the start draft first.
   const label = main === undefined ? null : main.id === 'start' ? rowActions.startLabel(rowKey(row)) : main.label;
   // The button reads the same wherever it starts: its tooltip and the Environment chip name another environment (operator decision 2026-12-27).
-  const text = main?.id !== 'start' ? label : t(label?.includes('…') ? 'list.startOpen.label' : 'common.start.label');
+  const text = main?.id !== 'start' ? label : t(row !== null && rowActions.startOpens(rowKey(row)) ? 'list.startOpen.label' : 'common.start.label');
 
   return (
     <>

@@ -173,7 +173,7 @@ export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   /** The model provider its own sign-in serves, such as `anthropic`; another company's models it serves through a configured endpoint are hidden by default. */
   ownProvider?: string;
   /** Why triage cannot run in it, for a harness without `oneShot`: settings refuse it as triage's harness, and triage and grouping by intent fail with it. */
-  noTriage?: string;
+  noTriage?(): string;
   /**
    * Removes the hook entries `installHooks` added for a Volant Code folder from its CLI's settings, for a server that stops for good and for
    * `server.js uninstall`, which has no running harness; logs what it removed, or why it left the file alone.

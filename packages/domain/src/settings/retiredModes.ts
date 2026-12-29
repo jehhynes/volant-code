@@ -1,4 +1,5 @@
 // Permission modes an earlier build offered, converted where settings.json still names them (operator decision 2026-12-18).
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessDeclarations } from '../contract/harness.js';
 
 type Json = Record<string, unknown>;
@@ -42,5 +43,5 @@ export function retirePermissionModes(value: unknown, harnesses: HarnessDeclarat
 
 /** The settings warning that says once which settings a load converted. */
 export function retiredModesWarning(changed: readonly string[]): string {
-  return `Plan, Manual, Default and Do not ask are no longer permission modes, so settings.json now names Accept edits or Auto in their place: ${changed.join('; ')}.`;
+  return t('settings.retiredModes.note', { changes: changed.join('; ') });
 }

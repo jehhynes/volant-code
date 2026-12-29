@@ -1,5 +1,6 @@
 // A Volant theme file, `<id>.css`: one scheme's values of the page's theme variables in one `:root { }` block, which the server checks, and the
 // stylesheet the server makes of the light and the dark theme chosen.
+import { t } from '@volant/shared/language/serverTexts';
 import { evaluate, isColorText } from './color.js';
 import { LAYOUT_VARIABLES } from './themeMap.js';
 import type { ThemeMap } from './themeMap.js';
@@ -28,14 +29,14 @@ const LENGTH = /^\d+(\.\d+)?px$/;
 /** Why a declaration's value is refused, or null. */
 function refusal(name: string, value: string, colors: ReadonlySet<string>, others: Readonly<Record<string, string>>): string | null {
   if ((LAYOUT_VARIABLES as readonly string[]).includes(name)) {
-    return (name.endsWith('font') ? FONT : LENGTH).test(value) ? null : `${name} takes ${name.endsWith('font') ? 'a list of font names' : 'a length in px, such as 4px'}; this line is skipped.`;
+    return (name.endsWith('font') ? FONT : LENGTH).test(value) ? null : t('settings.themeFile.takes.note', { name, value: name.endsWith('font') ? t('settings.themeFile.fonts.label') : t('settings.themeFile.length.label') });
   }
 
-  if (!colors.has(name)) return `${name} is not one of the page's theme variables; this line is skipped.`;
-  if (name.startsWith('--vc-terminal-')) return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? null : `${name} takes #rrggbb, which the console reads; this line is skipped.`;
+  if (!colors.has(name)) return t('settings.themeFile.notVariable.note', { name });
+  if (name.startsWith('--vc-terminal-')) return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? null : t('settings.themeFile.hex.note', { name });
   return isColorText(value) && evaluate(value, (other) => (colors.has(other) ? 'transparent' : others[other])) !== null
     ? null
-    : `${name} takes a color: hex, rgb(), hsl(), oklch(), color-mix(in srgb, …), var(--vc-…) or transparent; this line is skipped.`;
+    : t('settings.themeFile.color.note', { name });
 }
 
 /**
@@ -59,7 +60,7 @@ export function parseThemeFile(text: string, map: ThemeMap): ThemeFile {
     } else if (text.startsWith('/*', at)) {
       const end = text.indexOf('*/', at + 2);
 
-      if (end < 0) return reject(at, 'A comment is not closed with */.');
+      if (end < 0) return reject(at, t('settings.themeFile.openComment.error'));
       at = end + 2;
     } else if (block === 'before' && /^:root\s*\{/.test(text.slice(at))) {
       block = 'in';
@@ -71,7 +72,7 @@ export function parseThemeFile(text: string, map: ThemeMap): ThemeFile {
       const declaration = /^([\w-]+)\s*:([^;}\n]*?)(;|\/\*|\n|}|$)/.exec(text.slice(at));
 
       if (declaration === null || declaration[3] !== ';') {
-        return reject(at, `${/^[\w-]+/.exec(text.slice(at))?.[0] ?? 'This line'} has no ; at its end.`);
+        return reject(at, t('settings.themeFile.noSemicolon.error', { name: /^[\w-]+/.exec(text.slice(at))?.[0] ?? t('settings.themeFile.thisLine.label') }));
       }
 
       const [whole, name, raw] = declaration as unknown as [string, string, string];
@@ -80,9 +81,9 @@ export function parseThemeFile(text: string, map: ThemeMap): ThemeFile {
 
       if (name === 'color-scheme') {
         if (value === 'light' || value === 'dark') scheme = value;
-        else problems.push({ line, message: 'color-scheme takes light or dark; this line is skipped.' });
+        else problems.push({ line, message: t('settings.themeFile.scheme.note') });
       } else if (!name.startsWith('--vc-')) {
-        problems.push({ line, message: `${name} is not a theme variable: a theme sets only --vc-* variables; this line is skipped.` });
+        problems.push({ line, message: t('settings.themeFile.onlyVariables.note', { name }) });
       } else {
         const refused = refusal(name, value, colors, map.others);
 
@@ -92,13 +93,13 @@ export function parseThemeFile(text: string, map: ThemeMap): ThemeFile {
 
       at += whole.length;
     } else {
-      return reject(at, block === 'before' ? 'Only comments may come before :root {.' : block === 'after' ? 'Only comments may come after the :root block.' : 'Unexpected text.');
+      return reject(at, block === 'before' ? t('settings.themeFile.before.error') : block === 'after' ? t('settings.themeFile.after.error') : t('settings.themeFile.unexpected.error'));
     }
   }
 
-  if (block === 'before') return reject(0, 'The file has no :root { } block.');
-  if (block === 'in') return reject(text.length, 'The :root block is not closed with }.');
-  if (scheme === null) return reject(0, 'The file names no scheme: add color-scheme: light; or color-scheme: dark; to its :root block.');
+  if (block === 'before') return reject(0, t('settings.themeFile.noRoot.error'));
+  if (block === 'in') return reject(text.length, t('settings.themeFile.openRoot.error'));
+  if (scheme === null) return reject(0, t('settings.themeFile.noScheme.error'));
   return { scheme, values, problems, error: null };
 }
 

@@ -163,7 +163,7 @@ describe('parsePlaybook', () => {
 
     expect(earlier).toEqual({
       playbook: expect.objectContaining({ reports: ['done', 'review'], approvalSends: true }),
-      warnings: [{ path: 'playbooks.dev:review-pr.reports', message: 'playbooks.dev:review-pr.reports lists approval, now named review; saving the playbook writes the new name.', scope: 'warning' }],
+      warnings: [{ path: 'playbooks.dev:review-pr.reports', message: 'playbooks.dev:review-pr.reports lists approval, now named review. The new name will be written when you save the playbook.', scope: 'warning' }],
     });
     expect(parsePlaybook('dev:review-pr', { description: 'x', reports: ['review'], template: 'body' }, HARNESSES)).not.toHaveProperty('warnings');
   });
@@ -175,8 +175,8 @@ describe('parsePlaybook', () => {
   });
 
   it.each([
-    ['a bad name', 'Dev:x', { description: 'x', template: 'body' }, 'Namespace and name must be lowercase letters, digits and hyphens.', null],
-    ['a name without a namespace', 'triage', { description: 'x', template: 'body' }, 'Namespace and name must be lowercase letters, digits and hyphens.', null],
+    ['a bad name', 'Dev:x', { description: 'x', template: 'body' }, 'The namespace and the name must be lowercase letters, digits and hyphens.', null],
+    ['a name without a namespace', 'triage', { description: 'x', template: 'body' }, 'The namespace and the name must be lowercase letters, digits and hyphens.', null],
     ['an entry that is not an object', 'dev:x', 'body', 'A playbook entry must be a JSON object.', null],
     ['an array entry', 'dev:x', [], 'A playbook entry must be a JSON object.', null],
     ['unknown keys', 'dev:x', { description: 'x', auto: true, color: 'red', template: 'body' }, 'Unknown keys: auto, color.', null],
@@ -259,7 +259,7 @@ describe('parsePlaybooks', () => {
     expect([...playbooks.keys()]).toEqual(['dev:qa-failure', 'support:defect']);
     expect(playbooks.get('dev:qa-failure')).toMatchObject({ autoStart: true });
     expect(errors).toEqual([
-      { name: 'dev:Upper', error: 'Namespace and name must be lowercase letters, digits and hyphens.' },
+      { name: 'dev:Upper', error: 'The namespace and the name must be lowercase letters, digits and hyphens.' },
       { name: 'dev:broken', error: 'The prompt template is empty.' },
     ]);
   });

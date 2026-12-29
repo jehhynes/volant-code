@@ -53,6 +53,8 @@ function githubItem(url: string, path: 'issues' | 'pull'): { repo: string; numbe
   return { repo, number: match[4]!, key: `https://github.com/${repo}/${path}/${match[4]!}` };
 }
 
+// The names of links are not in the language files, because the browser extension's content script bundles this file and would carry every text.
+
 /** A GitHub pull request. */
 const githubPullRequest: LinkKind = {
   match(url) {

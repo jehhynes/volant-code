@@ -260,7 +260,7 @@ describe('SourcesService', () => {
     // While the owner is off, no other source may answer for its issue.
     source.assignmentAt = async () => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Issue 7', url: 'u/7', open: true }, assignmentKey: null, assigned: false });
     expect(service.setEnabled('personal', false)).toBeNull();
-    expect(await service.withAssignment('u/7', () => 'applied')).toEqual({ error: 'u/7 belongs to personal, which is off. Turn it on in the header.' });
+    expect(await service.withAssignment('u/7', () => 'applied')).toEqual({ error: 'u/7 belongs to the personal source, which is off. Turn on the source in the list\'s header.' });
   });
 
   it('drops a read that finishes after its source is turned off', async () => {
@@ -496,7 +496,7 @@ describe('an environment that does not manage the project', () => {
 
     const check = service.assignedNow(store.work.findTicket('github', '7')!);
     late.resolve();
-    expect(await check).toEqual({ failed: expect.stringContaining('github lookup took over') });
+    expect(await check).toEqual({ failed: expect.stringContaining('The github source took longer than') });
     answer.resolve(looked('7', true));
     await new Promise((resolve) => setImmediate(resolve));
     expect(events).toEqual([]);
@@ -517,7 +517,7 @@ describe('an environment that does not manage the project', () => {
     source.lookup = async () => ({ error: 'down' });
     expect(await service.withLookup('github', 'u/7', () => 'applied')).toEqual({ error: 'down', retry: true });
     source.lookup = async () => ({ ticket: { ...issue('7'), pool: true }, assignmentKey: null });
-    expect(await service.withLookup('github', 'u/7', () => 'applied')).toEqual({ error: expect.stringContaining('Invalid ticket lookup'), retry: true });
+    expect(await service.withLookup('github', 'u/7', () => 'applied')).toEqual({ error: expect.stringContaining('invalid ticket'), retry: true });
     source.lookup = async () => looked('7', true);
     expect(await service.withLookup('github', 'u/7', (lookup) => lookup)).toEqual({ value: looked('7', true) });
   });

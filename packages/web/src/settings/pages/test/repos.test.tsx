@@ -124,7 +124,7 @@ describe('Settings › Repositories', () => {
   it("shows each entry's errors under its row, and an error of the whole list at the page's top", async () => {
     await open({
       errors: () => [
-        { path: 'repos[1].folder', message: "repos[1].folder: D:/notes is not a git checkout's top folder.", scope: 'file' },
+        { path: 'repos[1].folder', message: "repos[1].folder: D:/notes is not the top folder of a git checkout.", scope: 'file' },
         { path: 'repos', message: 'repos must be a list of repositories, each with a name and a folder.', scope: 'file' },
       ],
     });
@@ -132,7 +132,7 @@ describe('Settings › Repositories', () => {
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
     // A row's error leaves out the path its row and column stand for; one no row shows says the path in words.
-    expect(texts('.settings-row.repo[data-path="repos[1]"] .settings-field-error')).toEqual(["D:/notes is not a git checkout's top folder."]);
+    expect(texts('.settings-row.repo[data-path="repos[1]"] .settings-field-error')).toEqual(["D:/notes is not the top folder of a git checkout."]);
     expect(texts('.settings-row.repo[data-path="repos[0]"] .settings-field-error')).toEqual([]);
     expect(texts('.settings-error')).toEqual(['Repositories: Use a list of repositories, each with a name and a folder. Fix it in settings.json: C:/home/.volant/settings.json']);
     expect(host.querySelector('.settings-nav-entry[data-page="repos"] .settings-errors')).not.toBeNull();
@@ -207,7 +207,7 @@ describe('Settings › Repositories', () => {
   });
 
   it("edits each repository's Base with its remote branches suggested, leaves an empty one out, and warns of one this clone lacks under its row", async () => {
-    const warning = 'upstream/release is not in this clone yet; changes are compared against origin/main until a fetch brings it.';
+    const warning = 'upstream/release is not in this clone yet. Until a fetch brings the branch, changes will be compared against origin/main.';
     const pane = settings(host, {
       signal: new AbortController().signal,
       local: () => true,

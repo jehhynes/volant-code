@@ -278,7 +278,7 @@ describe('codeModeEvidence', () => {
 });
 
 /** How the holder client fails a request at its deadline (`HolderClient`), which the runner relies on instead of a wait of its own. */
-const UNANSWERED = 'The terminal host did not answer list within 5 seconds; it may have acted on it.';
+const UNANSWERED = 'The terminal host did not answer the request (list) within 5 seconds. The terminal host may still have done what was asked.';
 
 /**
  * A holder whose answers the test sets; it fails on a call it was not set up for. A fake, not a stub: a spawn adds to the list and a kill ends
@@ -984,8 +984,8 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 
   it('resumes unconfirmed when the spawn answer was lost, since the process may run, and fails a refused or unsent spawn', async () => {
-    holder.spawn = () => Promise.reject(new HolderError('The terminal host did not answer spawn within 20 seconds; it may have acted on it.'));
-    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1', 'C')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal host did not answer spawn within 20 seconds; it may have acted on it.' });
+    holder.spawn = () => Promise.reject(new HolderError('The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.'));
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1', 'C')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.' });
 
     holder.spawn = () => Promise.reject(new HolderError('Session vc-1 is already held.', true));
     expect(await runner().resumeHeld(session(), 'auto', 'label', 'l2', 'C')).toEqual({ error: 'Session vc-1 is already held.' });

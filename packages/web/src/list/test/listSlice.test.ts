@@ -404,5 +404,12 @@ describe('the list slice', () => {
         ['item:env-b/2', expect.stringMatching(/^(Earlier this week|Last week)$/)],
       ]);
     });
+
+    it("names one environment's Done bands in the page's language, which the server's can differ from", () => {
+      const now = new Date(2026, 11, 12, 15).getTime();
+      const groups = mergeGroups([{ own: true, address: OWN.address, id: 'env-a', groups: [listGroup('done', [listRow(1, { band: 'Heute', order: [-(now - 60_000)] })])] }], now);
+
+      expect(groups[0]!.rows.map((row) => row.band)).toEqual(['Today']);
+    });
   });
 });

@@ -79,9 +79,10 @@ describe("a structured leg's permission requests as permission cards (design §6
     const { permissions, stored, live } = await asking();
 
     expect(permissions.ready!(stored())).toBe(true);
-    live.uncertain = t('claude.checking.note');
+    live.recovering = true;
     expect(permissions.ready!(stored())).toBe(false);
     // A failed initialize shows its requests as uncertain cards, which hold messages themselves.
+    live.recovering = false;
     live.uncertain = t('claude.missed.note');
     expect(permissions.ready!(stored())).toBe(true);
     expect(permissions.ready!({ ...stored(), launchId: 'L2' })).toBe(false);

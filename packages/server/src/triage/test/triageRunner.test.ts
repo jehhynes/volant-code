@@ -115,7 +115,7 @@ describe('running a triage', () => {
   it('fails a triage in a harness that does not triage, with its reason, and asks nothing to classify', async () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { triage: { harness: 'quiet' } });
 
-    t.harnesses.add('quiet', { label: 'Quiet', ownsModel: () => false, noTriage: 'Quiet does not triage yet.' } as unknown as HarnessDeclaration & Pick<HarnessKind, 'oneShot'>);
+    t.harnesses.add('quiet', { label: 'Quiet', ownsModel: () => false, noTriage: () => 'Quiet does not triage yet.' } as unknown as HarnessDeclaration & Pick<HarnessKind, 'oneShot'>);
     await t.runner.run(ACTION);
     expect(t.sent).toMatchObject([{ type: 'triage-failed', error: 'Triage cannot run: Quiet does not triage yet. Change Settings › Triage › Model and harness.' }]);
   });

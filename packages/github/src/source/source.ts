@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { isRecord, absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
 import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, TicketLookup } from '@volant/domain/contract/source';
 import type { Ticket, TicketBlocker } from '@volant/domain/model';
@@ -15,8 +16,6 @@ import type { IssueId } from './keys.js';
 
 /** Each issue body, comment and review-thread comment is clipped to this many characters. */
 export const TEXT_LIMIT = 2_000;
-
-const UNEXPECTED = 'GitHub returned an unexpected response.';
 
 /** A Status field change this long after the last status event has no timeline event of its own. */
 const UNLOGGED_STATUS_MS = 60_000;
@@ -235,7 +234,7 @@ export class GithubSource implements Source {
     try {
       return await this.readIssues(current);
     } catch (error) {
-      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : t('github.unexpected.error') };
     }
   }
 
@@ -243,7 +242,7 @@ export class GithubSource implements Source {
     try {
       return await this.readContext(ticket);
     } catch (error) {
-      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : t('github.unexpected.error') };
     }
   }
 
@@ -279,7 +278,7 @@ export class GithubSource implements Source {
 
       return problem !== null ? { error: problem } : await readLookup(this.config, this.gh, issue);
     } catch (error) {
-      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : t('github.unexpected.error') };
     }
   }
 
@@ -313,7 +312,7 @@ export class GithubSource implements Source {
     try {
       return await this.checkPullRequest(ticket, this.idOf(ticket), { repo: pr.repo.toLowerCase(), number: pr.number });
     } catch (error) {
-      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : t('github.unexpected.error') };
     }
   }
 
@@ -321,7 +320,7 @@ export class GithubSource implements Source {
     const result = await this.gh(PULL_REQUEST_QUERY, { ...ownerName(repo), number });
 
     if ('error' in result) {
-      return NO_PULL_REQUEST.test(result.error) ? { refused: `Pull request #${number} was not found in ${repo}.` } : result;
+      return NO_PULL_REQUEST.test(result.error) ? { refused: t('github.pullNotFound.error', { number: String(number), repository: repo }) } : result;
     }
 
     type Closing = { pageInfo: { hasNextPage: boolean }; nodes: { number: number; repository: { nameWithOwner: string } }[] };
@@ -345,8 +344,8 @@ export class GithubSource implements Source {
     }
 
     return closing.pageInfo.hasNextPage
-      ? { error: `pull request #${number} closes more issues than one read lists` }
-      : { refused: `Pull request #${number} does not close ${ticket.ref} and its branch ${pr.headRefName} does not name it. Link only the pull request that delivers this work.` };
+      ? { error: t('github.tooManyIssues.error', { number: String(number) }) }
+      : { refused: t('github.otherIssue.error', { number: String(number), ticket: ticket.ref, branch: pr.headRefName }) };
   }
 
   /**
@@ -417,7 +416,7 @@ export class GithubSource implements Source {
       const read = await readAssigned(this.config, this.gh, id);
 
       if ('error' in read) {
-        return { error: `Could not confirm that ${ticket.ref} left the assigned state: ${read.error}` };
+        return { error: t('github.leftUnconfirmed.error', { ticket: ticket.ref, why: read.error }) };
       }
 
       if (read.assigned) {
@@ -457,12 +456,12 @@ export class GithubSource implements Source {
       const { hasNextPage, endCursor } = search.pageInfo;
 
       if (typeof hasNextPage !== 'boolean' || (hasNextPage && typeof endCursor !== 'string') || !Array.isArray(search.nodes)) {
-        return { error: UNEXPECTED };
+        return { error: t('github.unexpected.error') };
       }
 
       for (const node of search.nodes as unknown[]) {
         if (!isRecord(node)) {
-          return { error: UNEXPECTED };
+          return { error: t('github.unexpected.error') };
         }
 
         // A result that is not an issue has none of the fields.
@@ -471,7 +470,7 @@ export class GithubSource implements Source {
         }
 
         if (typeof node.number !== 'number' || !isRecord(node.repository) || typeof node.repository.nameWithOwner !== 'string') {
-          return { error: UNEXPECTED };
+          return { error: t('github.unexpected.error') };
         }
 
         const issue = node as unknown as IssueNode;
@@ -519,7 +518,7 @@ export class GithubSource implements Source {
       after = endCursor;
     }
 
-    return { error: `More than ${maxPages} pages of searched issues; raise sources.${this.name}.maxPages.` };
+    return { error: t('github.tooManyPages.error', { pages: maxPages, source: this.name }) };
   }
 
   private async readContext(ticket: Ticket): Promise<ContextResult> {
@@ -533,15 +532,15 @@ export class GithubSource implements Source {
     const repository = (result.json as { data?: { repository?: unknown } } | null)?.data?.repository;
 
     if (!isRecord(repository) || repository.issue === undefined) {
-      return { error: UNEXPECTED };
+      return { error: t('github.unexpected.error') };
     }
 
     if (repository.issue === null) {
-      return { error: `Issue ${id.number} was not found in ${id.repo}.` };
+      return { error: t('github.issueNotFoundIn.error', { number: String(id.number), repository: id.repo }) };
     }
 
     if (!this.isContextIssue(repository.issue)) {
-      return { error: UNEXPECTED };
+      return { error: t('github.unexpected.error') };
     }
 
     const issue = repository.issue;
@@ -550,12 +549,12 @@ export class GithubSource implements Source {
 
     const pr = pullRequestOf(issue.closedByPullRequestsReferences.nodes);
     const roles = this.config.rolesFile === null ? { roles: new Map() } : await this.readRoles(this.config.rolesFile);
-    const links = pr === null ? [] : [{ label: `Pull request #${pr.number}`, target: pr.url }];
+    const links = pr === null ? [] : [{ label: t('github.pullRequest.label', { number: String(pr.number) }), target: pr.url }];
     const { anchors, ids } = anchorsOf(issue, pr);
     const context = this.format(issue, pr, 'roles' in roles ? roles.roles : new Map(), ids);
     const activityAt = this.activityAt(issue, pr);
 
-    return 'error' in roles ? { context, links, anchors, activityAt, warning: `${roles.error} Comment authors show no roles.` } : { context, links, anchors, activityAt };
+    return 'error' in roles ? { context, links, anchors, activityAt, warning: t('github.roles.none.note', { why: roles.error }) } : { context, links, anchors, activityAt };
   }
 
   /**
@@ -604,7 +603,7 @@ export class GithubSource implements Source {
   /** Why the configured project's status field cannot hold a status, or null when it is a single-select field. */
   private async fieldProblem(): Promise<string | null> {
     const { owner, number, statusField } = this.config.project;
-    const missing = `Project ${owner}/${number} has no field named "${statusField}". Set sources.${this.name}.project.statusField.`;
+    const missing = t('github.noField.error', { owner, number: String(number), field: statusField, source: this.name });
     const result = await this.gh(FIELD_QUERY, { owner, number, status: statusField });
 
     if ('error' in result) {
@@ -622,10 +621,10 @@ export class GithubSource implements Source {
     }
 
     if (typeof field?.__typename !== 'string') {
-      return UNEXPECTED;
+      return t('github.unexpected.error');
     }
 
-    return field.__typename === 'ProjectV2SingleSelectField' ? null : `The "${statusField}" field on project ${owner}/${number} is a ${field.__typename}, not a single-select field.`;
+    return field.__typename === 'ProjectV2SingleSelectField' ? null : t('github.notSelect.error', { field: statusField, owner, number: String(number), type: field.__typename });
   }
 
   private onProject(project: ProjectRef | null | undefined): boolean {

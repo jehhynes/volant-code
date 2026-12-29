@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { PAGE_ASSETS } from '@volant/web';
 import { pageAsset } from '../../install/pageAssets.js';
@@ -19,10 +20,10 @@ import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { ARTIFACT_PAGE_END } from '@volant/shared/routes/fileRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
-import { DEVICE_OFF, DEVICES } from '@volant/shared/routes/deviceRoutes';
+import { DEVICES } from '@volant/shared/routes/deviceRoutes';
 import { PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../../db/store.js';
-import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
+import { pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { pageLogRoutes } from '../../log/pageLogRoutes.js';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
@@ -46,7 +47,7 @@ import { declared } from './declared.js';
 import { artifactMime } from '../../files/artifactFiles.js';
 import { openFileSync } from '../../files/openFile.js';
 import { PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/pageAccess.js';
-import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../../files/localFiles.js';
+import { localRoots, openLocalFile } from '../../files/localFiles.js';
 import { localFileRoutes } from '../../files/localFileRoutes.js';
 import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import { item, session } from '../../test/viewFixtures.js';
@@ -276,7 +277,7 @@ describe('the web page routes', () => {
           return { status: 200, body: { ...CHANGED, from: input.from ?? 'base' }, etag: 'e1' };
         }),
         handleFileRoute(FILE_RAW, async (input) =>
-          input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/png', bytes: Buffer.from('png') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } },
+          input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/png', bytes: Buffer.from('png') } } : { status: 404, body: { error: 'Only a picture or a PDF in this worktree can be opened as a file.' } },
         ),
         // A local file a link names, read for the page's folder, and an artifact's file.
         ...localFileRoutes(async ({ key }, target, paired) => {
@@ -890,7 +891,7 @@ describe('the web page routes', () => {
     const refused = await send(http.port, 'POST', '/v1/page/pair-page', { ...tagged, Origin: laptop, 'Content-Type': 'application/json' }, { code: 'AAAA-AAAA' });
 
     expect([preflight.status, preflight.headers['access-control-allow-origin'], preflight.headers['access-control-allow-credentials']]).toEqual([204, laptop, 'true']);
-    expect([refused.status, JSON.parse(refused.body), refused.headers['access-control-allow-origin'], refused.headers['vary']]).toEqual([403, { error: 'This Tailscale login may not use the page. Set Allowed logins in Settings › Devices.', code: REFUSAL.address }, laptop, 'Origin']);
+    expect([refused.status, JSON.parse(refused.body), refused.headers['access-control-allow-origin'], refused.headers['vary']]).toEqual([403, { error: 'This Tailscale login may not use the page. Set "Allowed logins" in Settings › Devices.', code: REFUSAL.address }, laptop, 'Origin']);
 
     // Another origin learns nothing and gets no preflight.
     const elsewhere = await send(http.port, 'OPTIONS', '/v1/page/pair-page', { ...tagged, Origin: 'https://evil.example.com', 'Access-Control-Request-Method': 'POST' });
@@ -1023,7 +1024,7 @@ describe('the web page routes', () => {
     const here = `http://127.0.0.1:${http.port}`;
     const post = (command: string, headers: Record<string, string>, body: Record<string, unknown> = {}) => send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1', ...body });
 
-    expect(JSON.parse((await post('page-pair', { Cookie: localCookie, Origin: here })).body)).toEqual({ error: expect.stringMatching(/^Pairing a device needs remote access: .* on the Devices page of Settings, /) });
+    expect(JSON.parse((await post('page-pair', { Cookie: localCookie, Origin: here })).body)).toEqual({ error: expect.stringMatching(/^Pairing a device needs remote access\. In Settings › Devices, /) });
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com', 'other@example.com'] };
 
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Mobile Safari/537.36' };
@@ -1082,7 +1083,7 @@ describe('the web page routes', () => {
       const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' });
     }
     // A paired device may read, check, and save Settings from its own page.
     for (const command of ['page-settings-read', 'page-settings-check', 'page-settings-save']) {
@@ -1105,7 +1106,7 @@ describe('the web page routes', () => {
     }
 
     const handled = posted.length;
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
 
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'page-holder-restart', 'page-error']) {
       // From another origin, naming the phone's page, a page key no page holds or none.
@@ -1387,12 +1388,12 @@ describe('the web page routes', () => {
     const self = await post('page-device-enable', { id: own!.id, enabled: false });
 
     expect(self.status).toBe(409);
-    expect(JSON.parse(self.body)).toEqual({ error: 'The device you are using cannot turn itself off. Turn it off from another device.' });
+    expect(JSON.parse(self.body)).toEqual({ error: 'The device you are using cannot turn itself off. Use another device to turn this device off.' });
     // A paired device may not name or turn off a device.
     for (const command of ['page-device-name', 'page-device-enable']) {
       const refused = await send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2', id: own!.id, name: 'x', enabled: false });
 
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' });
     }
 
     // Turned off, the phone's open page ends and each request is refused with why; it stays listed, named and paired.
@@ -1403,13 +1404,13 @@ describe('the web page routes', () => {
     const refused = await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone });
 
     expect(refused.status).toBe(401);
-    expect(JSON.parse(refused.body)).toEqual({ error: DEVICE_OFF, code: 'device-off' });
+    expect(JSON.parse(refused.body)).toEqual({ error: t('access.deviceOff.error'), code: 'device-off' });
 
     const page = await send(http.port, 'GET', '/page/', { ...ts, Cookie: phone });
 
     expect(page.status).toBe(401);
     expect(page.body).toContain('<h1>Turned off</h1>');
-    expect(page.body).toContain(DEVICE_OFF);
+    expect(page.body).toContain(t('access.deviceOff.error'));
     expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { ...ts, Cookie: phone })).body)).toMatchObject({ signedIn: false, deviceOff: true });
     expect((await listed()).map(({ name, enabled }) => ({ name, enabled }))).toEqual([
       { name: 'Work phone', enabled: false },
@@ -1693,7 +1694,7 @@ describe('the web page routes', () => {
       [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: `http://evil.example:${http.port}`, Host: `evil.example:${http.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.', 'address-not-allowed'],
-      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", 'page-closed'],
+      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", 'page-closed'],
       // Ben is signed in, but page-1 is the first sign-in's page.
       [path, { Cookie: ben, Origin: origin }, 403, "This page's connection belongs to another sign-in or address. Reload the page.", 'other-sign-in'],
       [path.replace('scopeGen=3', 'scopeGen=x'), { Cookie: cookie, Origin: origin }, 400, 'Expected pageKey, scopeGen and name, and retry as 1.', 'invalid-input'],
@@ -1955,7 +1956,7 @@ describe('the web page routes', () => {
       const refused = await get(`/v1/conversation/local-file?pageKey=page-2&path=${encodeURIComponent(target)}`, asPhone);
 
       expect(refused.status).toBe(404);
-      expect(JSON.parse(refused.body)).toEqual({ error: LOCAL_FILES_PAIRED_ONLY });
+      expect(JSON.parse(refused.body)).toEqual({ error: t('files.local.paired.error') });
     }
 
     // This computer's page cannot read through the phone's key, nor the phone through this computer's.
@@ -1996,7 +1997,7 @@ describe('the web page routes', () => {
 
     // The handlers get the target or the decoded name, and the page key and place the router checked.
     expect(await get(`${LOCAL_FILE.path}?pageKey=page-1&path=notes.md`, { Cookie: cookie })).toEqual([200, expect.stringContaining('"contents":"# Notes"')]);
-    expect(await get(`${LOCAL_FILE_RAW.path}?pageKey=page-1&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'Only a picture, a PDF, a recording or a video is sent as a file.' }]);
+    expect(await get(`${LOCAL_FILE_RAW.path}?pageKey=page-1&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'Only a picture, a PDF, a recording or a video can be opened as a file.' }]);
     expect(await get(`${ARTIFACT.path}page-1/chat/page/my%20shot%20%231.png`, {})).toEqual([200, 'png']);
     // A parameter given twice counts once, by its first value, as the page key does.
     expect(await get(`${LOCAL_FILE.path}?pageKey=page-1&path=missing.md&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'No such file in this conversation’s folders.' }]);
@@ -2014,7 +2015,7 @@ describe('the web page routes', () => {
       expect(await get(`${path}?pageKey=page-1&path=notes.md`, {})).toEqual([401, { error: 'unauthorized', code: REFUSAL.signedOut }]);
       expect(await get(`${path}?pageKey=page-9&path=notes.md`, { Cookie: cookie })).toEqual([403, pageClosed().body]);
       expect(await get(`${path}?path=notes.md`, { Cookie: cookie })).toEqual([403, pageClosed().body]);
-      expect(await get(`${path}?pageKey=page-1&path=notes.md`, { Cookie: other })).toEqual([403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn }]);
+      expect(await get(`${path}?pageKey=page-1&path=notes.md`, { Cookie: other })).toEqual([403, { error: t('access.otherSignIn.error'), code: REFUSAL.otherSignIn }]);
       expect(await get(`${path}?pageKey=page-1&path=notes.md`, { Cookie: cookie, Host: 'evil.example' })).toMatchObject([403, { code: REFUSAL.address }]);
       expect(await get(`${path}?pageKey=page-1&path=notes.md`, { ...ts, Cookie: cookie })).toMatchObject([403, { code: REFUSAL.address }]);
     }
@@ -2053,7 +2054,7 @@ describe('the web page routes', () => {
 
     const another = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-2&sessionId=s1', { Cookie: cookie });
 
-    expect([another.status, another.headers['content-type'], JSON.parse(another.body)]).toEqual([403, 'application/json', { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn }]);
+    expect([another.status, another.headers['content-type'], JSON.parse(another.body)]).toEqual([403, 'application/json', { error: t('access.otherSignIn.error'), code: REFUSAL.otherSignIn }]);
 
     // Another sign-in on this computer, with a page of its own, is refused page-1's console.
     const second = new URL(JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body).url);
@@ -2066,7 +2067,7 @@ describe('the web page routes', () => {
 
     const otherSignIn = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1&sessionId=s1', { Cookie: otherCookie });
 
-    expect([otherSignIn.status, JSON.parse(otherSignIn.body)]).toEqual([403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn }]);
+    expect([otherSignIn.status, JSON.parse(otherSignIn.body)]).toEqual([403, { error: t('access.otherSignIn.error'), code: REFUSAL.otherSignIn }]);
     otherPage.destroy();
     await until(() => (http.clients() === 1 ? true : null));
     expect(consoles).toEqual([]);
@@ -2079,7 +2080,7 @@ describe('the web page routes', () => {
     const refused = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1&sessionId=other', { Cookie: cookie });
 
     expect(refused.headers['content-type']).toBe('text/event-stream');
-    expect(refused.body).toBe('event: unavailable\ndata: {"reason":"This page now shows another work item or session, so that was not done. Check what it shows and try again."}\n\n');
+    expect(refused.body).toBe('event: unavailable\ndata: {"reason":"Nothing was done: this page now shows another work item or session. Check what the page shows and try again."}\n\n');
 
     const chunks: string[] = [];
     const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/console?pageKey=page-1&sessionId=s1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => {
@@ -2146,10 +2147,10 @@ describe('the web page routes', () => {
       [{ Cookie: 'vc_page=forged' }, check, 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
       [{ Cookie: ben }, check, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
-      [{ Cookie: ada }, { ...check, pageKey: 'page-9' }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
-      [{ Cookie: ada }, { settings: {} }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, { ...check, pageKey: 'page-9' }, 403, { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, { settings: {} }, 403, { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' }],
       [{ Cookie: ada }, { pageKey: 'page-1', opId: 'o1' }, 400, { error: 'Expected {settings, shape?}.', code: 'invalid-input' }],
-      [{ Cookie: ada }, ['settings'], 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, ['settings'], 403, { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' }],
     ];
 
     for (const [headers, body, status, error] of refusals) {
@@ -2185,7 +2186,7 @@ describe('the web page routes', () => {
 
     const remote = await send(http.port, 'POST', DEVICES.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2' });
 
-    expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' }]);
+    expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' }]);
     expect(posted).toEqual([]);
 
     adaPage.destroy();
@@ -2230,7 +2231,7 @@ describe('the web page routes', () => {
       expect(posted.splice(0)).toEqual([input]);
     }
 
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SOURCE_SET.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', name: 'gh', enabled: true }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [SOURCES_POLL.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
@@ -2377,7 +2378,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
     const malformed = 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, permissionMode?, files?, project?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', harness: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
@@ -2465,7 +2466,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
     const earlier = 'Expected {pageKey, scopeGen, opId, sessionId, before, limit?}.';
     const tabs = 'Expected {pageKey, workItemId, tab?, close?, reopen?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
@@ -2568,7 +2569,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
     const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.';
     const pool = 'Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.';
     const command = 'Expected {pageKey, scopeGen, opId, workItemId}.';
@@ -2624,7 +2625,7 @@ describe('the web page routes', () => {
     for (const [path, body] of [[ROW_OPEN.path, { opId: 'o1', workItemId: 4, url: 'https://example.com/' }], [ROW_COMMAND.path, { scopeGen: 3, opId: 'o1', workItemId: 4 }]] as const) {
       const local = await fromPhone(path, { pageKey: 'page-2', ...body });
 
-      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' }]);
+      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'You can do this only from the page on the computer that runs Volant Code.', code: 'local-only' }]);
     }
 
     expect(posted).toEqual([]);
@@ -2696,7 +2697,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
     const sendForm = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?, choice?, endsBackgroundWork?}.';
     const readForm = 'Expected {pageKey, scopeGen, opId, sessionId}.';
     const answerForm = 'Expected {pageKey, scopeGen, sessionId, requestId, answer}.';
@@ -2831,7 +2832,7 @@ describe('the web page routes', () => {
     expect(posted.splice(0)).toEqual([{ ...tick, from: 'HEAD', to: 'worktree' }]);
     expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
 
-    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.";
     const form = 'Expected {pageKey, scopeGen, opId, wt, path, hash, viewed[, from, to]}.';
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
       [{ Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],

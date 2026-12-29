@@ -1,32 +1,17 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { shownTitle } from '@volant/domain/model';
 import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@volant/domain/model';
 import { REFUSAL } from '@volant/shared/routes/route';
-import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
 import type { ProjectInput, RefusalCode } from '@volant/shared/routes/route';
 import { windowFolders } from './workspaces.js';
 import { pathKeyOn } from '../db/work.js';
 import { isWorktree } from '../git/worktrees.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
-/** Why the server refuses a page key that no connected page holds, as after the page's stream ended or the server restarted (403). */
-export const PAGE_GONE = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-/** Why the server refuses a request about a work item or session from a connected page that has none open (403). */
-export const NOTHING_OPEN = 'This page has no work item open, so that was not done. Open one and try again.';
-/** Why the server refuses a request about a work item, session or message outside what the page shows, as after it opened another (403). */
-export const NOT_SHOWN = 'This page now shows another work item or session, so that was not done. Check what it shows and try again.';
-/** Why the server refuses to select a work item it does not have, as after it was deleted, or a session that is not that work item's (403). */
-export const GONE_ITEM = 'Volant Code has no such work item, or that session is not one of its sessions.';
-/** Why the server refuses a route that acts in the page's project when this environment runs none of the page's projects (403). */
-export const NO_PROJECT_HERE = 'This environment does not run the project this page shows, so that was not done here.';
-/** Why the server refuses to mark seen a reply that is not in the session the page shows (403). */
-export const NOT_IN_SESSION = 'That reply is not in the session this page shows.';
-/** Why the server refuses a page key that another browser sign-in or origin holds (403). */
-export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in or address. Reload the page.";
-
 /** The 403 for a page whose connection ended. */
 export function pageClosed(): { status: 403; body: { error: string; code: RefusalCode } } {
-  return { status: 403, body: { error: PAGE_GONE, code: REFUSAL.pageClosed } };
+  return { status: 403, body: { error: t('access.pageGone.error'), code: REFUSAL.pageClosed } };
 }
 
 /**
@@ -34,20 +19,13 @@ export function pageClosed(): { status: 403; body: { error: string; code: Refusa
  * connected page's (`known` false), the page has no work item open (`scope` null), or the request names something the page does not show.
  */
 function outOfScope(known: boolean, scope: PageScope | null): ScopeRefusal {
-  return !known ? pageClosed() : { status: 403, body: { error: scope === null ? NOTHING_OPEN : NOT_SHOWN, code: REFUSAL.outOfScope } };
+  return !known ? pageClosed() : { status: 403, body: { error: scope === null ? t('access.nothingOpen.error') : t('access.notShown.error'), code: REFUSAL.outOfScope } };
 }
-
-const CONVERSATION_CHANGED = "You switched to another session, so that was not done. Try again.";
 
 /** The 409 for a command or read for a scope generation that is no longer the page's, as after it opened another conversation. */
 export function scopeChanged(): ScopeRefusal {
-  return { status: 409, body: { error: CONVERSATION_CHANGED, code: REFUSAL.scopeChanged } };
+  return { status: 409, body: { error: t('access.sessionChanged.error'), code: REFUSAL.scopeChanged } };
 }
-
-/** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only. */
-export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';
-/** Why a `session` route that names no session is refused while the page's work item has none yet (409). */
-const NO_SESSION = 'No session has started yet.';
 
 /** Why the router refuses a scoped route: the page's scope does not hold what the route acts on. */
 export type ScopeRefusal = { status: 403 | 409; body: { error: string; code?: RefusalCode } };
@@ -119,7 +97,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
 
   if (need === 'session') {
     if (sessionId === null) {
-      return { status: 409, body: { error: NO_SESSION } };
+      return { status: 409, body: { error: t('session.noneYet.note') } };
     }
 
     // The store may have a newer session, or none, before the page's scope follows it. An earlier session the page shows may have become current.
@@ -127,16 +105,16 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     const stored = source.storedSession(scope.workItemId, sessionId);
 
     if (scope.earlier === true && !earlier && stored !== 'child') {
-      return { status: 409, body: { error: EARLIER_SESSION } };
+      return { status: 409, body: { error: t('session.earlier.note') } };
     }
 
     if (!beside && stored !== (scope.earlier === true ? 'earlier' : 'current') && stored !== 'current' && !(stored === 'child' && scope.earlier === true)) {
-      return named !== null ? outOfScope(known, scope) : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+      return named !== null ? outOfScope(known, scope) : stored === null ? { status: 409, body: { error: t('session.noneYet.note') } } : scopeChanged();
     }
 
     // An earlier session that takes no reply, such as a setup session, stays read-only for every route.
     if (stored === 'earlier' && source.repliable?.(sessionId) !== true) {
-      return { status: 409, body: { error: EARLIER_SESSION } };
+      return { status: 409, body: { error: t('session.earlier.note') } };
     }
   }
 
@@ -157,7 +135,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     // As at entry: the store may have a newer session, or none, before the page's scope follows it.
     const stored = need === 'session' ? source.storedSession(scope.workItemId, sessionId!) : 'current';
 
-    return stored === 'current' || (stored === 'child' && scope.earlier === true) || (stored === 'earlier' && scope.earlier === true && earlier && source.repliable?.(sessionId!) === true) ? null : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+    return stored === 'current' || (stored === 'child' && scope.earlier === true) || (stored === 'earlier' && scope.earlier === true && earlier && source.repliable?.(sessionId!) === true) ? null : stored === null ? { status: 409, body: { error: t('session.noneYet.note') } } : scopeChanged();
   };
   const follow = (): ScopeRefusal | WorkItemScope => {
     const now = checkScope(source, key, 'work-item', {});
@@ -397,12 +375,12 @@ export class PageScopes implements ScopeSource {
     const inProject = declared === 'page' ? null : text(declared.inProject);
 
     if (declared === 'page' || (declared.inProject !== undefined && inProject === null)) {
-      return this.projectsOf(key).length > 0 ? null : { status: 403, body: { error: NO_PROJECT_HERE, code: REFUSAL.outOfScope } };
+      return this.projectsOf(key).length > 0 ? null : { status: 403, body: { error: t('access.noProjectHere.error'), code: REFUSAL.outOfScope } };
     }
 
     // The project a route creates in or acts on must be one this environment runs, as well as one the page shows.
     if (inProject !== null && !lookup.keys().includes(inProject)) {
-      return { status: 403, body: { error: NO_PROJECT_HERE, code: REFUSAL.outOfScope } };
+      return { status: 403, body: { error: t('access.noProjectHere.error'), code: REFUSAL.outOfScope } };
     }
     const workItem = number(declared.workItem) ?? (text(declared.session) === null ? null : lookup.session(text(declared.session)!));
     const item = workItem === null ? null : this.deps.store.workItem(workItem);
@@ -417,7 +395,7 @@ export class PageScopes implements ScopeSource {
       inProject,
     ].filter((project): project is string => project !== null);
 
-    return named.every((project) => this.#shows(key, project)) ? null : { status: 403, body: { error: OTHER_PROJECT, code: REFUSAL.outOfScope } };
+    return named.every((project) => this.#shows(key, project)) ? null : { status: 403, body: { error: t('access.otherProject.error'), code: REFUSAL.outOfScope } };
   }
 
   /** Whether the key is a connected web page's. */

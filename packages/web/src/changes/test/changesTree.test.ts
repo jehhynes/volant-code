@@ -416,16 +416,16 @@ describe('the Changes tree', () => {
   it('updates a stale notice age on redraw without reading the stack again', async () => {
     let now = 1_000_000 + 6 * 60_000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
-    fixture.stackAnswers.push({ ...STACK, notice: { text: 'Acme could not be read, so its stack is from', title: 'Acme is unavailable.', at: 1_000_000 } });
+    fixture.stackAnswers.push({ ...STACK, notice: { text: 'Could not read Acme, so its stack is from', title: 'Acme is unavailable.', at: 1_000_000 } });
     await fixture.start();
     await fixture.openTab();
 
     const notice = () => fixture.tree().querySelector('.tree-note')!.textContent;
-    expect(notice()).toBe('Acme could not be read, so its stack is from 6 min ago. Acme is unavailable.');
+    expect(notice()).toBe('Could not read Acme, so its stack is from 6 min ago. Acme is unavailable.');
     now += 10 * 60_000;
     fixture.root.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
     await rendered();
-    expect(notice()).toBe('Acme could not be read, so its stack is from 16 min ago. Acme is unavailable.');
+    expect(notice()).toBe('Could not read Acme, so its stack is from 16 min ago. Acme is unavailable.');
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(1);
   });
 

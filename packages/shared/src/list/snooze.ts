@@ -1,3 +1,5 @@
+import type { PlainKey } from '../language/texts.js';
+
 /** A snooze the operator can pick: the wake time, or null to snooze until unsnoozed. */
 export interface SnoozeChoice {
   label: string;
@@ -40,20 +42,20 @@ export function wakeText(time: number, locale = 'en-US'): string {
 }
 
 /**
- * The snooze picker's choices, their times as `locale` writes them: days wake at 6am that many days on, Next week on the first Monday after the current day,
+ * The snooze picker's choices, their words from `t` and their times as `locale` writes them: days wake at 6am that many days on, Next week on the first Monday after the current day,
  * In 2 weeks and In 4 weeks 14 and 28 days on, and Never, which only Unsnooze ends. A choice that wakes when an earlier one does is left out, as
  * Next week is on a Saturday, where In 2 days is that Monday.
  */
-export function snoozeChoices(now: Date, locale = 'en-US'): SnoozeChoice[] {
+export function snoozeChoices(now: Date, t: (key: PlainKey) => string, locale = 'en-US'): SnoozeChoice[] {
   const timed = (label: string, date: Date): SnoozeChoice => ({ label, description: wakeText(date.getTime(), locale), until: date.getTime() });
   const choices = [
-    timed('Tomorrow', daysFrom(now, 1)),
-    timed('In 2 days', daysFrom(now, 2)),
-    timed('In 3 days', daysFrom(now, 3)),
-    timed('Next week', nextMonday(now)),
-    timed('In 2 weeks', daysFrom(now, 14)),
-    timed('In 4 weeks', daysFrom(now, 28)),
+    timed(t('list.snooze.tomorrow.label'), daysFrom(now, 1)),
+    timed(t('list.snooze.twoDays.label'), daysFrom(now, 2)),
+    timed(t('list.snooze.threeDays.label'), daysFrom(now, 3)),
+    timed(t('list.snooze.nextWeek.label'), nextMonday(now)),
+    timed(t('list.snooze.twoWeeks.label'), daysFrom(now, 14)),
+    timed(t('list.snooze.fourWeeks.label'), daysFrom(now, 28)),
   ];
 
-  return [...choices.filter((choice, index) => choices.findIndex((other) => other.until === choice.until) === index), { label: 'Never', description: 'Until you unsnooze it', until: null }];
+  return [...choices.filter((choice, index) => choices.findIndex((other) => other.until === choice.until) === index), { label: t('list.snooze.never.label'), description: t('list.snooze.never.note'), until: null }];
 }

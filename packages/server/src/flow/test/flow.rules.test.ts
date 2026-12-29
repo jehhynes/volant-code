@@ -308,7 +308,7 @@ describe('ad-hoc', () => {
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'support:defect');
 
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repository is not set. Choose the repository for the source\'s tickets, then retry.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Choose the repository for the source\'s tickets (sources.github.repository is not set), then retry.' });
   });
 
   it("starts a ticket from a source whose tickets name no repository in its repository's folder, as a checkout the start checks", () => {
@@ -355,7 +355,7 @@ describe("a ticket's repository and folder", () => {
     h.triaged(triage, 'dev:repo');
     h.act({ type: 'start', workItemId: 1 });
 
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'acme/widgets-dashboard is not in Settings › Repositories. Add it with its folder, then retry.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'acme/widgets-dashboard is not in Settings › Repositories. Add the repository with its folder, then retry.' });
 
     h.settings.repos = [...h.settings.repos, { name: 'acme/widgets-dashboard', folder: 'E:/dashboard' }];
     expect(h.act({ type: 'retry', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'start-session', cwd: 'E:/dashboard', clone: 'acme/widgets-dashboard' })]);
@@ -369,7 +369,7 @@ describe("a ticket's repository and folder", () => {
     h.triaged(triage, 'dev:develop');
 
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'acme/widgets-dashboard is not in Settings › Repositories. Add it with its folder, then retry.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'acme/widgets-dashboard is not in Settings › Repositories. Add the repository with its folder, then retry.' });
   });
 
   it("holds another repository's auto-start work for Start, saying why, and starts it in its own root on Start", () => {

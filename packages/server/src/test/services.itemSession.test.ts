@@ -77,7 +77,7 @@ describe('New session in this work item… beside a session in a turn', () => {
     await vi.waitFor(() => expect(stops).toHaveLength(1));
     h.services.stop();
 
-    expect(await started).toEqual({ refused: 'The server is stopping, so no new session started.' });
+    expect(await started).toEqual({ refused: 'No new session started: the server is stopping.' });
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(1);
   });
 

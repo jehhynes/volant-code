@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { BOARD_TICKETS, IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
 import type { Store } from '../db/store.js';
 import type { ReadModel } from '../read-model/readModel.js';
@@ -39,7 +40,7 @@ export function extensionReads({ work, model, iframeEnabled, pageUrl, ownAddress
 
         return { status: 200, body: { enabled, origins: [origin, origin.replace('127.0.0.1', 'localhost'), ...(own === null ? [] : [own])] } };
       } catch (error) {
-        return { status: 503, body: { error: `The web page's address is unknown: ${String(error)}`, enabled: false, origins: [] } };
+        return { status: 503, body: { error: t('app.addressUnknown.error', { why: String(error) }), enabled: false, origins: [] } };
       }
     }),
   ];

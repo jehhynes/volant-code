@@ -584,7 +584,7 @@ describe('Questions', { timeout: 20_000 }, () => {
 
       expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: '', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(400);
       // A stale generation, or another session than the page shows, dismisses nothing.
-      expect(await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+      expect(await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
       expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x-other', sessionId: 's1', card: 'reply:q1', slug: 'keep-route' })).status).toBe(403);
       expect(store.conversations.dismissals('s2')).toEqual([]);
       expect(await dismiss('keep-route')).toEqual({ status: 200, body: { done: true } });
@@ -598,7 +598,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       // The repeat still needs the page's scope, and the same opId for another question is refused.
       expect((await cardDismissVia(questions, { ...repeat, pageKey: mine.key, scopeGen: 9 })).status).toBe(409);
       expect((await cardDismissVia(questions, { ...repeat, pageKey: mine.key, sessionId: 's1' })).status).toBe(403);
-      expect(await cardDismissVia(questions, { ...repeat, pageKey: mine.key, slug: 'port-choice' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
+      expect(await cardDismissVia(questions, { ...repeat, pageKey: mine.key, slug: 'port-choice' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open the form again to send these details.' } });
       // Another dismiss of the same question is refused.
       expect(await cardDismissVia(questions, { ...repeat, pageKey: mine.key, opId: 'x-again' })).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
       expect(await dismiss('no-such-one')).toEqual({ status: 409, body: { error: 'That question is not on this card.' } });

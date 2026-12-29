@@ -65,7 +65,7 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 
 [architecture.md](docs/architecture.md#ui-text) says where UI text is kept and lists the kinds a key ends in.
 
-- Put UI text in `packages/shared/src/language/en/`, not in code. [check-texts.mjs](packages/web/scripts/check-texts.mjs) refuses UI text in the page's code, except in the folders it lists as not converted yet.
+- Put UI text in `packages/shared/src/language/en/`, not in code. [check-texts.mjs](packages/web/scripts/check-texts.mjs) refuses UI text in the page's code. No check covers the server's and other packages' code.
 - End a line with `// not UI text: <why>` only when the check refuses a string that the operator never sees.
 - Put a text that one feature uses in that feature's file, whether the page or the server writes the text, and a text that several features use in `common.json`.
 - Name in the key the condition, state or action the text describes, in the fewest words that tell the key apart from the other keys in its file and, together with the text, give its full meaning: `log.skipped.note` is enough for "Some lines were skipped while paused; showing the newest."

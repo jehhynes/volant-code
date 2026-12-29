@@ -1,5 +1,6 @@
 // The Agent tab: the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
+import type { PlainKey } from '@volant/shared/language/texts';
 import { Component } from 'preact';
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -197,7 +198,7 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
       <span class="from-who">
         {said.what}
       </span>
-      {said.outcome === null ? null : <span class={`from-outcome ${said.outcome}`}> {said.outcome}</span>}
+      {said.outcome === null ? null : <span class={`from-outcome ${said.outcome}`}> {t(OUTCOME_KEYS[said.outcome])}</span>}
       {gist === '' ? null : <span class="from-gist">· {gist}</span>}
       {body === '' ? null : <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>}
       {delivery}
@@ -1064,7 +1065,7 @@ function WaitingSessionView({ waiting, workItemId, values }: { waiting: WaitingS
       )}
       <TimelineActionsContext.Provider value={own}>
         {waiting.permissions.map((card) => (
-          <PermissionCardView key={card.id} card={card} who={name} title={<>{opener}{askerText(card, '')}</>} values={values} actions={own} now={() => Date.now()} />
+          <PermissionCardView key={card.id} card={card} who={name} title={<RichText text={askerText(card, '<b>…</b>')} bold={() => opener} />} values={values} actions={own} now={() => Date.now()} />
         ))}
         {waiting.requests.map((request) => (
           <Request key={request.id} request={request} values={values} from={opener} />
@@ -1073,6 +1074,9 @@ function WaitingSessionView({ waiting, workItemId, values }: { waiting: WaitingS
     </section>
   );
 }
+
+/** The names of a child session's outcomes. */
+const OUTCOME_KEYS: Readonly<Record<'finished' | 'failed' | 'stopped', PlainKey>> = { finished: 'conversation.childResult.finished.status', failed: 'conversation.childResult.failed.status', stopped: 'conversation.childResult.stopped.status' };
 
 /** Who asks in the session's terminal: its harness's name as the server describes it, else its ID. */
 export function askerOf(header: PageHeader | null, session: SessionView | null): string {

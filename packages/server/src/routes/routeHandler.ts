@@ -6,7 +6,7 @@ import type { PageOrigin } from '../access/pageAccess.js';
 import { checkScope } from '../access/pageScopes.js';
 import type { PageScope, ScopeIds, ScopeRefusal, ScopeSource, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import type { Why } from './commandResult.js';
-import { NO_ARTIFACT } from './commandResult.js';
+import { noArtifact } from './commandResult.js';
 import type { ArtifactFile, ServedFile } from './fileReplies.js';
 
 export interface Reply {
@@ -364,7 +364,7 @@ export function handleArtifact(route: ArtifactRoute, find: (name: string, scope:
       const scope = 'error' in input ? null : scopeOf(route, 'work-item', input.value, context);
       const file = 'error' in input || scope === null || !('recheck' in scope) ? null : find(input.value.name, scope);
 
-      return file === null ? NO_ARTIFACT : { status: 200, body: null, artifact: file };
+      return file === null ? noArtifact() : { status: 200, body: null, artifact: file };
     },
   };
 }

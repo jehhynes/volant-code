@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -54,7 +55,7 @@ export interface Upload {
 export function receiveUpload({ request, response, url, route, answer, context, refused, keyRefusal, stillAllowed, log }: Upload): void {
   const length = request.headers['content-length'] === undefined ? null : Number(request.headers['content-length']);
   const place = context.remote ? 'remote' : 'local';
-  const tooLarge = `${url.searchParams.get('name') || 'The file'} is larger than ${megabytes(route.maxBytes)} MB.`;
+  const tooLarge = t('app.upload.tooLarge.error', { file: url.searchParams.get('name') || t('session.upload.theFile.label'), megabytes: megabytes(route.maxBytes) });
   const refuse = (status: number, body: RefusalBody, bytes = 0): void => {
     log(String(status), place, bytes);
     json(response, status, body);
@@ -68,7 +69,7 @@ export function receiveUpload({ request, response, url, route, answer, context, 
   if (refused !== null) {
     refuseUnread(403, refused);
   } else if (length !== null && (!Number.isSafeInteger(length) || length < 0)) {
-    refuseUnread(400, { error: 'The file length is invalid.', code: REFUSAL.invalidInput });
+    refuseUnread(400, { error: t('app.upload.badLength.error'), code: REFUSAL.invalidInput });
   } else if (length !== null && length > route.maxBytes) {
     refuseUnread(413, { error: tooLarge });
   } else {
@@ -88,7 +89,7 @@ export function receiveUpload({ request, response, url, route, answer, context, 
       const now = keyRefusal();
 
       if (!stillAllowed()) {
-        refuse(403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device }, size);
+        refuse(403, { error: t('access.deviceNotAllowed.error'), code: REFUSAL.device }, size);
       } else if (now !== null) {
         refuse(403, now, size);
       } else if (size > route.maxBytes) {

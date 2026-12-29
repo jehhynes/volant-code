@@ -1,4 +1,5 @@
-import { clone, OLDER_SETTINGS_SHAPE, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_AUTO_START, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { t } from '@volant/shared/language/serverTexts';
+import { clone, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_AUTO_START, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json, PluginInfo, SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import type { Issue } from '@volant/shared/settings/issue';
@@ -55,12 +56,9 @@ export interface SettingsRoutesDeps {
 }
 
 /** A page of an earlier build reads and writes settings.json in its earlier shape, so its Settings editor is refused until it reloads. */
-const OLDER_SHAPE_REPLY = { status: 409 as const, body: { error: OLDER_SETTINGS_SHAPE } };
+const olderShape = () => ({ status: 409 as const, body: { error: t('settings.olderShape.error') } });
 
-const LOCAL_ONLY_REPLY = {
-  status: 403 as const,
-  body: { error: 'Do this from the page on the computer that runs Volant Code.', code: REFUSAL.localOnly },
-};
+const localOnly = () => ({ status: 403 as const, body: { error: t('access.onlyOnComputer.error'), code: REFUSAL.localOnly } });
 
 /** What checking and saving a draft made on this computer reads. */
 export type DraftDeps = Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded' | 'git' | 'activate'>;
@@ -81,7 +79,7 @@ export async function saveDraft(deps: DraftDeps, value: unknown, version: string
   const secrets = [...secretsIn(value, draft), ...secretsIn(value, plugins.current)];
 
   if (secrets.length > 0) {
-    return { errors: [...new Set(secrets.map(({ id, key }) => `plugins.${id}.${key} is a secret, which settings.json does not hold. Enter it on the plugin's page.`))] };
+    return { errors: [...new Set(secrets.map(({ id, key }) => t('settings.check.plugin.secret.error', { plugin: id, key })))] };
   }
 
   const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
@@ -93,7 +91,7 @@ export async function saveDraft(deps: DraftDeps, value: unknown, version: string
 async function inForce({ activate }: Pick<DraftDeps, 'activate'>, version: string): Promise<SettingsSaved> {
   const refused = (await activate?.()) ?? null;
 
-  return { saved: true, version, ...(refused === null ? {} : { problem: `settings.json was saved, but it did not take effect: ${refused}` }) };
+  return { saved: true, version, ...(refused === null ? {} : { problem: t('settings.savedNotInForce.error', { why: refused }) }) };
 }
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
@@ -105,12 +103,12 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
-    typeof read === 'string' && read !== configDir ? `The config folder is now ${configDir}, not ${read}. Settings reads it again; make your change there.` : null;
+    typeof read === 'string' && read !== configDir ? t('settings.folderMoved.error', { folder: configDir, was: read }) : null;
 
   return [
     handleRoute(SETTINGS_READ, async ({ shape }, context) => {
       if (shape !== SETTINGS_SHAPE) {
-        return OLDER_SHAPE_REPLY;
+        return olderShape();
       }
 
       const read = readSettingsFile(configDir);
@@ -146,12 +144,12 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
     }),
     handleRoute(SETTINGS_CHECK, async ({ settings, shape }, context) => {
       if (shape !== SETTINGS_SHAPE) {
-        return OLDER_SHAPE_REPLY;
+        return olderShape();
       }
 
       if (context.remote) {
         if (hasDisallowedKeys(settings, remoteAllow())) {
-          return LOCAL_ONLY_REPLY;
+          return localOnly();
         }
 
         const onDisk = cleared(readSettingsFile(configDir).value);
@@ -166,7 +164,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read, shape }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       if (shape !== SETTINGS_SHAPE) {
-        return { status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } };
+        return { status: 409, body: { errors: [t('settings.olderShape.error')] } };
       }
 
       const moved = movedFrom(read);
@@ -177,7 +175,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
 
       if (context.remote) {
         if (hasDisallowedKeys(value, remoteAllow())) {
-          return LOCAL_ONLY_REPLY;
+          return localOnly();
         }
 
         const onDisk = cleared(readSettingsFile(configDir).value);
@@ -198,7 +196,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
     }),
     handleRoute(SETTINGS_PROJECT_RENAME, async ({ from, to, version, configDir: read, shape }): Promise<ReplyTo<typeof SETTINGS_PROJECT_RENAME>> => {
       if (shape !== SETTINGS_SHAPE) {
-        return { status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } };
+        return { status: 409, body: { errors: [t('settings.olderShape.error')] } };
       }
 
       const moved = movedFrom(read);
@@ -218,7 +216,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
         const projects = value['projects'];
         const entry = isPlainObject(projects) && Object.hasOwn(projects, project) ? projects[project] : undefined;
 
-        if (!isPlainObject(projects) || !isPlainObject(entry)) return `This environment does not run the project ${project}.`;
+        if (!isPlainObject(projects) || !isPlainObject(entry)) return t('settings.projectNotHere.error', { project });
 
         return { ...value, projects: { ...projects, [project]: { ...entry, managedBy } } };
       });
@@ -228,7 +226,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
     }),
     handleRoute(SETTINGS_PROJECT_REMOVE, async ({ key, version, configDir: read, shape }): Promise<ReplyTo<typeof SETTINGS_PROJECT_REMOVE>> => {
       if (shape !== SETTINGS_SHAPE) {
-        return { status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } };
+        return { status: 409, body: { errors: [t('settings.olderShape.error')] } };
       }
 
       const moved = movedFrom(read);
@@ -264,11 +262,11 @@ export function autoStartSetter(deps: Pick<SettingsRoutesDeps, 'configDir' | 'ha
       return write((value) => {
         const sessions = value['sessions'] ?? {};
 
-        return isPlainObject(sessions) ? { ...value, sessions: { ...sessions, autoStart: on } } : 'sessions must be an object in settings.json.';
+        return isPlainObject(sessions) ? { ...value, sessions: { ...sessions, autoStart: on } } : t('settings.check.sessionsObject.error');
       });
     }
 
-    if (!Object.hasOwn(projects, key)) return `This environment does not run the project ${key}.`;
+    if (!Object.hasOwn(projects, key)) return t('settings.projectNotHere.error', { project: key });
 
     deps.store.pageState.setAutoStart(key, on);
     deps.changed();
@@ -288,7 +286,7 @@ export function pluginEntryWriter(deps: Pick<SettingsRoutesDeps, 'configDir' | '
     write((value) => {
       const named = value['plugins'] ?? {};
 
-      if (!isPlainObject(named)) return 'plugins must be an object in settings.json.';
+      if (!isPlainObject(named)) return t('settings.check.pluginsObject.error');
 
       const { [id]: _before, ...others } = named;
 
@@ -304,7 +302,7 @@ export function tailscaleTurnOn(deps: Pick<SettingsRoutesDeps, 'configDir' | 'ha
     write((value) => {
       const web = value['web'] ?? {};
 
-      return isPlainObject(web) ? { ...value, web: { ...web, tailscale: true } } : 'web must be an object in settings.json.';
+      return isPlainObject(web) ? { ...value, web: { ...web, tailscale: true } } : t('settings.check.webObject.error');
     });
 }
 
@@ -340,7 +338,7 @@ function settingsWriter({ configDir, harnesses, plugins, enabled, recorded }: Pi
     const file = readSettingsFile(configDir);
 
     if (file.error !== null) return file.error;
-    if (!isPlainObject(file.value)) return 'settings.json must contain a JSON object.';
+    if (!isPlainObject(file.value)) return t('settings.check.notObject.error');
 
     const next = change(file.value);
 
@@ -353,7 +351,7 @@ function settingsWriter({ configDir, harnesses, plugins, enabled, recorded }: Pi
 
       return result.version === null ? result.errors.join(' ') : null;
     } catch (error) {
-      return `settings.json was not written: ${(error as Error).message}`;
+      return t('settings.notWritten.error', { why: (error as Error).message });
     }
   };
 }

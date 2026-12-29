@@ -32,7 +32,7 @@ describe('an environment that does not manage the project (multi-environment.md 
     const pooled = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Pooled', url: 'u5', assigned: false, pool: true, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
     for (const event of [{ type: 'pick', ticketId: pooled.id }, { type: 'retriage-pool', ticketId: pooled.id }] as const) {
-      expect(h.send(event).refused).toBe('Work the pool of Acme in the environment that manages it; this one does not.');
+      expect(h.send(event).refused).toBe('Another environment manages Acme. Work the pool of the project there.');
     }
   });
 
@@ -174,6 +174,6 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
     start(busy, { playbook: 'dev:develop' });
     expect(start(busy).refused).toBe('The ticket already has an open work item in this environment.');
 
-    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme, so start the work item here, not through Start in another environment.');
+    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme. Start the work item here, not in another environment.');
   });
 });

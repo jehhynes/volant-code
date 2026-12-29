@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnExec } from '@volant/core/exec';
-import { GIT_MISSING, GIT_STUB, gitProblem, gitRefusal, nodeGit } from '../command.js';
+import { GIT_MISSING, gitProblem, gitRefusal, nodeGit } from '../command.js';
 import { readChanges } from '../../changes/changes.js';
 import { Repositories } from '../repositories.js';
 import { isolateGit, removeRepos } from '../../changes/test/gitFixture.js';
@@ -31,7 +32,7 @@ describe('nodeGit', () => {
 
     const cut = await nodeGit(['--version'], tmpdir(), { maxBytes: 5 });
 
-    expect(cut).toEqual({ code: null, stdout: Buffer.from('git v'), stderr: 'git output passed 5 bytes.', tooLarge: true });
+    expect(cut).toEqual({ code: null, stdout: Buffer.from('git v'), stderr: 'git\'s output is larger than 5 bytes.', tooLarge: true });
   });
 
   it("answers git's own failure with its exit code and message", gitTimeout, async () => {
@@ -48,8 +49,8 @@ describe('nodeGit', () => {
     process.env['PATH'] = folder;
     try {
       expect(await nodeGit(['--version'], folder)).toMatchObject({ code: null, stderr: GIT_MISSING });
-      expect(await new Repositories({ repos: () => [{ name: 'one', folder }], now: () => 0 }).list()).toEqual({ repos: [], errors: [{ root: folder, error: GIT_MISSING }] });
-      expect(await readChanges(folder)).toEqual({ error: GIT_MISSING });
+      expect(await new Repositories({ repos: () => [{ name: 'one', folder }], now: () => 0 }).list()).toEqual({ repos: [], errors: [{ root: folder, error: t('git.missing.error') }] });
+      expect(await readChanges(folder)).toEqual({ error: t('git.missing.error') });
       expect((await nodeGit(['--version'], join(folder, 'gone'))).stderr).not.toBe(GIT_MISSING);
     } finally {
       process.env['PATH'] = path;
@@ -64,7 +65,7 @@ describe('nodeGit', () => {
     try {
       writeFileSync(file, '#!/bin/sh\necho "xcode-select: note: No developer tools were found, requesting install." >&2\nexit 1\n');
       chmodSync(file, 0o755);
-      expect(await gitProblem(spawnExec, { file, args: [], program: file })).toBe(GIT_STUB);
+      expect(await gitProblem(spawnExec, { file, args: [], program: file })).toBe(t('git.stub.error'));
       writeFileSync(file, '#!/bin/sh\necho broken >&2\nexit 1\n');
       expect(await gitProblem(spawnExec, { file, args: [], program: file })).toBe(`${file} --version failed: broken`);
       writeFileSync(file, '#!/bin/sh\necho git version 2.50.0\n');

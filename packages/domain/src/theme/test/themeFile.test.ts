@@ -1,3 +1,4 @@
+import type { ContrastPair } from '../color.js';
 import { describe, expect, it } from 'vitest';
 import { adaptTheme, placeColors } from '../adapter.js';
 import { contrast, contrastFailures, evaluate, hexColor, hexOf } from '../color.js';
@@ -114,14 +115,14 @@ describe('colors', () => {
 
   it('lists the pairs under their minimum, a translucent background laid over what it lies on', () => {
     const values = { '--vc-foreground': '#777777', '--vc-chrome': '#ffffff', '--vc-content': '#ffffff' };
-    const pairs = [
-      { label: 'Text', text: '--vc-foreground', background: '--vc-chrome', min: 4.5 },
-      { label: 'Mark', text: '--vc-foreground', background: '--vc-chrome', min: 3 },
-      { label: 'Unread', text: '--vc-unknown', background: '--vc-chrome', min: 3 },
+    const pairs: ContrastPair[] = [
+      { label: 'settings.contrast.code.label', text: '--vc-foreground', background: '--vc-chrome', min: 4.5 },
+      { label: 'settings.contrast.badge.label', text: '--vc-foreground', background: '--vc-chrome', min: 3 },
+      { label: 'settings.contrast.menuRow.label', text: '--vc-unknown', background: '--vc-chrome', min: 3 },
     ];
     const failures = contrastFailures(lookup(values), 'light', pairs);
 
-    expect(failures.map(({ pair, ratio }) => [pair.label, ratio.toFixed(2)])).toEqual([['Text', '4.48']]);
+    expect(failures.map(({ pair, ratio }) => [pair.label, ratio.toFixed(2)])).toEqual([['settings.contrast.code.label', '4.48']]);
   });
 });
 

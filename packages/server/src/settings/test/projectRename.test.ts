@@ -83,7 +83,7 @@ describe('renameProject', () => {
 
     const id = ticket('1', 'default');
 
-    expect(rename('default', 'acme-shop', 'stale').errors[0]).toMatch(/^settings\.json changed on disk after the editor read it\./);
+    expect(rename('default', 'acme-shop', 'stale').errors[0]).toMatch(/^settings\.json changed on disk after "Settings" read it\./);
     expect(store.work.ticket(id)?.project).toBe('default');
   });
 
@@ -97,7 +97,7 @@ describe('renameProject', () => {
     expect(store.link.noticeWaits('env-a', 'default')).toBe(false);
 
     store.link.enqueue({ requestId: 'r1', self: 'env-a', createdAt: 1, project: 'default', source: 'board', sourceKey: '1', url: 'u1', key: 'k' });
-    expect(refused()).toEqual(['A notice still waiting to be sent names default, so its key cannot change. Let the notice be answered, then rename it.']);
+    expect(refused()).toEqual(['The key default cannot change yet: a notice that names the project is still waiting to be sent. Rename the project after the notice is answered.']);
     store.link.settle('r1', '{"answer":"applied"}', 2);
     expect(refused()).toEqual([]);
   });
@@ -153,9 +153,9 @@ describe('removeProject', () => {
   it("refuses while an entry names the project, while a work item of it is not done, for a key settings lack, and after the file changed", () => {
     const version = write(SETTINGS);
 
-    expect(remove('acme', version)).toEqual({ errors: ['Move or delete what this project holds first: source board, repository acme/app.'], version: null });
+    expect(remove('acme', version)).toEqual({ errors: ['First move or delete what this project contains: source board, repository acme/app.'], version: null });
     workItem('contoso', 'unstarted');
-    expect(remove('contoso', version)).toEqual({ errors: ['A work item of this project is not done. Mark it done or delete it first.'], version: null });
+    expect(remove('contoso', version)).toEqual({ errors: ['1 work item of this project is not done. First mark the work item done or delete the work item.'], version: null });
     expect(remove('home-lab', version)).toEqual({ errors: ['Settings has no project home-lab.'], version: null });
     expect(read()).toEqual(SETTINGS);
     expect(loads).toBe(0);

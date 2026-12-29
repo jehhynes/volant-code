@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { LinkState } from '@volant/domain/contract/linkKind';
 import type { Gh } from '../gh.js';
 import { isRecord } from '../response.js';
@@ -73,7 +74,7 @@ export async function readStates(gh: Gh, target: { owner: string; name: string; 
     const repository = body?.data?.repository;
 
     if (!isRecord(repository)) {
-      return { error: body?.errors?.[0]?.message ?? `GitHub has no repository ${target.owner}/${target.name} this sign-in can read.` };
+      return { error: body?.errors?.[0]?.message ?? t('github.noRepository.error', { owner: target.owner, name: target.name }) };
     }
 
     for (const number of numbers) {

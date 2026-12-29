@@ -203,7 +203,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
           && settings.sandbox === expected.sandbox && (settings.network === null || networkAccess(one) === null || settings.network === networkAccess(one));
       });
       // A session started in a retired mode keeps it until it ends, and shows it.
-      return mode ?? (session.permissionMode != null && !isCodexPermissionMode(session.permissionMode) ? session.permissionMode : 'Custom');
+      return mode ?? (session.permissionMode != null && !isCodexPermissionMode(session.permissionMode) ? session.permissionMode : t('codex.customMode.label'));
     },
     switch: async (session, mode, check) => {
       const before = this.#current.get(session.id);
@@ -530,8 +530,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     const card: PermissionRequest = {
       id,
       tool: command ? 'Shell' : 'Edit',
-      summary: command ? (actions.length > 0 ? actions.join('; ') : (text(params['command']) ?? 'a command')) : changes.map(change => String(change['path'] ?? '')).filter(Boolean).join(', ') || 'files',
-      detail: command ? [text(params['command']), text(params['cwd']) === null ? null : `in ${String(params['cwd'])}`].filter(Boolean).join('\n') || null : changes.map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') || null,
+      summary: command ? (actions.length > 0 ? actions.join('; ') : (text(params['command']) ?? t('codex.aCommand.label'))) : changes.map(change => String(change['path'] ?? '')).filter(Boolean).join(', ') || t('codex.files.label'),
+      detail: command ? [text(params['command']), text(params['cwd']) === null ? null : t('codex.inFolder.label', { folder: String(params['cwd']) })].filter(Boolean).join('\n') || null : changes.map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') || null,
       asker: { kind: 'main' },
       why: text(params['reason']),
       since: this.deps.now(),

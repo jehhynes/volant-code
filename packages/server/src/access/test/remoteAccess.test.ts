@@ -33,7 +33,7 @@ describe('RemoteAccessReader', () => {
     r.reader.read(web);
     await vi.advanceTimersByTimeAsync(0);
     expect(r.reader.current()).toEqual({ hosts: [], logins: [] });
-    expect(r.lines).toEqual(['page: Tailscale not used: Tailscale is not running (NoState); start it and sign in; asking again every 1s']);
+    expect(r.lines).toEqual(['page: Tailscale not used: Tailscale is not running (NoState). Start Tailscale and sign in; asking again every 1s']);
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(r.reader.current().hosts).toEqual([]);
@@ -55,7 +55,7 @@ describe('RemoteAccessReader', () => {
     r.reader.read(web);
     await vi.advanceTimersByTimeAsync(0);
     expect(r.reader.ownAddress()).toBeNull();
-    expect(await r.reader.unserved()).toBe('Tailscale is on in Settings › Devices, but Tailscale is not running (NoState); start it and sign in.');
+    expect(await r.reader.unserved()).toBe('Tailscale is on in Settings › Devices, but not ready: Tailscale is not running (NoState). Start Tailscale and sign in.');
     await vi.advanceTimersByTimeAsync(1000);
     expect(r.reader.ownAddress()).toBe('https://pc.tail1234.ts.net');
 

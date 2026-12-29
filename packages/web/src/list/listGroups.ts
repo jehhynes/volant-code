@@ -7,7 +7,7 @@ import { bandOpen, collapsedGroups, GROUPS_KEY } from './listState.js';
 export interface OpenGroups {
   /** The collapsed groups, by key. */
   readonly collapsed: ReadonlySet<string>;
-  /** The Done bands the operator opened or closed, by `<group>:<band>`; the rest follow `OPEN_BANDS`. Kept until the page reloads. */
+  /** The Done bands the operator opened or closed, by `<group>:<band>`; the rest follow `openBands`. Kept until the page reloads. */
   readonly bands: ReadonlyMap<string, boolean>;
 }
 

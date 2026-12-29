@@ -158,7 +158,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 
 ## UI text
 
-The text of the converted parts of the UI is in `packages/shared/src/language/en/`, one JSON file per feature, with each text on one line under its whole key. The rest is still in code. A key is `<file>.<path>.<kind>`, and a plural form adds i18next's suffix (`_one`, `_other`):
+The UI's text is in `packages/shared/src/language/en/`, one JSON file per feature, with each text on one line under its whole key. A key is `<file>.<path>.<kind>`, and a plural form adds i18next's suffix (`_one`, `_other`):
 
 | Kind | What the text is |
 |---|---|
@@ -178,6 +178,7 @@ The text of the converted parts of the UI is in `packages/shared/src/language/en
 - Logs, prompts, and text that agents read stay in code, in English.
 - The page reads its text, dates and numbers from [pageTexts.ts](../packages/web/src/language/pageTexts.ts), whose language is set once, before the page first draws. That is the one exception to design rule 11; the reason is in the file.
 - The server writes its text in one language, the `language` setting's, through [serverTexts.ts](../packages/shared/src/language/serverTexts.ts). History already stored keeps the language it was written in. The server sends a refusal's message (`{ key, values }`) beside its text ([refusal.ts](../packages/server/src/routes/refusal.ts)) where the page can show it in the page's own language.
+- These texts stay in code, in English: logs, command output, prompts and other text that agents read, words that code compares with stored text or with another process's text, checks of a request's or GitHub answer's shape, and the text of plugins and of the browser extension.
 
 ## Theme variables
 

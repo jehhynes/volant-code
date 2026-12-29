@@ -2,6 +2,7 @@
 // its ports, made again after its keys or module change and stopped at shutdown; a page's call of one of its routes; and the pages' streams
 // opening and closing, which an instance that asked hears of and sends its page events on; its messages to and from the same plugin on the paired
 // environments; and its notice in the bell.
+import { t } from '@volant/shared/language/serverTexts';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { PluginCall, PluginInstance, PluginPorts, PluginWorkItem } from '@volant/domain/contract/plugin';
 import { PLUGIN_ANSWER_MAX, PLUGIN_EVENT } from '@volant/shared/routes/pluginRoutes';
@@ -135,11 +136,11 @@ export class PluginHost implements HelloPart {
     const handler = running?.instance?.routes !== undefined && Object.hasOwn(running.instance.routes, route) ? running.instance.routes[route] : undefined;
 
     if (running === undefined || running.instance === null) {
-      return { error: `The plugin ${id} is not running here.` };
+      return { error: t('plugins.call.notRunning.error', { plugin: id }) };
     }
 
     if (typeof handler !== 'function') {
-      return { error: `The plugin ${id} has no route ${route}.` };
+      return { error: t('plugins.call.noRoute.error', { plugin: id, route }) };
     }
 
     const call: PluginCall = {
@@ -164,12 +165,12 @@ export class PluginHost implements HelloPart {
       const value = await Promise.race([
         Promise.resolve().then(() => handler(input, call)),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`gave no answer in ${PLUGIN_CALL_MS / 1000} s.`)), PLUGIN_CALL_MS);
+          timer = setTimeout(() => reject(new Error(t('plugins.call.noAnswer.error', { seconds: PLUGIN_CALL_MS / 1000 }))), PLUGIN_CALL_MS);
         }),
       ]);
       const text = JSON.stringify(value ?? null);
 
-      return text.length > PLUGIN_ANSWER_MAX ? failed(`its answer is larger than ${PLUGIN_ANSWER_MAX} characters.`) : { value: JSON.parse(text) as unknown };
+      return text.length > PLUGIN_ANSWER_MAX ? failed(t('plugins.call.tooLarge.error', { max: PLUGIN_ANSWER_MAX })) : { value: JSON.parse(text) as unknown };
     } catch (error) {
       return failed(error instanceof Error ? error.message : String(error));
     } finally {
@@ -237,7 +238,7 @@ export class PluginHost implements HelloPart {
 
       instance = typeof made === 'object' && made !== null ? made : {};
     } catch (thrown) {
-      error = `its create failed: ${thrown instanceof Error ? thrown.message : String(thrown)}`;
+      error = t('plugins.create.failed.error', { why: thrown instanceof Error ? thrown.message : String(thrown) });
       this.deps.log(`plugins: ${id}: ${error}`, 'error');
       // What it registered or sent before it threw never runs.
       opened.length = 0;

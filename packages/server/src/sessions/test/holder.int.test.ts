@@ -114,7 +114,7 @@ describe('HolderLink', () => {
   it('refuses to start a holder that is not installed', async () => {
     const volantFolder = newVolantFolder(false);
 
-    expect(await link(volantFolder).link.find(true)).toEqual({ error: `The terminal host is not installed in ${join(volantFolder, 'holder')}; run npx volant-code@latest, or npm run install-local in the repository, to install it.` });
+    expect(await link(volantFolder).link.find(true)).toEqual({ error: `The terminal host is not installed in ${join(volantFolder, 'holder')}. To install the terminal host, run npx volant-code@latest, or npm run install-local in the repository.` });
   });
 
   it('starts the installed build detached, and a later server finds the same holder with its sessions', async () => {
@@ -480,7 +480,7 @@ describe('HolderLink', () => {
           throw new HolderError('The terminal host is starting a session.', true);
         }
 
-        throw new HolderError('The terminal host did not answer shutdown within 5 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer the request (shutdown) within 5 seconds. The terminal host may still have done what was asked.');
       };
 
       expect(await holder.restart()).toEqual({ error: 'The terminal host did not exit: The terminal host is starting a session.' });
@@ -505,7 +505,7 @@ describe('HolderLink', () => {
 
       old.shutdown = async () => {
         old.shutdowns += 1;
-        throw new HolderError('The terminal host did not answer shutdown within 5 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer the request (shutdown) within 5 seconds. The terminal host may still have done what was asked.');
       };
 
       expect(await holder.restart()).toMatchObject({ holder: current });

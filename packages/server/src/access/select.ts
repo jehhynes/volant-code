@@ -1,9 +1,10 @@
 // The `select` route: a page shows a work item, or an earlier session of it.
+import { t } from '@volant/shared/language/serverTexts';
 import { PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import type { Select } from '@volant/shared/routes/selectionRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import { GONE_ITEM, pageClosed } from './pageScopes.js';
+import { pageClosed } from './pageScopes.js';
 import type { PageScopes } from './pageScopes.js';
 
 /**
@@ -14,7 +15,7 @@ import type { PageScopes } from './pageScopes.js';
 export function selectWorkItem(scopes: PageScopes, scopesChanged: (keys: string[]) => void, pageKey: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
   if (!scopes.select(pageKey, workItemId, sessionId ?? null)) {
     // A work item or session that is gone is this route's own refusal, not a scope one: `select` names its whole target, so it carries no code.
-    return { status: 403, body: scopes.isPage(pageKey) ? { error: GONE_ITEM } : pageClosed().body };
+    return { status: 403, body: scopes.isPage(pageKey) ? { error: t('access.goneItem.error') } : pageClosed().body };
   }
 
   scopesChanged([pageKey]);

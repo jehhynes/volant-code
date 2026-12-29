@@ -188,12 +188,16 @@ const byOrder = (a: Pick<PageRow, 'order'>, b: Pick<PageRow, 'order'>): number =
 
 /**
  * A Done row's band by this page's clock, from the done time its `order` carries, so the bands of environments in other time zones stay one
- * run each; a row without `order`, from an older server, keeps its own.
+ * run each, and have the names of the page's language; a row without `order`, from an older server, keeps its own.
  */
 const bandByPage = (row: ListRow, now: number): ListRow => {
   const doneAt = row.order?.[0];
 
-  return doneAt === undefined || row.band === null ? row : { ...row, band: doneBand(-doneAt, now) };
+  if (doneAt === undefined || row.band === null) return row;
+
+  const band = t(doneBand(-doneAt, now));
+
+  return band === row.band ? row : { ...row, band };
 };
 
 /** One environment's groups as the merged list takes them. */
@@ -232,7 +236,7 @@ export function mergeGroups(lists: readonly EnvironmentGroups[], now: number = D
   // One environment's list keeps its own groups as they came; several are merged in the groups' order, and each group's rows by `order`, which
   // a stable sort leaves in the environments' order where equal.
   return lists.length < 2
-    ? (lists[0]?.groups.map((group) => ({ ...group, rows: merged.get(group.key)!.rows })) ?? [])
+    ? (lists[0]?.groups.map((group) => ({ ...group, rows: group.key === 'done' ? merged.get(group.key)!.rows.map((row) => bandByPage(row, now)) : merged.get(group.key)!.rows })) ?? [])
     : [...merged.values()].sort((a, b) => rank(a.group.key) - rank(b.group.key)).map(({ group, rows }) => ({ ...group, rows: group.key === 'done' ? rows.sort(byOrder).map((row) => bandByPage(row, now)) : rows.sort(byOrder) }));
 }
 
@@ -496,7 +500,9 @@ export function listSlice(
         const group = headerOfRow(row)?.sources.find((one) => one.kind === row.sourceKind);
         const name = row.source ?? row.sourceKind;
 
-        return { key, project: row.project ?? '', icon: group?.icon, name, label: builtInSource(name)?.label ?? group?.label ?? row.sourceKind };
+        const builtIn = builtInSource(name);
+
+        return { key, project: row.project ?? '', icon: group?.icon, name, label: builtIn !== null ? t(builtIn.label) : group?.label ?? row.sourceKind };
       });
 
       return found

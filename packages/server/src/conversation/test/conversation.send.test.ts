@@ -575,10 +575,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const refused = (patch: Record<string, unknown>, window = key) => sendVia(service, body(window, patch));
 
     expect(await sendVia(service, { pageKey: key, scopeGen: 1, sessionId: 's2', text: 'x' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?, choice?, endsBackgroundWork?}.', code: 'invalid-input' } });
-    expect(await refused({}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await refused({ sessionId: 's3', launch: 'launch-3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(await refused({}, other)).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(await refused({ scopeGen: 0 })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await refused({}, 'forged')).toEqual({ status: 403, body: { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await refused({ sessionId: 's3', launch: 'launch-3' })).toEqual({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.', code: 'out-of-scope' } });
+    expect(await refused({}, other)).toEqual({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.', code: 'out-of-scope' } });
+    expect(await refused({ scopeGen: 0 })).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect(await refused({ text: '  \n ' })).toEqual({ status: 400, body: { error: 'The message is empty.', code: 'invalid-input' } });
     expect(await refused({ text: 'x'.repeat(10_001) })).toEqual({ status: 400, body: { error: 'The message is longer than 10,000 characters.', code: 'invalid-input' } });
     expect(await refused({ launch: 'launch-0' })).toEqual({ status: 409, body: { error: 'The session restarted while you typed. Send the message again.' } });
@@ -792,7 +792,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // A message an earlier session of the work item got with this opId.
     store.conversations.addMessage({ id: 'm-earlier', sessionId: 's1', workItemId: 2, at: NOW, origin: 'typed', text: 'old', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op-1', pastedAt: NOW });
-    expect(await sendVia(service, body(key, { scopeGen: 0 }))).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await sendVia(service, body(key, { scopeGen: 0 }))).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect(await sendVia(service, body(key))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: 'Fix the build' } } });
     // The same command again answers the current session's message, not the earlier session's, and adds none.
     expect(await sendVia(service, body(key))).toMatchObject({ status: 200, body: { message: { id: 'm-1' } } });
@@ -806,18 +806,18 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const write = held.write.bind(held);
 
     // The paste's answer did not come and no Enter followed it, so nothing submitted the message: it is not sent.
-    held.write = () => Promise.reject(new HolderError('The terminal host did not answer write within 5 seconds; it may have acted on it.'));
+    held.write = () => Promise.reject(new HolderError('The terminal host did not answer the request (write) within 5 seconds. The terminal host may still have done what was asked.'));
     await sendVia(service, body(key));
     await settled(() => expect(store.conversations.message('m-1')).toBeNull());
-    expect(logs).toContain('session s2: message m-1 not-sent: The terminal host did not answer write within 5 seconds; it may have acted on it.');
+    expect(logs).toContain('session s2: message m-1 not-sent: The terminal host did not answer the request (write) within 5 seconds. The terminal host may still have done what was asked.');
     expect(held.released).toBe(1);
 
     // A screen read that was not answered: nothing was typed.
     held.write = write;
-    held.screen = () => Promise.reject(new HolderError('The terminal host did not answer snapshot within 5 seconds; it may have acted on it.'));
+    held.screen = () => Promise.reject(new HolderError('The terminal host did not answer the request (snapshot) within 5 seconds. The terminal host may still have done what was asked.'));
     await sendVia(service, body(key, { opId: 'op-2' }));
     await settled(() => expect(store.conversations.message('m-2')).toBeNull());
-    expect(logs).toContain('session s2: message m-2 not-sent: The terminal host did not answer snapshot within 5 seconds; it may have acted on it.');
+    expect(logs).toContain('session s2: message m-2 not-sent: The terminal host did not answer the request (snapshot) within 5 seconds. The terminal host may still have done what was asked.');
   });
 
   it('keeps a queue that holds a message after its session leaves the live list, so a second message waits behind the first', async () => {

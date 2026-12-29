@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { contractLines } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
 import type { ContractTerms } from '../transitions/approval.js';
@@ -34,7 +35,7 @@ const VARIABLE = /\{\{\s*([A-Za-z][\w.]*)\s*\}\}/g;
 export function templateError(template: string, variables: readonly string[] = TEMPLATE_VARIABLES): string | null {
   const unknown = new Set([...template.matchAll(VARIABLE)].map((match) => match[1]!).filter((name) => !variables.includes(name)));
 
-  return unknown.size > 0 ? `Unknown template variable: ${[...unknown].join(', ')}.` : null;
+  return unknown.size > 0 ? t('settings.check.template.error', { names: [...unknown].join(', ') }) : null;
 }
 const SESSION_ID = /\{\{\s*session\.id\s*\}\}/g;
 const REPORT = /\{\{\s*report\s*\}\}/g;
@@ -53,7 +54,7 @@ export function render(template: string, values: Readonly<Record<string, string>
     return value;
   });
 
-  return unknown.size > 0 ? { error: `Unknown template variable: ${[...unknown].join(', ')}.` } : { text };
+  return unknown.size > 0 ? { error: t('settings.check.template.error', { names: [...unknown].join(', ') }) } : { text };
 }
 
 /**

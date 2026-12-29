@@ -74,7 +74,7 @@ describe('Handoffs', () => {
     const tight = handoffs([session('s1', 'acme', 'a1')], { a1: big }, 1_000);
 
     expect(await tight.preview(4)).toMatchObject({ tokens: expect.any(Number), targets: [{ id: 'beta beta-1', fits: false }], chosen: 'beta beta-1' });
-    expect(await shown(tight).then((revision) => tight.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages; Beta's 1,000 takes at most 700, keeping 30%/) });
+    expect(await shown(tight).then((revision) => tight.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages\. Too large for Beta: its 1,000 takes at most 700, which keeps 30%/) });
   });
 
   it("continues a conversation longer than the target's window, reading first what the window takes, and tells the new session to read through that part", async () => {
@@ -89,7 +89,7 @@ describe('Handoffs', () => {
     const narrow = handoffs([{ ...session('s1', 'acme', 'a1'), cwd }], { a1: long }, 60_000, { start });
     const preview = await narrow.preview(4);
 
-    expect(preview).toMatchObject({ targets: [{ fits: true, text: expect.stringMatching(/^About [\d,]+ tokens of messages; the new session reads about 4\d,\d00 first, the user's messages ahead/) }], chosen: 'beta beta-1' });
+    expect(preview).toMatchObject({ targets: [{ fits: true, text: expect.stringMatching(/^About [\d,]+ tokens of messages\. The new session will first read about 4\d,\d00, with your messages before/) }], chosen: 'beta beta-1' });
     expect((preview as { tokens: number }).tokens).toBeGreaterThan(160_000);
     expect(await shown(narrow).then((revision) => narrow.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
 

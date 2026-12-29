@@ -1,5 +1,6 @@
 // The Volant Code plugin index (design § 1 and § 3.4), read with the operator's `gh`: plugins.json, whose repository IDs alone decide which
 // plugins are listed, and status.json and reports.json, which Browse and the installed rows show and which decide nothing.
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec } from '@volant/domain/contract/harness';
 import { PLUGIN_ID } from '@volant/domain/settings/settings';
 
@@ -71,14 +72,14 @@ export class PluginIndex {
     const result = await this.exec('gh', ['api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${INDEX_REPO}/contents/${name}`], { timeoutMs: API_MS });
     const said = (result.stderr.trim() || result.stdout.trim()).replace(/^gh: /, '');
 
-    if (result.missing || result.code === 4 || /gh auth login/.test(said)) return { error: 'Install the GitHub CLI and run gh auth login.' };
-    if (result.timedOut) return { error: `gh gave no answer in ${API_MS / 1000} s.` };
-    if (result.code !== 0) return { error: `GitHub answered: ${said || `gh exited with ${result.code}`}` };
+    if (result.missing || result.code === 4 || /gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
+    if (result.timedOut) return { error: t('plugins.gh.noAnswer.error', { seconds: API_MS / 1000 }) };
+    if (result.code !== 0) return { error: t('plugins.gh.answered.error', { why: said || t('plugins.gh.exited.error', { code: String(result.code) }) }) };
 
     try {
       return { value: JSON.parse(result.stdout) };
     } catch {
-      return { error: `${name} is not JSON.` };
+      return { error: t('plugins.index.notJson.error', { file: name }) };
     }
   }
 
@@ -86,9 +87,9 @@ export class PluginIndex {
   async entries(): Promise<{ value: IndexEntry[] } | { error: string }> {
     const read = await this.#file('plugins.json');
 
-    if ('error' in read) return { error: `Could not read the plugin index. ${read.error}` };
+    if ('error' in read) return { error: t('plugins.index.unread.error', { why: read.error }) };
     // An entry it cannot read could be a listed repository's, so the index counts as unread rather than leaving the entry out.
-    return Array.isArray(read.value) && read.value.every(isEntry) ? { value: read.value } : { error: 'Could not read the plugin index. Its plugins.json is not a list of entries.' };
+    return Array.isArray(read.value) && read.value.every(isEntry) ? { value: read.value } : { error: t('plugins.index.badShape.error') };
   }
 
   /** The index with its status and reports, read again after 10 minutes, or at once where a part of it failed; or why plugins.json was not read. */

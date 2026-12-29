@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { manages as managesProject, soleProject, sourceProject } from '@volant/domain/settings/settings';
 import { startTicketRoutes } from './link/startTicket.js';
 import { hostPlatform } from '@volant/domain/git/pathCase';
@@ -741,7 +742,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pluginMessage: (id, machine, data) => pluginHost.receive(id, machine, data),
     sessionList: (project) => services.sessionCommands.peerList(project),
     sessionMessage: (peer, machine, input) => services.sessionCommands.peerMessage(peer, machine, input),
-    sessionNew: (peer, machine, input) => (settings().projects[input.project] === undefined ? { refused: `This environment does not run project ${input.project}.` } : services.sessionCommands.peerNew(peer, machine, input)),
+    sessionNew: (peer, machine, input) => (settings().projects[input.project] === undefined ? { refused: t('access.projectNotHere.error', { project: input.project }) } : services.sessionCommands.peerNew(peer, machine, input)),
     machineName: (peer) => linkSender.machineName(peer),
     log: (line) => log(line),
   });
@@ -1151,7 +1152,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       relayedThrough: (signIn) => {
         const via = store.access.pageSession(signIn)?.via ?? null;
 
-        return via === null ? null : (relayedBy(via.environment) ?? `environment ${via.environment}`);
+        return via === null ? null : (relayedBy(via.environment) ?? t('access.environment.label', { environment: via.environment }));
       },
     }),
     ...newSessionRoutes({
@@ -1224,7 +1225,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
           const device = signIn === null ? null : store.access.pageSession(signIn);
 
-          return device === null ? 'this computer' : deviceName(device);
+          return device === null ? t('access.thisComputer.label') : deviceName(device, t('settings.device.unnamed.label'));
         },
         changed: () => conversation.sessionsChanged(),
         log,

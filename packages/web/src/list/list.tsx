@@ -426,7 +426,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * collapses it, then its rows; a collapsed group still shows the selected row, so the selection is never hidden. While a search `filtering` it,
  * only the groups with rows show, every one open, and the search's end says when none matched. `menuState` is what the rows'
  * menus read of the page (`rowMenuState`). An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count
- * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
+ * and a rule that opens or closes it (`bands`, else `openBands`); a closed band still shows the selected row, and a search opens every band.
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and color. A row's menu closes when its

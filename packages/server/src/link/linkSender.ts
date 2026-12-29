@@ -2,6 +2,7 @@
 // another by its address and a code, once, for both directions; sends the managing environment of each project it runs a notice for each
 // ticket of that project the operator starts here, from a durable queue, again with the same request ID until an answer settles it; asks a
 // paired environment for a device's pairing code (auto pairing) and which relayed devices are still on; and ends a pairing on both sides.
+import { t } from '@volant/shared/language/serverTexts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { manages } from '@volant/domain/settings/settings';
@@ -88,7 +89,7 @@ export function errorOf(response: LinkResponse): string {
 
   const error = typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
 
-  return typeof error === 'string' && error.trim() !== '' ? error : `HTTP ${String(response.status)}`;
+  return typeof error === 'string' && error.trim() !== '' ? error : t('link.httpStatus.error', { status: String(String(response.status)) });
 }
 
 /** The refusal code of a call's answer, or null. */
@@ -100,10 +101,10 @@ function codeOf(response: LinkResponse): string | null {
 
 /** Why another environment's protocol does not serve notices, naming the computer to update; null when it does. */
 function noNotices(theirs: Protocol, machine: string): string | null {
-  return theirs.capabilities.includes('notice') ? null : `${machine} does not take notices. Update Volant Code on ${machine}.`;
+  return theirs.capabilities.includes('notice') ? null : t('link.noNotices.error', { machine });
 }
 
-const unreachable = (machine: string, error: unknown): string => `${machine} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+const unreachable = (machine: string, error: unknown): string => t('link.unreachable.error', { machine, why: error instanceof Error ? error.message : String(error) });
 
 /** A paired machine's short name, or its full tailnet name while another pairing shares that short name. */
 const shownMachine = (pair: LinkPair, pairs: readonly LinkPair[]): string =>
@@ -272,7 +273,7 @@ export class LinkSender {
       if ('value' in answer) {
         this.#settled(requestId, answer.value);
       } else {
-        this.deps.store.attempt(requestId, `${found.machine} answered the notice with no answer.`);
+        this.deps.store.attempt(requestId, t('link.noticeUnanswered.error', { machine: found.machine }));
       }
     }
 
@@ -324,7 +325,7 @@ export class LinkSender {
     const parsed = LINK_CHALLENGE.response.parse(response.body);
 
     if ('error' in parsed) {
-      return { error: `${pair.machine} answered the challenge with no proof.` };
+      return { error: t('link.noProof.error', { machine: pair.machine }) };
     }
 
     const unfit = incompatible(PROTOCOL, parsed.value.protocol, pair.machine);
@@ -334,7 +335,7 @@ export class LinkSender {
     }
 
     if (!proofHolds(pair.secret, { manager: pair.peer, sender: pair.self, origin, nonce, protocol: parsed.value.protocol }, parsed.value.proof)) {
-      return { error: `${pair.machine} did not prove it is environment ${pair.peer}, so the token was not sent. Forget and pair again.` };
+      return { error: t('link.badProof.error', { machine: pair.machine, environment: pair.peer }) };
     }
 
     return { pair, protocol: parsed.value.protocol };
@@ -372,7 +373,7 @@ export class LinkSender {
     const pair = this.deps.store.pair(this.deps.environment(), environment);
 
     if (pair === null) {
-      return { error: `This environment holds no pairing with environment ${environment}.` };
+      return { error: t('link.noPairing.error', { environment }) };
     }
 
     const ready = await this.#prove(pair);
@@ -392,7 +393,7 @@ export class LinkSender {
       environment,
       LINK_PLUGIN_INSTALL.path,
       { id, release },
-      (protocol, machine) => (protocol.capabilities.includes('plugin-install') ? null : `${machine} does not install plugins for other environments. Update Volant Code on ${machine}.`),
+      (protocol, machine) => (protocol.capabilities.includes('plugin-install') ? null : t('link.noPluginInstalls.error', { machine })),
       LINK_INSTALL_MS,
     );
 
@@ -402,13 +403,13 @@ export class LinkSender {
 
     const answer = LINK_PLUGIN_INSTALL.response.parse(sent.response.body);
 
-    return 'error' in answer ? { done: false, message: 'The other environment answered in another form.' } : answer.value;
+    return 'error' in answer ? { done: false, message: t('link.badAnswer.error') } : answer.value;
   }
 
   /** Sends plugin `id` on the environment `environment` `data` from the same plugin here, once: why it was not taken, or null. */
   async pluginMessage(environment: string, id: string, data: unknown): Promise<string | null> {
     const sent = await this.#call(environment, LINK_PLUGIN_MESSAGE.path, { id, data }, (protocol, machine) =>
-      protocol.capabilities.includes('plugin-message') ? null : `${machine} does not take plugins' messages. Update Volant Code on ${machine}.`,
+      protocol.capabilities.includes('plugin-message') ? null : t('link.noPluginMessages.error', { machine }),
     );
 
     return 'error' in sent ? sent.error : null;
@@ -420,7 +421,7 @@ export class LinkSender {
    */
   async pairCode(environment: string, device: string): Promise<{ code: string } | { error: string; refusal?: string }> {
     const sent = await this.#call(environment, LINK_PAIR_CODE.path, { manager: environment, device }, (protocol, machine) =>
-      protocol.capabilities.includes('auto-pair') ? null : `${machine} does not give pairing codes to other environments. Update Volant Code on ${machine}.`,
+      protocol.capabilities.includes('auto-pair') ? null : t('link.noPairCodes.error', { machine }),
     );
 
     if ('error' in sent) {
@@ -429,7 +430,7 @@ export class LinkSender {
 
     const answer = LINK_PAIR_CODE.response.parse(sent.response.body);
 
-    return 'error' in answer ? { error: 'The other environment answered with no pairing code.' } : { code: answer.value.code };
+    return 'error' in answer ? { error: t('link.noCode.error') } : { code: answer.value.code };
   }
 
   /** Asks the environment `environment` whether each of its devices `ids` is on, off or gone in its Devices: its answer, or why not. */
@@ -442,7 +443,7 @@ export class LinkSender {
 
     const answer = LINK_DEVICES.response.parse(sent.response.body);
 
-    return 'error' in answer ? { error: 'The other environment answered in another form.' } : answer.value;
+    return 'error' in answer ? { error: t('link.badAnswer.error') } : answer.value;
   }
 
   /**
@@ -455,12 +456,12 @@ export class LinkSender {
     const short = exact === undefined ? pairs.filter((one) => shortName(one.machine) === name) : [exact];
 
     if (short.length > 1) {
-      return { error: `${name} names more than one paired environment: ${short.map((one) => one.machine).sort().join(' and ')}. Name it by its full machine name.` };
+      return { error: t('link.severalNamed.error', { name, machines: short.map((one) => one.machine).sort().join(' and ') }) };
     }
 
     const found = short[0];
 
-    return found === undefined ? { error: `This environment is not paired with ${name}. Pair it in Settings › Devices.` } : { environment: found.peer, machine: shownMachine(found, pairs) };
+    return found === undefined ? { error: t('link.notPairedWith.error', { name }) } : { environment: found.peer, machine: shownMachine(found, pairs) };
   }
 
   /** How sessions here name the paired environment `environment`'s machine (`machineNameIn`). */
@@ -586,7 +587,7 @@ export class LinkSender {
     const address = environmentAddress(typed);
 
     if (address === null) {
-      return `Type the environment's page address, such as https://laptop.example.ts.net.`;
+      return t('link.typeAddress.error');
     }
 
     const self = this.deps.environment();
@@ -607,15 +608,15 @@ export class LinkSender {
     const paired = LINK_PAIR.response.parse(response.body);
 
     if ('error' in paired) {
-      return `${machine} did not answer as Volant Code.`;
+      return t('link.notVolant.error', { machine });
     }
 
     const { environment, token, secret, protocol } = paired.value;
     const refused =
       incompatible(PROTOCOL, protocol, machine) ??
       (protocol.capabilities.includes('pair-both') ? null : older(machine)) ??
-      (manager !== undefined && environment !== manager ? `${machine} is environment ${environment}, not ${manager}.` : null) ??
-      (environment === self ? 'An environment does not pair with itself.' : null);
+      (manager !== undefined && environment !== manager ? t('link.isEnvironment.error', { machine, environment, expected: manager }) : null) ??
+      (environment === self ? t('link.itself.error') : null);
 
     if (refused !== null) {
       return refused;
@@ -638,7 +639,7 @@ export class LinkSender {
     const pair = this.deps.store.pair(this.deps.environment(), environment);
 
     if (pair === null) {
-      return `This environment holds no pairing with environment ${environment}.`;
+      return t('link.noPairing.error', { environment });
     }
 
     const told = await this.#call(environment, LINK_FORGET.path, {});
@@ -660,7 +661,7 @@ export class LinkSender {
   /** Lets the paired environment `environment`'s sessions list and message this environment's sessions, or stops them; answers why not, or null. */
   takeMessages(environment: string, on: boolean): string | null {
     if (!this.deps.store.setTakesMessages(this.deps.environment(), environment, on)) {
-      return `This environment holds no pairing with environment ${environment}.`;
+      return t('link.noPairing.error', { environment });
     }
 
     this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} message sessions here`);
@@ -671,7 +672,7 @@ export class LinkSender {
   /** Lets the paired environment `environment`'s sessions start work items here, or stops them; answers why not, or null. */
   takeWork(environment: string, on: boolean): string | null {
     if (!this.deps.store.setTakesWork(this.deps.environment(), environment, on)) {
-      return `This environment holds no pairing with environment ${environment}.`;
+      return t('link.noPairing.error', { environment });
     }
 
     this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} start work items here`);

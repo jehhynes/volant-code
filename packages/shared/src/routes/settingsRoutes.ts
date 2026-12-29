@@ -127,6 +127,8 @@ export interface PluginRelease {
   listed: boolean;
   /** Its scan line, as verified at install and re-checked against this Volant Code's scan version policy, or null. */
   scan: string | null;
+  /** The scan verified at install used a scan version that is now withdrawn. */
+  scanWithdrawn: boolean;
   /** What the install read of the repository and release, which its card shows; null where it did not, or for a pin not installed here. */
   owner: string | null;
   publishedAt: string | null;
@@ -163,9 +165,6 @@ export interface SettingsSaved {
  * of an earlier build sends an earlier shape or none, and the server refuses it rather than write its edits in the earlier shape.
  */
 export const SETTINGS_SHAPE = 6;
-
-/** Why the server refuses a Settings editor of an earlier shape. */
-export const OLDER_SETTINGS_SHAPE = 'Settings changed format. Reload the page, then re-enter your unsaved changes.';
 
 export type SettingsSave = {
   value: unknown;
@@ -214,6 +213,7 @@ const pluginRelease = (value: unknown): { release?: PluginRelease } =>
           repoId: typeof value['repoId'] === 'number' ? value['repoId'] : 0,
           listed: value['listed'] === true,
           scan: text(value['scan']),
+          scanWithdrawn: value['scanWithdrawn'] === true,
           owner: text(value['owner']),
           publishedAt: text(value['publishedAt']),
           license: text(value['license']),
@@ -622,6 +622,8 @@ export interface PluginUpdate {
   id: string;
   latest: string | null;
   note: string | null;
+  /** The installed release's tag or zip changed, so the page offers to install the release again. */
+  changed?: true;
 }
 
 /**
@@ -634,7 +636,7 @@ export const PLUGIN_UPDATES: Route<{ id?: string }, { updates: PluginUpdate[] }>
   input: object('Expected {id?}.', (body) => (body['id'] === undefined ? {} : typeof body['id'] === 'string' ? { id: body['id'] } : null)),
   response: object('Expected {updates}.', (body) =>
     Array.isArray(body['updates'])
-      ? { updates: body['updates'].flatMap((one) => (isObject(one) && typeof one['id'] === 'string' ? [{ id: one['id'], latest: text(one['latest']), note: text(one['note']) }] : [])) }
+      ? { updates: body['updates'].flatMap((one) => (isObject(one) && typeof one['id'] === 'string' ? [{ id: one['id'], latest: text(one['latest']), note: text(one['note']), ...(one['changed'] === true ? { changed: true as const } : {}) }] : [])) }
       : null,
   ),
   access: { localOnly: true, scope: 'page', project: 'machine' },

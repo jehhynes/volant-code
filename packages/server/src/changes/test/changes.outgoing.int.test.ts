@@ -1,6 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { NO_UPSTREAM, parseRange, readChanges } from '../changes.js';
+import { parseRange, readChanges } from '../changes.js';
 import { NO_BASES } from '../baseRef.js';
 import type { Bases } from '../baseRef.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
@@ -103,11 +104,11 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
     repo.git('branch', '-q', '--set-upstream-to=origin/work');
     repo.git('update-ref', '-d', 'refs/remotes/origin/work');
 
-    expect(await read(repo, 'upstream')).toEqual({ error: NO_UPSTREAM, stale: true });
+    expect(await read(repo, 'upstream')).toEqual({ error: t('changes.noUpstream.error'), stale: true });
     expect(await view(repo, 'base')).toMatchObject({ from: 'base', upstream: { ref: 'origin/work', state: 'gone' } });
 
     repo.git('checkout', '-q', '--detach');
-    expect(await read(repo, 'upstream')).toEqual({ error: NO_UPSTREAM, stale: true });
+    expect(await read(repo, 'upstream')).toEqual({ error: t('changes.noUpstream.error'), stale: true });
     expect(await view(repo, 'base')).toMatchObject({ from: 'base', upstream: null });
   });
 

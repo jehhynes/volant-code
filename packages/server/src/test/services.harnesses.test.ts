@@ -1127,7 +1127,7 @@ describe('stop through a harness registered at run time', () => {
     expect(h.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
-    expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a harness.' });
+    expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a registered harness.' });
     h.services.stop();
   });
 });

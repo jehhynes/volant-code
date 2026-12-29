@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { sessionFolderKey } from '../conversation/conversation.js';
 import type { Ticket } from '../model.js';
 import type { Settings, SourceSettings } from '../settings/settings.js';
@@ -74,10 +75,10 @@ export function ticketRoot(settings: Pick<Settings, 'sources' | 'repos'>, ticket
   const name = listedName(settings, ticket);
 
   if (name === '') {
-    return { error: `sources.${ticket.source}.repository is not set. Choose the repository for the source's tickets, then retry.` };
+    return { error: t('sources.noRepository.error', { source: ticket.source }) };
   }
 
   const entry = settings.repos.find((one) => one.name === name);
 
-  return entry === undefined ? { error: `${name} is not in Settings › Repositories. Add it with its folder, then retry.` } : { root: entry.folder, repo: name };
+  return entry === undefined ? { error: t('sources.repositoryNotListed.error', { repository: name }) } : { root: entry.folder, repo: name };
 }

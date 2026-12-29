@@ -1,8 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AccessQueries, PageDevice, Via } from '../db/access.js';
 import type { IncomingHttpHeaders } from 'node:http';
 import { PAGE_SCRIPT_HASHES } from '@volant/web';
-import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 
 
 /** Output queued for a page's console stream beyond this ends the stream, as the holder drops a client that does not read. */
@@ -132,30 +132,30 @@ export function pageOrigin(headers: IncomingHttpHeaders, peer: string | undefine
   const host = headers.host;
 
   if (!loopbackPeer(peer)) {
-    return { refused: 'The page is served only through this computer.' };
+    return { refused: t('access.page.onlyHere.error') };
   }
 
   if (!PROXY_HEADERS.some((name) => headers[name] !== undefined)) {
-    return loopbackHost(host, port) ? { host: null, login: null, origin: `http://${host}` } : { refused: 'The page is served only as 127.0.0.1 or localhost.' };
+    return loopbackHost(host, port) ? { host: null, login: null, origin: `http://${host}` } : { refused: t('access.page.localNames.error') };
   }
 
   const name = (host ?? '').toLowerCase().replace(/:443$/, '');
   const login = headers['tailscale-user-login'];
 
   if (!remote.hosts.includes(name)) {
-    return { refused: 'The page is not served as this name. Turn on Tailscale or set Allowed hosts in Settings › Devices.' };
+    return { refused: t('access.page.otherName.error') };
   }
 
   if (headers['x-forwarded-proto'] !== 'https' || (headers['x-forwarded-host'] !== undefined && headers['x-forwarded-host'] !== host)) {
-    return { refused: 'The page is served to another device only over HTTPS through tailscale serve.' };
+    return { refused: t('access.page.onlyHttps.error') };
   }
 
   if (headers['tailscale-funnel-request'] !== undefined) {
-    return { refused: 'The page is not served through Tailscale Funnel.' };
+    return { refused: t('access.page.funnel.error') };
   }
 
   if (typeof login !== 'string' || !remote.logins.includes(login.toLowerCase())) {
-    return { refused: 'This Tailscale login may not use the page. Set Allowed logins in Settings › Devices.' };
+    return { refused: t('access.page.login.error') };
   }
 
   return { host: name, login: login.toLowerCase(), origin: `https://${name}` };
@@ -589,10 +589,10 @@ function noticeHtml(title: string, body: string): string {
 }
 
 /** What `/page/` answers a browser that is not signed in. */
-export const SIGNED_OUT_HTML = noticeHtml('Not signed in', 'This browser is not signed in to Volant Code. Open the page with a link from <code>server.js web</code>.');
+export const signedOutHtml = (): string => noticeHtml(t('access.signedOut.label'), t('access.signedOut.note', { command: '<code>server.js web</code>' }));
 
 /** What `/page/` answers a device turned off in Devices, which keeps its sign-in. */
-export const DEVICE_OFF_HTML = noticeHtml('Turned off', `${DEVICE_OFF} Turn it on there, then reload this page.`);
+export const deviceOffHtml = (): string => noticeHtml(t('access.turnedOff.label'), t('access.turnedOff.note', { why: t('access.deviceOff.error') }));
 
 /**
  * The pairing page's script: it upper-cases the code, drops all but letters and digits, keeps 8 and puts the dash after the fourth, once four
@@ -611,7 +611,7 @@ export const PAIR_CSP = `default-src 'none'; style-src 'unsafe-inline'; script-s
  * is iOS's alone), it says why the app asks to pair again.
  */
 export function pairHtml(wrong: boolean): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:16px system-ui,sans-serif}main{max-width:24rem;padding:24px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{line-height:1.4}.wrong{color:#f48771}input,button{font:inherit;font-size:20px;padding:10px 12px;border-radius:4px;box-sizing:border-box;width:100%;margin-top:8px}input{background:#121314;color:#bfbfbf;border:1px solid #333536;text-transform:uppercase;letter-spacing:2px}button{background:#2f5eea;color:#ffffff;border:0}button:active{opacity:.7}.app{display:none}@media (display-mode:standalone){@supports (-webkit-touch-callout:none){.app{display:block}}}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}.wrong{color:#ad0707}input{background:#ffffff;color:#202020;border-color:#d8d8d8}}</style></head><body><main><h1>Pair this device</h1><p>On the computer that runs Volant Code, open the web page's Settings › Devices › Pair a device…, and scan its code, or type the code it shows here.</p><p class="app">Home screen apps keep their own sign-in, so pair this app once.</p>${wrong ? '<p class="wrong" role="alert">That code is wrong or has expired. Get a new one from Pair a device.</p>' : ''}<form method="get" action="/page"><input name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required><button type="submit">Pair</button></form></main><script>${PAIR_SCRIPT}</script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:16px system-ui,sans-serif}main{max-width:24rem;padding:24px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{line-height:1.4}.wrong{color:#f48771}input,button{font:inherit;font-size:20px;padding:10px 12px;border-radius:4px;box-sizing:border-box;width:100%;margin-top:8px}input{background:#121314;color:#bfbfbf;border:1px solid #333536;text-transform:uppercase;letter-spacing:2px}button{background:#2f5eea;color:#ffffff;border:0}button:active{opacity:.7}.app{display:none}@media (display-mode:standalone){@supports (-webkit-touch-callout:none){.app{display:block}}}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}.wrong{color:#ad0707}input{background:#ffffff;color:#202020;border-color:#d8d8d8}}</style></head><body><main><h1>${t('access.pair.label')}</h1><p>${t('access.pair.help')}</p><p class="app">${t('access.pair.app.note')}</p>${wrong ? `<p class="wrong" role="alert">${t('access.pair.wrongCode.error')}</p>` : ''}<form method="get" action="/page"><input name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="${t('access.pair.code.label')}" required><button type="submit">${t('access.pair.submit.label')}</button></form></main><script>${PAIR_SCRIPT}</script></body></html>`;
 }
 
 /** The names of a Cookie header's cookies. */

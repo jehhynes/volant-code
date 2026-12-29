@@ -3,6 +3,7 @@
  * pinned, folded into shape classes, sent in one message the model answers with an intent per class, and the stored answer checked again on
  * each read against the blocks the range has now, so a block that came since waits under Not grouped.
  */
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { devNull } from 'node:os';
 import type { Intent, IntentPart, IntentRisk } from '@volant/shared/routes/changeRoutes';
@@ -163,7 +164,7 @@ export async function readBlocks(root: string, ref: string, to: string | null, u
   const read = await git([...PINNED_DIFF, ref, ...(to === null ? [] : [to])], root, { maxBytes: 64 * 1024 * 1024, timeoutMs: 60_000 });
 
   if (read.code !== 0) {
-    return { error: read.tooLarge ? 'This range is too large to group.' : `git could not read the range: ${read.stderr.trim()}` };
+    return { error: read.tooLarge ? t('changes.group.tooLarge.error') : t('changes.group.rangeUnread.error', { why: read.stderr.trim() }) };
   }
 
   const files = parseBlocks(read.stdout.toString('utf8'));
@@ -276,7 +277,7 @@ export function message(facts: RangeFacts, files: readonly BlockFile[], classes:
   let [low, high] = [1, largest.length];
 
   if (Buffer.byteLength(cutting(high)) > BUDGET) {
-    return { error: `This range is too large to group: its ${classes.size} classes alone pass ${BUDGET / 1000} KB.` };
+    return { error: t('changes.group.classesTooLarge.error', { classes: classes.size, kilobytes: BUDGET / 1000 }) };
   }
 
   while (low < high) {
@@ -436,7 +437,7 @@ function partOf(file: BlockFile, mine: (block: Block) => boolean): { patch: stri
 /** The range's intents as the page draws them: Not grouped first when it holds a block, then the answer's in reading order, each with its file parts. */
 export function intentsOf(files: readonly BlockFile[], placed: Placed): { intents: Intent[]; notGrouped: number } {
   const intentOf = (block: Block): number => placed.byHash.get(block.hash) ?? 0;
-  const all: Answered[] = [{ id: 0, title: 'Not grouped', summary: '', risk: null }, ...placed.intents];
+  const all: Answered[] = [{ id: 0, title: t('changes.group.notGrouped.label'), summary: '', risk: null }, ...placed.intents];
   const partCounts = new Map(files.map((file) => [file.path, new Set(file.blocks.map(intentOf)).size]));
   const seen = new Map<string, number>();
   const intents: Intent[] = [];

@@ -525,7 +525,7 @@ describe('the console', () => {
     expect(sent[0]).toBe('a'.repeat(CONSOLE_INPUT_CHARS));
     expect(sent.every((data) => data.length <= CONSOLE_INPUT_CHARS)).toBe(true);
     expect(sent).toHaveLength(2);
-    expect(host.querySelector('.console-note')!.textContent).toBe(`Not typed: Session ended. ${paste.length - CONSOLE_INPUT_CHARS} characters were not typed.`);
+    expect(host.querySelector('.console-note')!.textContent).toBe(`Not typed: Session ended. ${(paste.length - CONSOLE_INPUT_CHARS).toLocaleString('en-US')} characters were not typed.`);
   });
 
   it("turns the program's mouse and focus reports off and keeps its other modes", () => {

@@ -30,7 +30,7 @@ it.each(['chrome', 'firefox'])('bundles only the features imported by the %s ent
   expect(inputs.some((path) => path.endsWith('/bridge/server.ts'))).toBe(true);
   expect(inputs.some((path) => path.endsWith('/github/background.ts'))).toBe(true);
   // The content script runs on GitHub's pages: it carries the names of the groups and marks, and no other text.
-  expect(inputs.filter((path) => path.includes('i18next') || path.includes('/language/')).map((path) => path.split('/').at(-1)).sort()).toEqual(['state.json', 'stateTexts.ts']);
+  expect(inputs.filter((path) => path.includes('i18next') || path.includes('/language/')).map((path) => path.split('/').at(-1)!.replace(/\.[jt]s$/, '')).sort()).toEqual(['state.json', 'stateTexts']);
   for (const feature of ['embedding', 'tab-group']) {
     expect(inputs.some((path) => path.includes(`/${feature}/`))).toBe(browser === 'chrome');
   }

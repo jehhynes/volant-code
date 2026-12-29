@@ -29,7 +29,7 @@
   "notice.lateNotices.note_other": "{{count}} notices of work started here have waited {{minutes}} minutes for {{environment}}.",
   "notice.lateNoticesWhy.note_one": "{{count}} notice of work started here has waited {{minutes}} minutes for {{environment}}: {{why}}",
   "notice.lateNoticesWhy.note_other": "{{count}} notices of work started here have waited {{minutes}} minutes for {{environment}}: {{why}}",
-  "notice.noPlaybooks.note": "No playbooks are loaded. Add playbooks under \"playbooks\" in {{file}}.",
+  "notice.noPlaybooks.note": "No task playbooks are loaded. Add task playbooks under \"playbooks\" in {{file}}.",
   "notice.noSource.note": "No source is set up. Add one in {{file}}.",
   "notice.noSourceOn.note": "No source is on.",
   "notice.none.error": "There is no notice to dismiss.",

@@ -114,7 +114,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     await app.services.sources.poll('requests');
     await app.services.sources.poll('requests');
     await until(() => snapshot().errors.sources['requests'] ?? null);
-    expect(snapshot().errors.sources['requests']).toMatch(/^Invalid source poll:/);
+    expect(snapshot().errors.sources['requests']).toMatch(/^The source returned an invalid list of tickets:/);
     expect((await rows()).map((row) => row.title).sort()).toEqual(['Assigned request', 'Pool request']);
     writeFileSync(payload, JSON.stringify({ tickets: [assigned, pooled] }));
     await app.services.sources.poll('requests');

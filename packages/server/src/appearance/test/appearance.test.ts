@@ -73,16 +73,16 @@ describe('Appearance', () => {
       chrome: { light: null, dark: null },
     });
     chosen = { light: 'monokai', dark: 'skips' };
-    expect(themes.current()).toMatchObject({ failures: [`monokai is a dark theme, not a light one. The page shows 2026 Light.`] });
+    expect(themes.current()).toMatchObject({ failures: [`monokai is a dark theme, not a light theme. The page shows 2026 Light.`] });
     expect(themes.current().href).not.toBeNull();
-    expect(themes.list().find((theme) => theme.id === 'skips')).toMatchObject({ error: null, problems: [{ line: 4, message: expect.stringMatching(/^--vc-forground is not one/) }] });
+    expect(themes.list().find((theme) => theme.id === 'skips')).toMatchObject({ error: null, problems: [{ line: 4, message: expect.stringMatching(/^--vc-forground is not a theme variable/) }] });
   });
 
   it("applies a theme whose token file does not read, or holds a rule Shiki cannot take, with code in 2026's colors, and says so", () => {
     write('rules.tokens.json', '{ "tokenColors": [null] }');
     write('rules.css', dark('  --vc-content: #272822;'));
     chosen = { light: '', dark: 'rules' };
-    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["rules.tokens.json could not be read (its tokenColors is not a list of rules with settings); code shows 2026's colors."] });
+    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["Could not read rules.tokens.json (its tokenColors is not a list of rules with settings). Code will show the colors of the 2026 theme."] });
     write('mine.tokens.json', '{ "tokenColors": ');
     write('mine.css', dark('  --vc-content: #272822;'));
     chosen = { light: '', dark: 'mine' };
@@ -90,7 +90,7 @@ describe('Appearance', () => {
 
     expect(shown.href).not.toBeNull();
     expect(shown.tokens.dark).toBeNull();
-    expect(shown.failures).toEqual([expect.stringMatching(/^mine\.tokens\.json could not be read \(.*\); code shows 2026's colors\.$/)]);
+    expect(shown.failures).toEqual([expect.stringMatching(/^Could not read mine\.tokens\.json \(.*\)\. Code will show the colors of the 2026 theme\.$/)]);
   });
 
   it("lists every theme with its scheme, coverage and contrast failures, and 2026's with none", () => {
@@ -145,7 +145,7 @@ describe('Appearance', () => {
     writeFileSync(path, '{ "name": "Faded Dusk", "type": "light", "colors": {}, "tokenColors": "./dusk.tmTheme" }');
     expect(await route('theme-import')({ path, replace: true })).toMatchObject({ status: 200, body: { notes: [expect.stringContaining('.tmTheme')] } });
     expect(readdirSync(folder)).toEqual(['faded-dusk.css']);
-    expect(await route('theme-import')({ path: join(source, 'none.json'), replace: false })).toMatchObject({ status: 400, body: { error: `${join(source, 'none.json')} was not imported: ${join(source, 'none.json')} does not exist.` } });
+    expect(await route('theme-import')({ path: join(source, 'none.json'), replace: false })).toMatchObject({ status: 400, body: { error: `Could not import ${join(source, 'none.json')}: ${join(source, 'none.json')} does not exist.` } });
     expect(await route('theme-remove')({ id: 'faded-dusk' })).toEqual({ status: 200, body: { removed: true, bundled: false } });
     expect(readdirSync(folder)).toEqual([]);
     expect(await route('theme-remove')({ id: 'monokai' })).toMatchObject({ status: 404 });

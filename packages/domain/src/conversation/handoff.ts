@@ -1,6 +1,7 @@
 // A handoff to another harness: the conversation a new session in another harness reads first, its size against the target's context
 // window, and the new session's first message. Pure: harnesses export the entries, the server writes the file and starts the session.
 
+import { t } from '@volant/shared/language/serverTexts';
 import { redactCredentials } from '../reports/credential.js';
 
 /** A user or assistant message of a session's conversation, as text, read from its harness's own transcript. */
@@ -275,17 +276,17 @@ export function fits(tokens: number, window: number | null): boolean {
  * conversation, what it reads first.
  */
 export function fitText(tokens: number, readTokens: number, harness: string, model: string, window: number | null, note = 0): string {
-  const size = `About ${aboutTokens(tokens)} tokens of messages${note === 0 ? '' : `, with about ${aboutTokens(note)} of your note`}`;
+  const size = t('conversation.handoff.size.label', { tokens: aboutTokens(tokens), note: note === 0 ? '' : t('conversation.handoff.withNote.label', { tokens: aboutTokens(note) }) });
 
   if (window === null) {
-    return `${size}; Volant Code does not know how much ${model} takes.`;
+    return t('conversation.handoff.unknownRoom.note', { size, model });
   }
 
   if (!fits(readTokens, window)) {
-    return `${size}; ${harness}'s ${count(window)} takes at most ${count(roomIn(window))}, keeping ${HANDOFF_MARGIN * 100}% for the new session's work.`;
+    return t('conversation.handoff.tooLarge.note', { size, harness, window: count(window), most: count(roomIn(window)), percent: HANDOFF_MARGIN * 100 });
   }
 
-  return readTokens - note >= tokens ? `${size}; fits ${harness}'s ${count(window)}.` : `${size}; the new session reads about ${aboutTokens(readTokens)} first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.`;
+  return readTokens - note >= tokens ? t('conversation.handoff.fits.note', { size, harness, window: count(window) }) : t('conversation.handoff.readsFirst.note', { size, tokens: aboutTokens(readTokens) });
 }
 
 /** The new session's instruction opens and closes with these, so the conversation tells its first message from any other. */

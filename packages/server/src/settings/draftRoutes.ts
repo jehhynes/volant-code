@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { parseSettings } from '@volant/domain/settings/settings';
 import type { SourceSettings } from '@volant/domain/settings/settings';
 import type { Source } from '@volant/domain/contract/source';
@@ -47,7 +48,7 @@ export function draftRoutes(deps: DraftRoutesDeps): RouteHandler[] {
       }
 
       const source = Object.hasOwn(parsed.settings.sources, name) ? parsed.settings.sources[name] : undefined;
-      const made = source === undefined ? { error: `The draft has no source named ${name}.` } : (deps.makeSource(name, source) ?? { error: `No plugin in force reads ${source.kind}.` });
+      const made = source === undefined ? { error: t('settings.draft.noSource.error', { source: name }) } : (deps.makeSource(name, source) ?? { error: t('settings.draft.noKind.error', { kind: source.kind }) });
 
       if ('error' in made) {
         return { status: 409, body: { error: made.error } };

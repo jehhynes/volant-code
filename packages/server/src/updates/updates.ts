@@ -1,5 +1,6 @@
 // Volant Code's own updates: the npm registry's latest version of the package `npx volant-code` runs, checked daily while Check for updates is on,
 // and its install, which runs the downloaded package's own installer.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -95,7 +96,7 @@ export class Updates {
       this.#checkedAt = this.deps.now();
       this.#error = null;
     } catch (error) {
-      this.#error = `The npm registry gave no version: ${reason(error)}`;
+      this.#error = t('app.update.noVersion.error', { why: reason(error) });
       this.deps.log(`updates: ${this.#error}`, 'debug');
     }
 
@@ -106,12 +107,12 @@ export class Updates {
   async #read(): Promise<Latest> {
     const answer = await fetch(`${this.deps.registry}/volant-code/latest`, { signal: AbortSignal.timeout(METADATA_MS) });
 
-    if (!answer.ok) throw new Error(`it answered ${answer.status}`);
+    if (!answer.ok) throw new Error(t('app.update.registryStatus.error', { status: String(answer.status) }));
 
     const { version, dist } = (await answer.json()) as { version?: unknown; dist?: { tarball?: unknown; integrity?: unknown } };
 
     if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || typeof dist?.tarball !== 'string' || !dist.tarball.startsWith(`${this.deps.registry}/`) || typeof dist.integrity !== 'string' || !dist.integrity.startsWith('sha512-')) {
-      throw new Error('its answer names no package file');
+      throw new Error(t('app.update.noPackage.error'));
     }
 
     return { version, tarball: dist.tarball, integrity: dist.integrity };
@@ -124,8 +125,8 @@ export class Updates {
   async install(version: string): Promise<string | null> {
     const latest = this.#latest;
 
-    if (this.#installing) return 'An update is being installed.';
-    if (latest === null || latest.version !== version) return `Version ${version} is not the latest any more. Check for updates again.`;
+    if (this.#installing) return t('app.update.installing.error');
+    if (latest === null || latest.version !== version) return t('app.update.notLatest.error', { version });
 
     this.#installing = true;
 
@@ -135,22 +136,22 @@ export class Updates {
     try {
       const answer = await fetch(latest.tarball, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
 
-      if (!answer.ok) throw new Error(`the npm registry answered ${answer.status}`);
+      if (!answer.ok) throw new Error(t('app.update.registryStatus.error', { status: String(answer.status) }));
 
       const bytes = Buffer.from(await answer.arrayBuffer());
 
-      if (`sha512-${createHash('sha512').update(bytes).digest('base64')}` !== latest.integrity) throw new Error('the downloaded file does not match its checksum');
+      if (`sha512-${createHash('sha512').update(bytes).digest('base64')}` !== latest.integrity) throw new Error(t('app.update.badSum.error'));
 
       writeFileSync(join(folder, 'package.tgz'), bytes);
-      await this.#run('unpacking it', this.deps.tar, ['-xzf', 'package.tgz'], folder, EXTRACT_MS);
-      await this.#run('its installer', process.execPath, [join(folder, 'package', 'bin.js'), 'install', `--home=${this.deps.home}`], folder, INSTALL_MS);
+      await this.#run(t('app.update.unpacking.label'), this.deps.tar, ['-xzf', 'package.tgz'], folder, EXTRACT_MS);
+      await this.#run(t('app.update.installer.label'), process.execPath, [join(folder, 'package', 'bin.js'), 'install', `--home=${this.deps.home}`], folder, INSTALL_MS);
       this.#installed = version;
       this.#latest = null;
       this.deps.log(`updates: installed ${version}`);
       this.deps.changed();
       return null;
     } catch (error) {
-      const why = `Version ${version} was not installed: ${reason(error)}`;
+      const why = t('app.update.failed.error', { version, why: reason(error) });
 
       this.deps.log(`updates: ${why}`, 'warn');
       return why;
@@ -163,7 +164,7 @@ export class Updates {
   async #run(step: string, file: string, args: string[], cwd: string, timeoutMs: number): Promise<void> {
     const result = await this.deps.exec(file, args, { cwd, timeoutMs });
 
-    if (result.code !== 0) throw new Error(`${step} ${result.timedOut ? 'did not finish' : 'failed'}: ${result.stderr.trim() || `exit code ${String(result.code)}`}`);
+    if (result.code !== 0) throw new Error(t(result.timedOut ? 'app.update.stepSlow.error' : 'app.update.stepFailed.error', { step, why: result.stderr.trim() || t('common.exit.error', { code: String(result.code) }) }));
   }
 }
 

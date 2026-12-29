@@ -581,13 +581,13 @@ describe('Code Mode sessions', () => {
     });
 
     it('resumes a session whose spawn answer was lost, and logs that the next roster read decides whether it runs', async () => {
-      const codeMode = resumer({ resumeHeld: async () => ({ launchId: 'launch-2', unconfirmed: 'The terminal host did not answer spawn within 20 seconds; it may have acted on it.' }) });
+      const codeMode = resumer({ resumeHeld: async () => ({ launchId: 'launch-2', unconfirmed: 'The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.' }) });
       const context = await holding(codeMode);
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
-      expect(context.logs).toContain('session s1 resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: The terminal host did not answer spawn within 20 seconds; it may have acted on it.');
+      expect(context.logs).toContain('session s1 resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.');
       context.services.stop();
     });
 

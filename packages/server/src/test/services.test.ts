@@ -152,12 +152,12 @@ describe('Services', () => {
   it('logs a context warning and still triages', async () => {
     const { store, source, services, activity, logs } = setup();
     source.result = { tickets: [issue('7')] };
-    source.context = async (ticket) => ({ context: `Issue ${ticket.sourceKey} text`, warning: 'Roles file r.json is not JSON.' });
+    source.context = async (ticket) => ({ context: `Issue ${ticket.sourceKey} text`, warning: 'The roles file r.json is not JSON.' });
 
     await services.sources.poll('github');
     await activity.settled();
 
-    expect(logs).toContain('triage context for #7: Roles file r.json is not JSON.');
+    expect(logs).toContain('triage context for #7: The roles file r.json is not JSON.');
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
   });
 
@@ -192,10 +192,10 @@ describe('Services', () => {
     expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'API Error: 529' });
     expect(store.work.linksFor(1)).toEqual([]);
 
-    source.context = async () => ({ error: 'Issue 7 was not found in acme/widgets.' });
+    source.context = async () => ({ error: 'Could not find issue 7 in acme/widgets.' });
     services.flow.send({ type: 'retry', workItemId: 1 });
     await activity.settled();
-    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Issue 7 was not found in acme/widgets.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Could not find issue 7 in acme/widgets.' });
   });
 
   it('runs source and roster reads as operations a restart waits for, and skips each the paused server refuses', async () => {
@@ -832,8 +832,8 @@ describe('Services', () => {
 
     expect(store.sessions.session('s1')?.state).toBe('running');
     expect(logs).toEqual([
-      'sessions: could not list running Code Mode sessions: The terminal host did not answer list within 5 seconds; it may have acted on it; trying again',
-      'open session list failed: The terminal host did not answer list within 5 seconds; it may have acted on it.',
+      'sessions: could not list running Code Mode sessions: The terminal host did not answer the request (list) within 5 seconds. The terminal host may still have done what was asked; trying again',
+      'open session list failed: The terminal host did not answer the request (list) within 5 seconds. The terminal host may still have done what was asked.',
     ]);
   });
 

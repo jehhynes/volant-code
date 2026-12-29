@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { REMOTE_HOST } from '@volant/domain/settings/settings';
 import type { Exec, ExecResult } from '@volant/domain/contract/harness';
 import type { TailscaleCli } from './tailscale/cli.js';
@@ -33,15 +34,12 @@ export async function tailscaleUnserved(exec: Exec, cli: TailscaleCli, host: str
     return null;
   }
 
-  const why = `Tailscale does not serve this computer's page yet, so https://${host} does not open.`;
+  const why = t('access.tailscale.notServed.error', { host });
   const on = await port();
 
   // Another program may hold the configured port, which the command would open to the tailnet.
-  return on === null ? `${why} ${PORT_TAKEN}` : `${why} Choose Set up Tailscale in Settings › Devices, or run this in a terminal on this computer, then try again: ${served.shell} serve --bg ${String(on)}`;
+  return on === null ? `${why} ${t('access.portTaken.error')}` : t('access.tailscale.serveCommand.error', { why, shell: String(served.shell), port: String(String(on)) });
 }
-
-/** What to do while the web UI is not on its configured port. */
-export const PORT_TAKEN = "First free the web UI's port, or set another web.port in settings.json, and restart the server: the web UI is not on it.";
 
 /** What Tailscale serves at the root or `/page` of the host's port 443, and how the operator types its CLI; null when Tailscale does not say. */
 export async function tailscaleHandlers(exec: Exec, cli: TailscaleCli, host: string): Promise<{ handlers: Array<{ Proxy?: unknown }>; shell: string } | null> {
@@ -71,11 +69,11 @@ export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<
   const result = await runTailscale(exec, cli, ['status', '--json']);
 
   if (result.missing) {
-    return { error: 'the tailscale command was not found; install it from https://tailscale.com/download' };
+    return { error: t('access.tailscale.notFound.error') };
   }
 
   if (result.code !== 0) {
-    return { error: `tailscale status failed: ${(result.stderr || result.stdout).trim() || `exit ${String(result.code)}`}` };
+    return { error: t('access.tailscale.statusFailed.error', { why: (result.stderr || result.stdout).trim() || t('common.exit.error', { code: String(String(result.code)) }) }) };
   }
 
   try {
@@ -88,21 +86,21 @@ export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<
     const login = owners.length === 1 ? owners[0]![1].LoginName : undefined;
 
     if (status.BackendState !== 'Running') {
-      return { error: `Tailscale is not running (${String(status.BackendState)}); start it and sign in` };
+      return { error: t('access.tailscale.notRunning.error', { state: String(status.BackendState) }) };
     }
 
     if (!REMOTE_HOST.test(host)) {
-      return { error: `Tailscale gave no machine name (${host || 'none'}); turn on MagicDNS` };
+      return { error: t('access.tailscale.noName.error', { host: host || 'none' }) };
     }
 
     if (typeof login !== 'string' || !/^[^\s,;]+$/.test(login)) {
-      return { error: "Tailscale named no login for this machine's owner" };
+      return { error: t('access.tailscale.noLogin.error') };
     }
 
     const addresses = Array.isArray(status.Self?.TailscaleIPs) ? status.Self.TailscaleIPs.filter((one): one is string => typeof one === 'string') : [];
 
     return { host, login: login.toLowerCase(), addresses };
   } catch {
-    return { error: 'tailscale status did not answer JSON' };
+    return { error: t('access.tailscale.notJson.error') };
   }
 }

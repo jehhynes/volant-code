@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { parseSettings } from '@volant/domain/settings/settings';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Issue } from '@volant/shared/settings/issue';
@@ -50,8 +51,8 @@ export async function repoBaseIssues(value: unknown, harnesses: HarnessDeclarati
         return [];
       }
 
-      const used = resolved.ref === null ? 'only the uncommitted changes show, since no default branch shares its history either' : `changes are compared against ${resolved.ref}`;
-      const message = resolveName(table, base) === null ? `${base} is not in this clone yet; ${used} until a fetch brings it.` : `${base} shares no history with ${folder}; ${used}.`;
+      const used = resolved.ref === null ? t('settings.check.base.onlyUncommitted.note') : t('settings.check.base.comparedTo.note', { branch: resolved.ref });
+      const message = resolveName(table, base) === null ? t('settings.check.base.notInClone.note', { branch: base, effect: used }) : t('settings.check.base.noHistory.note', { branch: base, folder, effect: used });
 
       return [{ path: `repos[${index}].base`, message, scope: 'warning' }];
     }),

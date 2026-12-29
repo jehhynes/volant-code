@@ -258,7 +258,7 @@ class Flow {
     if (!manages && (event.type === 'pick' || event.type === 'retriage-pool')) {
       const name = context.settings.projects[project ?? '']?.name ?? project;
 
-      throw new Refusal(`Work the pool of ${name} in the environment that manages it; this one does not.`);
+      throw new Refusal(t('work.poolElsewhere.error', { project: String(name) }));
     }
 
     switch (event.type) {
@@ -274,7 +274,7 @@ class Flow {
       case 'poll-failed':
         return;
       case 'start-ticket': {
-        if (manages) throw new Refusal(`This environment manages ${context.settings.projects[event.project]?.name ?? event.project}, so start the work item here, not through Start in another environment.`);
+        if (manages) throw new Refusal(t('work.managedHere.error', { project: context.settings.projects[event.project]?.name ?? event.project }));
         // A chosen harness that cannot run here refuses the start, as a local Start's does; an inherited one queues and waits.
         const refusal = event.choice?.harness === undefined ? null : context.harnessRefusal(event.choice.harness);
         if (refusal !== null) throw new Refusal(refusal);
@@ -495,7 +495,7 @@ function heldFor(store: Store, context: Pick<FlowContext, 'environment'>, ticket
     return null;
   }
 
-  return store.link.pair(own, worked)?.machine ?? `environment ${worked}`;
+  return store.link.pair(own, worked)?.machine ?? t('access.environment.label', { environment: worked });
 }
 
 /** Refuses the event with a transition's refusal, if it has one. */

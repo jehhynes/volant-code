@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { playbookOptions, reportTools } from '../reports/reports.js';
 import type { HarnessDeclarations } from '../contract/harness.js';
 import type { PermissionMode, Harness } from '../model.js';
@@ -88,19 +89,19 @@ function isObject(value: unknown): value is Json {
 function flag(entry: Json, key: string): boolean | { error: string; key: string } {
   const value = entry[key] ?? false;
 
-  return typeof value === 'boolean' ? value : { error: `${key} must be true or false.`, key };
+  return typeof value === 'boolean' ? value : { error: t('settings.check.boolean.error', { field: key }), key };
 }
 
 function text(entry: Json, key: string): string | null | { error: string; key: string } {
   const value = entry[key] ?? null;
 
-  return value === null || typeof value === 'string' ? value : { error: `${key} must be a string.`, key };
+  return value === null || typeof value === 'string' ? value : { error: t('settings.check.string.error', { field: key }), key };
 }
 
 function list(entry: Json, key: string): string[] | { error: string; key: string } {
   const value = entry[key] ?? [];
 
-  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : { error: `${key} must be a list of strings.`, key };
+  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : { error: t('settings.check.strings.error', { field: key }), key };
 }
 
 /**
@@ -109,17 +110,17 @@ function list(entry: Json, key: string): string[] | { error: string; key: string
  */
 export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDeclarations, defaultHarness: Harness = harnesses[0]?.[0] ?? ''): PlaybookResult {
   if (!isPlaybookName(name)) {
-    return { error: 'Namespace and name must be lowercase letters, digits and hyphens.' };
+    return { error: t('settings.check.playbook.name.error') };
   }
 
   if (!isObject(value)) {
-    return { error: 'A playbook entry must be a JSON object.' };
+    return { error: t('settings.check.playbook.object.error') };
   }
 
   const unknown = Object.keys(value).filter((key) => !KEYS.includes(key));
 
   if (unknown.length > 0) {
-    return { error: `Unknown keys: ${unknown.join(', ')}.` };
+    return { error: t('settings.check.playbook.unknownKeys.error', { keys: unknown.join(', ') }) };
   }
 
   const strings = Object.fromEntries(['description', 'kind', 'harness', 'permissionMode', 'focus', 'template', 'effort', 'speed'].map((key) => [key, text(value, key)]));
@@ -128,7 +129,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const model = named ? modelRefOf(value['model']) : undefined;
 
   if (named && (model === undefined || (typeof value['model'] === 'string' && value['model'].length > 200))) {
-    return { error: 'model must be a model ID or {"follow": family}.', key: 'model' };
+    return { error: t('settings.check.playbook.model.error'), key: 'model' };
   }
 
   const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'reviewBeforeDone', 'approveInNewSession', 'groupChanges'].map((key) => [key, flag(value, key)]));
@@ -152,31 +153,31 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const renamed = [...new Set(listed.filter((entry) => canonicalReport(entry) !== entry))];
 
   if (description === null || description === '') {
-    return { error: 'description is required.', key: 'description' };
+    return { error: t('settings.check.playbook.noDescription.error'), key: 'description' };
   }
 
   if (/[\r\n]/.test(description)) {
-    return { error: 'description must be one line.', key: 'description' };
+    return { error: t('settings.check.playbook.oneLine.error'), key: 'description' };
   }
 
   if (kind !== 'task' && kind !== 'triage') {
-    return { error: 'kind must be task or triage.', key: 'kind' };
+    return { error: t('settings.check.playbook.kind.error'), key: 'kind' };
   }
 
   if (kind === 'task' && rates) {
-    return { error: 'rates applies only to a triage playbook.', key: 'rates' };
+    return { error: t('settings.check.playbook.rates.error'), key: 'rates' };
   }
 
   const ids = harnesses.map(([id]) => id);
 
   if (harness !== null && !ids.includes(harness)) {
-    return { error: `harness must be one of ${ids.join(', ')}.`, key: 'harness' };
+    return { error: t('settings.check.playbook.harness.error', { choices: ids.join(', ') }), key: 'harness' };
   }
 
   const modes = [...new Set(harnesses.flatMap(([, declared]) => declared.settings.permissionModes))];
 
   if (permissionMode !== null && !modes.includes(permissionMode)) {
-    return { error: `permissionMode must be one of ${modes.join(', ')}.`, key: 'permissionMode' };
+    return { error: t('settings.check.playbook.permissionMode.error', { choices: modes.join(', ') }), key: 'permissionMode' };
   }
 
   const runs = harnesses.find(([id]) => id === (harness ?? defaultHarness))?.[1];
@@ -185,73 +186,73 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     const own = runs.settings.permissionModes.join(', ');
 
     return {
-      error: harness === null ? `models.default.harness runs this playbook in ${runs.label}, whose permissionMode must be one of ${own}.` : `A ${runs.label} playbook's permissionMode must be one of ${own}.`,
+      error: harness === null ? t('settings.check.playbook.modeInherited.error', { harness: runs.label, choices: own }) : t('settings.check.playbook.modeOwn.error', { harness: runs.label, choices: own }),
     };
   }
 
   const unknownReports = reports.filter((entry) => !PLAYBOOK_REPORTS.includes(entry));
 
   if (unknownReports.length > 0) {
-    return { error: `reports can list ${PLAYBOOK_REPORTS.join(', ')}, not ${unknownReports.join(', ')}.`, key: 'reports' };
+    return { error: t('settings.check.playbook.reports.error', { choices: PLAYBOOK_REPORTS.join(', '), unknown: unknownReports.join(', ') }), key: 'reports' };
   }
 
   if (kind === 'triage' && reports.length > 0) {
-    return { error: 'reports applies only to a task playbook.', key: 'reports' };
+    return { error: t('settings.check.playbook.reportsTask.error'), key: 'reports' };
   }
 
   if (approvalSends && !reports.includes('review')) {
-    return { error: 'approvalSends applies only to a playbook whose reports include review.', key: 'approvalSends' };
+    return { error: t('settings.check.playbook.approvalSends.error'), key: 'approvalSends' };
   }
 
   if (approveInNewSession && !reports.includes('review')) {
-    return { error: 'approveInNewSession applies only to a playbook whose reports include review.', key: 'approveInNewSession' };
+    return { error: t('settings.check.playbook.approveInNew.error'), key: 'approveInNewSession' };
   }
 
   if (reviewBeforeDone && !(reports.includes('done') && reports.includes('review'))) {
-    return { error: 'reviewBeforeDone applies only to a playbook whose reports include done and review.', key: 'reviewBeforeDone' };
+    return { error: t('settings.check.playbook.reviewBeforeDone.error'), key: 'reviewBeforeDone' };
   }
 
   const returnOf = [...new Set(lists['returnOf'] as string[])];
   const badReturnOf = returnOf.filter((entry) => !isPlaybookName(entry) || entry === name);
 
   if (badReturnOf.length > 0) {
-    return { error: `returnOf must list other playbook names, not ${badReturnOf.join(', ')}.`, key: 'returnOf' };
+    return { error: t('settings.check.playbook.returnOf.error', { names: badReturnOf.join(', ') }), key: 'returnOf' };
   }
 
   if (kind === 'triage' && returnOf.length > 0) {
-    return { error: 'returnOf applies only to a task playbook.', key: 'returnOf' };
+    return { error: t('settings.check.playbook.returnOfTask.error'), key: 'returnOf' };
   }
 
   if (focus !== null && !(FOCUS_PAGES as readonly string[]).includes(focus)) {
-    return { error: `focus must be one of ${FOCUS_PAGES.join(', ')}.`, key: 'focus' };
+    return { error: t('settings.check.playbook.focus.error', { choices: FOCUS_PAGES.join(', ') }), key: 'focus' };
   }
 
   if (kind === 'triage' && focus !== null) {
-    return { error: 'focus applies only to a task playbook.', key: 'focus' };
+    return { error: t('settings.check.playbook.focusTask.error'), key: 'focus' };
   }
 
   const concurrency = value['concurrency'] ?? null;
 
   if (concurrency !== null && !(Number.isSafeInteger(concurrency) && (concurrency as number) >= 1)) {
-    return { error: 'concurrency must be a whole number of at least 1.', key: 'concurrency' };
+    return { error: t('settings.check.playbook.concurrency.error'), key: 'concurrency' };
   }
 
   if (template.trim() === '') {
-    return { error: 'The prompt template is empty.', key: 'template' };
+    return { error: t('settings.check.playbook.noPrompt.error'), key: 'template' };
   }
 
   if (kind === 'triage') {
     const warnings = TASK_KEYS.filter((key) => Object.hasOwn(value, key)).map((key): Issue => {
       const path = `playbooks.${name}.${key}`;
 
-      return { path, message: `${path} is ignored on a triage playbook and can be removed.`, scope: 'warning' };
+      return { path, message: t('settings.check.playbook.ignored.note', { path }), scope: 'warning' };
     });
 
     return { playbook: { name, description, kind, rates, template }, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 
   const reportsPath = `playbooks.${name}.reports`;
-  const warnings = renamed.map((entry): Issue => ({ path: reportsPath, message: `${reportsPath} lists ${entry}, now named ${canonicalReport(entry)}; saving the playbook writes the new name.`, scope: 'warning' }));
+  const warnings = renamed.map((entry): Issue => ({ path: reportsPath, message: t('settings.check.playbook.renamedReport.note', { path: reportsPath, was: entry, name: canonicalReport(entry) }), scope: 'warning' }));
 
   return {
     ...(warnings.length > 0 ? { warnings } : {}),
@@ -351,7 +352,7 @@ function namespaceOf(playbook: string): string {
 
 /** Why a playbook that settings moved to another project no longer runs the ticket's work. */
 export function movedPlaybook(name: string): string {
-  return `Playbook ${name} has moved to another project; choose another playbook.`;
+  return t('work.playbookMovedChoose.error', { playbook: name });
 }
 
 /**
@@ -369,5 +370,5 @@ export function playbookRefusal(triaged: string | null, source: string, chosen: 
     return null;
   }
 
-  return triaged === null || builtInSource(source)?.fixedPlaybook === true ? 'The playbook of this work item cannot change.' : `${chosen} is not a task playbook in the ${namespaceOf(triaged)} namespace.`;
+  return triaged === null || builtInSource(source)?.fixedPlaybook === true ? t('work.playbookFixed.error') : t('work.playbookNotTask.error', { playbook: chosen, namespace: namespaceOf(triaged) });
 }

@@ -240,7 +240,7 @@ describe('the Changes list', () => {
         await ticksGate;
         gets.push(`VIEWED ${String(sent['path'])} ${String(sent['hash'])} ${String(sent['viewed'])} ${String(sent['scopeGen'])}`);
         return (sent['path'] === 'logo.png'
-          ? { status: 409, ok: false, json: async () => ({ error: 'logo.png changed since it was shown; read it again.' }) }
+          ? { status: 409, ok: false, json: async () => ({ error: 'logo.png changed since the page showed it. Read the file again.' }) }
           : { status: 200, ok: true, json: async () => ({ path: sent['path'], hash: sent['hash'], viewed: sent['viewed'] }) }) as unknown as Response;
       }
 
@@ -410,7 +410,7 @@ describe('the Changes list', () => {
   });
 
   it('reads each visible file\'s patch alone and draws it or says why it cannot', async () => {
-    diffAnswers['src/new.ts'] = { status: 404, body: { error: 'src/new.ts is not one of the changes now.' } };
+    diffAnswers['src/new.ts'] = { status: 404, body: { error: 'src/new.ts no longer has changes.' } };
     diffAnswers['logo.png'] = { status: 200, body: { path: 'logo.png', status: 'U', patch: null, old: null, new: null, binary: true, tooLarge: null, partial: true } };
     // None viewed, so none starts collapsed and unread.
     // The list does not know logo.png is binary, so it is read; its answer says so.
@@ -426,7 +426,7 @@ describe('the Changes list', () => {
     expect(diffGets()).toEqual(['/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md&sides=0', '/v1/conversation/diff?pageKey=pk&path=src%2Fnew.ts&sides=0', '/v1/conversation/diff?pageKey=pk&path=logo.png&sides=0']);
     expect(changesMounts[0]!.sets).toEqual([
       ['docs/a.md', 'diff'],
-      ['src/new.ts', 'src/new.ts is not one of the changes now.'],
+      ['src/new.ts', 'src/new.ts no longer has changes.'],
       ['logo.png', 'Binary file not shown.'],
     ]);
 

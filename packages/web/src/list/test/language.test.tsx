@@ -2,6 +2,7 @@ import type { VNode } from 'preact';
 import { expect, it } from 'vitest';
 import { showPseudo, untranslated } from '../../language/test/showPseudo.js';
 import { html } from '../../test/html.js';
+import { t } from '../../language/pageTexts.js';
 import { AppShortcut } from '../appShortcut.js';
 import { environmentState } from '../environmentsDialog.js';
 import { FilterLine } from '../filterPanel.js';
@@ -9,6 +10,7 @@ import { FolderBrowser } from '../folderBrowser.js';
 import { RestartHolderDialog } from '../holderRestart.js';
 import { PhoneNavBar, StatusIconStrip } from '../iconStrip.js';
 import { renderList } from '../list.js';
+import { bandOpen } from '../listState.js';
 import { HiddenWork } from '../pageNotices.js';
 import { ScanView } from '../qrScan.js';
 import { RowCard } from '../rowCard.js';
@@ -47,4 +49,9 @@ it('takes each state of an environment from the language files', () => {
   const states = [{ state: 'live' }, { state: 'connecting' }, { state: 'offline' }, { state: 'signedOut' }, { state: 'signedOut', deviceOff: true }, { state: 'incompatible', outdated: 'page' }, { state: 'incompatible' }, { state: 'otherEnvironment' }].map((view) => environmentState(view as never));
 
   for (const { label, fix } of states) for (const text of [label, fix]) if (text !== null) expect(text).toMatch(/^\[.*\]$/);
+});
+
+it("opens Done's Today and Yesterday by default, whatever the language calls them", () => {
+  showPseudo();
+  expect(['common.today.label', 'common.yesterday.label', 'list.band.lastWeek.label'].map((key) => bandOpen(`done:${t(key as 'common.today.label')}`, new Map()))).toEqual([true, true, false]);
 });

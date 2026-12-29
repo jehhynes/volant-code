@@ -243,7 +243,7 @@ export function isPriority(triage: Rating): boolean {
 
 /** The priority dot's tooltip on a priority ticket, or null. */
 export function priorityTitle(triage: Rating): string | null {
-  return isPriority(triage) ? `Urgency: ${triage!.immediacy ?? '?'}   Severity: ${triage!.severity ?? '?'}` : null;
+  return isPriority(triage) ? t('row.priority.tip', { urgency: triage!.immediacy ?? '?', severity: triage!.severity ?? '?' }) : null;
 }
 
 /** The playbook a row names: `<namespace>:triage` while triage runs, else the chosen playbook, `session` for a session work item, or empty before triage. */

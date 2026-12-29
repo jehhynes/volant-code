@@ -3,6 +3,7 @@
 // listed, its scan record verified; then, on Install and turn on, moved into a folder
 // named by the zip's SHA-256, recorded on this computer, pinned in settings.json and started, with the previous version restored where it
 // fails to start.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,8 +23,6 @@ import { includedRefusal, parseManifest, unknownManifestKeys } from '../sources/
 
 const API_MS = 30_000;
 const DOWNLOAD_MS = 120_000;
-const SIGNED_OUT = 'Install the GitHub CLI and run gh auth login.';
-const NOT_FOUND = 'GitHub says this repository is not found or not accessible with your gh account.';
 
 /** A release inspected and staged for the confirm: its facts, and the staged files that Install and turn on moves into place. */
 export interface StagedRelease {
@@ -102,9 +101,9 @@ export class PluginReleases {
     const result = await this.deps.exec('gh', args, { timeoutMs });
     const said = (result.stderr.trim() || result.stdout.trim()).replace(/^gh: /, '');
 
-    if (result.missing || result.code === 4 || /gh auth login/.test(said)) return { error: SIGNED_OUT };
-    if (result.timedOut) return { error: `gh gave no answer in ${timeoutMs / 1000} s.` };
-    if (result.code !== 0) return { error: `GitHub answered: ${said || `gh exited with ${result.code}`}`, ...(/HTTP 404/.test(said) ? { notFound: true as const } : {}) };
+    if (result.missing || result.code === 4 || /gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
+    if (result.timedOut) return { error: t('plugins.gh.noAnswer.error', { seconds: timeoutMs / 1000 }) };
+    if (result.code !== 0) return { error: t('plugins.gh.answered.error', { why: said || t('plugins.gh.exited.error', { code: String(result.code) }) }), ...(/HTTP 404/.test(said) ? { notFound: true as const } : {}) };
     return { out: result.stdout };
   }
 
@@ -117,23 +116,23 @@ export class PluginReleases {
     try {
       return { value: JSON.parse(got.out) as T };
     } catch {
-      return { error: `GitHub's answer to ${path} is not JSON.` };
+      return { error: t('plugins.gh.notJson.error', { path }) };
     }
   }
 
   /** The commit tag `tag` of `repo` names, through annotated tags. */
   async #commit(repo: string, tag: string): Promise<Got<string>> {
-    let object = await this.#api<{ object?: { type?: string; sha?: string } }>(`repos/${repo}/git/ref/tags/${encodeURIComponent(tag)}`, `${repo} has no tag ${tag}.`);
+    let object = await this.#api<{ object?: { type?: string; sha?: string } }>(`repos/${repo}/git/ref/tags/${encodeURIComponent(tag)}`, t('plugins.release.noTag.error', { repository: repo, tag }));
 
     for (let depth = 0; depth < 5 && 'value' in object; depth++) {
       const { type, sha } = object.value.object ?? {};
 
       if (type === 'commit' && typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha)) return { value: sha };
       if (type !== 'tag' || typeof sha !== 'string') break;
-      object = await this.#api(`repos/${repo}/git/tags/${sha}`, `${repo}'s tag ${tag} names a tag that is missing.`);
+      object = await this.#api(`repos/${repo}/git/tags/${sha}`, t('plugins.release.tagMissing.error', { repository: repo, tag }));
     }
 
-    return 'error' in object ? object : { error: `${repo}'s tag ${tag} names no commit.` };
+    return 'error' in object ? object : { error: t('plugins.release.tagNoCommit.error', { repository: repo, tag }) };
   }
 
   /**
@@ -153,19 +152,19 @@ export class PluginReleases {
   async #prepare(repository: string, tag?: string): Promise<Got<StagedRelease>> {
     const name = repositoryName(repository);
 
-    if (name === null) return { error: 'Type a GitHub repository\'s address, such as https://github.com/octo/volant-week-log.' };
+    if (name === null) return { error: t('plugins.release.typeAddress.error') };
 
-    const repo = await this.#api<{ id?: number; full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string }; license?: { spdx_id?: string } | null }>(`repos/${name}`, NOT_FOUND);
+    const repo = await this.#api<{ id?: number; full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string }; license?: { spdx_id?: string } | null }>(`repos/${name}`, t('plugins.gh.noRepository.error'));
 
     if ('error' in repo) return repo;
 
     const { id: repoId, full_name: full, html_url: url } = repo.value;
 
-    if (typeof repoId !== 'number' || typeof full !== 'string' || typeof url !== 'string') return { error: `GitHub's answer for ${name} names no repository.` };
+    if (typeof repoId !== 'number' || typeof full !== 'string' || typeof url !== 'string') return { error: t('plugins.release.noRepository.error', { repository: name }) };
 
     const release = await this.#api<{ tag_name?: string; draft?: boolean; prerelease?: boolean; published_at?: string; assets?: { name?: string }[] }>(
       tag === undefined ? `repos/${full}/releases/latest` : `repos/${full}/releases/tags/${encodeURIComponent(tag)}`,
-      tag === undefined ? `${full} has no published release.` : `${full} has no release ${tag}.`,
+      tag === undefined ? t('plugins.release.none.error', { repository: full }) : t('plugins.release.noRelease.error', { repository: full, tag }),
     );
 
     if ('error' in release) return release;
@@ -173,13 +172,13 @@ export class PluginReleases {
     const { tag_name: tagName = '', draft, prerelease, assets = [] } = release.value;
     const version = /^v(\d+\.\d+\.\d+)$/.exec(tagName)?.[1];
 
-    if (version === undefined) return { error: `${full}'s release ${tagName} is not a plugin release, whose tag is v<x.y.z>.` };
-    if (draft === true || prerelease === true) return { error: `${full}'s release ${tagName} is a draft or a prerelease.` };
+    if (version === undefined) return { error: t('plugins.release.badTag.error', { repository: full, tag: tagName }) };
+    if (draft === true || prerelease === true) return { error: t('plugins.release.draft.error', { repository: full, tag: tagName }) };
 
     const zips = assets.map((asset) => asset.name ?? '').filter((asset) => asset.endsWith(`-${version}.zip`) && PLUGIN_ID.test(asset.slice(0, -`-${version}.zip`.length)));
 
     if (zips.length !== 1 || !assets.some((asset) => asset.name === 'checksums.txt')) {
-      return { error: `${full}'s release ${tagName} needs one <plugin ID>-${version}.zip and a checksums.txt among its files.` };
+      return { error: t('plugins.release.files.error', { repository: full, tag: tagName, version }) };
     }
 
     const zip = zips[0]!;
@@ -194,7 +193,7 @@ export class PluginReleases {
     const pinned = this.deps.entry(id)?.['release'] as Partial<ReleasePin> | undefined;
 
     if (pinned !== undefined && pinned.repoId !== repoId) {
-      return { error: `settings.json's plugin ${id} comes from ${pinned.repository}; remove it before installing one of that ID from ${url}.` };
+      return { error: t('plugins.release.otherSource.error', { plugin: id, repository: pinned.repository!, url }) };
     }
 
     const listing = await this.#listing(id, repoId);
@@ -217,14 +216,14 @@ export class PluginReleases {
       verified = 'error' in staged || !listing.value.listed ? null : await verifyScan(this.deps.exec, { zip: join(folder, 'download', zip), repo: full, tag: tagName, commit: commit.value, sha256: staged.value.sha256 }, this.deps.policy ?? SCAN_POLICY);
     } catch (error) {
       rmSync(folder, { recursive: true, force: true });
-      return { error: `The release was not staged: ${(error as Error).message}` };
+      return { error: t('plugins.release.notStaged.error', { why: (error as Error).message }) };
     }
 
-    const failed = 'error' in staged ? staged.error : verified !== null && 'error' in verified ? `${verified.error}${verified.diagnostic === undefined ? '' : ` gh said: ${verified.diagnostic}`}` : null;
+    const failed = 'error' in staged ? staged.error : verified !== null && 'error' in verified ? verified.diagnostic === undefined ? verified.error : t('plugins.release.ghSaid.error', { why: verified.error, output: verified.diagnostic }) : null;
 
     if ('error' in staged || failed !== null) {
       rmSync(folder, { recursive: true, force: true });
-      return { error: `${failed} The release: ${url}/releases/tag/${encodeURIComponent(tagName)}` };
+      return { error: t('plugins.release.failedAt.error', { why: failed!, url, tag: String(encodeURIComponent(tagName)) }) };
     }
 
     const read = readInstall(this.deps.home, id);
@@ -266,7 +265,7 @@ export class PluginReleases {
     if ('error' in entries) {
       const read = readInstall(this.deps.home, id);
 
-      return read !== null && !('error' in read) && read.release.listed && read.release.repoId === repoId ? { value: { listed: true, reports: null } } : { error: `${sentence(entries.error)} Retry.` };
+      return read !== null && !('error' in read) && read.release.listed && read.release.repoId === repoId ? { value: { listed: true, reports: null } } : { error: t('plugins.release.retry.error', { why: sentence(entries.error) }) };
     }
 
     const entry = entries.value.find((one) => one.repoId === repoId);
@@ -291,32 +290,32 @@ export class PluginReleases {
 
     try {
       // The archive rules' size limit is checked before the zip is read; checksums.txt lists a few files.
-      if (statSync(join(download, zip)).size > LIMITS.zipBytes) return { error: `${zip} is larger than ${LIMITS.zipBytes} bytes, the plugin archive limit.` };
-      if (statSync(join(download, 'checksums.txt')).size > 64 * 1024) return { error: 'checksums.txt is larger than 64 KB.' };
+      if (statSync(join(download, zip)).size > LIMITS.zipBytes) return { error: t('plugins.release.zipTooLarge.error', { file: zip, max: LIMITS.zipBytes }) };
+      if (statSync(join(download, 'checksums.txt')).size > 64 * 1024) return { error: t('plugins.release.sumsTooLarge.error') };
       bytes = readFileSync(join(download, zip));
       sums = readFileSync(join(download, 'checksums.txt'), 'utf8');
     } catch (error) {
-      return { error: `The release's files were not downloaded: ${(error as Error).message}` };
+      return { error: t('plugins.release.notDownloaded.error', { why: (error as Error).message }) };
     }
 
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const listed = sums.split(/\r?\n/).map((line) => /^([0-9a-fA-F]{64}) [ *](.+)$/.exec(line)).find((line) => line?.[2] === zip)?.[1]?.toLowerCase();
 
-    if (listed === undefined) return { error: `checksums.txt does not list ${zip}.` };
-    if (listed !== sha256) return { error: `${zip}'s SHA-256 is ${sha256}, and checksums.txt says ${listed}.` };
+    if (listed === undefined) return { error: t('plugins.release.notInSums.error', { file: zip }) };
+    if (listed !== sha256) return { error: t('plugins.release.badSum.error', { file: zip, sum: sha256, listed }) };
 
     let extracted: ReturnType<typeof extractArchive>;
 
     try {
       extracted = extractArchive(join(download, zip), join(folder, 'files'));
     } catch (error) {
-      return { error: error instanceof ArchiveError ? `${zip} breaks the plugin archive rules: ${error.message}` : `${zip} was not extracted: ${(error as Error).message}` };
+      return { error: error instanceof ArchiveError ? t('plugins.release.badArchive.error', { file: zip, why: error.message }) : t('plugins.release.notExtracted.error', { file: zip, why: (error as Error).message }) };
     }
 
     const manifest = parseManifest(extracted.manifest, join(folder, 'files'));
 
     if ('error' in manifest) return { error: sentence(manifest.error) };
-    if (manifest.value.id !== id) return { error: `${zip} holds the plugin ${manifest.value.id}; its file name says ${id}.` };
+    if (manifest.value.id !== id) return { error: t('plugins.release.otherPlugin.error', { file: zip, plugin: manifest.value.id, named: id }) };
 
     return { value: { sha256, manifest: manifest.value, inventory: inventoryOf(join(folder, 'files')) } };
   }
@@ -328,17 +327,17 @@ export class PluginReleases {
   async added(name: string): Promise<AddedPlugin> {
     const url = `https://github.com/${name}`;
     const none = { repository: name, url, id: null, description: null, owner: null, license: null, latest: null };
-    const repo = await this.#api<{ full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string }; license?: { spdx_id?: string } | null; archived?: boolean; disabled?: boolean }>(`repos/${name}`, NOT_FOUND);
+    const repo = await this.#api<{ full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string }; license?: { spdx_id?: string } | null; archived?: boolean; disabled?: boolean }>(`repos/${name}`, t('plugins.gh.noRepository.error'));
 
     if ('error' in repo) return { ...none, available: repo.error };
 
     const full = repo.value.full_name ?? name;
     const known = { ...none, url: repo.value.html_url ?? url, description: repo.value.description ?? null, owner: repo.value.owner?.login ?? null, license: licenseOf(repo.value.license) };
 
-    if (repo.value.disabled === true) return { ...known, available: 'GitHub disabled the repository.' };
-    if (repo.value.archived === true) return { ...known, available: 'The repository is archived.' };
+    if (repo.value.disabled === true) return { ...known, available: t('plugins.release.disabled.note') };
+    if (repo.value.archived === true) return { ...known, available: t('plugins.release.archived.note') };
 
-    const release = await this.#api<{ tag_name?: string; published_at?: string; assets?: { name?: string }[] }>(`repos/${full}/releases/latest`, `${full} has no published release.`);
+    const release = await this.#api<{ tag_name?: string; published_at?: string; assets?: { name?: string }[] }>(`repos/${full}/releases/latest`, t('plugins.release.none.error', { repository: full }));
 
     if ('error' in release) return { ...known, available: release.error };
 
@@ -349,7 +348,7 @@ export class PluginReleases {
     const latest = { tag, publishedAt: release.value.published_at ?? null };
 
     if (zips.length !== 1 || !assets.includes('checksums.txt')) {
-      return { ...known, latest, available: `Its latest release ${tag} is not a plugin release: it needs a v<x.y.z> tag, one <plugin ID>-<x.y.z>.zip and a checksums.txt.` };
+      return { ...known, latest, available: t('plugins.release.latestNotPlugin.note', { tag }) };
     }
 
     return { ...known, latest, id: zips[0]!.slice(0, -`-${version}.zip`.length), available: true };
@@ -369,7 +368,7 @@ export class PluginReleases {
   async install(token: string, { pinOnly = false, everywhere = false } = {}): Promise<{ done: boolean; message: string; others: EnvironmentInstall[] } | { refused: string }> {
     const staged = this.#staged;
 
-    if (staged === null || staged.token !== token) return { refused: 'Inspect the release again; Volant Code keeps only the release it inspected last.' };
+    if (staged === null || staged.token !== token) return { refused: t('plugins.release.inspectAgain.error') };
 
     this.#staged = null;
 
@@ -393,15 +392,15 @@ export class PluginReleases {
     const entry = this.deps.entry(id);
 
     rmSync(staged.folder, { recursive: true, force: true });
-    if (entry?.['path'] === undefined) return { done: false, message: `settings.json names no development folder for ${id}; install it instead.` };
+    if (entry?.['path'] === undefined) return { done: false, message: t('plugins.release.noFolder.error', { plugin: id }) };
 
     const failed = await this.deps.writeEntry(id, { ...entry, release: staged.pin });
 
-    if (failed !== null) return { done: false, message: `The settings pin was not saved: ${failed}` };
+    if (failed !== null) return { done: false, message: t('plugins.release.pinNotSaved.error', { why: failed }) };
 
     const refused = await this.deps.activate();
 
-    return { done: true, message: `settings.json pins ${staged.pin.tag}; this computer runs the development folder, as before.${refused === null ? '' : ` settings.json did not take effect: ${refused}`}` };
+    return { done: true, message: `${t('plugins.release.pinned.status', { tag: staged.pin.tag })}${refused === null ? '' : ` ${t('settings.notInForce.error', { why: refused })}`}` };
   }
 
   /**
@@ -419,7 +418,7 @@ export class PluginReleases {
       if ('error' in staged) return { done: false, message: staged.error };
 
       // Settings or the source may have changed while the release downloaded.
-      const refused = this.#refusal(id, pin) ?? (staged.value.manifest.id !== id || staged.value.pin.commit !== pin.commit || staged.value.pin.sha256 !== pin.sha256 ? `${pin.tag}'s tag or zip changed since it was pinned.` : null);
+      const refused = this.#refusal(id, pin) ?? (staged.value.manifest.id !== id || staged.value.pin.commit !== pin.commit || staged.value.pin.sha256 !== pin.sha256 ? t('plugins.release.changedSincePin.error', { tag: pin.tag }) : null);
 
       if (refused !== null) {
         rmSync(staged.value.folder, { recursive: true, force: true });
@@ -437,12 +436,12 @@ export class PluginReleases {
     const entry = this.deps.entry(id);
     const pinned = entry?.['release'];
 
-    if (!PLUGIN_ID.test(id) || !isReleasePin(pinned) || pinned.repoId !== pin.repoId) return `settings.json here does not pin ${id} from ${pin.repository}.`;
+    if (!PLUGIN_ID.test(id) || !isReleasePin(pinned) || pinned.repoId !== pin.repoId) return t('plugins.release.notPinned.error', { plugin: id, repository: pin.repository });
 
     const read = readInstall(this.deps.home, id);
     const source = read === null || 'error' in read ? (entry?.['path'] === undefined ? 'release' : 'development') : read.source;
 
-    return source === 'development' ? `This computer runs ${id} from its development folder, and keeps it.` : null;
+    return source === 'development' ? t('plugins.release.runsFolder.error', { plugin: id }) : null;
   }
 
   /** Install and turn on's work for `staged`, as {@link install} describes. */
@@ -465,14 +464,14 @@ export class PluginReleases {
       if (existsSync(folder)) renameSync(folder, `${folder}.replaced-${this.deps.now()}`);
       renameSync(staged.files, folder);
     } catch (error) {
-      return { done: false, message: `The release was not moved into ${shownFolder(id, sha256)}: ${(error as Error).message}` };
+      return { done: false, message: t('plugins.release.notMoved.error', { folder: shownFolder(id, sha256), why: (error as Error).message }) };
     } finally {
       rmSync(staged.folder, { recursive: true, force: true });
     }
 
     const changes = inventoryChanges(folder, staged.inventory);
 
-    if (changes !== null) return failed(`The installed files differ from the inspected ones: ${changes}. Nothing was installed.`);
+    if (changes !== null) return failed(t('plugins.release.filesDiffer.error', { changes }));
 
     const record: InstallRecord = {
       id,
@@ -491,7 +490,7 @@ export class PluginReleases {
     try {
       writeInstall(home, id, record);
     } catch (error) {
-      return failed(`${endSentence(`This computer's install record was not written: ${(error as Error).message}`)} Nothing was installed.`);
+      return failed(t('plugins.release.nothingInstalled.error', { why: endSentence(t('plugins.release.recordNotWritten.error', { why: (error as Error).message })) }));
     }
 
     const { off: _off, ...kept } = before.entry ?? {};
@@ -502,12 +501,12 @@ export class PluginReleases {
 
       // A record not written back still names the new folder, which stays.
       return record === null
-        ? failed(`The settings pin was not saved: ${pinFailed} This computer's record ${says(before.record)} again.`)
-        : { done: false, message: `The settings pin was not saved: ${pinFailed} This computer's record was not restored (${record}) and says ${tag}.` };
+        ? failed(t('plugins.release.pinNotSavedRestored.error', { why: pinFailed, record: says(before.record) }))
+        : { done: false, message: t('plugins.release.pinNotSavedRecord.error', { why: pinFailed, cause: record, tag }) };
     }
 
     const refused = await this.deps.activate();
-    const cause = refused === null ? this.deps.failure(id) : `settings.json did not take effect: ${refused}`;
+    const cause = refused === null ? this.deps.failure(id) : t('settings.notInForce.error', { why: refused });
 
     if (cause === null) {
       // The previous release's folder, and one set aside, go.
@@ -517,15 +516,15 @@ export class PluginReleases {
 
       // The update check of the release before no longer holds.
       this.#checked.delete(id);
-      return { done: true, message: `${tag} is on.` };
+      return { done: true, message: t('plugins.release.on.status', { tag }) };
     }
 
-    const started = `${tag} failed to start: ${sentence(cause)}`;
+    const started = t('plugins.release.startFailed.error', { tag, why: sentence(cause) });
     const recordBack = this.#writeRecord(id, before.record);
     const entryBack = await this.deps.writeEntry(id, before.entry);
 
     if (recordBack !== null || entryBack !== null) {
-      const message = `${started} It was not restored: ${[recordBack === null ? '' : `this computer's record was not written back (${recordBack}).`, entryBack === null ? '' : `settings.json was not written back (${entryBack}).`].join(' ').trim()} Install it again, or remove it.`;
+      const message = t('plugins.release.notRestored.error', { started, why: [recordBack === null ? '' : t('plugins.release.recordNotBack.error', { why: recordBack }), entryBack === null ? '' : t('plugins.release.settingsNotBack.error', { why: entryBack })].join(' ').trim() });
 
       // A record not written back still names the new folder, which stays.
       return recordBack === null ? failed(message) : { done: false, message };
@@ -533,14 +532,14 @@ export class PluginReleases {
 
     // What ran here before: the release recorded, the development folder, or nothing.
     const previous =
-      before.record?.source === 'release' && before.entry?.['release'] !== undefined ? before.record.release.tag : before.entry?.['path'] !== undefined ? 'The development folder' : null;
+      before.record?.source === 'release' && before.entry?.['release'] !== undefined ? before.record.release.tag : before.entry?.['path'] !== undefined ? t('plugins.release.theFolder.label') : null;
     const again = (await this.deps.activate()) ?? (previous === null ? null : this.deps.failure(id));
 
-    if (previous === null) return failed(`${started} ${before.entry === undefined ? 'It was taken out of settings.json, and nothing was installed.' : 'settings.json was written back as it was.'}`);
+    if (previous === null) return failed(t(before.entry === undefined ? 'plugins.release.takenOut.error' : 'plugins.release.settingsBack.error', { started }));
 
-    if (before.entry?.['off'] === true) return failed(`${started} ${previous} was restored, and the plugin is off, as it was.`);
+    if (before.entry?.['off'] === true) return failed(t('plugins.release.restoredOff.error', { started, previous }));
 
-    return failed(again === null ? `${started} ${previous} was restored and is running.` : `${started} ${previous} failed to restart: ${sentence(again)} The plugin is off.`);
+    return failed(again === null ? t('plugins.release.restored.error', { started, previous }) : t('plugins.release.restartFailed.error', { started, previous, why: sentence(again) }));
   }
 
   /** Writes `record` back as plugin `id`'s install record, or deletes it for null; why that failed, or null. */
@@ -568,22 +567,22 @@ export class PluginReleases {
   /** Whether `release`'s repository has a newer latest release, which for a listed plugin passes inspection; or why none is offered. */
   async #update(id: string, { repository, repoId, tag, commit }: ReleasePin): Promise<Omit<PluginUpdate, 'id'>> {
     const name = repositoryName(repository)!;
-    const latest = await this.#api<{ tag_name?: string }>(`repos/${name}/releases/latest`, `${name} has no published release.`);
+    const latest = await this.#api<{ tag_name?: string }>(`repos/${name}/releases/latest`, t('plugins.release.none.error', { repository: name }));
 
-    if ('error' in latest) return { latest: null, note: `The update check failed: ${latest.error}` };
+    if ('error' in latest) return { latest: null, note: t('plugins.update.checkFailed.note', { why: latest.error }) };
 
     const newer = compareTags(latest.value.tag_name ?? '', tag);
 
-    if (newer === null) return { latest: null, note: `${name}'s latest release ${latest.value.tag_name ?? ''} is not a plugin release, whose tag is v<x.y.z>.` };
+    if (newer === null) return { latest: null, note: t('plugins.update.notPlugin.note', { repository: name, tag: latest.value.tag_name ?? '' }) };
     if (newer > 0) {
       const listing = await this.#listing(id, repoId);
 
-      if ('error' in listing) return { latest: null, note: `The update check failed: ${listing.error}` };
+      if ('error' in listing) return { latest: null, note: t('plugins.update.checkFailed.note', { why: listing.error }) };
       if (!listing.value.listed) return { latest: latest.value.tag_name!, note: null };
 
       const staged = await this.#prepare(repository, latest.value.tag_name!);
 
-      if ('error' in staged) return { latest: null, note: `${latest.value.tag_name!} is not offered: ${staged.error}` };
+      if ('error' in staged) return { latest: null, note: t('plugins.update.notOffered.note', { tag: latest.value.tag_name!, why: staged.error }) };
       rmSync(staged.value.folder, { recursive: true, force: true });
       return { latest: latest.value.tag_name!, note: null };
     }
@@ -591,8 +590,8 @@ export class PluginReleases {
 
     const now = await this.#commit(name, tag);
 
-    if ('error' in now) return { latest: null, note: `The update check failed: ${now.error}` };
-    return { latest: null, note: now.value === commit ? null : `The ${tag} tag or zip changed since install.` };
+    if ('error' in now) return { latest: null, note: t('plugins.update.checkFailed.note', { why: now.error }) };
+    return { latest: null, ...(now.value === commit ? { note: null } : { note: t('plugins.update.changed.note', { tag }), changed: true as const }) };
   }
 
   /** Use development folder or Use release on a plugin's page: records the source this computer runs and starts it; why it does not run, or null. */
@@ -603,16 +602,16 @@ export class PluginReleases {
   async #use(id: string, source: InstallRecord['source']): Promise<string | null> {
     const record = readInstall(this.deps.home, id);
 
-    if (record === null || 'error' in record) return 'Install its release on this computer first.';
-    if (source === 'development' && this.deps.entry(id)?.['path'] === undefined) return 'settings.json names no development folder for it.';
+    if (record === null || 'error' in record) return t('plugins.release.installFirst.error');
+    if (source === 'development' && this.deps.entry(id)?.['path'] === undefined) return t('plugins.release.noFolderNamed.error');
 
     const recorded = this.#writeRecord(id, { ...record, source });
 
-    if (recorded !== null) return `This computer's record was not written: ${recorded}`;
+    if (recorded !== null) return t('plugins.release.recordNotWritten.error', { why: recorded });
 
     const refused = await this.deps.activate();
 
-    return refused === null ? this.deps.failure(id) : `settings.json did not take effect: ${refused}`;
+    return refused === null ? this.deps.failure(id) : t('settings.notInForce.error', { why: refused });
   }
 }
 
@@ -632,4 +631,4 @@ function compareTags(a: string, b: string): number | null {
   return x.map((part, at) => part - y[at]!).find((difference) => difference !== 0) ?? 0;
 }
 
-const says = (record: InstallRecord | null): string => (record === null ? 'names no release' : `says ${record.release.tag}`);
+const says = (record: InstallRecord | null): string => (record === null ? t('plugins.release.recordNone.note') : t('plugins.release.recordSays.note', { tag: record.release.tag }));

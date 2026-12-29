@@ -239,7 +239,7 @@ describe("a running session's model chip", () => {
 
     const first = await t.send('Go on', { lost: 'Your message was not sent. The server did not answer.' });
 
-    expect(t.chip.chip()).toMatchObject({ frozen: 'The server did not answer, so your last send may have gone through. "Send" will repeat the same send, which takes effect only once.', warning: 'Your message was not sent. The server did not answer.' });
+    expect(t.chip.chip()).toMatchObject({ frozen: 'The server did not answer, so your last send may have gone through. "Send again" will repeat the same send, which takes effect only once.', warning: 'Your message was not sent. The server did not answer.' });
     expect(t.chip.ahead()).toMatchObject({ performs: true, label: 'Send again', empty: 'Send again' });
     expect(noteOf(t.chip).retry).toBe(true);
     // A pick waits; the box changed; Send sends the operation as it went.
@@ -393,7 +393,7 @@ describe("a running session's model chip", () => {
     await flush();
     t.pick({ harness: 'claude', model: { id: 'opus' } });
     expect((await t.send('Note')).outcome).toEqual({ lost: 'The server did not answer.' });
-    expect(t.line()).toBe('The server did not answer, so your last send may have gone through. "Send" will repeat the same send, which takes effect only once.');
+    expect(t.line()).toBe('The server did not answer, so your last send may have gone through. "Send again" will repeat the same send, which takes effect only once.');
     expect((await t.send('Changed note')).outcome).toEqual({ done: true });
     expect(t.sentTo('/handoff').map((one) => [(one as { opId: string }).opId, (one as { note: string }).note])).toEqual([['op1', 'Note'], ['op1', 'Note']]);
 

@@ -1,5 +1,6 @@
 // Rename key and Remove project (a project's General page in Settings): each one machine's own act. Rename key gives a project a new key in its tickets
 // and settings.json, so two machines that both hold the key stop sharing it; Remove project takes an empty project out of settings.json.
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import { PROJECT_ENTRY_KEY, PROJECT_KEY } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
@@ -59,23 +60,23 @@ export function renameProject(deps: ProjectRenameDeps, plugins: PluginSet, from:
   const value = file.value;
 
   if (file.error !== null || !isObject(value) || !isObject(value['projects'])) {
-    return refused(file.error ?? 'settings.json must hold an object whose projects is an object.');
+    return refused(file.error ?? t('settings.rename.badFile.error'));
   }
 
   if (!Object.hasOwn(value['projects'], from)) {
-    return refused(`Settings has no project ${from}.`);
+    return refused(t('settings.rename.noProject.error', { project: from }));
   }
 
   if (!PROJECT_KEY.test(to)) {
-    return refused("A project's key must be lowercase letters, digits and hyphens.");
+    return refused(t('settings.check.project.key.error'));
   }
 
   if (to === from || Object.hasOwn(value['projects'], to)) {
-    return refused(`Settings already has a project with the key ${to}.`);
+    return refused(t('settings.rename.keyTaken.error', { project: to }));
   }
 
   if (deps.store.link.noticeWaits(deps.environment(), from)) {
-    return refused(`A notice still waiting to be sent names ${from}, so its key cannot change. Let the notice be answered, then rename it.`);
+    return refused(t('settings.rename.noticeWaits.error', { project: from }));
   }
 
   try {
@@ -112,7 +113,7 @@ class SaveRefused extends Error {
 }
 
 /** The kind of entry each settings section holds, as a refusal names it. */
-const ENTRY_KINDS = { sources: 'source', schedules: 'schedule', playbooks: 'playbook', repos: 'repository' } as const;
+const ENTRY_KINDS = { sources: 'settings.removeProject.source.label', schedules: 'settings.removeProject.schedule.label', playbooks: 'settings.removeProject.playbook.label', repos: 'settings.removeProject.repository.label' } as const;
 
 export type ProjectRemoveDeps = Pick<ProjectRenameDeps, 'configDir' | 'harnesses' | 'enabled' | 'recorded' | 'loadNow'> & { store: Pick<Store, 'work' | 'pageState'> };
 
@@ -126,28 +127,28 @@ export function removeProject(deps: ProjectRemoveDeps, plugins: PluginSet, key: 
   const value = file.value;
 
   if (file.error !== null || !isObject(value) || !isObject(value['projects'])) {
-    return refused(file.error ?? 'settings.json must hold an object whose projects is an object.');
+    return refused(file.error ?? t('settings.rename.badFile.error'));
   }
 
   if (!Object.hasOwn(value['projects'], key)) {
-    return refused(`Settings has no project ${key}.`);
+    return refused(t('settings.rename.noProject.error', { project: key }));
   }
 
   const named = Object.entries(ENTRY_KINDS).flatMap(([section, kind]) => {
     const entries = value[section];
     const list = Array.isArray(entries) ? entries.map((entry) => [isObject(entry) && typeof entry['name'] === 'string' ? entry['name'] : '', entry] as const) : isObject(entries) ? Object.entries(entries) : [];
 
-    return list.filter(([, entry]) => isObject(entry) && entry[PROJECT_ENTRY_KEY] === key).map(([name]) => `${kind} ${name}`);
+    return list.filter(([, entry]) => isObject(entry) && entry[PROJECT_ENTRY_KEY] === key).map(([name]) => t(kind, { name }));
   });
 
   if (named.length > 0) {
-    return refused(`Move or delete what this project holds first: ${named.join(', ')}.`);
+    return refused(t('settings.removeProject.holds.error', { entries: named.join(', ') }));
   }
 
   const open = deps.store.work.openInProject(key);
 
   if (open > 0) {
-    return refused(`${open === 1 ? 'A work item of this project is' : `${String(open)} work items of this project are`} not done. Mark ${open === 1 ? 'it' : 'them'} done or delete ${open === 1 ? 'it' : 'them'} first.`);
+    return refused(t('settings.removeProject.openItems.error', { count: open }));
   }
 
   const { [key]: _removed, ...projects } = value['projects'];

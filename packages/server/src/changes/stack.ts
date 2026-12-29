@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { CodeHost, PullStack, StackPull, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
@@ -220,11 +221,11 @@ async function readRepo(root: string, git: Git, bases: Bases): Promise<Repo | { 
   const headSha = out(head).trim();
 
   if (head.code !== 0 || !SHA.test(headSha)) {
-    return { error: 'The repository has no commit yet.' };
+    return { error: t('git.noCommit.error') };
   }
 
   if (table === null) {
-    return { error: 'git could not list the branches.' };
+    return { error: t('git.branchesUnread.error') };
   }
 
   const branches = new Map<string, { sha: string; gone: boolean }>();
@@ -547,7 +548,7 @@ export class PageStack {
         clearTimeout(timer);
         this.#githubReads.delete(target.key);
 
-        const seen = { read: controller.signal.aborted && answer.state === 'unavailable' ? { ...answer, reason: `${target.host.label} did not answer within ${GITHUB_DEADLINE_MS / 1000} seconds.` } : answer, at: this.#now() };
+        const seen = { read: controller.signal.aborted && answer.state === 'unavailable' ? { ...answer, reason: t('changes.stack.hostSlow.error', { host: target.host.label, seconds: String(GITHUB_DEADLINE_MS / 1000) }) } : answer, at: this.#now() };
 
         // A failed read never replaces a successful observation, which is then used as stale.
         if (answer.state === 'unavailable') {
@@ -694,10 +695,10 @@ export class PageStack {
       return { pending: false, notice: null };
     }
 
-    const reason = failed?.reason ?? `${target.host.label} could not be read.`;
+    const reason = failed?.reason ?? t('changes.stack.hostUnread.error', { host: target.host.label });
     const text = used === null
-      ? endSentence(`${target.host.label} could not be read: ${reason}`)
-      : `${target.host.label} could not be read, so its stack is from`;
+      ? endSentence(t('changes.stack.hostUnreadWhy.error', { host: target.host.label, why: reason }))
+      : t('changes.stack.stale.note', { host: target.host.label });
 
     return { pending: false, notice: { text, title: reason, at: used?.at ?? null } };
   }
@@ -771,7 +772,7 @@ export class PageStack {
         break;
       }
 
-      planned.push({ name: found.name, relation: 'below', labels: ['from local history'] });
+      planned.push({ name: found.name, relation: 'below', labels: [t('changes.stack.localHistory.label')] });
       seen.add(found.name);
       from = found.name;
     }

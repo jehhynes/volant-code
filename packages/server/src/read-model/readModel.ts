@@ -137,7 +137,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
   ];
   // Done is sorted newest first, so each band's rows are consecutive.
   const row = (group: RowGroup) => (entry: WorkItemView | PoolView) =>
-    pageRow(snapshot, entry, group, now, windows, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds, actions);
+    pageRow(snapshot, entry, group, now, windows, group === 'done' && 'status' in entry ? t(doneBand(entry.doneAt ?? entry.createdAt, now)) : null, linkKinds, actions);
 
   return {
     ...noticesOf(snapshot, now),
@@ -349,7 +349,7 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number): HeldRow {
   const parent = parentId === null ? undefined : owner?.sessions.find((session) => session.id === parentId);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
-  return { session: one.session, item: owner === undefined ? item : `${item} · ${shownTitle(owner, owner.ticket)}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, ...(parent === undefined ? {} : { parent: { id: parent.id, name: `session ${parent.shortId ?? parent.id}` } }) };
+  return { session: one.session, item: owner === undefined ? item : `${item} · ${shownTitle(owner, owner.ticket)}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, ...(parent === undefined ? {} : { parent: { id: parent.id, name: t('session.numbered.label', { id: String(parent.shortId ?? parent.id) }) } }) };
 }
 
 export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
@@ -358,7 +358,7 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
   return kinds.map((kind) => {
     const sources = states.filter((state) => state.kind === kind).map(({ name, enabled, lookup, project }) => ({ name, enabled, ...(lookup === true ? { lookup } : {}), project }));
     const first = states.find((state) => state.kind === kind)!;
-    const title = sources.map((source) => `${source.name}: ${source.enabled ? 'on' : 'off'}`).join('\n');
+    const title = sources.map((source) => t(source.enabled ? 'list.source.on.tip' : 'list.source.off.tip', { source: source.name })).join('\n');
 
     return { kind, label: first.label, ...(first.icon === undefined ? {} : { icon: first.icon }), enabled: sources.some((source) => source.enabled), title, sources };
   });

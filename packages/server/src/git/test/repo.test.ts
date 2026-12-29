@@ -32,7 +32,7 @@ describe('ticketRoot', () => {
   });
 
   it("refuses a repository the list lacks, naming what to add", () => {
-    expect(ticketRoot(withGithub(LISTED), ticket('acme/site'))).toEqual({ error: 'acme/site is not in Settings › Repositories. Add it with its folder, then retry.' });
+    expect(ticketRoot(withGithub(LISTED), ticket('acme/site'))).toEqual({ error: 'acme/site is not in Settings › Repositories. Add the repository with its folder, then retry.' });
   });
 
   it("takes a source's repository for its tickets when they name none, and says when it is not set", () => {
@@ -41,8 +41,8 @@ describe('ticketRoot', () => {
     expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ root: 'D:/git/support', repo: 'support' });
 
     value.sources['zoho'] = { ...value.sources['zoho']!, repository: '' };
-    expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ error: 'sources.zoho.repository is not set. Choose the repository for the source\'s tickets, then retry.' });
-    expect(ticketRoot(value, { source: 'gone', repo: '', repoRoot: '' })).toEqual({ error: 'sources.gone.repository is not set. Choose the repository for the source\'s tickets, then retry.' });
+    expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ error: 'Choose the repository for the source\'s tickets (sources.zoho.repository is not set), then retry.' });
+    expect(ticketRoot(value, { source: 'gone', repo: '', repoRoot: '' })).toEqual({ error: 'Choose the repository for the source\'s tickets (sources.gone.repository is not set), then retry.' });
   });
 
   it('reads the default repository from the identity its kind describes, and none without one', () => {

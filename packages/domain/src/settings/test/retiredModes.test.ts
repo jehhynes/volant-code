@@ -38,7 +38,7 @@ describe('retirePermissionModes', () => {
       'playbooks.dev:default.permissionMode default → acceptEdits',
     ]);
     expect(retiredModesWarning(changed.slice(0, 1))).toBe(
-      'Plan, Manual, Default and Do not ask are no longer permission modes, so settings.json now names Accept edits or Auto in their place: harnesses.claude.permissionMode manual → acceptEdits.',
+      'Plan, Manual, Default and Do not ask are no longer permission modes. settings.json now names Accept edits or Auto instead: harnesses.claude.permissionMode manual → acceptEdits.',
     );
   });
 

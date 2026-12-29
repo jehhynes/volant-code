@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { nodeGit } from './command.js';
@@ -79,7 +80,7 @@ export function gitProcess(script: string, log: (line: string, level: 'warn') =>
     git: (args, cwd, options) =>
       new Promise((resolve) => {
         if (closed) {
-          resolve(failed('The server is stopping.'));
+          resolve(failed(t('common.stopping.error')));
           return;
         }
 

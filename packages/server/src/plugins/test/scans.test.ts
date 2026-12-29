@@ -130,13 +130,13 @@ describe('verifyScan', () => {
   it('says a withdrawn scan version asks for a rescan where no record is accepted', async () => {
     const { exec } = gh([record(SIGNER.old, '2026-12-16T09:00:00Z', predicate({ scanVersion: '1.0.0' })), record(SIGNER.unknown, '2026-12-17T09:00:00Z')]);
 
-    expect(await verifyScan(exec, RELEASE, POLICY)).toEqual({ error: 'Scanned only by a withdrawn scan version. Ask the author to rescan.' });
+    expect(await verifyScan(exec, RELEASE, POLICY)).toEqual({ error: 'The zip was scanned only by a withdrawn scan version. Ask the author to scan again.' });
   });
 
   it('says this Volant Code does not recognize a scan version that its policy does not name', async () => {
     const { exec } = gh([record(SIGNER.unknown, '2026-12-17T09:00:00Z', predicate({ scanVersion: '1.3.0' }))]);
 
-    expect(await verifyScan(exec, RELEASE, POLICY)).toEqual({ error: 'This Volant Code does not recognize the scan version. Update Volant Code, or ask the author to rescan.' });
+    expect(await verifyScan(exec, RELEASE, POLICY)).toEqual({ error: 'This version of Volant Code does not recognize the scan version. Update Volant Code, or ask the author to scan again.' });
   });
 
   it('recognizes no scan version under the bundled policy, before any is accepted', async () => {
@@ -153,27 +153,27 @@ describe('verifyScan', () => {
     ['a hit with an unknown account', record(SIGNER.v1, '2026-12-15T10:00:00Z', predicate({ hits: [{ ...predicate().hits[0], account: 'ignored' }] })), 'whose predicate is not a scan record'],
     ['a model taken from its own text', record(SIGNER.v1, '2026-12-15T10:00:00Z', predicate({ tools: { ...predicate().tools, modelSource: 'model-text' } })), 'whose predicate is not a scan record'],
     ['another predicate type', record(SIGNER.v1, '2026-12-15T10:00:00Z', predicate(), 'https://slsa.dev/provenance/v1'), 'whose predicate is not a scan record'],
-    ['a version its signer commit is not', record(SIGNER.v1, '2026-12-15T10:00:00Z', predicate({ scanVersion: '1.2.0' })), 'says scan version 1.2.0 from the commit of 1.1.0'],
+    ['a version its signer commit is not', record(SIGNER.v1, '2026-12-15T10:00:00Z', predicate({ scanVersion: '1.2.0' })), 'says scan version 1.2.0 but comes from the commit of version 1.1.0'],
   ];
 
   for (const [name, one, why] of mismatched) {
     it(`finds no valid record in one with ${name}`, async () => {
       const result = await verifyScan(gh([one]).exec, RELEASE, POLICY);
 
-      expect(result).toEqual({ error: 'No valid scan record found for this zip.', diagnostic: expect.stringContaining(why) });
+      expect(result).toEqual({ error: 'Could not verify a scan record for this zip.', diagnostic: expect.stringContaining(why) });
     });
   }
 
   it('finds no valid record where gh refuses, with its message as the diagnostic', async () => {
     expect(await verifyScan(gh({ code: 1, stderr: REFUSED }).exec, RELEASE, POLICY)).toEqual({
-      error: 'No valid scan record found for this zip.',
+      error: 'Could not verify a scan record for this zip.',
       diagnostic: 'Error: expected SourceRepositoryRef to be refs/tags/v0.0.1, got refs/heads/trunk',
     });
   });
 
   it('asks for gh where it is missing or signed out', async () => {
-    expect(await verifyScan(gh({ missing: true, code: null }).exec, RELEASE, POLICY)).toEqual({ error: 'Install the GitHub CLI and run gh auth login.' });
-    expect(await verifyScan(gh({ code: 4, stderr: 'To get started with GitHub CLI, please run:  gh auth login' }).exec, RELEASE, POLICY)).toEqual({ error: 'Install the GitHub CLI and run gh auth login.' });
+    expect(await verifyScan(gh({ missing: true, code: null }).exec, RELEASE, POLICY)).toEqual({ error: 'Install the GitHub CLI, then run gh auth login.' });
+    expect(await verifyScan(gh({ code: 4, stderr: 'To get started with GitHub CLI, please run:  gh auth login' }).exec, RELEASE, POLICY)).toEqual({ error: 'Install the GitHub CLI, then run gh auth login.' });
   });
 });
 

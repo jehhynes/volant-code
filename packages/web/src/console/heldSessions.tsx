@@ -473,6 +473,11 @@ const StateMark = ({ row }: { row: HeldRow }): VNode => {
   return look === 'starting' ? <span class="codicon codicon-loading codicon-modifier-spin hs-state-mark" aria-hidden="true"></span> : <span class={`hs-dot ${look}`} aria-hidden="true"></span>;
 };
 
+/** The states' names as the table shows them; one of another build shows as it came. */
+const STATE_KEYS: Readonly<Record<string, PlainKey>> = { live: 'console.sessions.state.live.status', exited: 'console.sessions.state.exited.status', starting: 'console.sessions.state.starting.status', running: 'console.sessions.state.running.status', waiting: 'console.sessions.state.waiting.status', idle: 'console.sessions.state.idle.status', ended: 'console.sessions.state.ended.status', failed: 'console.sessions.state.failed.status' };
+
+const stateWords = (state: string): string => (Object.hasOwn(STATE_KEYS, state) ? t(STATE_KEYS[state]!) : state);
+
 /** A row's work item: its link, led by the briefcase, or a child session's mark in its place, or "No work item". */
 const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
   const child = row.parent === undefined ? null : t('console.sessions.childOf.label', { session: row.parent.name });
@@ -754,7 +759,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
                     ) : null}
                     <div role="cell" class="hs-cell hs-state" data-state={row.state}>
                       <StateMark row={row} />
-                      <span>{row.state}</span>
+                      <span>{stateWords(row.state)}</span>
                     </div>
                     <Stat kind="memory" label={t('console.sessions.memory.label')} value={row.memory} none={parseMemoryBytes(row.memory) < 0} />
                     <Stat kind="idle" label={t('console.sessions.idle.label')} value={row.idle} none={parseIdleSeconds(row.idle) < 0} />

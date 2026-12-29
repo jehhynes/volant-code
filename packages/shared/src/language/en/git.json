@@ -1,0 +1,23 @@
+{
+  "git.branchesUnread.error": "Could not list the branches with git.",
+  "git.changesUnread.error": "Could not read the changes with git: {{why}}",
+  "git.commitsUnread.error": "Could not read the commits since the base with git.",
+  "git.exited.error": "git exited with code {{code}}.",
+  "git.filesUnread.error": "Could not list the files with git: {{why}}",
+  "git.grepFailed.error": "git grep exited with code {{code}}.",
+  "git.missing.error": "Git was not found on Volant Code's PATH. Install Git from https://git-scm.com/downloads, then stop Volant Code and start it from a new terminal.",
+  "git.noAnswer.error": "no answer in time",
+  "git.noCommit.error": "The repository has no commits yet.",
+  "git.notInRepository.error": "{{folder}} is not in a git repository.",
+  "git.notRepository.error": "{{folder}} is not a git repository.",
+  "git.notTop.error": "{{folder}} is not the top folder of its git repository, {{top}}.",
+  "git.remergeNeeds.error": "The changes of a merge commit need git 2.36 or later. Update git.",
+  "git.stub.error": "Git needs Apple's Command Line Tools: run xcode-select --install in a terminal.",
+  "git.timedOut.error": "git timed out after {{ms}} ms.",
+  "git.tooLarge.error": "git's output is larger than {{bytes}} bytes.",
+  "git.versionFailed.error": "{{file}} --version failed: {{why}}",
+  "git.worktreeAddSlow.error": "git worktree add took too long and was stopped.",
+  "git.worktreeListFailed.error": "git worktree list failed in {{folder}}.",
+  "git.worktreeNotAdded.error": "git worktree add ended without a worktree.",
+  "git.worktreesUnread.error": "Could not list the worktrees of {{folder}} with git: {{why}}"
+}

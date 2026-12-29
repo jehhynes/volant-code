@@ -170,7 +170,7 @@ describe('checkSettings', () => {
       'playbooks.dev:y: reports must be a list of strings.',
       'playbooks.triage:y: Unknown template variable: ticket.sourceKey.',
       'playbooks.dev:z: Unknown template variable: playbooks.',
-      'playbooks.Dev:x: Namespace and name must be lowercase letters, digits and hyphens.',
+      'playbooks.Dev:x: The namespace and the name must be lowercase letters, digits and hyphens.',
     ]);
   });
 
@@ -298,7 +298,7 @@ describe('loadConfig', () => {
     expect(config.settings.harnesses['codex']).toMatchObject({ permissionMode: 'auto' });
     expect(config.playbooks.get('dev:plan')).toMatchObject({ permissionMode: 'acceptEdits' });
     expect(config.settingsWarnings).toEqual([
-      'Plan, Manual, Default and Do not ask are no longer permission modes, so settings.json now names Accept edits or Auto in their place: harnesses.codex.permissionMode dontAsk → auto; playbooks.dev:plan.permissionMode plan → acceptEdits.',
+      'Plan, Manual, Default and Do not ask are no longer permission modes. settings.json now names Accept edits or Auto instead: harnesses.codex.permissionMode dontAsk → auto; playbooks.dev:plan.permissionMode plan → acceptEdits.',
     ]);
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ ...settings, harnesses: { codex: { permissionMode: 'auto' } }, playbooks: { ...settings.playbooks, 'dev:plan': { ...settings.playbooks['dev:plan'], permissionMode: 'acceptEdits' } } });
     expect(loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS).settingsWarnings).toEqual([]);
@@ -328,12 +328,12 @@ describe('labels and default repositories between sources', () => {
   it('refuses a label that names a source or repeats for another repository', () => {
     expect(
       checkSettings(inProject({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }), BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
-    ).toEqual(['sources.github.labels.o/x: personal names a source.', 'sources.github.labels.o/y: gh names a source.', 'sources.personal.labels.o/other: dash already labels o/dash.']);
+    ).toEqual(['sources.github.labels.o/x: personal is already the name of a source.', 'sources.github.labels.o/y: gh is already the name of a source.', 'sources.personal.labels.o/other: dash is already the label of o/dash.']);
   });
 
   it("refuses a default repository other than the one the source's tickets record, at check, save and load, and allows one for a source without tickets", () => {
     const moved = inProject({ sources: { github: { ...GITHUB, repo: 'O/Elsewhere' } } });
-    const error = 'sources.github.repo cannot change from o/r while the source has tickets; add another source for o/elsewhere.';
+    const error = 'sources.github.repo cannot change from o/r while the source has tickets. Add another source for o/elsewhere.';
 
     expect(checkSettings(moved, BUILT_IN_HARNESSES, new Set(), { github: 'o/r' }, TEST_PLUGINS)).toEqual([error]);
     expect(checkSettings(inProject({ sources: { github: { ...GITHUB, repo: 'O/R' } } }), BUILT_IN_HARNESSES, new Set(), { github: 'o/r' }, TEST_PLUGINS)).toEqual([]);
@@ -421,8 +421,8 @@ describe('saveSettings', () => {
   it('refuses a file changed since it was read, and invalid settings, leaving the file alone', () => {
     write(settingsFile(), '{}');
 
-    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'], version: null });
-    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'], version: null });
     expect(saveSettings(configDir(), { triage: { timeoutSeconds: 0 } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['triage.timeoutSeconds must be a whole number of at least 1.'], version: null });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
   });

@@ -50,9 +50,7 @@ export const ANTIGRAVITY: HarnessDeclaration = {
   view: (session) => agyView(session, ANTIGRAVITY_ID),
   modes: { run: 'switch' },
   ownProvider: GOOGLE,
-  get noTriage() {
-    return t('antigravity.noTriage.note');
-  },
+  noTriage: () => t('antigravity.noTriage.note'),
   removeHooks: ({ volantFolder, osHome }, log) => removeAgyHooks(volantFolder, osHome, log),
 };
 

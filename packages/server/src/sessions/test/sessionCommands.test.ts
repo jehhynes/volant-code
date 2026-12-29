@@ -81,8 +81,8 @@ function commanding(store: Store = migrated.open()) {
       name === 'laptop' || name === 'env-laptop'
         ? { environment: 'env-laptop', machine: 'laptop' }
         : name === 'twin'
-          ? { error: 'twin names more than one paired environment: twin.a.example.ts.net and twin.b.example.ts.net. Name it by its full machine name.' }
-          : { error: `This environment is not paired with ${name}. Pair it in Settings › Devices.` },
+          ? { error: 'twin names more than one paired environment: twin.a.example.ts.net and twin.b.example.ts.net. Use the full machine name.' }
+          : { error: `This environment is not paired with ${name}. Pair the environments in Settings › Devices.` },
     sessionList: async (environment: string, project: string, deadline: number) => (peerCalls.push(['list', environment, project, deadline, clock]), peer.listed),
     sessionMessage: async (environment: string, message: unknown, deadline: number) => (peerCalls.push(['message', environment, message, deadline, clock]), peer.answer),
     sessionNew: async (environment: string, request: unknown, deadline: number) => (peerCalls.push(['new', environment, request, deadline, clock]), peer.made),
@@ -501,7 +501,7 @@ describe('SessionCommands on a paired environment', () => {
     expect(await commands.list({ ...caller('s1'), targetEnvironment: 'laptop' })).toEqual({ lines: ['laptop:s-50 · Codex · idle · Port the importer'] });
     expect(peerCalls).toEqual([['list', 'env-laptop', 'p', PEER_COMMAND_MS, 0]]);
     expect(await commands.list({ ...caller('s1'), targetEnvironment: 'twin' })).toEqual({ refused: expect.stringMatching(/^twin names more than one paired environment/) });
-    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'desk' })).toEqual({ refused: 'This environment is not paired with desk. Pair it in Settings › Devices.' });
+    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'desk' })).toEqual({ refused: 'This environment is not paired with desk. Pair the environments in Settings › Devices.' });
 
     peer.listed = { error: 'Sessions on desktop may not message sessions on laptop.' };
     expect(await commands.list({ ...caller('s1'), targetEnvironment: 'laptop' })).toEqual({ refused: "laptop's sessions could not be listed: Sessions on desktop may not message sessions on laptop." });
@@ -691,14 +691,14 @@ describe("a message held for the operator's Allow", () => {
     expect(commands.serverRequests(store.sessions.session('s1')!)).toEqual([]);
     expect(commands.answerApproval('s1', id, 'allow')).toEqual({ refused: "Its session is no longer the work item's current session. The message was dropped." });
     expect(store.approvals.granted(1, 'env-laptop', 'message')).toBe(false);
-    expect(notes).toEqual([['s1', "The message to laptop:s-51 waiting for your Allow was dropped: Its session is no longer the work item's current session."]]);
+    expect(notes).toEqual([['s1', "The message to laptop:s-51 waiting for approval was dropped: Its session is no longer the work item's current session."]]);
 
     const done = commanding();
     await holding(done);
     done.store.work.updateWorkItem(1, { status: 'done' });
     done.commands.sweep();
     expect(done.store.approvals.forSession('s1')).toBeNull();
-    expect(done.notes).toEqual([['s1', 'The message to laptop:s-51 waiting for your Allow was dropped: Its work item is done.']]);
+    expect(done.notes).toEqual([['s1', 'The message to laptop:s-51 waiting for approval was dropped: Its work item is done.']]);
     // A second sweep finds nothing.
     done.commands.sweep();
     expect(done.notes).toHaveLength(1);
@@ -862,7 +862,7 @@ describe('SessionCommands.newItem on a paired environment', () => {
     const { store, commands, caller, peerCalls } = commanding();
 
     expect(await commands.newItem({ ...caller('c1'), ...NEW })).toEqual({ refused: CHILD_COMMANDS });
-    expect(await commands.newItem({ ...caller('s1'), ...NEW, targetEnvironment: 'desk' })).toEqual({ refused: 'This environment is not paired with desk. Pair it in Settings › Devices.' });
+    expect(await commands.newItem({ ...caller('s1'), ...NEW, targetEnvironment: 'desk' })).toEqual({ refused: 'This environment is not paired with desk. Pair the environments in Settings › Devices.' });
 
     store.approvals.grant(1, 'env-laptop', 'new', 0);
     expect(await commands.newItem({ ...caller('s1'), ...NEW, answerBy: 4_000 })).toEqual({ id: 'laptop:s-60' });
@@ -875,7 +875,7 @@ describe('SessionCommands.newItem on a paired environment', () => {
     store.approvals.hold({ sessionId: 's1', workItemId: 1, environment: 'env-laptop', machine: 'laptop', kind: 'new', target: null, options: { harness: 'codex' }, text: 'Go.', at: 0 });
     store.work.updateWorkItem(1, { status: 'done' });
     commands.sweep();
-    expect(notes).toEqual([['s1', 'The new work item on laptop waiting for your Allow was dropped: Its work item is done.']]);
+    expect(notes).toEqual([['s1', 'The new work item on laptop waiting for approval was dropped: Its work item is done.']]);
     expect(store.approvals.all()).toEqual([]);
   });
 });

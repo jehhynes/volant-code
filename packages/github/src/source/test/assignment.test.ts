@@ -146,7 +146,7 @@ describe('operator assignment identity', () => {
     const changed = issue();
     changed.updatedAt = '2026-10-19T12:00:01Z';
     gh.mockReset().mockResolvedValueOnce(response(recent)).mockResolvedValueOnce(response(changed));
-    expect(await readAssignment(config, gh, WIDGETS_7)).toEqual({ error: 'Assignment changed while reading #7; retry.' });
+    expect(await readAssignment(config, gh, WIDGETS_7)).toEqual({ error: 'The assignment changed while #7 was read. Retry.' });
   });
 
   it.each([null, {}, { ...issue(), assignees: { ...issue().assignees, pageInfo: { hasNextPage: true } } }, { ...issue(), projectItems: { ...issue().projectItems, pageInfo: { hasNextPage: true } } }, issue([{ ...event('a1'), __typename: 'Unknown' }]), issue([])])('refuses malformed or incomplete data %#', async (data) => {
@@ -227,7 +227,7 @@ describe('the ticket lookup', () => {
 
   it('fails on a status field the project lacks, a failed or malformed read, and is null for another URL', async () => {
     const missingField = vi.fn<Gh>().mockResolvedValueOnce({ error: 'gh: Could not resolve to a ProjectV2FieldConfiguration with the name Status.' });
-    expect(await new GithubSource(config, missingField).lookup(URL_7)).toEqual({ error: 'Project acme/3 has no field named "Status". Set sources.github.project.statusField.' });
+    expect(await new GithubSource(config, missingField).lookup(URL_7)).toEqual({ error: 'Project acme/3 has no field named "Status". Set "Status field" (sources.github.project.statusField).' });
     expect(await lookup(config, { error: 'GitHub is not reachable.' }).source.lookup(URL_7)).toEqual({ error: 'GitHub is not reachable.' });
     expect(await lookup(config, response(issue())).source.lookup(URL_7)).toEqual({ error: 'GitHub returned the blockers of #7 without their number, title, link, state or repository.' });
     expect(await lookup(config, response(withBlockers(issue(), [{ number: 1 }]))).source.lookup(URL_7)).toMatchObject({ error: expect.stringContaining('blockers of #7') });

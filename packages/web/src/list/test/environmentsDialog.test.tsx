@@ -324,11 +324,11 @@ describe('the Your environments dialog', () => {
     it("shows only where the page finds a camera, the Address field's help saying how to add one either way", async () => {
       const { host } = await shown({ status: 200, body: {} }, fakeCamera(false));
 
-      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "On that computer, open \"Pair a device\" in Settings › Devices. Then type the address and code here."]);
+      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "On that computer, select \"Pair a device…\" in Settings › Devices. Then type the address and code here."]);
 
       const found = await shown({ status: 200, body: {} }, fakeCamera(true));
 
-      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "On that computer, open \"Pair a device\" in Settings › Devices. Then scan the QR code, or type the address and code here."]);
+      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "On that computer, select \"Pair a device…\" in Settings › Devices. Then scan the QR code, or type the address and code here."]);
     });
 
     it('shows the camera in place of the form until Cancel, Escape or the backdrop, each of which stops it', async () => {
@@ -568,7 +568,7 @@ describe('the Your environments dialog', () => {
     });
 
     it('shows a refusal with Try again, and keeps whether it says auto pairing is off', async () => {
-      let answer: unknown = { failed: { status: 409, body: { error: 'Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop.', code: 'auto-pair-off' } } };
+      let answer: unknown = { failed: { status: 409, body: { error: '"Auto pairing" is off on laptop. Pair with a code, or turn on "Auto pairing" in Settings › Devices on laptop.', code: 'auto-pair-off' } } };
       const { dialog, environments, laptop } = listing(() => answer);
       const host = document.body.appendChild(document.createElement('div'));
       const draw = () => render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
@@ -577,7 +577,7 @@ describe('the Your environments dialog', () => {
       environments.changed();
       await vi.waitFor(() => expect(dialog.get().relays[LAPTOP]).toMatchObject({ off: true }));
       draw();
-      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-detail`)?.textContent).toBe('Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop.');
+      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-detail`)?.textContent).toBe('"Auto pairing" is off on laptop. Pair with a code, or turn on "Auto pairing" in Settings › Devices on laptop.');
 
       answer = { failed: { status: 409, body: { error: 'laptop.example.ts.net could not be reached.' } } };
       host.querySelector<HTMLElement>('[data-action="environment-relay-retry"]')!.click();

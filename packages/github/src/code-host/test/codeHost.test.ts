@@ -51,7 +51,7 @@ describe('GithubCodeHost', () => {
 
     expect(await host.stack({ pullRequest: 'https://github.com/acme/app/pull/12' })).toEqual({ state: 'absent' });
     expect(gh.mock.calls[0]![1]).toEqual({ owner: 'acme', name: 'app', number: 12 });
-    expect(await host.stack({ repository: 'acme/tools', headRepository: 'ben/tools', branch: 's2' })).toEqual({ state: 'unavailable', reason: 'GitHub has no repository acme/tools this sign-in can read.', stop: false });
+    expect(await host.stack({ repository: 'acme/tools', headRepository: 'ben/tools', branch: 's2' })).toEqual({ state: 'unavailable', reason: 'GitHub has no repository acme/tools that your GitHub sign-in can read.', stop: false });
     expect(gh.mock.calls[1]![1]).toEqual({ owner: 'acme', name: 'tools', head: 's2' });
     expect(paths).toEqual(['gh-for-acme/app', 'gh-for-acme/tools']);
     expect(await host.stack({ pullRequest: 'https://example.com/acme/app/pull/12' })).toMatchObject({ state: 'unavailable' });

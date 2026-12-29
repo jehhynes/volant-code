@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Registry } from '@volant/shared/registry';
 import type { Session } from '@volant/domain/model';
@@ -757,10 +758,10 @@ export class SessionCommands {
     const item = this.deps.work.workItem(approval.workItemId);
 
     if (session === null || item === null || this.deps.sessions.sessionsFor(approval.workItemId).at(-1)?.id !== session.id) {
-      return 'Its session is no longer the work item\'s current session.';
+      return t('session.approval.notCurrent.note');
     }
 
-    return item.status === 'done' ? 'Its work item is done.' : null;
+    return item.status === 'done' ? t('session.approval.itemDone.note') : null;
   }
 
   /** What the session's conversation asks the operator to decide: its held message, while it can be answered. */
@@ -781,7 +782,7 @@ export class SessionCommands {
   #optionsLine(options: NewWorkOptions): string {
     const model = [this.deps.harnessLabel(options.harness), options.model, options.effort, options.speed].filter((one) => one !== undefined).join(' · ');
 
-    return [model, `in ${options.folder ?? 'the first repository of this project there'}`, ...(options.title === undefined ? [] : [`titled "${options.title}"`])].join(', ');
+    return [model, options.folder === undefined ? t('session.approval.firstRepository.label') : t('session.approval.inFolder.label', { folder: options.folder }), ...(options.title === undefined ? [] : [t('session.approval.titled.label', { title: options.title })])].join(', ');
   }
 
   /**
@@ -804,7 +805,7 @@ export class SessionCommands {
     });
 
     if (taken === null) {
-      return { refused: 'This message was already answered.' };
+      return { refused: t('session.approval.answered.error') };
     }
 
     this.deps.changed();
@@ -812,8 +813,8 @@ export class SessionCommands {
     const { approval, stale } = taken;
 
     if (stale !== null) {
-      this.deps.note(approval.sessionId, `${this.#heldName(approval)} waiting for your Allow was dropped: ${stale}`);
-      return { refused: `${stale} The ${approval.kind === 'new' ? 'request' : 'message'} was dropped.` };
+      this.deps.note(approval.sessionId, t('session.approval.dropped.note', { request: this.#heldName(approval), why: stale }));
+      return { refused: t(approval.kind === 'new' ? 'session.approval.requestDropped.error' : 'session.approval.messageDropped.error', { why: stale }) };
     }
 
     if (approval.kind === 'new') {
@@ -849,7 +850,7 @@ export class SessionCommands {
       const stale = this.#stale(held);
 
       if (stale !== null && this.deps.approvals.consume(held.id, held.sessionId) !== null) {
-        this.deps.note(held.sessionId, `${this.#heldName(held)} waiting for your Allow was dropped: ${stale}`);
+        this.deps.note(held.sessionId, t('session.approval.dropped.note', { request: this.#heldName(held), why: stale }));
         this.deps.changed();
       }
     }
@@ -857,7 +858,7 @@ export class SessionCommands {
 
   /** A held request as a note names it: the message to `<machine>:<id>`, or the new work item on `<machine>`. */
   #heldName(held: MessageApproval): string {
-    return held.kind === 'message' ? `The message to ${held.machine}:${held.target}` : `The new work item on ${held.machine}`;
+    return held.kind === 'message' ? t('session.approval.message.label', { machine: held.machine, session: held.target }) : t('session.approval.workItem.label', { machine: held.machine });
   }
 
   /** The operator's answer to a held new work item, taken out already: Deny tells the session; Allow asks for the work item and tells it what came of it. */
@@ -881,7 +882,7 @@ export class SessionCommands {
     const sent = this.deps.message({ server: true }, approval.sessionId, `${VOLANT_LINE}\n${text}`);
 
     if ('refused' in sent) {
-      this.deps.note(approval.sessionId, `${text} Volant Code could not tell the session: ${sent.refused}`);
+      this.deps.note(approval.sessionId, t('session.notToldSession.error', { note: text, why: sent.refused }));
     }
   }
 

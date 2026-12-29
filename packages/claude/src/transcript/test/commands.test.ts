@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BUILT_IN_COMMANDS, SessionCommands } from '../commands.js';
+import { builtInCommands, SessionCommands } from '../commands.js';
 import { skillListing as listingOf } from '../transcript.js';
 import { TranscriptFile, TranscriptLine } from '../file.js';
 
@@ -65,15 +65,15 @@ describe('SessionCommands', () => {
     const commands = new SessionCommands();
 
     writeFileSync(path, '');
-    expect(await commands.list(fileOf(path))).toEqual(BUILT_IN_COMMANDS);
-    expect(BUILT_IN_COMMANDS.map((command) => command.name)).toEqual(['clear', 'compact']);
+    expect(await commands.list(fileOf(path))).toEqual(builtInCommands());
+    expect(builtInCommands().map((command) => command.name)).toEqual(['clear', 'compact']);
 
     appendFileSync(path, `${listing(true, [['hello7', 'Say hello seven'], ['init', 'Initialize a new CLAUDE.md file']])}\n`);
     expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'hello7', 'init']);
 
     // An addition updates a description in place and adds a skill at the end; a line still being written waits.
     appendFileSync(path, `${listing(false, [['hello7', 'Say hello, seven'], ['demo-video', 'Record a video']])}\n${listing(true, [['only', 'x']]).slice(0, 40)}`);
-    expect(await commands.list(fileOf(path))).toEqual([...BUILT_IN_COMMANDS, { name: 'hello7', description: 'Say hello, seven' }, { name: 'init', description: 'Initialize a new CLAUDE.md file' }, { name: 'demo-video', description: 'Record a video' }]);
+    expect(await commands.list(fileOf(path))).toEqual([...builtInCommands(), { name: 'hello7', description: 'Say hello, seven' }, { name: 'init', description: 'Initialize a new CLAUDE.md file' }, { name: 'demo-video', description: 'Record a video' }]);
 
     // A new whole listing replaces the skills, and a built-in named as a skill is listed once.
     appendFileSync(path, `\n${listing(true, [['compact', 'Skill named as a built-in'], ['plan-feature', 'Plan']])}\n`);

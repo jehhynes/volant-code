@@ -10,7 +10,6 @@ import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import { ANSWER, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { operationKey } from '../routes/operations.js';
-import { OUTCOME_UNKNOWN } from '../routes/repeats.js';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { decodePageEvent } from '@volant/shared/routes/pageEvents';
@@ -423,7 +422,7 @@ describe('switching and interrupting from the page', () => {
     app.store.operations.save('operator', 'interrupt', 'lost', { input: claimed.input, result: '{"pending":true}' }, Date.now());
     app.store.operations.save('operator', 'interrupt', 'done', { input: settled.input, result: JSON.stringify({ status: 200, body: { interrupted: true } }) }, Date.now());
 
-    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'lost', sessionId: kite.sessionId })).toMatchObject({ status: 409, body: { error: OUTCOME_UNKNOWN } });
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'lost', sessionId: kite.sessionId })).toMatchObject({ status: 409, body: { error: text('app.outcomeUnknown.error') } });
     expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'done', sessionId: kite.sessionId })).toMatchObject({ status: 200, body: { interrupted: true } });
     expect(calls.asked).toEqual([]);
 

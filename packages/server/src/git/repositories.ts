@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { basename } from 'node:path';
 import { gitRefusal, nodeGit } from './command.js';
 import type { Git } from './command.js';
@@ -234,7 +235,7 @@ export class Repositories {
       const { common, stderr } = await this.#commonRead(folder);
 
       if (common === null) {
-        errors.push({ root: folder, error: gitRefusal({ stderr }, `${folder} is not a git repository.`) });
+        errors.push({ root: folder, error: gitRefusal({ stderr }, t('git.notRepository.error', { folder })) });
         continue;
       }
 
@@ -247,7 +248,7 @@ export class Repositories {
       const result = await this.#git(['worktree', 'list', '--porcelain'], folder, { timeoutMs: LIST_TIMEOUT_MS });
 
       if (result.code !== 0) {
-        errors.push({ root: folder, error: `git could not list the worktrees of ${folder}: ${result.stderr.trim() || `exit ${String(result.code)}`}` });
+        errors.push({ root: folder, error: t('git.worktreesUnread.error', { folder, why: result.stderr.trim() || t('common.exit.error', { code: String(String(result.code)) }) }) });
         continue;
       }
 

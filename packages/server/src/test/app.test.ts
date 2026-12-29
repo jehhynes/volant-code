@@ -637,7 +637,7 @@ describe('createServerApp', () => {
     expect(await check({ sources: { zoho: {} } })).toEqual([]);
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(await check({ sources: { zoho: {} } })).toEqual([expect.stringMatching(/^sources\.zoho\./)]);
-    expect(await check({ sources: { zoho: { enabled: true } } })).toEqual(["sources.zoho.enabled is not a setting; turn a source on and off in the list's header."]);
+    expect(await check({ sources: { zoho: { enabled: true } } })).toEqual(["sources.zoho.enabled is not a setting. Turn a source on or off in the list's header."]);
   });
 
   it('loads the source plugins settings name, polls a pool source through one, and checks a draft that names another', async () => {
@@ -710,7 +710,7 @@ describe('createServerApp', () => {
     expect((await routeOf(app, '/v1/conversation/page-settings-read')({})).body).toMatchObject({ repos: [{ name: 'acme/app', folder }], namesRepository: { board: true } });
     expect(await check({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/2' } } })).toEqual([]);
     expect(await check(claimed)).toEqual(['sources.second.board: sources.board already reads board acme/1.']);
-    expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board names a source.']);
+    expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board is already the name of a source.']);
 
     const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string }; configDir: string };
 

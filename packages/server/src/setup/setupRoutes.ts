@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { PLUGIN_BUILD, SETUP_SKIP, SETUP_START } from '@volant/shared/routes/setupRoutes';
 import type { SetupMode } from '@volant/shared/routes/setupRoutes';
 import { startSkillSession } from '../new-session/skillSession.js';
@@ -13,7 +14,7 @@ const MODES: Record<SetupMode, string> = { suggest: 'Suggest a setup for me', st
 export function setupRoutes(deps: SkillSessionDeps, offer: Pick<SetupOffer, 'end'>): RouteHandler[] {
   return [
     handleRoute(SETUP_START, async ({ opId, mode, ...choice }, { key }) => {
-      const answer = startSkillSession(deps, key, { opId, skill: 'setup', title: 'Connect your process', message: `Mode: ${MODES[mode]}.`, choice });
+      const answer = startSkillSession(deps, key, { opId, skill: 'setup', title: t('app.setup.title.label'), message: `Mode: ${MODES[mode]}.`, choice });
 
       if (answer.status === 200) offer.end();
       return answer;
@@ -25,9 +26,9 @@ export function setupRoutes(deps: SkillSessionDeps, offer: Pick<SetupOffer, 'end
     handleRoute(PLUGIN_BUILD, async ({ opId, service, project, ...choice }, { key }) => {
       const name = service.replace(/\s+/g, ' ').trim();
 
-      if (name === '') return { status: 400, body: { error: 'Name the service.' } };
+      if (name === '') return { status: 400, body: { error: t('app.pluginBuild.nameService.error') } };
 
-      return startSkillSession(deps, key, { opId, skill: 'plugin', title: `Connect ${name}`, message: `Service: ${name}. Project: ${project}.`, project, choice });
+      return startSkillSession(deps, key, { opId, skill: 'plugin', title: t('app.pluginBuild.title.label', { service: name }), message: `Service: ${name}. Project: ${project}.`, project, choice });
     }),
   ];
 }

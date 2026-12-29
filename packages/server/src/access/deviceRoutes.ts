@@ -1,16 +1,11 @@
-import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR, relayedSwitch, TAILNET_LINK } from '@volant/shared/routes/deviceRoutes';
+import { t } from '@volant/shared/language/serverTexts';
+import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR, TAILNET_LINK } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import { deviceId } from './pageAccess.js';
 import type { PageAccess, RemoteAccess } from './pageAccess.js';
-
-/** Why a pairing link cannot be made with no remote host and login. */
-export const REMOTE_OFF = 'Pairing a device needs remote access: choose Set up Tailscale on the Devices page of Settings, or set the allowed hosts and logins there.';
-
-/** Why there is no link to this computer's page at its tailnet name. */
-export const NO_TAILNET_NAME = "This computer has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices.";
 
 /**
  * The first remote host a code can be given for, or why none can: remote access is off (`off`), or this computer's tailnet name does not open
@@ -48,7 +43,7 @@ export interface DeviceRoutesDeps {
 export function deviceRoutes({ access, remote, unserved = async () => null, signInOf, endSignIn, relayedBy = (environment) => environment }: DeviceRoutesDeps): RouteHandler[] {
   /** A pairing link for the first remote host, or why not while remote access is off or Tailscale does not serve the page. */
   const pairing = async (): Promise<RouteReply<Pairing>> => {
-    const found = await pairingHost(remote?.() ?? { hosts: [], logins: [] }, unserved, REMOTE_OFF);
+    const found = await pairingHost(remote?.() ?? { hosts: [], logins: [] }, unserved, t('access.pairingOff.device.error'));
 
     return 'error' in found ? { status: 409, body: found } : { status: 200, body: access.pair(found.host) };
   };
@@ -62,14 +57,14 @@ export function deviceRoutes({ access, remote, unserved = async () => null, sign
     const hash = access.revoke(id);
 
     if (hash === null) {
-      return { status: 404, body: { error: `No device has the ID ${id}.` } };
+      return { status: 404, body: { error: t('access.noDevice.error', { id }) } };
     }
 
     endSignIn(hash);
     return { status: 200, body: { revoked: 1 } };
   };
 
-  const missing = (id: string): RouteReply<never> => ({ status: 404, body: { error: `No device has the ID ${id}.` } });
+  const missing = (id: string): RouteReply<never> => ({ status: 404, body: { error: t('access.noDevice.error', { id }) } });
 
   return [
     handleRoute(PAIR, async () => pairing()),
@@ -79,7 +74,7 @@ export function deviceRoutes({ access, remote, unserved = async () => null, sign
 
       const why = await unserved();
 
-      return why !== null || host === undefined || allowed.logins.length === 0 ? { status: 409, body: { error: why ?? NO_TAILNET_NAME } } : { status: 200, body: { url: access.handoff(host) } };
+      return why !== null || host === undefined || allowed.logins.length === 0 ? { status: 409, body: { error: why ?? t('access.noTailnetName.error') } } : { status: 200, body: { url: access.handoff(host) } };
     }),
     handleRoute(DEVICES, async (_input, { key }) => devices(signInOf(key))),
     handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
@@ -100,11 +95,11 @@ export function deviceRoutes({ access, remote, unserved = async () => null, sign
 
       // A relayed device follows the Devices list of the paired environment that relayed it.
       if (relayed !== null) {
-        return { status: 409, body: { error: relayedSwitch(relayed) } };
+        return { status: 409, body: { error: t('settings.device.relayed.note', { machine: relayed }) } };
       }
 
       if (!enabled && hash === signInOf(key)) {
-        return { status: 409, body: { error: 'The device you are using cannot turn itself off. Turn it off from another device.' } };
+        return { status: 409, body: { error: t('access.ownDevice.error') } };
       }
 
       access.enable(hash, enabled);

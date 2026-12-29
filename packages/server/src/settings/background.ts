@@ -1,6 +1,7 @@
 // The page's background images: one picture per color scheme in the Volant Code folder, `background-<light|dark>.<png|jpg|webp>`, which the
 // page shows behind its panes on every device while the device shows that scheme. Each version, a hash of its bytes, goes to every page with the
 // view settings, so each loads the new picture.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -90,19 +91,19 @@ export class BackgroundImage {
    * beside the old one first, so a failed write leaves the old one. Its version, or why not.
    */
   set(name: string, bytes: Uint8Array): { version: string } | { error: string } {
-    const shown = name.trim() === '' ? 'The file' : name;
+    const shown = name.trim() === '' ? t('session.upload.theFile.label') : name;
     const kind = imageType(bytes);
 
     if (bytes.length === 0) {
-      return { error: `${shown} is empty.` };
+      return { error: t('session.upload.empty.error', { file: shown }) };
     }
 
     if (bytes.length > MAX_BACKGROUND_BYTES) {
-      return { error: `${shown} is larger than 10 MB.` };
+      return { error: t('session.upload.large.error', { file: shown }) };
     }
 
     if (kind === null || kind === 'gif') {
-      return { error: `${shown} is not a PNG, JPEG or WebP image.` };
+      return { error: t('settings.backgroundImage.notImage.error', { file: shown }) };
     }
 
     const file = `background-${this.scheme}.${kind}`;
@@ -186,7 +187,7 @@ export function backgroundRoutes(images: BackgroundImages): RouteHandler[] {
     handlePageFile(BACKGROUND_IMAGE, async ({ scheme }) => {
       const file = images[scheme].file();
 
-      return file === null ? { status: 404, body: { error: `No ${scheme} background image is set.` } } : { status: 200, body: null, file: { mime: file.mime, bytes: file.bytes }, etag: `"${file.version}"` };
+      return file === null ? { status: 404, body: { error: t('settings.backgroundImage.none.error', { scheme }) } } : { status: 200, body: null, file: { mime: file.mime, bytes: file.bytes }, etag: `"${file.version}"` };
     }),
     handlePageUpload(BACKGROUND_UPLOAD, async ({ scheme, name }, bytes) => {
       try {
@@ -194,7 +195,7 @@ export function backgroundRoutes(images: BackgroundImages): RouteHandler[] {
 
         return 'error' in set ? { status: 400, body: set } : { status: 200, body: set };
       } catch (error) {
-        return { status: 500, body: { error: `${name === '' ? 'The image' : name} was not saved: ${(error as Error).message}` } };
+        return { status: 500, body: { error: t('session.upload.notSaved.error', { file: name === '' ? t('settings.backgroundImage.theImage.label') : name, why: (error as Error).message }) } };
       }
     }),
     handleRoute(BACKGROUND_REMOVE, async ({ scheme }): Promise<ReplyTo<typeof BACKGROUND_REMOVE>> => {
@@ -202,7 +203,7 @@ export function backgroundRoutes(images: BackgroundImages): RouteHandler[] {
         images[scheme].remove();
         return { status: 200, body: { removed: true } };
       } catch (error) {
-        return { status: 500, body: { error: `The ${scheme} background image was not removed: ${(error as Error).message}` } };
+        return { status: 500, body: { error: t('settings.backgroundImage.notRemoved.error', { scheme, why: (error as Error).message }) } };
       }
     }),
   ];

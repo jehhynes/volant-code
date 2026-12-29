@@ -1,10 +1,8 @@
 // Operations of the page's commands that create work: a command repeated with its operation ID after a lost answer,
 // a reconnect or a server restart answers its first result and creates nothing more.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import type { Store } from '../db/store.js';
-
-/** Why a command is refused whose operation ID its sign-in already used with other input. */
-export const OPERATION_REUSED = 'This form was already sent with other details. Open it again to send these.';
 
 export type Operations = Pick<Store['operations'], 'find' | 'save'>;
 
@@ -28,7 +26,7 @@ export function repeated<T>(operations: Operations, key: OperationKey): { status
     return null;
   }
 
-  return earlier.input === key.input ? { status: 200, body: JSON.parse(earlier.result) as T } : { status: 409, body: { error: OPERATION_REUSED } };
+  return earlier.input === key.input ? { status: 200, body: JSON.parse(earlier.result) as T } : { status: 409, body: { error: t('app.operationReused.error') } };
 }
 
 /** Records what `key`'s command created, in the transaction that created it. */

@@ -18,11 +18,11 @@ describe('checkScope', () => {
   }
 
   it('says which scope fact failed: a key no page holds, a page with nothing open, another work item or session, or a stale generation', () => {
-    expect(checkScope(source(null, false).read, 'p', 'work-item', {})).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(checkScope(source(null).read, 'p', 'work-item', {})).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } });
-    expect(checkScope(source(shown).read, 'p', 'work-item', { sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(checkScope(source(null, false).read, 'p', 'work-item', {})).toEqual({ status: 403, body: { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' } });
+    expect(checkScope(source(null).read, 'p', 'work-item', {})).toEqual({ status: 403, body: { error: 'Nothing was done: this page has no work item open. Open a work item and try again.', code: 'out-of-scope' } });
+    expect(checkScope(source(shown).read, 'p', 'work-item', { sessionId: 's2' })).toEqual({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.', code: 'out-of-scope' } });
     expect(checkScope(source(shown).read, 'p', 'work-item', { workItemId: 2 })).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });
-    expect(checkScope(source(shown).read, 'p', 'work-item', { scopeGen: 1 })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(checkScope(source(shown).read, 'p', 'work-item', { scopeGen: 1 })).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
     // An upload's query gives the generation as digits.
     expect(checkScope(source(shown).read, 'p', 'work-item', { scopeGen: '2' })).toMatchObject({ workItemId: 1, sessionId: 's1' });
   });
@@ -186,9 +186,9 @@ describe('the select route', () => {
     const { scopes, changed, select } = setup();
     const key = scopes.openPage();
 
-    expect(await select('forged', { workItemId: 1 })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await select(key, { workItemId: 9 })).toEqual({ status: 403, body: { error: 'Volant Code has no such work item, or that session is not one of its sessions.' } });
-    expect(await select(key, { workItemId: 1, sessionId: 's2' })).toEqual({ status: 403, body: { error: 'Volant Code has no such work item, or that session is not one of its sessions.' } });
+    expect(await select('forged', { workItemId: 1 })).toEqual({ status: 403, body: { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await select(key, { workItemId: 9 })).toEqual({ status: 403, body: { error: 'This work item no longer exists, or the session is not one of its sessions.' } });
+    expect(await select(key, { workItemId: 1, sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This work item no longer exists, or the session is not one of its sessions.' } });
     expect(scopes.scope(key)).toBeNull();
     // A page's key ends with its stream.
     scopes.close(key);

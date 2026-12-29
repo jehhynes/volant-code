@@ -2178,7 +2178,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const device = view.remote.devices?.find((one) => one.id === id);
 
       if (device?.via != null && state !== null && getAt(state.config.settings.value, 'web.autoPair') === true) {
-        view.ask = { kind: 'sign-out', id, name: deviceName(device), via: device.via, busy: false };
+        view.ask = { kind: 'sign-out', id, name: deviceName(device, t('settings.device.unnamed.label')), via: device.via, busy: false };
         draw();
         focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
         return;

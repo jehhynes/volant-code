@@ -20,13 +20,13 @@ describe('PluginIndex', () => {
     const { index, exec } = indexOf({ 'plugins.json': [ENTRY] });
 
     expect(await index.entries()).toEqual({ value: [ENTRY] });
-    expect(await indexOf({ 'plugins.json': [ENTRY, { ...ENTRY, id: 'other', repoId: 2, name: 3 }] }).index.entries()).toEqual({ error: 'Could not read the plugin index. Its plugins.json is not a list of entries.' });
+    expect(await indexOf({ 'plugins.json': [ENTRY, { ...ENTRY, id: 'other', repoId: 2, name: 3 }] }).index.entries()).toEqual({ error: 'Could not read the plugin index: its plugins.json is not a list of entries.' });
     expect(exec.calls).toEqual([['api', '-H', 'Accept: application/vnd.github.raw+json', 'repos/jehhynes/volant-plugin-index/contents/plugins.json']]);
   });
 
   it('says it could not read the index, and why', async () => {
     expect(await indexOf(null).index.entries()).toEqual({ error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com' });
-    expect(await indexOf({ 'plugins.json': {} }).index.entries()).toEqual({ error: 'Could not read the plugin index. Its plugins.json is not a list of entries.' });
+    expect(await indexOf({ 'plugins.json': {} }).index.entries()).toEqual({ error: 'Could not read the plugin index: its plugins.json is not a list of entries.' });
     expect(await indexOf({}).index.read()).toEqual({ error: 'Could not read the plugin index. GitHub answered: Not Found (HTTP 404)' });
   });
 

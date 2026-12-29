@@ -17,7 +17,7 @@ describe('linkCaller', () => {
   it('refuses a tagged machine, which carries no login, and says to remove its tags', async () => {
     const { 'tailscale-user-login': _login, ...headers } = SERVE;
 
-    expect(await linkCaller(headers, '127.0.0.1', REMOTE, whoIs({ machine: 'build.example.ts.net', tagged: true, login: null }))).toEqual({ refused: 'build.example.ts.net is a tagged Tailscale machine, which carries no login. Remove its tags so it carries your login.' });
+    expect(await linkCaller(headers, '127.0.0.1', REMOTE, whoIs({ machine: 'build.example.ts.net', tagged: true, login: null }))).toEqual({ refused: 'build.example.ts.net is a tagged Tailscale machine, which carries no login. Remove the machine\'s tags so that the machine carries your login.' });
   });
 
   it.each([

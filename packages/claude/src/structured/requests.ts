@@ -182,7 +182,7 @@ function decisions(request: ToolRequest): PermissionDecision[] {
   const offered = lasting(request);
   const always: PermissionDecision[] = offered.length === 0 ? [] : [{ id: 'always', kind: 'allow-always', label: lastingLabel(offered) }];
 
-  return [{ id: 'allow', kind: 'allow-once', label: t('harness.allowOnce.label') }, ...always, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: t('harness.denyReason.placeholder') } }];
+  return [{ id: 'allow', kind: 'allow-once', label: t('harness.allowOnce.label') }, ...always, { id: 'deny', kind: 'deny', label: t('harness.deny.label'), reason: { placeholder: t('harness.denyReason.placeholder') } }];
 }
 
 /** A structured request's permission ID: unique in the session, since a launch's request IDs are never reused. */

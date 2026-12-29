@@ -172,7 +172,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     const tree = document.createElement('div');
 
     showKindPane(tree, pane, feature.kind.pane);
-    expect(pane.textContent).toContain('Reload the page to apply the changed Browser tab setting.');
+    expect(pane.textContent).toContain('Reload the page to apply the change to "Embedded browser tabs".');
 
     sent.length = 0;
     page.abort();

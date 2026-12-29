@@ -13,7 +13,7 @@ import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 /** Handlers that do nothing, for a tree drawn only to read its markup. */
 const NO_LINKS: MarkdownLinks = { openFile: () => {}, openWorktreeFile: () => {}, openArtifact: () => {}, openWebLink: () => false, openPicture: () => {} };
 const NO_HEADER: HeaderActions = { back: () => {}, open: () => {}, openSession: () => {}, newSession: () => {} };
-const NO_ROW_MENU: RowMenuActions = { act: () => {}, startLabel: () => 'Start', startPending: () => false, command: () => {}, report: () => {}, history: () => {}, openLink: () => {} };
+const NO_ROW_MENU: RowMenuActions = { act: () => {}, startLabel: () => 'Start', startOpens: () => false, startPending: () => false, command: () => {}, report: () => {}, history: () => {}, openLink: () => {} };
 const NO_LIST: ListActions = { open: () => {}, questions: () => {}, poolRow: () => {}, menu: () => {}, openLink: () => {}, group: () => {}, band: () => {} };
 const NO_HISTORY: HistoryActions = { chip: () => {}, chips: () => {}, resetChips: () => {}, section: () => {}, all: () => {}, filter: () => {}, run: () => {}, open: () => {} };
 

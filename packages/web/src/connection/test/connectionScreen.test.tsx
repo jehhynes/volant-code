@@ -1,10 +1,10 @@
+import { t } from '../../language/pageTexts.js';
 import { h } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from '../../shell/island.js';
 import { toast } from '../../shell/toast.js';
 import { connectionScreen } from '../connectionScreen.js';
 import type { ConnectionView } from '../connectionView.js';
-import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 
 /** The connection screen over a view and a clock the test sets, its hosts in the document. */
 const rig = (view: ConnectionView, local = true) => {
@@ -84,7 +84,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
 
   it("shows Turned off or Signed out in the page's place, whose button reloads the page and stays busy, and no button on this computer signed out", () => {
     for (const [deviceOff, local, title, text, label] of [
-      [true, false, 'Turned off', `${DEVICE_OFF} Turn it on there, then try again.`, 'Try again'],
+      [true, false, 'Turned off', `${t('access.deviceOff.error')} Turn it on there, then try again.`, 'Try again'],
       [false, false, 'Signed out', 'This device is signed out. Pair it again to continue.', 'Pair again'],
       [false, true, 'Signed out', 'This browser is signed out. On this computer, run node ~/.volant/server.js web and open the link that the command prints.', undefined],
     ] as const) {

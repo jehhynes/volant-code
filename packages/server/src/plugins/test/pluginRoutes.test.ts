@@ -143,7 +143,7 @@ it('inspects a folder as data: the plugin as Settings lists it and the path sett
   expect(inspectFolder(home, inside)).toEqual({ plugin, path: '~/code/week-log', link: false });
   expect(inspectFolder(home, '~/code/week-log')).toEqual({ plugin, path: '~/code/week-log', link: false });
   expect(inspectFolder(home, outside)).toEqual({ plugin, path: '~/volant-plugins/week-log', link: true });
-  expect(inspectFolder(home, 'code/week-log')).toEqual({ error: "Type the plugin folder's full path, or one that starts with ~." });
+  expect(inspectFolder(home, 'code/week-log')).toEqual({ error: "Type the full path of the plugin's folder, or a path that starts with ~." });
   expect(inspectFolder(home, join(home, 'none'))).toEqual({ error: `Its folder ${join(home, 'none')} is missing.` });
 });
 
@@ -153,14 +153,14 @@ it('links ~/volant-plugins/<id> to a folder outside the home folder, keeps a lin
   expect(linkFolder(home, outside, 'week-log')).toEqual({ path: '~/volant-plugins/week-log' });
   expect(realpathSync(join(home, 'volant-plugins', 'week-log'))).toBe(realpathSync(outside));
   expect(linkFolder(home, outside, 'week-log')).toEqual({ path: '~/volant-plugins/week-log' });
-  expect(linkFolder(home, inside, 'week-log')).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename it, or add the plugin from there.' });
+  expect(linkFolder(home, inside, 'week-log')).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename that folder, or add the plugin from there.' });
   expect(inspectFolder(home, inside)).toMatchObject({ link: false });
   expect(linkFolder(home, outside, '../evil')).toEqual({ error: 'Name the plugin folder by its full path, and the plugin by its ID.' });
 
   // Once the name is taken by another folder, inspecting a folder outside the home folder says so before Add.
   rmSync(join(home, 'volant-plugins', 'week-log'), { recursive: true, force: true });
   mkdirSync(join(home, 'volant-plugins', 'week-log'));
-  expect(inspectFolder(home, outside)).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename it, or add the plugin from there.' });
+  expect(inspectFolder(home, outside)).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename that folder, or add the plugin from there.' });
 });
 
 /** Week log's fixture files as its release zip holds them, with `server` in place of its server module. */
@@ -196,10 +196,10 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
 
   repo.releases.push(pluginRelease('week-log', 'v1.1.0', weekLogFiles("export default { create() { throw new Error('boom'); } };")));
-  expect(await install()).toMatchObject({ status: 200, body: { done: false, message: 'v1.1.0 failed to start: Its create failed: boom. v1.0.0 was restored and is running.' } });
+  expect(await install()).toMatchObject({ status: 200, body: { done: false, message: 'Could not start v1.1.0: Its create failed: boom. v1.0.0 was restored and is running.' } });
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
   // Without a development folder there is no other source to use.
-  expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'development' })).toMatchObject({ status: 200, body: { problem: 'settings.json names no development folder for it.' } });
+  expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'development' })).toMatchObject({ status: 200, body: { problem: 'settings.json names no development folder for the plugin.' } });
   expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'release' })).toMatchObject({ status: 200, body: { problem: null } });
   // The update check reads the latest release against the one installed here.
   expect(await post(PLUGIN_UPDATES.path, { id: 'week-log' })).toEqual({ status: 200, body: { updates: [{ id: 'week-log', latest: 'v1.1.0', note: null }] } });
@@ -249,7 +249,7 @@ it("lists the plugin index for Browse with availability and reports, and refuses
       ],
     },
   });
-  expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toEqual({ status: 409, body: { error: expect.stringMatching(/^No valid scan record found for this zip\. gh said: /) } });
+  expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toEqual({ status: 409, body: { error: expect.stringMatching(/^Could not verify a scan record for this zip\. The GitHub CLI answered: /) } });
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
 });
 
@@ -268,11 +268,11 @@ it("adds a repository to Browse once this environment's gh reads a plugin releas
 
   expect(await post(PLUGIN_REPOSITORIES.path, {})).toEqual({ status: 200, body: { plugins: [old] } });
   expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'not a repository' })).toEqual({ status: 409, body: { error: 'Type the repository as owner/name, such as octo/volant-notes.' } });
-  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/missing' })).toEqual({ status: 409, body: { error: expect.stringMatching(/not found or not accessible/) } });
-  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/bare' })).toEqual({ status: 409, body: { error: 'Its latest release v1.0.0 is not a plugin release: it needs a v<x.y.z> tag, one <plugin ID>-<x.y.z>.zip and a checksums.txt.' } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/missing' })).toEqual({ status: 409, body: { error: expect.stringMatching(/cannot find this repository/) } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/bare' })).toEqual({ status: 409, body: { error: 'The latest release, v1.0.0, is not a plugin release: a plugin release has a v<x.y.z> tag, one <plugin ID>-<x.y.z>.zip and a checksums.txt.' } });
   expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'https://github.com/quietfern/volant-notes' })).toEqual({ status: 200, body: { plugins: [old, shown] } });
   expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).pluginRepositories).toEqual(['quietfern/old', 'quietfern/volant-notes']);
-  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 409, body: { error: 'Browse already has quietfern/volant-notes.' } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 409, body: { error: '"Browse" already lists quietfern/volant-notes.' } });
   expect(await post(PLUGIN_REPOSITORY_REMOVE.path, { repository: 'quietfern/old' })).toEqual({ status: 200, body: { plugins: [shown] } });
   expect(await post(PLUGIN_REPOSITORY_REMOVE.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 200, body: { plugins: [] } });
   expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).not.toHaveProperty('pluginRepositories');
@@ -289,7 +289,7 @@ it('refuses to add a repository the plugin index lists, and reads only the repos
 
   expect(await post(PLUGIN_REPOSITORIES.path, {})).toMatchObject({ status: 200, body: { plugins: [{ repository: 'quietfern/volant-notes' }] } });
   writeSettings({});
-  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 409, body: { error: 'The plugin index lists quietfern/volant-notes; install it from Browse.' } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 409, body: { error: 'The plugin index lists quietfern/volant-notes. Install the plugin from "Browse".' } });
 });
 
 it('says the plugin index could not be read', async () => {
@@ -314,7 +314,7 @@ it("runs an included plugin only once this environment turns it on, with setting
   expect(await post(SETTINGS_READ.path, {})).toMatchObject({
     body: {
       plugins: [
-        { id: 'gone', problem: 'Volant Code does not include it, and settings.json names no folder or release for it. Install it, or remove its settings.' },
+        { id: 'gone', problem: 'Volant Code does not include the plugin, and settings.json names no folder or release for the plugin. Install the plugin, or remove its settings.' },
         { id: 'meter', name: 'Meter', included: true, off: true, problem: null },
       ],
     },
@@ -331,8 +331,8 @@ it("runs an included plugin only once this environment turns it on, with setting
   const folder = join(temp.home, 'plugins', 'meter');
 
   cpSync(join(included, 'meter'), folder, { recursive: true });
-  expect(await post(PLUGIN_INSPECT.path, { folder })).toEqual({ status: 409, body: { error: 'Volant Code includes a plugin with the ID meter.' } });
-  expect(await post(PLUGIN_LINK.path, { folder, id: 'meter' })).toEqual({ status: 409, body: { error: 'Volant Code includes a plugin with the ID meter.' } });
+  expect(await post(PLUGIN_INSPECT.path, { folder })).toEqual({ status: 409, body: { error: 'Volant Code already includes a plugin with the ID meter.' } });
+  expect(await post(PLUGIN_LINK.path, { folder, id: 'meter' })).toEqual({ status: 409, body: { error: 'Volant Code already includes a plugin with the ID meter.' } });
 
   // A paired device's draft is checked with its own keys for the plugin, not the file's.
   const read = (await post(SETTINGS_READ.path, {}, true)) as { body: { settings: { value: Record<string, unknown> } } };

@@ -117,7 +117,8 @@ export class ChildResults {
     const open = this.deps.results.open(message.sessionId);
 
     if (open !== null && open.parentId === message.fromSession) {
-      this.#freeze(open, 'failed', t('session.messageNotReached.error', { why: error }));
+      // The parent's agent reads the cause, so it is in English.
+      this.#freeze(open, 'failed', `The message did not reach the session: ${error}`);
       this.#deliver();
       return;
     }
@@ -162,7 +163,7 @@ export class ChildResults {
         this.#ends.set(result.id, seen);
       }
 
-      const frozen = stale !== undefined ? { outcome: 'failed' as const, cause: t('session.restartedUntypedChild.error') } : frozenNow(this.deps.now(), result, child, span, seen);
+      const frozen = stale !== undefined ? { outcome: 'failed' as const, cause: 'The server restarted before it typed the message, so Volant Code did not send it.' } : frozenNow(this.deps.now(), result, child, span, seen);
 
       if (frozen !== null && frozen.outcome === 'stopped' && this.#parentStops.delete(result.childId)) {
         this.#ends.delete(result.id);

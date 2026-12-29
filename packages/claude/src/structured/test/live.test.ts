@@ -92,7 +92,7 @@ describe('a structured leg followed through the holder', () => {
     await input.answer(stored(), id, (request) => permissionLine(request, { decision: 'deny' }));
     expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([{ type: 'control_response', response: { subtype: 'success', request_id: id, response: { behavior: 'deny', message: 'The operator denied this in Volant Code.' } } }]);
     expect(live.reader.open()).toEqual([]);
-    await expect(input.answer(stored(), id, (request) => permissionLine(request, { decision: 'allow' }))).rejects.toThrow('Claude no longer asks this question.');
+    await expect(input.answer(stored(), id, (request) => permissionLine(request, { decision: 'allow' }))).rejects.toThrow('Claude no longer waits for an answer to this request.');
   });
 
   it('settles an interrupt on its answer, the turn result and the canceled command, keeping a queued message to run as its own turn (D3)', async () => {

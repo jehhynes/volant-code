@@ -1,7 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { COMMIT_GONE, MAX_COMMITS, parseRange, readChanges, readDiff, readFileView } from '../changes.js';
+import { MAX_COMMITS, parseRange, readChanges, readDiff, readFileView } from '../changes.js';
 import { keyedChanges } from './keyed.js';
 import { nodeGit } from '../../git/command.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
@@ -107,13 +108,13 @@ describe('readChanges with a range', gitTimeout, () => {
     // The base itself and a commit before it, an unknown ID, and a range to the base.
     expect(before).toBe(base);
     for (const range of [{ from: base, to: base.replace(/^./, base[0] === 'a' ? 'b' : 'a') }, { from: 'f'.repeat(40), to: second }, { from: 'base', to: base }]) {
-      expect(await readChanges(repo.root, nodeGit, false, range)).toEqual({ error: COMMIT_GONE, stale: true });
+      expect(await readChanges(repo.root, nodeGit, false, range)).toEqual({ error: t('changes.commitGone.error'), stale: true });
     }
 
     // After a rebase onto a new base, the first commit is no longer one since the base.
     repo.git('reset', '-q', '--hard', first);
     repo.git('commit', '-q', '--allow-empty', '-m', 'rewritten');
-    expect(await readChanges(repo.root, nodeGit, false, { from: base, to: second })).toEqual({ error: COMMIT_GONE, stale: true });
+    expect(await readChanges(repo.root, nodeGit, false, { from: base, to: second })).toEqual({ error: t('changes.commitGone.error'), stale: true });
   });
 
   it('accepts the base, HEAD or a commit as a range and refuses other values', () => {
@@ -177,7 +178,7 @@ describe('PageChanges with a range', gitTimeout, () => {
 
     expect(fromHead.match(/^\+line \d+$/gm)).toEqual(['+line 5']);
     expect(fromBase.match(/^\+line \d+$/gm)).toEqual(['+line 3', '+line 4', '+line 5']);
-    expect(await changes.diff('p1', 'added-in-commit.ts', '0', 'HEAD')).toEqual({ status: 404, body: { error: 'added-in-commit.ts is not one of the changes now.' } });
+    expect(await changes.diff('p1', 'added-in-commit.ts', '0', 'HEAD')).toEqual({ status: 404, body: { error: 'added-in-commit.ts no longer has changes.' } });
     expect((await changes.diff('p1', 'added-in-commit.ts', '0')).status).toBe(200);
 
     // The base side is the file at HEAD.
@@ -198,7 +199,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     expect(await changes.file('p1', 'committed.ts', 'disk', first, second)).toMatchObject({ status: 200, body: { contents: lines(6) } });
 
     for (const reply of [await changes.changes('p1', 'base', 'e'.repeat(40)), await changes.diff('p1', 'committed.ts', '0', 'e'.repeat(40), second), await changes.file('p1', 'committed.ts', 'disk', 'base', 'e'.repeat(40))]) {
-      expect(reply).toEqual({ status: 409, body: { error: COMMIT_GONE, stale: true } });
+      expect(reply).toEqual({ status: 409, body: { error: t('changes.commitGone.error'), stale: true } });
     }
   });
 

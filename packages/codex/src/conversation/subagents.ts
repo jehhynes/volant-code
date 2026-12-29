@@ -126,9 +126,9 @@ class RolloutScan {
     const kind = /Message Type: (\S+)/.exec(head)?.[1] ?? 'MESSAGE';
     const sender = /Sender: (\S+)/.exec(head)?.[1] ?? String(payload['author'] ?? t('codex.itsParent.label'));
 
-    const what = kind === 'NEW_TASK' ? t('codex.newTask.label') : kind === 'MESSAGE' ? 'Message' : kind;
+    const from = kind === 'NEW_TASK' ? t('codex.newTaskFrom.label', { sender }) : kind === 'MESSAGE' ? t('codex.messageFrom.label', { sender }) : t('codex.otherFrom.label', { kind, sender });
 
-    this.entries.push({ role: 'user', text: `${what} from ${sender}:\n\n${t('codex.unreadableTask.note')}`, ...timeOf(raw) });
+    this.entries.push({ role: 'user', text: `${from}\n\n${t('codex.unreadableTask.note')}`, ...timeOf(raw) });
   }
 
   #activity(item: Json, raw: Json): void {

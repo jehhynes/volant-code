@@ -1,14 +1,12 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { RouteReply } from './routeHandler.js';
 import { pageClosed } from '../access/pageScopes.js';
 import type { Store } from '../db/store.js';
-import { OPERATION_REUSED, operationKey } from './operations.js';
+import { operationKey } from './operations.js';
 import type { Operations } from './operations.js';
 
 /** The answer a claimed command stores until its outcome is known. */
 const PENDING = '{"pending":true}';
-
-/** Why a repeat of a command a stopped server claimed but never answered is not run again: it may have acted already. */
-export const OUTCOME_UNKNOWN = 'The server restarted before this finished, so Volant Code does not know whether it happened. Check the session before trying again.';
 
 /** The operations a command claims before it acts and settles with its answer. */
 export type ClaimedOperations = Operations & Pick<Store['operations'], 'settle'>;
@@ -46,10 +44,10 @@ export class Repeats<T> {
 
     if (earlier !== null) {
       if (earlier.input !== key.input) {
-        return Promise.resolve({ status: 409, body: { error: OPERATION_REUSED } });
+        return Promise.resolve({ status: 409, body: { error: t('app.operationReused.error') } });
       }
 
-      return this.#running.get(id) ?? Promise.resolve(earlier.result === PENDING ? { status: 409, body: { error: OUTCOME_UNKNOWN } } : (JSON.parse(earlier.result) as RouteReply<T>));
+      return this.#running.get(id) ?? Promise.resolve(earlier.result === PENDING ? { status: 409, body: { error: t('app.outcomeUnknown.error') } } : (JSON.parse(earlier.result) as RouteReply<T>));
     }
 
     this.ports.operations.save(actor, this.command, opId, { input: key.input, result: PENDING }, this.ports.now());

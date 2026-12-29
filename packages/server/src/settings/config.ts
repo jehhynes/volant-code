@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -66,10 +67,10 @@ function identityOf(source: SourceSettings, plugins: PluginSet = pluginSet()): R
   try {
     value = describe(source.options);
   } catch (error) {
-    return { error: `the ${source.kind} plugin's describe failed: ${(error as Error).message}` };
+    return { error: t('settings.check.source.describeFailed.error', { kind: source.kind, why: (error as Error).message }) };
   }
 
-  return parseIdentity(value) ?? { error: `the ${source.kind} plugin's describe must give defaultRepository, labels and claims.` };
+  return parseIdentity(value) ?? { error: t('settings.check.source.describeShape.error', { kind: source.kind }) };
 }
 
 /** A plugin's description as fresh plain objects with only the declared fields and repositories in lowercase; null when malformed. */
@@ -121,7 +122,7 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
     const path = `sources.${name}`;
 
     if (source.kind !== name && plugins.get(name) !== undefined) {
-      add(path, `${path}: ${name} is a source kind, so a source of kind ${source.kind} needs another name.`);
+      add(path, t('settings.check.source.nameIsKind.error', { path, name, kind: source.kind }));
     }
 
     const described = identityOf(source, plugins);
@@ -137,19 +138,19 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
 
     // A source whose tickets name their repository gets no second answer for them.
     if (defaultRepository !== null && source.repository !== '') {
-      add(`${path}.repository`, `${path}.repository does not apply: this source's tickets name their repository, and ${defaultRepository.setting} names its default.`);
+      add(`${path}.repository`, t('settings.check.source.repositoryUnused.error', { path, setting: defaultRepository.setting }));
     }
 
     // Bare keys mean the default repository, so it cannot change under stored tickets.
     if (recorded[name] !== undefined && defaultRepository !== null && defaultRepository.repository !== recorded[name]) {
-      add(`${path}.${defaultRepository.setting}`, `${path}.${defaultRepository.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${defaultRepository.repository}.`);
+      add(`${path}.${defaultRepository.setting}`, t('settings.check.source.repositoryFixed.error', { path, setting: defaultRepository.setting, repository: recorded[name], next: defaultRepository.repository }));
     }
 
     for (const { repository, label, setting } of identity.labels) {
       if (names.has(label)) {
-        add(`${path}.${setting}`, `${path}.${setting}: ${label} names a source.`);
+        add(`${path}.${setting}`, t('settings.check.source.labelIsSource.error', { path, setting, label }));
       } else if (labels.has(label) && labels.get(label) !== repository) {
-        add(`${path}.${setting}`, `${path}.${setting}: ${label} already labels ${labels.get(label)}.`);
+        add(`${path}.${setting}`, t('settings.check.source.labelTaken.error', { path, setting, label, repository: labels.get(label)! }));
       } else {
         labels.set(label, repository);
       }
@@ -161,7 +162,7 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
       if (other === undefined) {
         claims.set(claim.name, name);
       } else {
-        add(`${path}.${claim.setting}`, `${path}.${claim.setting}: sources.${other} already reads ${claim.name}.`);
+        add(`${path}.${claim.setting}`, t('settings.check.source.claimTaken.error', { path, setting: claim.setting, source: other, claim: claim.name }));
       }
     }
   }
@@ -196,7 +197,7 @@ export function writeAtomic(path: string, text: string): void {
   renameSync(`${path}.tmp`, path);
 }
 
-const changed = (file: string) => `${file} changed on disk after the editor read it. Discard your changes to load it.`;
+const changed = (file: string) => t('settings.changedOnDisk.error', { file });
 
 /** The messages of {@link checkErrors}. */
 export function checkSettings(value: unknown, harnesses: HarnessDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): string[] {
@@ -216,7 +217,7 @@ export function repoFolderIssues(repos: readonly RepoEntry[], saved: readonly Re
   return repos.flatMap(({ name, folder }, index) =>
     hasCheckout(folder)
       ? []
-      : [{ path: `repos[${index}].folder`, message: `repos[${index}].folder: ${folder} is not a git checkout's top folder.`, scope: saved.some((one) => one.name === name && samePath(one.folder, folder)) ? 'warning' : 'file' } satisfies Issue],
+      : [{ path: `repos[${index}].folder`, message: t('settings.check.repo.notCheckout.error', { index: String(index), folder }), scope: saved.some((one) => one.name === name && samePath(one.folder, folder)) ? 'warning' : 'file' } satisfies Issue],
   );
 }
 
@@ -252,7 +253,7 @@ export function checkIssues(value: unknown, harnesses: HarnessDeclarations, enab
     const setupError = templateError(sourceIn.setupPrompt ?? '');
 
     if (setupError !== null) {
-      errors.push({ path: `sources.${name}.setupPrompt`, message: `sources.${name}.setupPrompt: ${setupError}`, scope: 'source' });
+      errors.push({ path: `sources.${name}.setupPrompt`, message: t('settings.check.source.setupPrompt.error', { source: name, why: setupError }), scope: 'source' });
     }
 
     const source = parsed.settings.sources[name];
@@ -276,9 +277,9 @@ export function checkIssues(value: unknown, harnesses: HarnessDeclarations, enab
     const path = `schedules.${name}.playbook`;
 
     if (playbook?.kind !== 'task') {
-      errors.push({ path, message: `${path} names no task playbook: ${schedule.playbook}.`, scope: 'file' });
+      errors.push({ path, message: t('settings.check.schedule.noPlaybook.error', { path, playbook: schedule.playbook }), scope: 'file' });
     } else if (playbook.requiresWorktree) {
-      errors.push({ path, message: `${path} names ${schedule.playbook}, which needs a worktree that a schedule cannot set up.`, scope: 'file' });
+      errors.push({ path, message: t('settings.check.schedule.needsWorktree.error', { path, playbook: schedule.playbook }), scope: 'file' });
     }
   }
 
@@ -326,7 +327,7 @@ export function readSettingsFile(configDir: string): SettingsFile {
   try {
     return { ...file, value: JSON.parse(text) as Json };
   } catch (error) {
-    return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
+    return { ...file, value: null, error: t('settings.check.notJson.error', { why: (error as Error).message }) };
   }
 }
 
@@ -364,7 +365,7 @@ export function readSettingsText(configDir: string, harnesses: HarnessDeclaratio
   try {
     writeAtomic(path, retired.text);
   } catch (error) {
-    return { ...retired, retired: `${retired.retired} settings.json could not be written: ${(error as Error).message}` };
+    return { ...retired, retired: t('settings.notWritten.retired.error', { note: retired.retired, why: (error as Error).message }) };
   }
 
   return retired;
@@ -470,7 +471,7 @@ export function configOf(
   const rejected = (errors: readonly Issue[]): Config => ({ ...(previous ?? defaults()), settingsError: errors.map((issue) => issue.message).join(' '), settingsWarnings: [] });
 
   if ('error' in read) {
-    return { ...(previous ?? defaults()), settingsError: `settings.json could not be read: ${read.error}`, settingsWarnings: [] };
+    return { ...(previous ?? defaults()), settingsError: t('settings.notReadFile.error', { why: read.error }), settingsWarnings: [] };
   }
 
   if (read.text === null) {

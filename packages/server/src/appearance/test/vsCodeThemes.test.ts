@@ -98,7 +98,7 @@ describe('readVsCodeTheme', () => {
       label: 'Light Modern',
       source: `vscode.theme-defaults 1.150.0, ${path}`,
       tokens: false,
-      notes: ["Its token colors are in ./light.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colors."],
+      notes: ["The theme's token colors are in ./light.tmTheme, a .tmTheme file, which \"Import\" does not read. Code will show the colors of the 2026 theme."],
     });
   });
 
@@ -110,7 +110,7 @@ describe('readVsCodeTheme', () => {
 
     expect(() => readVsCodeTheme(join(root, 'none.json'))).toThrow(`${join(root, 'none.json')} does not exist.`);
     expect(() => readVsCodeTheme(a)).toThrow(`${a} includes itself: ${a} → ${b} → ${a}.`);
-    expect(() => readVsCodeTheme(lost)).toThrow(`${join(root, 'nowhere.json')}, which ${lost} includes, does not exist.`);
+    expect(() => readVsCodeTheme(lost)).toThrow(`${join(root, 'nowhere.json')} does not exist. ${lost} includes that file.`);
     expect(() => readVsCodeTheme(broken)).toThrow(`${broken}, line 3: ColonExpected.`);
   });
 });

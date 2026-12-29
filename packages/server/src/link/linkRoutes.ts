@@ -2,6 +2,7 @@
 // this one, asks it to prove the pairing's secret, sends it notices, each a claim from that environment, asks it for a device's pairing code,
 // asks which devices it relayed are still on, asks it to install a plugin release it pins, sends its plugins' messages, lists and messages its sessions for its own sessions,
 // and tells it the pairing ended.
+import { t } from '@volant/shared/language/serverTexts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
@@ -17,7 +18,7 @@ import type { WhoIsReader } from '../access/linkCaller.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import type { LinkPair } from '../db/link.js';
 import type { EnvironmentClaimEvent } from '../transitions/claimStore.js';
-import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
+import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
 import { failed, json, readJson } from '../routes/jsonReplies.js';
 
@@ -75,16 +76,16 @@ export interface LinkRoutesDeps {
 export function incompatible(mine: Protocol, theirs: Protocol, theirMachine: string): string | null {
   const fit = protocolFit(mine, theirs);
 
-  return fit === 'fits' ? null : fit === 'environment' ? older(theirMachine) : `${theirMachine} runs a newer Volant Code than this computer. Update Volant Code on this computer.`;
+  return fit === 'fits' ? null : fit === 'environment' ? older(theirMachine) : t('link.newer.error', { machine: theirMachine });
 }
 
 const refusal = (status: number, error: string, code?: string): LinkReply => ({ status, body: code === undefined ? { error } : { error, code } });
 
 /** Why a token is refused: the pairing it held is gone here, so the caller drops its own row. */
-const REVOKED = refusal(401, 'This environment no longer holds that pairing. Pair again.', REFUSAL.linkRevoked);
+const revoked = (): LinkReply => refusal(401, t('link.revoked.error'), REFUSAL.linkRevoked);
 
 /** Why an older build's pairing request is refused. */
-export const older = (machine: string): string => `${machine} runs an older Volant Code. Update Volant Code on ${machine}.`;
+export const older = (machine: string): string => t('link.older.error', { machine });
 
 /** A machine's short name, the first label of its host, such as `laptop`. */
 export const shortName = (host: string): string => host.split('.')[0] ?? host;
@@ -103,7 +104,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
   const held = (token: string, caller: LinkCallerIdentity): LinkPair | LinkReply => {
     const pair = deps.access.holding(token, caller);
 
-    return pair === null ? REVOKED : 'refused' in pair ? refusal(403, pair.refused) : pair;
+    return pair === null ? revoked() : 'refused' in pair ? refusal(403, pair.refused) : pair;
   };
 
   const pair = (caller: LinkCallerIdentity, input: LinkPairInput): LinkReply => {
@@ -111,11 +112,11 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
     // The expected peer is checked before the code is used, so a wrong one leaves the code usable.
     if (input.manager !== undefined && input.manager !== own) {
-      return refusal(409, `This is environment ${own}, not ${input.manager}.`);
+      return refusal(409, t('link.otherEnvironment.error', { environment: own, expected: input.manager }));
     }
 
     if (input.environment === own) {
-      return refusal(409, 'An environment does not pair with itself.');
+      return refusal(409, t('link.itself.error'));
     }
 
     const unfit = incompatible(PROTOCOL, input.protocol, caller.machine) ?? (input.token === undefined || !input.protocol.capabilities.includes('pair-both') ? older(caller.machine) : null);
@@ -125,7 +126,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     if (!deps.access.use(input.code, caller.host)) {
-      return refusal(403, 'That code is wrong or has expired. Take a new one from Pair an environment… in Settings › Devices on the other environment.', REFUSAL.wrongCode);
+      return refusal(403, t('link.wrongCode.error'), REFUSAL.wrongCode);
     }
 
     const { token, secret } = deps.access.pair(input.environment, caller, input.token!);
@@ -140,7 +141,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
 
     if (input.manager !== own) {
-      return refusal(409, `This is environment ${own}, not ${input.manager}.`);
+      return refusal(409, t('link.otherEnvironment.error', { environment: own, expected: input.manager }));
     }
 
     if (unfit !== null) {
@@ -150,7 +151,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const found = deps.access.pairing(input.environment);
 
     if (found === null) {
-      return refusal(401, 'This environment holds no pairing with that environment. Pair again.', REFUSAL.linkRevoked);
+      return refusal(401, t('link.notPaired.error'), REFUSAL.linkRevoked);
     }
 
     if (found.machine !== caller.machine) {
@@ -180,7 +181,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const earlier = running.get(id);
 
     if (earlier !== undefined) {
-      return earlier.input === key.input ? earlier.reply : Promise.resolve(refusal(409, OPERATION_REUSED));
+      return earlier.input === key.input ? earlier.reply : Promise.resolve(refusal(409, t('app.operationReused.error')));
     }
 
     const answered = repeated<NoticeAnswer>(deps.operations, key);
@@ -190,24 +191,24 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     if (!deps.managed().includes(input.project)) {
-      return Promise.resolve(refusal(409, `This machine does not manage ${input.project}, so it takes no notice of work started on ${input.project}'s tickets.`));
+      return Promise.resolve(refusal(409, t('link.notice.notManaged.error', { project: input.project })));
     }
 
     const sourceProject = deps.sourceProject(input.source);
 
     if (sourceProject !== null && sourceProject !== input.project) {
-      return Promise.resolve(refusal(409, `This machine's source ${input.source} is in ${sourceProject}, not ${input.project}, so it takes no notice for it.`));
+      return Promise.resolve(refusal(409, t('link.notice.otherProject.error', { source: input.source, inProject: sourceProject, project: input.project })));
     }
 
     if (sourceProject === null) {
-      return Promise.resolve(refusal(409, `This environment has no source named ${input.source}.`));
+      return Promise.resolve(refusal(409, t('link.notice.noSource.error', { source: input.source })));
     }
 
     const recorded = (answer: NoticeAnswer): void => record(deps.operations, key, answer, deps.now());
     const work = deps
       .withAssignment(input.url, (name, lookup): NoticeAnswer => {
         if (name !== input.source || lookup.ticket.sourceKey !== input.sourceKey) {
-          const answer: NoticeAnswer = { answer: 'refused', reason: `This environment holds ${input.url} under another source or key.` };
+          const answer: NoticeAnswer = { answer: 'refused', reason: t('link.notice.otherKey.error', { url: input.url }) };
 
           deps.transaction(() => recorded(answer));
           return answer;
@@ -217,7 +218,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
         return deps.claim({ type: 'environment-claim', environment: pairing.peer, machine: pairing.machine, source: name, ...ticket, key: input.key, current: lookup.ticket.open ? lookup.assignmentKey : null }, recorded);
       })
-      .then((result): LinkReply => ('error' in result ? refusal(503, `The ticket's assignment could not be read: ${result.error}`) : { status: 200, body: result.value }))
+      .then((result): LinkReply => ('error' in result ? refusal(503, t('link.notice.assignmentUnread.error', { why: result.error })) : { status: 200, body: result.value }))
       .finally(() => running.delete(id));
 
     running.set(id, { input: key.input, reply: work });
@@ -235,17 +236,17 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     if (input.manager !== own) {
-      return refusal(409, `This is environment ${own}, not ${input.manager}.`);
+      return refusal(409, t('link.otherEnvironment.error', { environment: own, expected: input.manager }));
     }
 
-    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine) ?? (input.protocol.capabilities.includes('auto-pair') ? null : `${caller.machine} does not relay pairing codes. Update Volant Code on ${caller.machine}.`);
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine) ?? (input.protocol.capabilities.includes('auto-pair') ? null : t('link.noRelay.error', { machine: caller.machine }));
 
     if (unfit !== null) {
       return refusal(409, unfit, REFUSAL.incompatible);
     }
 
     if (!deps.autoPair()) {
-      return refusal(403, `Auto pairing is off on ${here}. Add it with a code, or turn it on in Settings › Devices on ${here}.`, REFUSAL.autoPairOff);
+      return refusal(403, t('link.autoPairingOff.error', { machine: here }), REFUSAL.autoPairOff);
     }
 
     const { code, expiresAt } = deps.pageAccess().pair(caller.host, { environment: pairing.peer, device: input.device });
@@ -317,7 +318,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
       return refusal(409, unfit, REFUSAL.incompatible);
     }
 
-    return deps.pluginMessage(input.id, deps.machineName(pairing.peer), input.data) ? { status: 200, body: { taken: true } } : refusal(409, `The plugin ${input.id} is not on, or takes no messages, on ${shortName(caller.host)}.`);
+    return deps.pluginMessage(input.id, deps.machineName(pairing.peer), input.data) ? { status: 200, body: { taken: true } } : refusal(409, t('link.pluginNotOn.error', { plugin: input.id, machine: shortName(caller.host) }));
   };
 
   /**

@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec } from '@volant/domain/contract/harness';
 import { CONTROL_TAILSCALE, SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
 import type { TailscaleReady } from '@volant/shared/routes/tailscaleRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
-import { PORT_TAKEN, runTailscale, tailscaleHandlers, tailscaleIdentity } from './tailscale.js';
+import { runTailscale, tailscaleHandlers, tailscaleIdentity } from './tailscale.js';
 import type { TailscaleCli } from './tailscale/cli.js';
 
 export interface TailscaleSetupDeps {
@@ -23,20 +24,20 @@ export async function setUpTailscale({ exec, cli, port, turnOn }: TailscaleSetup
   const identity = await tailscaleIdentity(exec, cli);
 
   if ('error' in identity) {
-    return { error: `Tailscale is not ready: ${identity.error}.` };
+    return { error: t('access.tailscale.notReady.error', { why: identity.error }) };
   }
 
   const on = await port();
 
   if (on === null) {
-    return { error: PORT_TAKEN };
+    return { error: t('access.portTaken.error') };
   }
 
   const address = `https://${identity.host}`;
   const served = await tailscaleHandlers(exec, cli, identity.host);
 
   if (served === null) {
-    return { error: 'Tailscale did not say what it serves, so nothing was changed: tailscale serve status failed.' };
+    return { error: t('access.tailscale.serveUnread.error') };
   }
 
   const ours = new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${String(on)}(/|$)`);
@@ -48,7 +49,7 @@ export async function setUpTailscale({ exec, cli, port, turnOn }: TailscaleSetup
       return { error: refused };
     }
   } else if (!served.handlers.every(({ Proxy }) => typeof Proxy === 'string' && ours.test(Proxy))) {
-    return { error: `Tailscale already serves something else at ${address}, so nothing was changed. If that is your own proxy to this page, turn on Tailscale in Settings › Devices instead.` };
+    return { error: t('access.tailscale.servesOther.error', { address }) };
   }
 
   const refused = await turnOn();
@@ -69,14 +70,14 @@ async function serve(exec: Exec, cli: TailscaleCli, port: number): Promise<strin
   const approval = /https:\/\/login\.tailscale\.com\/\S+/.exec(said)?.[0];
 
   if (approval !== undefined) {
-    return `Your tailnet has to allow Tailscale Serve first. Open this link, approve it, then try again: ${approval}`;
+    return t('access.tailscale.allowServe.error', { link: approval });
   }
 
   if (/access denied/i.test(said)) {
-    return `Tailscale lets only an administrator change what it serves. On Linux, run this once in a terminal, then try again: sudo tailscale set --operator=$USER`;
+    return t('access.tailscale.operator.error');
   }
 
-  return `tailscale serve ${result.timedOut ? 'did not finish' : 'failed'}: ${said || `exit ${String(result.code)}`}`;
+  return t(result.timedOut ? 'access.tailscale.serveSlow.error' : 'access.tailscale.serveFailed.error', { why: said || t('common.exit.error', { code: String(result.code) }) });
 }
 
 /** The setup, for Settings › Devices and for `server.js setup`. */

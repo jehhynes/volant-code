@@ -1,3 +1,4 @@
+import { t as text } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +7,7 @@ import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@volant/claude';
 import { HolderClient } from '@volant/holder';
 import { Host } from '@volant/holder/host';
 import { Activity } from '../../activity.js';
-import { NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
+import { PageScopes } from '../../access/pageScopes.js';
 import { FakeHeld, pageEventsOf, select as selectOn, stored, useTempDir, dir, world } from '../../conversation/test/conversationFixtures.js';
 import { promptKeyVia, promptVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 import { claudeService } from '../../test/claudeService.js';
@@ -295,7 +296,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
   }
 
   const moves: Array<[string, (t: Awaited<ReturnType<typeof waiting>>) => void, { error: string; code: string }]> = [
-    ['another session selected', ({ select, scopes, page }) => void select(scopes, page.key, { workItemId: 2 }), { error: NOT_SHOWN, code: 'out-of-scope' }],
+    ['another session selected', ({ select, scopes, page }) => void select(scopes, page.key, { workItemId: 2 }), { error: text('access.notShown.error'), code: 'out-of-scope' }],
     [
       'the session ended and a new one is current',
       ({ store, scopes, view }) => {
@@ -303,7 +304,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
         store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
         scopes.update(view.view);
       },
-      { error: NOT_SHOWN, code: 'out-of-scope' },
+      { error: text('access.notShown.error'), code: 'out-of-scope' },
     ],
     [
       'the work item deleted',
@@ -311,7 +312,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
         store.work.deleteWorkItem(3);
         scopes.update(view.view);
       },
-      { error: NOTHING_OPEN, code: 'out-of-scope' },
+      { error: text('access.nothingOpen.error'), code: 'out-of-scope' },
     ],
   ];
 
@@ -348,7 +349,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
     await new Promise((done) => setTimeout(done, 0));
     t.select(t.scopes, page.key, { workItemId: 2 });
     release();
-    expect(await pressed).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
+    expect(await pressed).toEqual({ status: 403, body: { error: text('access.notShown.error'), code: 'out-of-scope' } });
     expect(t.held.writes).toEqual([]);
   });
 
@@ -374,7 +375,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
     await new Promise((done) => setTimeout(done, 0));
     t.select(t.scopes, page.key, { workItemId: 2 });
     release();
-    expect(await pressed).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
+    expect(await pressed).toEqual({ status: 403, body: { error: text('access.notShown.error'), code: 'out-of-scope' } });
     expect(t.held.writes).toEqual([]);
   });
 

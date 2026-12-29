@@ -44,7 +44,7 @@ describe('readChanges', gitTimeout, () => {
   it("refuses a folder inside a repository rather than show the repository's changes", async () => {
     const repo = busyRepo();
 
-    expect(await readChanges(join(repo.root, 'src'))).toEqual({ error: expect.stringContaining('is not the top of its git repository') });
+    expect(await readChanges(join(repo.root, 'src'))).toEqual({ error: expect.stringContaining('is not the top folder of its git repository') });
   });
 
   it('lists uncommitted changes against HEAD when no base ref shares its history', async () => {
@@ -84,7 +84,7 @@ describe('readChanges', gitTimeout, () => {
     // Refs that cannot be listed leave no base to read against.
     const unlisted = recording(true);
 
-    expect(await readChanges(repo.root, unlisted.git)).toEqual({ error: 'git could not list the branches.' });
+    expect(await readChanges(repo.root, unlisted.git)).toEqual({ error: 'Could not list the branches with git.' });
     expect(mergeBases(unlisted.calls)).toEqual([]);
 
     // origin/master alone is found after the two that are missing, which git is not asked about.

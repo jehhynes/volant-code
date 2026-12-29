@@ -31,8 +31,6 @@ import type { TriageRunner } from '../triage/triageRunner.js';
 import type { ModelRef } from '@volant/shared/models';
 import { redactCredentials } from '@volant/domain/reports/credential';
 
-const STOPPING = 'The server is stopping, so no new session started.';
-
 /** What each flow action is doing, as a restart onto a new build names it while it waits. */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING, 'send-prompt': 'an approved prompt is being sent' };
 
@@ -108,7 +106,7 @@ export class FlowRunner {
 
   /** Types the text into the session as the server's own message after its usage limit, through the conversation; why not when it cannot. */
   continueAfterLimit(sessionId: string, text: string, guard: () => string | null): string | null {
-    return this.conversation.continueAfterLimit === undefined ? 'Nothing can type into the session.' : this.conversation.continueAfterLimit(sessionId, text, guard);
+    return this.conversation.continueAfterLimit === undefined ? t('session.cannotType.error') : this.conversation.continueAfterLimit(sessionId, text, guard);
   }
 
   /**
@@ -174,14 +172,14 @@ export class FlowRunner {
     const failed = (await Promise.all(stops)).find((failure) => failure !== null);
 
     if (this.deps.stopped()) {
-      return { refused: STOPPING };
+      return { refused: t('work.stopping.error') };
     }
 
     if (failed != null) {
-      return { refused: `${carried === undefined ? 'The session in a turn' : 'The session'} did not stop, so no new session started: ${failed}` };
+      return { refused: t(carried === undefined ? 'work.turnDidNotStop.error' : 'work.sessionDidNotStop.error', { why: failed }) };
     }
 
-    return this.itemSession({ ...event, afterStop: true }, made, () => {}) ?? { refused: 'The session was not started.' };
+    return this.itemSession({ ...event, afterStop: true }, made, () => {}) ?? { refused: t('session.start.failed.error') };
   }
 
   /** A reply in an earlier session of the work item makes it the work item's session: why not, or null. */
@@ -192,7 +190,7 @@ export class FlowRunner {
   /** The server stops: each wait on a stopped session ends, refusing its new session. */
   close(): void {
     for (const wait of [...this.stopWaits]) {
-      wait.settle(STOPPING);
+      wait.settle(t('work.stopping.error'));
     }
   }
 
@@ -211,7 +209,7 @@ export class FlowRunner {
       }
     });
 
-    return refused !== null ? { refused } : started !== null ? { sessionId: started } : stopped ? null : { refused: 'The session was not started.' };
+    return refused !== null ? { refused } : started !== null ? { sessionId: started } : stopped ? null : { refused: t('session.start.failed.error') };
   }
 
   /**
@@ -220,7 +218,7 @@ export class FlowRunner {
    */
   private stopEnded(sessionId: string): Promise<string | null> {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => settle('the stop did not finish in time.'), ITEM_SESSION_STOP_MS);
+      const timer = setTimeout(() => settle(t('session.stopSlow.error')), ITEM_SESSION_STOP_MS);
       const settle = (failure: string | null): void => {
         clearTimeout(timer);
         this.stopWaits.delete(wait);
@@ -274,7 +272,7 @@ export class FlowRunner {
       case 'send-prompt':
         // A failure, as when the harness refuses it since Approve, reaches the flow as `prompt-unsent`, which the work item shows.
         if (this.conversation.dispatch === undefined) {
-          this.send({ type: 'prompt-unsent', workItemId: action.workItemId, sessionId: action.sessionId, messageId: action.messageId, delivery: 'not-sent', error: 'Nothing can send a message to the session.' });
+          this.send({ type: 'prompt-unsent', workItemId: action.workItemId, sessionId: action.sessionId, messageId: action.messageId, delivery: 'not-sent', error: t('session.cannotSend.error') });
         } else {
           this.conversation.dispatch(action.messageId);
         }
@@ -291,7 +289,7 @@ export class FlowRunner {
     const harness = this.deps.harnesses.get(action.harness);
 
     if (harness === undefined) {
-      return this.settleStop(action, { error: `${action.harness} is not a harness.` });
+      return this.settleStop(action, { error: t('session.harnessUnknown.error', { harness: action.harness }) });
     }
 
     if (action.reason === 'release' && action.now !== true && this.deps.lanes.pending(action.sessionId, ENDS)) {
@@ -312,7 +310,7 @@ export class FlowRunner {
 
         return harness.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));
       },
-      (deadlineMs) => this.settleStop(action, { error: `no answer within ${deadlineMs / 1000} seconds, so the session may still be running.` }),
+      (deadlineMs) => this.settleStop(action, { error: t('session.stopNoAnswer.error', { seconds: deadlineMs / 1000 }) }),
     );
   }
 
@@ -405,7 +403,7 @@ export class FlowRunner {
         modes: (harness) => harnesses.get(harness)?.modes,
         isFolder: this.deps.isFolder ?? isWorktree,
         harnessRefusal: (harness, kind = 'manual') => {
-          if (harnesses.get(harness) === undefined) return `Choose ${harnesses.all().map(([, one]) => one.label).join(' or ')}.`;
+          if (harnesses.get(harness) === undefined) return t('session.harness.chooseOne.error', { harness: harnesses.all().map(([, one]) => one.label).join(' or ') });
 
           return startAllowed(this.deps.detection.status(harness), kind) ? null : this.deps.detection.reason(harness);
         },

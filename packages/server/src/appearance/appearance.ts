@@ -1,6 +1,7 @@
 // The themes every page shows (`web.appearance.theme`): the files in the themes folder beside settings.json, which win over the bundled themes
 // of the same ID, checked and merged into one stylesheet the page links after its own, with each scheme's token file for code. Files are read
 // again when a page loads, by their modified time, so Reload shows a hand edit; nothing watches the folder.
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +41,7 @@ export interface AppearanceAsset {
   immutable: true;
 }
 
-const schemeName = (scheme: BackgroundScheme): string => `2026 ${scheme === 'light' ? 'Light' : 'Dark'}`;
+const schemeName = (scheme: BackgroundScheme): string => t(scheme === 'light' ? 'settings.theme.light2026.label' : 'settings.theme.dark2026.label');
 /** Today's local date as `yyyy-mm-dd`. */
 const today = (now = new Date()): string => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 const hashOf = (body: string): string => createHash('sha256').update(body).digest('hex').slice(0, 16);
@@ -53,7 +54,7 @@ function tokensProblem(text: string): string | null {
     const value = JSON.parse(text) as unknown;
     const rules = isObject(value) ? value['tokenColors'] : undefined;
 
-    return Array.isArray(rules) && rules.every((rule) => isObject(rule) && isObject(rule['settings'])) ? null : 'its tokenColors is not a list of rules with settings';
+    return Array.isArray(rules) && rules.every((rule) => isObject(rule) && isObject(rule['settings'])) ? null : t('settings.themeFile.tokensShape.error');
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -114,7 +115,7 @@ export class Appearance {
           path,
           file: parseThemeFile(text, this.#map),
           tokens: problem === null ? tokens : null,
-          tokensProblem: problem === null ? null : `${id}.tokens.json could not be read (${problem}); code shows 2026's colors.`,
+          tokensProblem: problem === null ? null : t('settings.themeFile.tokensUnread.note', { file: id, why: problem }),
         };
 
         this.#read.set(path, { stamp, theme });
@@ -147,7 +148,7 @@ export class Appearance {
         error: theme.file.error,
         problems: theme.file.problems,
         tokensProblem: theme.tokensProblem,
-        contrast: scheme === null ? [] : contrastFailures(themeLookup(this.#map, scheme, theme.file.values), scheme, CONTRAST_PAIRS).map(({ pair, ratio }) => ({ label: pair.label, ratio, min: pair.min, text: pair.text, background: pair.background })),
+        contrast: scheme === null ? [] : contrastFailures(themeLookup(this.#map, scheme, theme.file.values), scheme, CONTRAST_PAIRS).map(({ pair, ratio }) => ({ label: t(pair.label), ratio, min: pair.min, text: pair.text, background: pair.background })),
       };
     });
   }
@@ -159,12 +160,12 @@ export class Appearance {
     const pick = (scheme: BackgroundScheme): Theme | null => {
       const id = this.chosen()[scheme];
       const theme = id === '' ? null : (all.find((one) => one.id === id) ?? null);
-      const fallback = `The page shows ${schemeName(scheme)}.`;
+      const fallback = t('settings.themeFile.fallback.note', { theme: schemeName(scheme) });
 
       if (id === '') return null;
-      if (theme === null) failures.push(`The ${scheme} theme ${id} is not in ${this.folder} or among the bundled themes. ${fallback}`);
-      else if (theme.file.error !== null) failures.push(`${theme.path ?? theme.id}, line ${theme.file.error.line}: ${theme.file.error.message} ${fallback}`);
-      else if (theme.file.scheme !== scheme) failures.push(`${theme.path ?? theme.id} is a ${theme.file.scheme} theme, not a ${scheme} one. ${fallback}`);
+      if (theme === null) failures.push(t('settings.themeFile.missing.note', { scheme, theme: id, folder: this.folder, fallback }));
+      else if (theme.file.error !== null) failures.push(t('settings.themeFile.broken.note', { file: theme.path ?? theme.id, line: String(theme.file.error.line), problem: theme.file.error.message, fallback }));
+      else if (theme.file.scheme !== scheme) failures.push(t('settings.themeFile.otherScheme.note', { file: theme.path ?? theme.id, scheme: theme.file.scheme!, wanted: scheme, fallback }));
       else {
         if (theme.tokensProblem !== null) failures.push(theme.tokensProblem);
         return theme;
@@ -299,10 +300,10 @@ export function themeRoutes(appearance: Pick<Appearance, 'copy' | 'importTheme' 
       try {
         imported = appearance.importTheme(path, replace);
       } catch (error) {
-        return { status: 400, body: { error: `${path} was not imported: ${(error as Error).message}` } };
+        return { status: 400, body: { error: t('settings.themeFile.notImported.error', { file: path, why: (error as Error).message }) } };
       }
 
-      if ('exists' in imported) return { status: 409, body: { error: `${imported.exists} is there already.`, id: imported.id } };
+      if ('exists' in imported) return { status: 409, body: { error: t('settings.themeFile.exists.error', { file: imported.exists }), id: imported.id } };
       changed();
       return { status: 200, body: { theme: appearance.list().find((theme) => theme.id === imported.id)!, notes: imported.notes } };
     }),
@@ -312,10 +313,10 @@ export function themeRoutes(appearance: Pick<Appearance, 'copy' | 'importTheme' 
       try {
         removed = appearance.remove(id);
       } catch (error) {
-        return { status: 500, body: { error: `${id} was not removed from ${appearance.folder}: ${(error as Error).message}` } };
+        return { status: 500, body: { error: t('settings.themeFile.notRemoved.error', { theme: id, folder: appearance.folder, why: (error as Error).message }) } };
       }
 
-      if (removed === 'unknown') return { status: 404, body: { error: `${id} is not a theme in ${appearance.folder}.` } };
+      if (removed === 'unknown') return { status: 404, body: { error: t('settings.themeFile.notInFolder.error', { theme: id, folder: appearance.folder }) } };
       changed();
       return { status: 200, body: { removed: true, bundled: removed === 'bundled' } };
     }),
@@ -323,12 +324,12 @@ export function themeRoutes(appearance: Pick<Appearance, 'copy' | 'importTheme' 
       try {
         const result = appearance.copy(id);
 
-        if (result === 'unknown') return { status: 404, body: { error: `${id} is not a bundled theme.` } };
-        if (result === 'exists') return { status: 409, body: { error: `${join(appearance.folder, `${id}.css`)} is there already; edit it.` } };
+        if (result === 'unknown') return { status: 404, body: { error: t('settings.themeFile.notBundled.error', { theme: id }) } };
+        if (result === 'exists') return { status: 409, body: { error: t('settings.themeFile.existsEdit.error', { file: join(appearance.folder, `${id}.css`) }) } };
         changed();
         return { status: 200, body: { copied: true } };
       } catch (error) {
-        return { status: 500, body: { error: `${id} was not copied to ${appearance.folder}: ${(error as Error).message}` } };
+        return { status: 500, body: { error: t('settings.themeFile.notCopied.error', { theme: id, folder: appearance.folder, why: (error as Error).message }) } };
       }
     }),
   ];

@@ -159,7 +159,7 @@ describe('the upload command', () => {
     expect((await upload(page, 0, 'a.png', PNG)).status).toBe(403);
     scopes.select(page, 3);
     expect((await upload('forged', 1, 'a.png', PNG)).status).toBe(403);
-    expect(await upload(page, 0, 'a.png', PNG)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(await upload(page, 0, 'a.png', PNG)).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
 
     // The server's answer is the one its declaration reads.
     const written = declared(UPLOAD, await upload(page, 1, 'a.png', PNG));

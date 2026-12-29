@@ -76,7 +76,7 @@ describe('HolderClient request deadlines', () => {
 
     expect(failure).toBeInstanceOf(HolderError);
     expect((failure as HolderError).refused).toBe(false);
-    expect((failure as HolderError).message).toBe('The terminal host did not answer list within 0.05 seconds; it may have acted on it.');
+    expect((failure as HolderError).message).toBe('The terminal host did not answer the request (list) within 0.05 seconds. The terminal host may still have done what was asked.');
 
     const first = holder.requests[0] as { id: number };
     const listed = client.list();
@@ -117,7 +117,7 @@ describe('HolderClient request deadlines', () => {
 
     void client.spawn({ session: 's1', label: 'Ada', file: 'claude', args: [], cwd: 'D:/work', env: {}, cols: 80, rows: 24 }).then(() => outcomes.push('spawned'), (error: Error) => outcomes.push(`spawn: ${error.message}`));
     void client.kill('s2').then(() => outcomes.push('killed'), (error: Error) => outcomes.push(`kill: ${error.message}`));
-    const listed = expect(client.list()).rejects.toThrow('The terminal host did not answer list within 0.05 seconds');
+    const listed = expect(client.list()).rejects.toThrow('The terminal host did not answer the request (list) within 0.05 seconds');
     await until(() => holder.requests.length === 3);
     await vi.advanceTimersByTimeAsync(150);
     await listed;

@@ -1,3 +1,5 @@
+import type { PlainKey } from '../language/texts.js';
+
 // Done's date bands, which a server gives its rows and a page gives the rows it merges from several environments, by its own clock.
 
 /** Local midnight `days` days after the day of `time`. */
@@ -17,22 +19,22 @@ export function doneSince(now: number): number {
   return midnight(weekStart(now), -14);
 }
 
-/** Done's date bands: Today, Yesterday, Earlier this week, Last week and Two weeks ago, with weeks starting on Monday. */
-export function doneBand(doneAt: number, now: number): string {
+/** The key of the name of Done's date band: Today, Yesterday, Earlier this week, Last week or Two weeks ago, with weeks starting on Monday. */
+export function doneBand(doneAt: number, now: number): PlainKey {
   const today = midnight(now);
   const week = weekStart(now);
 
   if (doneAt >= today) {
-    return 'Today';
+    return 'common.today.label';
   }
 
   if (doneAt >= midnight(now, -1)) {
-    return 'Yesterday';
+    return 'common.yesterday.label';
   }
 
   if (doneAt >= week) {
-    return 'Earlier this week';
+    return 'list.band.thisWeek.label';
   }
 
-  return doneAt >= midnight(week, -7) ? 'Last week' : 'Two weeks ago';
+  return doneAt >= midnight(week, -7) ? 'list.band.lastWeek.label' : 'list.band.twoWeeksAgo.label';
 }

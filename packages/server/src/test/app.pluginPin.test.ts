@@ -112,7 +112,7 @@ describe('the shared pin across two environments', () => {
     // With the laptop offline, the desk's v1.2.0 says so, and the laptop keeps v1.1.0.
     delete ports.laptop;
     repo.releases.push(pluginRelease('week-log', 'v1.2.0', files('1.2.0')));
-    expect((await install(desk, true)).installed).toEqual({ done: true, message: 'v1.2.0 is on.', others: [{ machine: 'laptop', done: false, message: 'laptop.example.ts.net could not be reached: connect ECONNREFUSED laptop.example.ts.net' }] });
+    expect((await install(desk, true)).installed).toEqual({ done: true, message: 'v1.2.0 is on.', others: [{ machine: 'laptop', done: false, message: 'Could not reach laptop.example.ts.net: connect ECONNREFUSED laptop.example.ts.net' }] });
     expect([pinned('desk'), pinned('laptop')]).toEqual(['v1.2.0', 'v1.1.0']);
   });
 });

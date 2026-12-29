@@ -1,3 +1,4 @@
+import { t as text } from '@volant/shared/language/serverTexts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import { heldRecord } from '@volant/claude';
 import { PAGE_COMMAND_PATH, READ_MS } from '@volant/shared/routes/route';
 import type { Route } from '@volant/shared/routes/route';
 import { absentOr, numberSchema, objectOf, stringSchema } from '@volant/shared/routes/schema';
-import { NOT_SHOWN, PageScopes } from '../../access/pageScopes.js';
+import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemScope } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { migrated } from '../../test/migrated.js';
@@ -118,7 +119,7 @@ describe('the router’s scope check', () => {
       await new Promise((done) => setTimeout(done, 0));
       move(t);
       release();
-      expect(await answer).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+      expect(await answer).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
     }
   });
 
@@ -137,7 +138,7 @@ describe('the router’s scope check', () => {
     replace(t);
     write.release();
     read.release();
-    expect(await written).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(await written).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
     expect(await answered).toEqual({ status: 200, body: { done: true } });
   });
 
@@ -154,12 +155,12 @@ describe('the router’s scope check', () => {
     named.release();
     unnamed.release();
     read.release();
-    expect(await Promise.all(writes)).toEqual([{ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } }, { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } }]);
+    expect(await Promise.all(writes)).toEqual([{ status: 403, body: { error: text('access.notShown.error'), code: 'out-of-scope' } }, { status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } }]);
     // A read of the session the page still shows goes on.
     expect(await reading).toEqual({ status: 200, body: { done: true } });
     // And a write that comes now is refused before its handler runs.
-    expect(await refusedAt({ scopeGen: 1, sessionId: 's3' })).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
-    expect(await refusedAt({ scopeGen: 1 })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(await refusedAt({ scopeGen: 1, sessionId: 's3' })).toEqual({ status: 403, body: { error: text('access.notShown.error'), code: 'out-of-scope' } });
+    expect(await refusedAt({ scopeGen: 1 })).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } });
   });
 
   it('answers 403 to a route that names its session once the page shows another during its await, and passes one whose scope held', async () => {
@@ -174,13 +175,13 @@ describe('the router’s scope check', () => {
       expect(await done).toEqual({ status: 200, body: { done: true } });
       t.scopes.select(t.page, 2);
       moved.release();
-      expect(await refused).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
+      expect(await refused).toEqual({ status: 403, body: { error: text('access.notShown.error'), code: 'out-of-scope' } });
     }
   });
 });
 
 describe('a read that answers after an await', () => {
-  const changed = { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } };
+  const changed = { status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } };
   /** The route's answer to page 'k1' when the page selects work item 2 once the route's scope was checked, before its read answers. */
   const movedDuring = async (handler: RouteHandler, query: Record<string, unknown>) => {
     const t = setup();
@@ -331,6 +332,6 @@ describe('a read that answers after an await', () => {
     const routes = conversationRoutes(service);
     const of = (route: RouteHandler['route']) => routes.find((one) => one.route === route)!;
 
-    expect(await movedDuring(of(COMMANDS), { scopeGen: 1, sessionId: 's3' })).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
+    expect(await movedDuring(of(COMMANDS), { scopeGen: 1, sessionId: 's3' })).toEqual({ status: 403, body: { error: text('access.notShown.error'), code: 'out-of-scope' } });
   });
 });

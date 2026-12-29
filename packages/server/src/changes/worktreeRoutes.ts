@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { basename } from 'node:path';
 import { validBaseName } from '@volant/domain/git/baseName';
 import { BASE_EXPECTED, BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH, STATUS_EXPECTED, WORKTREE_BASE, WORKTREE_PICK, WORKTREE_SEEN, WORKTREES } from '@volant/shared/routes/worktreeRoutes';
@@ -324,7 +325,7 @@ export class PageWorktrees {
     try {
       await this.deps.openCode(target.folder);
     } catch (error) {
-      return { status: 409, body: { error: `VS Code did not start: ${error instanceof Error ? error.message : String(error)}` } };
+      return { status: 409, body: { error: t('files.codeFailed.error', { why: error instanceof Error ? error.message : String(error) }) } };
     }
 
     return { status: 200, body: { done: true } };

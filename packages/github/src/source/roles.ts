@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -13,11 +14,11 @@ export function parseRoles(text: string): RolesResult {
   try {
     json = JSON.parse(text);
   } catch {
-    return { error: 'is not JSON' };
+    return { error: t('github.roles.notJson.error') };
   }
 
   if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-    return { error: 'is not an object of logins' };
+    return { error: t('github.roles.notObject.error') };
   }
 
   const roles: Roles = new Map();
@@ -41,10 +42,10 @@ export async function readRolesFile(path: string, profile: string): Promise<Role
   try {
     text = await readFile(expanded, 'utf8');
   } catch (error) {
-    return { error: `Roles file ${expanded} could not be read: ${(error as NodeJS.ErrnoException).code ?? String(error)}.` };
+    return { error: t('github.roles.unread.error', { file: expanded, why: (error as NodeJS.ErrnoException).code ?? String(error) }) };
   }
 
   const parsed = parseRoles(text);
 
-  return 'error' in parsed ? { error: `Roles file ${expanded} ${parsed.error}.` } : parsed;
+  return 'error' in parsed ? { error: t('github.roles.bad.error', { file: expanded, why: parsed.error }) } : parsed;
 }

@@ -1077,7 +1077,7 @@ describe('the list header', () => {
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Update to Volant Code 1.3.0?');
     expect(posts.filter((one) => one.url.endsWith('/page-update-install'))).toEqual([]);
 
-    answers['/page-update-install'] = { status: 409, body: { error: 'Version 1.3.0 was not installed: getaddrinfo ENOTFOUND' } };
+    answers['/page-update-install'] = { status: 409, body: { error: 'Could not install version 1.3.0: getaddrinfo ENOTFOUND' } };
     await go();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toContain('ENOTFOUND');
     answers['/page-update-install'] = { status: 200, body: { installed: '1.3.0' } };

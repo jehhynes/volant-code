@@ -159,7 +159,7 @@ describe('two environments', () => {
     expect(await routeOf(laptop, LINK_FORGET_ENVIRONMENT.path)({ environment: deskId })).toEqual({ status: 200, body: { paired: [] } });
     expect(desk.store.link.pairs(deskId)).toHaveLength(1);
     ports['desk.example.ts.net'] = () => deskHttp.port;
-    expect(await routeOf(desk, PAGE_PAIR_CODE.path)({ pageKey, environment: laptopId })).toEqual({ status: 409, body: { error: 'This environment holds no pairing with that environment. Pair again.' } });
+    expect(await routeOf(desk, PAGE_PAIR_CODE.path)({ pageKey, environment: laptopId })).toEqual({ status: 409, body: { error: 'This environment has no pairing with that environment. Pair again.' } });
     expect(await routeOf(desk, LINKS.path)({})).toEqual({ status: 200, body: { paired: [] } });
   });
 

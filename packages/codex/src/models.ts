@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessModel, HarnessModels, ModelProvider } from '@volant/shared/models';
 import { modelName } from '@volant/shared/models';
 import type { AppServer } from './app-server/appServer.js';
@@ -85,7 +86,7 @@ export function codexModel(entry: unknown, via: 'sign-in' | 'endpoint' | null): 
     efforts,
     ...(defaultEffort !== null && efforts.includes(defaultEffort) ? { defaultEffort } : {}),
     speeds: tiers.length === 0 ? [] : ['standard', ...tiers.map((one) => one.id)],
-    ...(tiers.length === 0 ? {} : { speedLabels: { standard: 'Standard', ...Object.fromEntries(tiers.map((one) => [one.id, one.name])) } }),
+    ...(tiers.length === 0 ? {} : { speedLabels: { standard: t('models.standard.label'), ...Object.fromEntries(tiers.map((one) => [one.id, one.name])) } }),
     ...(defaultSpeed === null ? {} : { defaultSpeed }),
     isDefault: model['isDefault'] === true,
     from: 'listed',

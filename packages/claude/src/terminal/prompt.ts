@@ -264,8 +264,8 @@ function optionOf(shown: string): { kind: DialogOptionKind; label: string } | nu
   if (host !== null) return { kind: 'allow-always', label: t('claude.allowFetch.label', { host: host[1]! }) };
   // Where Claude keeps the folder is not measured, and the others change the session's mode.
   if (/^Yes, and always allow access to .+ from this project$/.test(shown) || /^Yes, allow reading from .+ during this session$/.test(shown) || /^Yes, and switch to (auto mode|accept edits)\b/.test(shown)) return { kind: 'left-out', label: '' };
-  if (shown === 'No') return { kind: 'deny', label: 'Deny' };
-  if (shown === 'No, and tell Claude what to do differently') return { kind: 'deny-field', label: 'Deny' };
+  if (shown === 'No') return { kind: 'deny', label: t('harness.deny.label') };
+  if (shown === 'No, and tell Claude what to do differently') return { kind: 'deny-field', label: t('harness.deny.label') };
 
   return null;
 }

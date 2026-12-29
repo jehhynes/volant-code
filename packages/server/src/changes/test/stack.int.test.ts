@@ -582,7 +582,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
 
     const stale = await view(stack);
 
-    expect(stale.notice).toEqual({ text: 'GitHub could not be read, so its stack is from', title: 'The GitHub CLI is not signed in. Run gh auth login.', at: 1_000_000 });
+    expect(stale.notice).toEqual({ text: 'Could not read GitHub, so its stack is from', title: 'The GitHub CLI is not signed in. Run gh auth login.', at: 1_000_000 });
     expect(names(stale)[0]).toEqual(['work', 'below', []]);
 
     now += 1_000;
@@ -594,7 +594,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const repo = github();
     const result = await view(page(repo.root, { gh: () => async () => ({ error: 'GitHub did not answer.' }) }).stack);
 
-    expect(result.notice).toEqual({ text: 'GitHub could not be read: GitHub did not answer.', title: 'GitHub did not answer.', at: null });
+    expect(result.notice).toEqual({ text: 'Could not read GitHub: GitHub did not answer.', title: 'GitHub did not answer.', at: null });
     expect(names(result)[0]).toEqual(['s1', 'below', ['from local history']]);
   });
 
@@ -817,7 +817,7 @@ describe('PageStack caching and refusals', gitTimeout, () => {
     const reading = stack.stack('p');
 
     move({ scopeGen: 2, workItemId: 8 });
-    expect(await reading).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await reading).toMatchObject({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
   });
 
   it("refuses the session's folder as gone when the work item's first session started in another folder during the read, reading no other", async () => {

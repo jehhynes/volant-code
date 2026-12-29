@@ -248,15 +248,15 @@ describe('GithubSource.poll', () => {
     expect(gh.mock.calls[2]?.[1]).toEqual(expect.objectContaining({ after: 'c1' }));
     expect(ISSUES_QUERY).toContain('search(query:$q, type:ISSUE, first:100, after:$after)');
 
-    expect(await new GithubSource(config({ maxPages: 1 }), fakeGh(SINGLE_SELECT, page(1, 'c1'))).poll()).toEqual({ error: 'More than 1 pages of searched issues; raise sources.github.maxPages.' });
+    expect(await new GithubSource(config({ maxPages: 1 }), fakeGh(SINGLE_SELECT, page(1, 'c1'))).poll()).toEqual({ error: 'The search has more than 1 pages of issues. Raise "Page limit" (sources.github.maxPages).' });
     const named = new GithubSource(config({ maxPages: 1 }), fakeGh(SINGLE_SELECT, page(1, 'c1')), undefined, 'widgets-dashboard');
     expect(named.name).toBe('widgets-dashboard');
-    expect(await named.poll()).toEqual({ error: 'More than 1 pages of searched issues; raise sources.widgets-dashboard.maxPages.' });
+    expect(await named.poll()).toEqual({ error: 'The search has more than 1 pages of issues. Raise "Page limit" (sources.widgets-dashboard.maxPages).' });
   });
 
   it("fails the read when the configured project's status field is missing or not single-select, so no issue reads as unassigned", async () => {
     const field = (value: unknown): GhResult => ({ json: { data: { repositoryOwner: { projectV2: { field: value } } } } });
-    const missing = 'Project acme/3 has no field named "Status". Set sources.github.project.statusField.';
+    const missing = 'Project acme/3 has no field named "Status". Set "Status field" (sources.github.project.statusField).';
     // gh exits 1 with this message when the project has no field of that name.
     const notFound = 'gh: Could not resolve to a Unions::ProjectV2FieldConfiguration with the name Status';
     const poll = (...answers: GhResult[]) => new GithubSource(config(), fakeGh(...answers)).poll();
@@ -481,7 +481,7 @@ describe('GithubSource.context', () => {
   });
 
   it('reads no roles without a roles file, and warns without roles when the file fails', async () => {
-    const readRoles = vi.fn(async () => ({ error: 'Roles file r.json is not JSON.' }));
+    const readRoles = vi.fn(async () => ({ error: 'The roles file r.json is not JSON.' }));
     const without = await new GithubSource(config(), fakeGh({ json: fixture('context-with-pr') }), readRoles).context(ticket('19504'));
 
     expect(readRoles).not.toHaveBeenCalled();
@@ -489,7 +489,7 @@ describe('GithubSource.context', () => {
 
     const failed = await new GithubSource(config({ rolesFile: '/r.json' }), fakeGh({ json: fixture('context-with-pr') }), readRoles).context(ticket('19504'));
 
-    expect(failed).toMatchObject({ context: (without as { context: string }).context, warning: 'Roles file r.json is not JSON. Comment authors show no roles.' });
+    expect(failed).toMatchObject({ context: (without as { context: string }).context, warning: 'The roles file r.json is not JSON. The roles of comment authors will not show.' });
   });
 
   it('formats the issue, history, last comments and the closing pull request, clipping each text', async () => {
@@ -721,7 +721,7 @@ describe('GithubSource.context', () => {
   });
 
   it('fails when the issue is missing, gh fails, or the response is malformed', async () => {
-    expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { issue: null } } } })).context(ticket('7'))).toEqual({ error: 'Issue 7 was not found in acme/widgets.' });
+    expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { issue: null } } } })).context(ticket('7'))).toEqual({ error: 'Could not find issue 7 in acme/widgets.' });
     expect(await new GithubSource(config(), fakeGh({ error: 'boom' })).context(ticket('7'))).toEqual({ error: 'boom' });
     expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { issue: { number: 7 } } } } })).context(ticket('7'))).toEqual({ error: 'GitHub returned an unexpected response.' });
   });
@@ -878,7 +878,7 @@ describe('GithubSource.checkLink', () => {
   });
 
   it("refuses a pull request that neither closes the issue nor has the issue's branch, in any spelling of its URL", async () => {
-    const refused = 'Pull request #20401 does not close #20356 and its branch 19953-names-containing-html-run-as-script does not name it. Link only the pull request that delivers this work.';
+    const refused = 'Pull request #20401 does not close #20356, and its branch 19953-names-containing-html-run-as-script does not name #20356. Link only the pull request that delivers this work.';
 
     for (const target of [PR, 'http://github.com/acme/widgets/pull/20401', 'https://GitHub.com:443/acme/widgets/pull/20401#discussion']) {
       expect(await new GithubSource(config(), fakeGh(pullRequest())).checkLink(ticket('20356'), target)).toEqual({ refused });
@@ -901,7 +901,7 @@ describe('GithubSource.checkLink', () => {
     // gh's stderr for a missing pull request, recorded 2026-10-09; gh exits 1.
     const source = new GithubSource(config(), fakeGh({ error: 'gh: Could not resolve to a PullRequest with the number of 99999.' }));
 
-    expect(await source.checkLink(ticket('20356'), 'https://github.com/acme/widgets/pull/99999')).toEqual({ refused: 'Pull request #99999 was not found in acme/widgets.' });
+    expect(await source.checkLink(ticket('20356'), 'https://github.com/acme/widgets/pull/99999')).toEqual({ refused: 'Could not find pull request #99999 in acme/widgets.' });
   });
 
   it("checks a pull request in another repository's ticket there, and matches its closing reference on repository and number", async () => {

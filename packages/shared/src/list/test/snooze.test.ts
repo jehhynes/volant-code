@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daysFrom, nextMonday, snoozeChoices, wakeText } from '../snooze.js';
+import { t } from '../../language/serverTexts.js';
 
 // Local times, because a snooze wakes at 6am where the operator is.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
@@ -10,27 +11,27 @@ describe('snoozeChoices', () => {
   const monday = at(5, 9, 54);
 
   it('offers days at 6am, Next week on a Monday, 14 and 28 days, and Never', () => {
-    expect(snoozeChoices(monday).map((choice) => [choice.label, choice.description, choice.until])).toEqual([
+    expect(snoozeChoices(monday, t).map((choice) => [choice.label, choice.description, choice.until])).toEqual([
       ['Tomorrow', 'Tue, Oct 6, 6:00 AM', six(6)],
       ['In 2 days', 'Wed, Oct 7, 6:00 AM', six(7)],
       ['In 3 days', 'Thu, Oct 8, 6:00 AM', six(8)],
       ['Next week', 'Mon, Oct 12, 6:00 AM', six(12)],
       ['In 2 weeks', 'Mon, Oct 19, 6:00 AM', six(19)],
       ['In 4 weeks', 'Mon, Nov 2, 6:00 AM', new Date(2026, 10, 2, 6).getTime()],
-      ['Never', 'Until you unsnooze it', null],
+      ['Never', 'Until you unsnooze the work item', null],
     ]);
   });
 
   it('counts In 2 weeks and In 4 weeks as 14 and 28 days, whichever weekday it is', () => {
     // Saturday 10 October 2026.
-    const until = (label: string) => snoozeChoices(at(10, 12)).find((choice) => choice.label === label)?.until;
+    const until = (label: string) => snoozeChoices(at(10, 12), t).find((choice) => choice.label === label)?.until;
 
     expect(until('In 2 weeks')).toBe(six(24));
     expect(until('In 4 weeks')).toBe(new Date(2026, 10, 7, 6).getTime());
   });
 
   it('leaves out a choice that wakes when an earlier one does', () => {
-    const labels = (now: Date) => snoozeChoices(now).map((choice) => [choice.label, choice.description]);
+    const labels = (now: Date) => snoozeChoices(now, t).map((choice) => [choice.label, choice.description]);
 
     // Saturday: In 2 days is Monday.
     expect(labels(at(10, 12))).toEqual([
@@ -39,7 +40,7 @@ describe('snoozeChoices', () => {
       ['In 3 days', 'Tue, Oct 13, 6:00 AM'],
       ['In 2 weeks', 'Sat, Oct 24, 6:00 AM'],
       ['In 4 weeks', 'Sat, Nov 7, 6:00 AM'],
-      ['Never', 'Until you unsnooze it'],
+      ['Never', 'Until you unsnooze the work item'],
     ]);
     // Sunday: Tomorrow is Monday; Friday: In 3 days is.
     expect(labels(at(11, 12)).map(([label]) => label)).toEqual(['Tomorrow', 'In 2 days', 'In 3 days', 'In 2 weeks', 'In 4 weeks', 'Never']);

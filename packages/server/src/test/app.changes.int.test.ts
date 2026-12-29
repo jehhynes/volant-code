@@ -35,7 +35,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     const other = app.page!.opened();
     // Each read names the work item's worktree, its folder.
     const read = (path: string, query: Record<string, string> = {}, key = page) => routeOf(app, path)({ wt: repo.root, ...query }, { key, remote: false });
-    const notShown = { status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } };
+    const notShown = { status: 403, body: { error: 'Nothing was done: this page has no work item open. Open a work item and try again.', code: 'out-of-scope' } };
 
     // Before a work item is open, every read and a tick are refused as out of scope.
     for (const path of [CHANGES.path, TREE.path, STACK.path]) {
@@ -59,7 +59,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     expect(await read(FILE_RAW.path, { path: 'shot.png', side: 'disk' })).toMatchObject({ status: 200, file: { mime: 'image/png', bytes: PNG } });
 
     // The handlers' own rules refuse what the declarations take as text.
-    expect(await read(FILE_RAW.path, { path: 'src/a.ts', side: 'disk' })).toEqual({ status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } });
+    expect(await read(FILE_RAW.path, { path: 'src/a.ts', side: 'disk' })).toEqual({ status: 404, body: { error: 'Only a picture or a PDF in this worktree can be opened as a file.' } });
     expect(await read(DIFF.path, { path: '../x.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree, sides 0 or 1, ws ignore, blank, both or none, and moves 0 or none.' } });
     expect(await read(FILE.path, { path: 'src/a.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' } });
     expect(await read(CHANGES.path, { from: 'nowhere' })).toEqual({ status: 400, body: { error: 'Expected from base, upstream, HEAD or a commit, and to worktree or a commit.' } });
@@ -73,7 +73,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     expect(await tick({ pageKey: page, scopeGen, opId: 't1', wt: repo.root, path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
     expect(await read(CHANGES.path)).toMatchObject({ body: { rows: [{ path: 'src/a.ts', viewed: true }] } });
-    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', wt: repo.root, path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', wt: repo.root, path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect(await tick({ pageKey: page, scopeGen, opId: 't3', wt: repo.root, path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
     for (const malformed of [{ opId: '' }, { opId: undefined }, { opId: 'o'.repeat(201) }, { viewed: 'yes' }]) {
       expect(await tick({ pageKey: page, scopeGen, opId: 't5', wt: repo.root, path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, wt, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });

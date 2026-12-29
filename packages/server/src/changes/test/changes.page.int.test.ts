@@ -1,8 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { COMMIT_GONE } from '../changes.js';
 import { keyedChanges } from './keyed.js';
 import type { ChangesView } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
@@ -59,8 +59,8 @@ describe('PageChanges', gitTimeout, () => {
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {
     const changes = (isPage: boolean, shown: TestScope | null) => keyedChanges({ isPage: () => isPage, scope: () => shown }).changes('p1', null, null, 'D:/any');
 
-    expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } });
+    expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "Nothing was done: this page's connection to the server ended. Try again once the page reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'Nothing was done: this page has no work item open. Open a work item and try again.', code: 'out-of-scope' } });
     expect((await changes(true, scope(null))).status).toBe(409);
   });
 
@@ -69,7 +69,7 @@ describe('PageChanges', gitTimeout, () => {
     let gen = 1;
     const moving = keyedChanges({ isPage: () => true, scope: () => ({ ...scope(repo.root, gen), workItemId: 6 + gen++ }) });
 
-    expect(await moving.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await moving.changes('p1')).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
 
     const startingSession = keyedChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
 
@@ -109,7 +109,7 @@ describe('PageChanges', gitTimeout, () => {
     read.length = 0;
     page.moves = [checkout.root, other.root];
 
-    expect(await changes.changes('p1', null, null, worktree.root)).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await changes.changes('p1', null, null, worktree.root)).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect(read).toEqual([worktree.root, worktree.root]);
   });
 
@@ -212,7 +212,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     // An untracked file ignored since: no row any more, and its contents are never sent.
     await listed();
     repo.write('.gitignore', 'ignored.log\nnotes/\n');
-    expect(await changes.diff('p1', 'notes/new.txt', '0')).toEqual({ status: 404, body: { error: 'notes/new.txt is not one of the changes now.' } });
+    expect(await changes.diff('p1', 'notes/new.txt', '0')).toEqual({ status: 404, body: { error: 'notes/new.txt no longer has changes.' } });
     expect(reads()).toBe(2);
 
     // An untracked file staged since: its row is now an added file.
@@ -309,8 +309,8 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     expect((await changes.changes('p1', first, second)).status).toBe(200);
     repo.git('commit', '-q', '--amend', '-m', 'second, reworded');
     calls.length = 0;
-    expect(await changes.diff('p1', 'committed.ts', '0', first, second)).toEqual({ status: 409, body: { error: COMMIT_GONE, stale: true } });
-    expect(await changes.file('p1', 'committed.ts', 'disk', first, second)).toEqual({ status: 409, body: { error: COMMIT_GONE, stale: true } });
+    expect(await changes.diff('p1', 'committed.ts', '0', first, second)).toEqual({ status: 409, body: { error: t('changes.commitGone.error'), stale: true } });
+    expect(await changes.file('p1', 'committed.ts', 'disk', first, second)).toEqual({ status: 409, body: { error: t('changes.commitGone.error'), stale: true } });
     // The commit no longer on the branch reaches no git diff, cat-file or ls-tree.
     expect(calls.filter((args) => args.some((arg) => arg.includes(second))).map((args) => args[0])).toEqual([]);
   });
@@ -333,7 +333,7 @@ describe('viewed ticks', gitTimeout, () => {
     });
     const hash = repo.git('hash-object', '--no-filters', 'edited.md').trim();
 
-    expect(await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true })).toEqual({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } });
     expect(ticks.size).toBe(0);
     expect(told).toEqual([]);
   });
@@ -356,7 +356,7 @@ describe('viewed ticks', gitTimeout, () => {
         return nodeGit(args, cwd, options);
       },
     });
-    const changed = { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } };
+    const changed = { status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' } };
 
     expect(await changes.viewedCommand(tick)).toEqual(changed);
     expect(await retried).toEqual(changed);

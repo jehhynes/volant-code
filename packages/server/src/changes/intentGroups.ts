@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { IntentsView } from '@volant/shared/routes/changeRoutes';
 import type { OneShotInput, OneShotResult } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -136,7 +137,7 @@ export class IntentGroups {
   /** Groups All changes after the calls before it; nothing while it is queued or running. `unlessGrouped` skips it while its grouping places every block. */
   async group(workItemId: number, folder: string, bases: Bases, unlessGrouped = false): Promise<{ error: string } | null> {
     if (this.#closed) {
-      return { error: 'The server is stopping.' };
+      return { error: t('common.stopping.error') };
     }
 
     const read = await readChanges(folder, this.#git, false, ALL_CHANGES, false, bases);
@@ -211,7 +212,7 @@ export class IntentGroups {
     try {
       const failed = await this.#run(job);
 
-      failed === null ? this.#failed.delete(job.key) : this.#failed.set(job.key, job.abort.signal.aborted ? 'Canceled.' : failed);
+      failed === null ? this.#failed.delete(job.key) : this.#failed.set(job.key, job.abort.signal.aborted ? t('changes.group.canceled.error') : failed);
       failed === null || job.abort.signal.aborted || this.deps.log(`grouping by intent failed: ${failed}`, 'warn');
     } catch (error) {
       this.#failed.set(job.key, error instanceof Error ? error.message : String(error));
@@ -253,18 +254,18 @@ export class IntentGroups {
     }
 
     if (blocks.length === 0) {
-      return 'There are no changes to group.';
+      return t('changes.group.nothing.error');
     }
 
     if (found.classes.size > MAX_CLASSES) {
-      return `This range is too large to group: it has ${found.classes.size} classes of changes, and one call takes at most ${MAX_CLASSES}.`;
+      return t('changes.group.tooMany.error', { classes: found.classes.size, max: MAX_CLASSES });
     }
 
     const facts = factsOf(read, this.deps.title(job.workItemId));
 
     // One class has nothing to group: it is one intent with no call.
     if (found.classes.size === 1) {
-      const title = facts.commits.length === 1 ? facts.commits[0]!.slice(facts.commits[0]!.indexOf(' ') + 1) : facts.label;
+      const title = facts.commits.length === 1 ? facts.commits[0]!.slice(facts.commits[0]!.indexOf(' ') + 1) : facts.label === LABEL ? t('changes.group.allChanges.label') : facts.label;
 
       // No model read it, so it has no risk; it is Not rated.
       this.deps.store.setGrouping(job.workItemId, worktree, range, { at: this.deps.now(), model: '', prompt: PROMPT_VERSION, classes: hashes, answer: { intents: [{ id: 1, title, summary: '', risk: null }], classes: [{ class: 'C1', intent: 1 }] } });
@@ -278,7 +279,7 @@ export class IntentGroups {
     }
 
     if (job.abort.signal.aborted) {
-      return 'Canceled.';
+      return t('changes.group.canceled.error');
     }
 
     const call = this.deps.call({ systemPrompt: systemPrompt(text.cut), message: text.text, schema: answerSchema([...found.classes.keys()]), signal: job.abort.signal, timeoutSeconds: GROUPING_TIMEOUT_S });
@@ -298,14 +299,14 @@ export class IntentGroups {
     }
 
     if (job.abort.signal.aborted) {
-      return 'Canceled.';
+      return t('changes.group.canceled.error');
     }
 
     const value = answer.value as { intents?: unknown; classes?: unknown } | null | undefined;
 
     // A partial answer is back-filled; one of another shape keeps the grouping before it.
     if (typeof value !== 'object' || value === null || !Array.isArray(value.intents) || !Array.isArray(value.classes)) {
-      return `${call.model} answered in another form than the grouping's schema.`;
+      return t('changes.group.badAnswer.error', { model: call.model });
     }
 
     this.deps.store.setGrouping(job.workItemId, worktree, range, { at: this.deps.now(), model: call.model, prompt: PROMPT_VERSION, classes: hashes, answer: answer.value });

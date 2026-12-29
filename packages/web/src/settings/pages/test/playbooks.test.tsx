@@ -523,7 +523,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-bar')).toBeNull();
     press('Create');
     await settle();
-    expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe('Namespace and name must be lowercase letters, digits and hyphens.');
+    expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe('The namespace and the name must be lowercase letters, digits and hyphens.');
     type('#settings-new-namespace', 'dev');
     type('#settings-new-name', 'build');
     expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe('A playbook named dev:build already exists.');

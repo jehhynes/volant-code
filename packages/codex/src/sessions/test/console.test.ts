@@ -213,7 +213,7 @@ describe('Codex terminals in the holder', () => {
     const t = setup();
     const holder: HolderAccess = {
       spawn: async () => {
-        throw new HolderError('The terminal host did not answer spawn within 20 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.');
       },
       list: async () => t.entries.map((one) => ({ ...one })),
       kill: async (session) => {
@@ -225,8 +225,8 @@ describe('Codex terminals in the holder', () => {
     };
 
     t.lookup({ holder });
-    await expect(t.terminals.ensure('s1')).rejects.toThrow('may have acted on it');
-    expect(t.logs).toEqual(['session s1: the terminal host did not confirm its Codex terminal\'s start, so it may run: The terminal host did not answer spawn within 20 seconds; it may have acted on it.']);
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('may still have done what was asked');
+    expect(t.logs).toEqual(['session s1: the terminal host did not confirm its Codex terminal\'s start, so it may run: The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.']);
 
     // An end before the terminal shows finds none, and still counts it as possibly running.
     await t.terminals.end('s1');

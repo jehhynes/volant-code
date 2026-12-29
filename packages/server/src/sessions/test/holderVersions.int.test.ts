@@ -236,10 +236,10 @@ describe('a server with protocol-4 holder code and a protocol-3 holder still run
     const notSent = (error: unknown) => (error instanceof HolderError && error.notSent ? error.message : String(error));
     const pipe = { session: 's2', label: 'item 2', file: 'claude', args: ['-p'], cwd: 'D:/work', env: {}, io: 'pipe' as const, owner: { ...owner('L1'), session: 's2' } };
 
-    expect(await access.spawn(pipe).catch(notSent)).toBe(t('claude.noPipes.error'));
-    expect(await access.writePipe('s1', 'L2', 'x').catch(notSent)).toBe(t('claude.noPipes.error'));
-    expect(await access.ack('s1', 'L2', 0).catch(notSent)).toBe(t('claude.noPipes.error'));
-    expect(await access.tail({ session: 's1', launch: 'L2', after: null, onLine: () => undefined }).catch(notSent)).toBe(t('claude.noPipes.error'));
+    expect(await access.spawn(pipe).catch(notSent)).toBe(t('session.host.noPipes.error'));
+    expect(await access.writePipe('s1', 'L2', 'x').catch(notSent)).toBe(t('session.host.noPipes.error'));
+    expect(await access.ack('s1', 'L2', 0).catch(notSent)).toBe(t('session.host.noPipes.error'));
+    expect(await access.tail({ session: 's1', launch: 'L2', after: null, onLine: () => undefined }).catch(notSent)).toBe(t('session.host.noPipes.error'));
     expect(holder.received.filter((message) => message.type !== 'hello').map((message) => message.type)).toEqual(['spawn', 'list', 'kill', 'spawn', 'view', 'size', 'write', 'snapshot']);
     expect(holder.received.some((message) => 'io' in message || (message.type === 'write' && 'launch' in message))).toBe(false);
 

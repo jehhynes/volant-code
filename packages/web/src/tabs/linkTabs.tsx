@@ -75,7 +75,7 @@ export function linksStrip(input: LinksStripInput): StripKind {
           closable: true,
           subject: link.url,
           tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
-          row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={linkTip(link)} onClick={() => input.open(link.url)} />,
+          row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type={t('tabs.browser.link.label')} title={linkTip(link)} onClick={() => input.open(link.url)} />,
         };
       });
     },

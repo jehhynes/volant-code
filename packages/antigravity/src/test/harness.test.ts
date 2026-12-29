@@ -1,4 +1,4 @@
-import { t } from '@volant/shared/language/serverTexts';
+import { setServerLanguage, t } from '@volant/shared/language/serverTexts';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,10 +22,23 @@ const held = (patch: Partial<Session> = {}): Session =>
 
 describe('Antigravity’s declaration and view', () => {
   it('offers structured and terminal sessions, does not triage, and serves Google’s models by its own sign-in', () => {
-    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'switch' }, ownProvider: 'google', noTriage: t('antigravity.noTriage.note') });
+    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'switch' }, ownProvider: 'google', noTriage: expect.any(Function) });
     expect(ANTIGRAVITY).not.toHaveProperty('environment');
     expect(ANTIGRAVITY.ownsModel('gemini-4-neon')).toBe(true);
     expect(ANTIGRAVITY.ownsModel('claude-opus-5-5')).toBe(false);
+  });
+
+  it('writes its settings and its triage refusal in the language the server sets after the harness was made', () => {
+    const made = antigravity();
+
+    setServerLanguage('en-XA');
+
+    try {
+      expect(made.settings.fields.every((field) => field.label.startsWith('['))).toBe(true);
+      expect(made.noTriage!()).toMatch(/^\[/);
+    } finally {
+      setServerLanguage('en');
+    }
   });
 
   it('defaults to structured sessions and keeps earlier sessions terminal', () => {

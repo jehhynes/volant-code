@@ -8,7 +8,7 @@ export const PSEUDO = 'en-XA';
 /** The languages with text, by their BCP 47 tag. */
 export const LANGUAGES: readonly string[] = [ENGLISH, PSEUDO];
 
-/** What `web.language` holds: `system`, each browser's own language, or a language. */
+/** What `web.language` holds: `system`, each browser's own language and, in text the server writes, the computer's, or a language. */
 export const LANGUAGE_CHOICES: readonly string[] = ['system', ...LANGUAGES];
 
 /** A tag's language alone, such as `en` of `en-GB`. */

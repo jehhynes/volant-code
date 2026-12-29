@@ -37,7 +37,7 @@ describe('createServerApp', () => {
     const phone: string[] = [];
     const needs = (frames: readonly string[]) => frames.filter((frame) => frame.includes('event: needs\n')).map((frame) => JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as Record<string, unknown>);
 
-    expect(loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES).settingsWarnings).toEqual(["alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device."]);
+    expect(loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES).settingsWarnings).toEqual(["alerts is no longer a setting and is ignored: each device now chooses its alerts in the bell's panel, under \"This device\"."]);
     app.conversation!(app.page!.opened(), (frame) => tab.push(frame));
     app.conversation!(app.page!.opened(), (frame) => phone.push(frame));
 

@@ -16,15 +16,9 @@ export interface Pairing {
 /** Most characters in a device's name. */
 export const DEVICE_NAME_CHARS = 60;
 
-/** Why a device turned off in Devices may not use the page. */
-export const DEVICE_OFF = 'This device is turned off in Settings › Devices on the computer that runs Volant Code.';
-
-/** Why a relayed device's On switch is read-only here: `machine` is the environment whose relay gave its sign-in. */
-export const relayedSwitch = (machine: string): string => `Turned on or off in ${machine}'s Devices list, checked every hour.`;
-
-/** A device's name as lists show it: the operator's, else its label, else Unknown device. */
-export function deviceName(device: { name: string | null; label: string }): string {
-  return device.name ?? (device.label === '' ? 'Unknown device' : device.label);
+/** A device's name as lists show it: the operator's, else its label, else `unnamed`, the words for a device of neither. */
+export function deviceName(device: { name: string | null; label: string }, unnamed: string): string {
+  return device.name ?? (device.label === '' ? unnamed : device.label);
 }
 
 /**

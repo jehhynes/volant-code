@@ -537,9 +537,9 @@ export class StructuredSessions {
       case 'result':
         // The note follows the interrupted reply's text, which may still wait for the throttle.
         if (change.interrupted && live.textTimer !== null) {
-          live.notes.push({ text: 'Interrupted.', after: change.marker });
+          live.notes.push({ text: t('claude.interrupted.note'), after: change.marker });
         } else if (change.interrupted) {
-          for (const listener of this.#listeners) listener.note(live.sessionId, 'Interrupted.', change.marker);
+          for (const listener of this.#listeners) listener.note(live.sessionId, t('claude.interrupted.note'), change.marker);
         }
 
         break;

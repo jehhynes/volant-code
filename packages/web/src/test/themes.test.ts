@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { t } from '../language/pageTexts.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -98,7 +99,7 @@ describe('the bundled themes', () => {
     for (const [id, recorded] of Object.entries(RECORDED)) {
       const preset = presets[id]!;
       const file = parseThemeFile(preset.css, map);
-      const failures = contrastFailures(themeLookup(map, preset.scheme, file.values), preset.scheme).map(({ pair }) => pair.label);
+      const failures = contrastFailures(themeLookup(map, preset.scheme, file.values), preset.scheme).map(({ pair }) => t(pair.label));
       const set = map.colors.filter((variable) => variable.kind === 'mapped' && file.values.has(variable.name)).length;
 
       expect({ label: preset.label, scheme: file.scheme, set, failures, problems: file.problems, error: file.error }, id).toEqual({ ...recorded, problems: [], error: null });

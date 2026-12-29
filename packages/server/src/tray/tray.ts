@@ -414,7 +414,15 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
     return 'error' in loaded ? folder : loaded.dir;
   };
 
-  setServerLanguage(String((readSettingsFile(configFolder()).value as { web?: { language?: unknown } } | null)?.web?.language ?? 'system'));
+  let language: unknown;
+
+  try {
+    language = (readSettingsFile(configFolder()).value as { web?: { language?: unknown } } | null)?.web?.language;
+  } catch {
+    // Settings that cannot be read must not stop the tray, which shows why the server does not start.
+  }
+
+  setServerLanguage(String(language ?? 'system'));
 
   const bundle = serverBundlePath(home);
   const builds = bundleBuilds();

@@ -1,4 +1,5 @@
 // Start in another environment, on the chosen environment (docs/multi-environment.md § Starting a ticket in another environment).
+import { t } from '@volant/shared/language/serverTexts';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import type { TicketStarted } from '@volant/shared/routes/startTicketRoutes';
 import type { TicketLookup } from '@volant/domain/contract/source';
@@ -62,34 +63,34 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
       const project = settings.projects[input.project];
 
       if (project === undefined) {
-        return refused(`This machine does not run ${input.project}, so it cannot start work on the ticket. Add ${input.project} with New project… in its Settings.`);
+        return refused(t('link.start.noProject.error', { project: input.project }));
       }
 
       // `managedBy` is required once a second environment runs the project, so every environment names the same manager.
       if (manages(settings.projects, input.project, deps.environment())) {
-        return refused(project.managedBy === null ? `${project.name}'s General page in Settings here leaves out its managing environment; name it before starting work on its tickets here.` : `This environment manages ${project.name}, so start the work item here.`);
+        return refused(project.managedBy === null ? t('link.start.noManager.error', { project: project.name }) : t('link.start.managedHere.error', { project: project.name }));
       }
 
       if (settings.sources[input.source]?.kind !== input.kind) {
-        return refused(`This environment has no ${input.kind} source named ${input.source}.`);
+        return refused(t('link.start.noSource.error', { kind: input.kind, source: input.source }));
       }
 
       if (settings.sources[input.source]!.project !== input.project) {
-        return refused(`This machine's source ${input.source} is in ${settings.sources[input.source]!.project}, not ${input.project}, so it cannot start work on the ticket.`);
+        return refused(t('link.start.otherProject.error', { source: input.source, inProject: settings.sources[input.source]!.project, project: input.project }));
       }
 
       const looked = await deps.withLookup(input.source, input.url, (lookup): RouteReply<TicketStarted> => {
-        if ('missing' in lookup) return refused(`${input.url} was not found.`);
+        if ('missing' in lookup) return refused(t('link.start.notFound.error', { url: input.url }));
 
         const { ticket } = lookup;
 
-        if (ticket.sourceKey !== input.sourceKey) return refused(`The lookup answered for ${ticket.ref}, not ${input.sourceKey}.`);
-        if (!ticket.assigned) return refused(`${ticket.ref} is not assigned to you, so work on it cannot start.`);
-        if (lookup.assignmentKey === null) return refused(`The ${input.source} source gives ${ticket.ref} no assignment key, so work on it can start only in its managing environment.`);
+        if (ticket.sourceKey !== input.sourceKey) return refused(t('link.start.otherTicket.error', { found: ticket.ref, asked: input.sourceKey }));
+        if (!ticket.assigned) return refused(t('link.start.notAssigned.error', { ticket: ticket.ref }));
+        if (lookup.assignmentKey === null) return refused(t('link.start.noKey.error', { source: input.source, ticket: ticket.ref }));
 
         const owner = deps.ticketByUrl(ticket.url);
 
-        if (owner !== null && owner.source !== input.source) return refused(`${ticket.ref} belongs to the ${owner.source} source here.`);
+        if (owner !== null && owner.source !== input.source) return refused(t('link.start.otherSource.error', { ticket: ticket.ref, source: owner.source }));
 
         const attachments = firstMessageFiles(input.files ?? [], input.prompt, deps.now(), deps.uploadDir);
         let made: number | null = null;
@@ -111,11 +112,11 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         }
 
         if (result.refused !== null) attachments.discard();
-        return result.refused !== null ? refused(result.refused) : made === null ? refused('Work on the ticket was not started.') : { status: 200, body: { workItemId: made } };
+        return result.refused !== null ? refused(result.refused) : made === null ? refused(t('link.start.notStarted.error')) : { status: 200, body: { workItemId: made } };
       }, (): RouteReply<TicketStarted> | null => repeated<TicketStarted>(deps.operations, operation));
 
       if ('error' in looked) {
-        return refused(looked.retry ? `The ticket could not be looked up, so nothing started: ${looked.error}` : looked.error);
+        return refused(looked.retry ? t('link.start.lookupFailed.error', { why: looked.error }) : looked.error);
       }
 
       if (looked.value.status === 200) {

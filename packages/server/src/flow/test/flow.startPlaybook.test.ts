@@ -111,7 +111,7 @@ describe('Start with guidance… chooses the playbook', () => {
 });
 
 describe('a playbook settings moved to another project', () => {
-  const MOVED = 'Playbook dev:question has moved to another project; choose another playbook.';
+  const MOVED = 'Playbook dev:question has moved to another project. Choose another playbook.';
 
   it("refuses Start and Change start… keeping it, and starts with a playbook of the ticket's project", () => {
     const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }), playbooks: playbooks(undefined, OTHER) });
@@ -125,7 +125,7 @@ describe('a playbook settings moved to another project', () => {
     h.act({ type: 'start', workItemId: 1, playbook: 'dev:other' });
     expect(h.item(1)).toMatchObject({ status: 'queued', playbook: 'dev:other' });
     h.playbooks.set('dev:other', { ...h.playbooks.get('dev:other')!, project: 'q' });
-    expect(h.send({ type: 'change-start', workItemId: 1, playbook: 'dev:other', guidance: null, choice: null, mode: null }).refused).toBe('Playbook dev:other has moved to another project; choose another playbook.');
+    expect(h.send({ type: 'change-start', workItemId: 1, playbook: 'dev:other', guidance: null, choice: null, mode: null }).refused).toBe('Playbook dev:other has moved to another project. Choose another playbook.');
   });
 
   it('fails a queued start whose playbook moved before it launched', () => {
