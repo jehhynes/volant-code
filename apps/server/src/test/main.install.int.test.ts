@@ -391,7 +391,7 @@ describe('setup and uninstall', () => {
   }, 120_000);
 
   it('says why the first start failed, and at the next run that start at login is off', async () => {
-    const home = join(root, 'home-failed-start');
+    const home = join(root, 'home-fail');
     const env = { ...withFakeAgents(join(home, 'bin')), ...isolatedHarnesses(home) };
     const settings = join(volantFolderOf(home), 'settings.json');
     const setup = (...flags: string[]) => run([join(copy, 'server.js'), 'setup', '--no-open', '--page-port=0', '--extension-port=0', `--home=${home}`, ...flags], env);
