@@ -1064,6 +1064,42 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('counts a closable tab with a short label at its drawn width', async () => {
+    window.innerWidth = 1920;
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+
+    const { page, source } = start();
+
+    await hello(source);
+    source.emit('artifact', { artifact: { path: 'chat/a7.md', owner: 'chat', kind: 'note', title: 'Plan', ext: 'md', type: 'markdown', updatedAt: 10_007 } });
+    await rendered();
+    // Changes (141 px), Files (113 px) and More (71 px) leave 95 px of 420 px: room for the artifact's 80 px with its 20 px label, not for the 104 px of a 44 px label.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.matches('#detail .tabs')
+        ? 420
+        : this.matches('#detail .tabs > .tab-more')
+          ? 71
+          : this.matches('#detail .tabs > .changes-tab')
+            ? 141
+            : this.matches('#detail .tabs > .artifact-tab')
+              ? 80
+              : this.matches('#detail .tabs > [data-id]')
+                ? 113
+                : this.matches('#detail .tabs .tab-label')
+                  ? 20
+                  : 0;
+
+      return { width } as DOMRect;
+    });
+
+    await click('#detail .changes-tab');
+    await click('#detail .changes-tab');
+    expect([...root.querySelectorAll<HTMLElement>('#detail .tabs > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['changes', 'files', 'artifact:chat/a7.md']);
+    page.close();
+  });
+
   it('switches tabs, opens artifacts in the page, and draws a Markdown artifact with its pictures from its own folder', async () => {
     const { page, source } = start();
 

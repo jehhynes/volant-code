@@ -18,6 +18,7 @@ import { rendererOf } from './fileRenderers.js';
 import type { ViewKind } from './fileRenderers.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { Readable, Store } from '../shell/store.js';
+import { TabLabel } from '../tabs/strip.js';
 import type { PageKey } from '../connection/environment.js';
 import { keyText, selectedKey } from '../connection/environment.js';
 
@@ -62,7 +63,7 @@ export function FileTab({ attrs = {}, open, close, onOpen, onClose, path, label,
       <button class="tab-open" type="button" role="tab" {...open} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={title} aria-label={unread ? t('common.unreadItem.label', { name: label }) : label}>
         <FileIcon path={path} />
         {unread ? <span class="unread-dot" aria-hidden="true"></span> : null}
-        <span class="tab-label">{label}</span>
+        <TabLabel label={label} />
       </button>
       <button
         class="tab-close"

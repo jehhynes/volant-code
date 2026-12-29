@@ -166,6 +166,25 @@ describe('the strips drawn from stripTabs', () => {
   });
 });
 
+describe('a closable tab\'s label', () => {
+  it('is short up to five characters, on a link, artifact or file tab alike', () => {
+    const host = document.createElement('div');
+    const named = (n: number, title: string): ArtifactView => ({ ...artifact(n), title });
+    const state: Shown = { ...NOTHING, artifacts: [named(1, 'Plans'), named(2, 'Review')] };
+
+    mount(host, drawSideSwitch('diff', state, true, { links, openArtifactPath: null, now: 0, files: { tabs: [read, loading], open: null }, changes: newChanges() }, true));
+    expect([...host.querySelectorAll('.tab-open > .tab-label')].map((label) => [label.textContent, label.classList.contains('short')])).toEqual([
+      ['#1', true],
+      ['#2', true],
+      ['Review', false],
+      ['Plans', true],
+      ['b.ts', true],
+      ['a.md', true],
+      ['Console', false],
+    ]);
+  });
+});
+
 describe('fitTabs', () => {
   const tabs = inputTabs({ ...full, shown: 'artifacts', open: 'chat/a2.md' }, 'narrow');
   const ids2 = (fitted: { shown: TabView[]; hidden: TabView[] }): [string[], string[]] => [ids(fitted.shown), ids(fitted.hidden)];

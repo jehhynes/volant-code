@@ -164,6 +164,10 @@ describe('the tab strips', () => {
     // A label is cut with an ellipsis, between about five characters and the most a label takes.
     expect(css).toContain('.tabs { --vc-tab-label-max: 100px; --vc-tab-label-least: 44px; }');
     expect(css).toContain('.tab .tab-label { min-width: var(--vc-tab-label-least); max-width: var(--vc-tab-label-max); overflow: hidden; text-overflow: ellipsis; }');
+    // A closable tab with a short label is as wide as its content, after the least widths these rules replace.
+    expect(css).toContain('.tab:has(.tab-label.short) { flex: none; min-width: 0; }');
+    expect(css).toContain('.tab .tab-label.short { min-width: max-content; }');
+    expect(css.indexOf('.tab:has(.tab-label.short)')).toBeGreaterThan(css.indexOf('.tab:has(> .tab-close)'));
     // Link tabs are the strip's own tabs, not a scroller of fixed-width tabs that crowds the rest.
     expect(css).not.toContain('.link-tabs');
     expect(css).not.toMatch(/\.link-tab[^{]*\{[^}]*width:/);

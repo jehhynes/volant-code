@@ -1447,7 +1447,7 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .tab-more')).toBeNull();
 
     // Narrower than both tabs and More: the shown ticket's tab stays and the forum's goes in More, with no draw but the resize's.
-    head = 200;
+    head = 190;
     await report();
     expect(tabs()).toBe(1);
     expect(root.querySelector('#detail .tab-more')).not.toBeNull();

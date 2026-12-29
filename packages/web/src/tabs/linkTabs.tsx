@@ -6,7 +6,7 @@ import type { FrameLink } from './linkTab.js';
 import { SourceLogo } from '../list/listHeader.js';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { linkColor } from '../list/list.js';
-import { fixedTab } from './strip.js';
+import { fixedTab, TabLabel } from './strip.js';
 import { MenuRow } from '../shell/menu.js';
 import { FIT_REST } from './tabs.js';
 import type { StripKind, TabKind, TabPane, TabView } from './tabs.js';
@@ -36,7 +36,7 @@ export function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Rec
 function LinkTab({ link, selected, icons, input }: { link: FrameLink; selected: boolean; icons: Readonly<Record<string, SourceIcon>>; input: LinksStripInput }) {
   return (
     <span class={`tab artifact-tab link-tab${selected ? ' selected' : ''}`} role="presentation">
-      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} data-tip={linkTip(link)} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
+      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} data-tip={linkTip(link)} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><TabLabel label={link.label} /></button>
       <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={t('common.closeItem.label', { name: link.name })} data-tip={t('common.close.label')} tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
     </span>
   );

@@ -257,9 +257,9 @@ export function fitting(store: Store) {
       sizing = now;
 
       for (const tab of strip.querySelectorAll<HTMLElement>(':scope > [data-id]')) {
-        // Only a closable tab's label, in its open button, is cut: a fixed tab's least width is its whole width as drawn (tabs.css), or, not laid
-        // out, its least label's.
-        const fixed = tab.querySelector(':scope > .tab-label');
+        // Only a closable tab's label, in its open button, is cut, and not a short one (`TabLabel`): a fixed or short tab's least width is its whole
+        // width as drawn (tabs.css), or, not laid out, its least label's.
+        const fixed = tab.querySelector(':scope > .tab-label, .tab-label.short');
         const cut = fixed !== null && width(tab) > 0 ? null : (fixed ?? tab.querySelector('.tab-open > .tab-label'));
 
         // A tab cut to its least label is never narrower than its own min-width.

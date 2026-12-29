@@ -12,7 +12,8 @@
    border, close mark (--vc-tab-close-room), and a label of --vc-tab-label-least, about five characters and the ellipsis. The strip shows only the tabs whose least widths fit it
    (fitTabs in tabs.ts, measured by tabs.ts from these numbers), and More lists the rest, so no label is ever hidden and no tab passes the strip.
    Every tab has the same padding, --vc-tab-pad, at its sides, and a tab of two buttons (an artifact's, a link's, History, a file's) reaches its
-   open button and close mark into it, so the tabs grow from the same width. A label is cut at --vc-tab-label-max. */
+   open button and close mark into it, so the tabs grow from the same width. A label is cut at --vc-tab-label-max.
+   A fixed tab, and one with a short label, takes its content's width instead and never shrinks. */
 .tabs { --vc-tab-label-max: 100px; --vc-tab-label-least: 44px; }
 .tab { --vc-tab-pad: calc(var(--vc-space) * 3.5); --vc-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--vc-tab-pad) + 23px + var(--vc-tab-label-least)); max-width: max-content; position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); overflow: hidden; height: var(--vc-bar-height); margin-bottom: calc(-1 * var(--vc-hairline)); padding: 0 var(--vc-tab-pad); border: none; border-top: 1px solid transparent; border-right: 1px solid var(--vc-tab-divider); border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-strip); color: var(--vc-muted); font-size: var(--vc-text-body); cursor: pointer; white-space: nowrap; min-height: var(--vc-target, auto);
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
@@ -26,6 +27,9 @@
   &:not(.tab-more-button):has(> .tab-label) { flex: none; }
   &:not(.tab-more-button, .changes-tab):has(> .tab-label) { min-width: 0; }
   & > .tab-label { min-width: max-content; }
+  /* A closable tab with a short label (TabLabel in strip.tsx), such as #12, keeps its whole label too, with no room added up to the least width. */
+  &:has(.tab-label.short) { flex: none; min-width: 0; }
+  & .tab-label.short { min-width: max-content; }
   /* A tab's unread dot, More's included, is a badge on its icon's top-right corner, ringed in the tab's own fill (operator decision 2026-11-26). Its
      margins cancel its width and the gap before it, so it reaches 4 px past the icon and changes neither the tab's width nor
      where its label or close mark sits. */

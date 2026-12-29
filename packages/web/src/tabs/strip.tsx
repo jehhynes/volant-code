@@ -24,6 +24,8 @@ export function TabButton({ selected, label, icon, unread = false, attrs, onClic
   );
 }
 
+/** A closable tab's label: one of at most five characters is `short`, whose tab keeps the label's own width (tabs.css) rather than the least width of a cut one. */
+export const TabLabel = ({ label }: { label: string }) => <span class={`tab-label${label.length <= 5 ? ' short' : ''}`}>{label}</span>;
 
 /** How a strip draws: the room its tabs have, the list row whose tabs it shows, and the page's kinds of tab, in strip order. */
 export interface TabStripOptions {
@@ -75,7 +77,7 @@ export function closableTab(tab: string, label: string, icon: string, context: P
       <span class={`tab ${tab}-tab${selected ? ' selected' : ''}`} role="presentation">
         <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={label}>
           <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-          <span class="tab-label">{label}</span>
+          <TabLabel label={label} />
         </button>
         <button
           class="tab-close"
