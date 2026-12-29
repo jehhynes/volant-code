@@ -59,7 +59,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -285,7 +285,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -512,7 +512,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -931,8 +931,8 @@
           },
           "details": [
             {
-              "text": "Waits to start · 3 of 2 sessions running",
-              "title": "No work starts while 2 sessions are running (Settings › Sessions). This work item will start when fewer are. An approved work item continues without waiting.",
+              "text": "Queued · 3 of 2 sessions running",
+              "title": "Volant Code runs at most 2 sessions at the same time (Settings › Sessions). Volant Code will start this work item when fewer than 2 are running. The limit does not apply when you approve a work item.",
               "tone": null
             }
           ],
@@ -1341,8 +1341,8 @@
           },
           "details": [
             {
-              "text": "Waits to start · 3 of 2 sessions running",
-              "title": "No work starts while 2 sessions are running (Settings › Sessions). This work item will start when fewer are. An approved work item continues without waiting.",
+              "text": "Queued · 3 of 2 sessions running",
+              "title": "Volant Code runs at most 2 sessions at the same time (Settings › Sessions). Volant Code will start this work item when fewer than 2 are running. The limit does not apply when you approve a work item.",
               "tone": null
             }
           ],
@@ -1574,7 +1574,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],

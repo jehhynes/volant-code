@@ -1695,7 +1695,7 @@
               "at": 1792771200000,
               "category": "ticket",
               "icon": "calendar",
-              "text": "The schedule came due at Fri, Oct 23, 12:00 PM; it made no work item, because one is still open",
+              "text": "The schedule came due at Fri, Oct 23, 12:00 PM. No work item was created, because an earlier work item for this schedule is still open",
               "lines": [],
               "detail": null,
               "shortId": null,

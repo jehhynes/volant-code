@@ -92,7 +92,7 @@ describe("a terminal permission answer through Claude's adapter (design §6.2)",
   it('refuses words with a control character as typed, before anything is claimed or written', async () => {
     const t = answering();
 
-    await expect(t.adapter.permissions!.answer(session, 'L:1', { decision: 'd4', reason: 'one\u000b\ttwo' }, 'Phone', t.guard)).rejects.toThrow('The reason holds a control character.');
+    await expect(t.adapter.permissions!.answer(session, 'L:1', { decision: 'd4', reason: 'one\u000b\ttwo' }, 'Phone', t.guard)).rejects.toThrow('The reason contains a control character.');
     expect(t.tracker.answer).not.toHaveBeenCalled();
     expect(t.written).toEqual([]);
   });

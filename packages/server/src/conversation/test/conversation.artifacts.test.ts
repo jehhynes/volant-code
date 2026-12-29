@@ -170,7 +170,7 @@ describe('ConversationService artifacts', () => {
       'session s2: artifact tag ".git/config" ignored: in a .git folder',
       `session s2: artifact tag ${JSON.stringify(join(real, '.volant', 'server.json'))} ignored: in the Volant Code folder`,
       'session s2: artifact tag "plans" ignored: not a file',
-      'session s2: artifact tag "plans/.hidden.md" ignored: its file name cannot name an artifact',
+      'session s2: artifact tag "plans/.hidden.md" ignored: the file name is not valid for an artifact',
     ]));
     expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toEqual(['@1/summary.md', '@2/page.html', '@3/copy.md']);
     expect(others.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
@@ -301,10 +301,10 @@ describe('ConversationService artifacts', () => {
 
     expect(file !== null && 'fd' in file).toBe(true);
     closeSync((file as { fd: number }).fd);
-    expect(service.artifactNamed(9, w12, reply)).toEqual({ why: 'its work item is gone' });
+    expect(service.artifactNamed(9, w12, reply)).toEqual({ why: 'the work item no longer exists' });
     // A dotfile is no name the artifact route serves.
     writeFileSync(join(real, 'drafts', '.reply.md'), '# Hidden');
-    expect(service.artifactNamed(2, w12, join(real, 'drafts', '.reply.md'))).toEqual({ why: 'its file name cannot name an artifact' });
+    expect(service.artifactNamed(2, w12, join(real, 'drafts', '.reply.md'))).toEqual({ why: 'the file name is not valid for an artifact' });
     service.stop();
   });
 
@@ -552,7 +552,7 @@ describe('the web page in the window scope rule', () => {
     expect(shown).toMatchObject({ workItemId: 3, sessionId: 's3', earlier: true, cwd: 'D:/w3' });
     expect(hello.scope).toMatchObject({ sessionId: 's3', earlier: true });
     // A setup session stays read-only, and takes no reply.
-    expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: 'A setup session takes no reply.', earlier: 'read-only' }]);
+    expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: 'You cannot reply in a worktree setup session.', earlier: 'read-only' }]);
     // An earlier task session that still holds its process, between turns, takes a reply, which makes it the work item's session; the page's scopes here take no reply
     // in an earlier session (`repliable`), so the router refuses it.
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);

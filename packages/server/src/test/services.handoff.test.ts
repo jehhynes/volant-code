@@ -113,7 +113,7 @@ describe('a handoff to another harness', () => {
     expect((preview.body as HandoffPreview).targets.map(({ id, fits, text }) => [id, fits, text.replace(/About [\d,]+ tokens/, 'About N tokens')])).toEqual([
       ['codex gpt-6-luna', true, "About N tokens of messages; fits Codex's 258,400."],
       ['codex gpt-6.1-sol', true, "About N tokens of messages; fits Codex's 475,000."],
-      ['codex gpt-unknown', false, 'About N tokens of messages; Volant Code does not know how much Unknown takes.'],
+      ['codex gpt-unknown', false, 'About N tokens of messages; Volant Code does not know how much Unknown can read.'],
     ]);
     await h.activity.settled();
   });
@@ -259,7 +259,7 @@ describe('a handoff to another harness', () => {
   it("refuses a model whose size it does not know, one not offered and the session's own harness, stopping and writing nothing", async () => {
     const { h, first, folder, claudeRunner, answer } = await handoffWorld();
 
-    expect(await answer(HANDOFF, { opId: 'u', harness: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown takes.') } });
+    expect(await answer(HANDOFF, { opId: 'u', harness: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown can read.') } });
     expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a model and harness this work item may continue on.' } });
     expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a model and harness this work item may continue on.' } });
     expect(claudeRunner.stops).toEqual([]);

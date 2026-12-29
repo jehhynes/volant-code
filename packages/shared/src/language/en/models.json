@@ -10,7 +10,7 @@
   "models.medium.label": "Medium",
   "models.minimal.label": "Minimal",
   "models.newest.label": "Newest {{family}}",
-  "models.noHarness.empty": "No harness can run here.",
+  "models.noHarness.empty": "No harness can run on this environment.",
   "models.none.empty": "{{harness}} shows no models yet. Settings › Models and harnesses lists the models.",
   "models.noneChosen.note": "No model is chosen",
   "models.notListed.note": "Not listed by {{harness}}",

@@ -459,7 +459,7 @@ describe('Settings on the web page', () => {
     await settle();
     expect([host.querySelector('#settings-ask-title')?.textContent, host.querySelector('.settings-ask .dialog-detail')?.textContent, named('page-device-revoke')]).toEqual([
       'Sign out Android · Chrome?',
-      "\"Auto pairing\" is on, so the device's next page on desktop will pair the device here again. To keep the device out, turn it off in desktop's Devices list.",
+      "\"Auto pairing\" is on, so the device's next page on desktop will pair the device with this environment again. To keep the device out, turn off the device in Settings › Devices on desktop.",
       [],
     ]);
     answers['page-device-revoke'] = { status: 200, body: { revoked: 1 } };
@@ -977,13 +977,13 @@ describe('Settings on the web page', () => {
     answers['harnesses/status'] = pickable();
     const { pane } = await opened();
 
-    answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'] } };
+    answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after Settings read it. Discard your changes to load the changed file.'] } };
     await go('triage');
     await pickModel('triage.model', 'haiku');
     button('Save').click();
     await settle();
     expect(pane.isOpen()).toBe(true);
-    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.']);
+    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after Settings read it. Discard your changes to load the changed file.']);
     expect(pane.state()?.draft).toEqual({ sessions: { nodePath: 'node' }, triage: { harness: 'claude', model: 'haiku' } });
 
     // The page reads the file again when it comes back into view; another version under the draft turns Save off.
@@ -1010,7 +1010,7 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { settings: { path: 'p', version: 'v7', value: { sessions: { nodePath: 'node' } }, error: null } }) };
     await pane.reload();
     expect(named('page-settings-read')).toHaveLength(reads);
-    release({ status: 409, body: { errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'] } });
+    release({ status: 409, body: { errors: ['settings.json changed on disk after Settings read it. Discard your changes to load the changed file.'] } });
     await settle();
     expect(named('page-settings-read')).toHaveLength(reads + 1);
     expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard your changes to load the updated file.');
@@ -1202,7 +1202,7 @@ describe('Settings on the web page', () => {
   ])('stays open with the refusal and sends no second save when the save already running is refused, %s', async (_, readDue) => {
     const { pane, closed } = await opened();
     let release: (answer: Answer) => void = () => {};
-    const refusal = 'settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.';
+    const refusal = 'settings.json changed on disk after Settings read it. Discard your changes to load the changed file.';
 
     answers['page-settings-save'] = () => new Promise<Answer>((resolve) => (release = resolve)) as never;
     type('sessions.artifactsFolder', 'opus');
@@ -1362,7 +1362,7 @@ describe('Settings on the web page', () => {
     await settle();
     // settings.json's path shows with its error, since no page shows it then.
     expect(texts('.settings-page .settings-error')).toEqual(['C:/s.json: Unexpected token } in JSON at position 4']);
-    expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
+    expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Correct the file in an editor. The page reads the file again when the file changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
     expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['General', 'Devices', 'Advanced', '+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
@@ -1457,7 +1457,7 @@ describe('Settings on the web page', () => {
         ['Update', 'codex update'],
       ]);
       // What each status means for starts is its label's tooltip.
-      expect([card('claude'), card('codex')].map((one) => one.querySelector('.settings-harness-status')?.getAttribute('data-tip'))).toEqual(['Offered with a warning. Unattended starts wait.', 'Not offered for new sessions. Running sessions continue.']);
+      expect([card('claude'), card('codex')].map((one) => one.querySelector('.settings-harness-status')?.getAttribute('data-tip'))).toEqual(['Offered with a warning. Volant Code will not start work automatically in this harness until the harness is ready.', 'Not offered for new sessions. Running sessions continue.']);
       expect(host.querySelector('[data-key="harness-default-warning"]')?.textContent).toBe('Codex 1.0.0 is older than 2.0.0. Open harness settings');
       buttonIn('[data-key="harness-default-warning"]', 'Open harness settings').click();
       await settle();
@@ -2027,7 +2027,7 @@ describe('Settings on the web page', () => {
     };
 
     // The help is hidden until asked for, and is the description of both its control and its icon.
-    expect(help.textContent).toBe('1 to 10. A start waits as queued while this many sessions run. An approved work item\'s start does not wait.');
+    expect(help.textContent).toBe('1 to 10. The most sessions that Volant Code runs at the same time. Other work items stay queued. The limit does not apply when you approve a work item.');
     expect(help.hidden).toBe(true);
     expect(help.getAttribute('role')).toBe('tooltip');
     expect(icon.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Session concurrency');
@@ -2552,10 +2552,10 @@ describe('Settings on the web page', () => {
 
       answers['plugin-reload'] = () => new Promise<Answer>((done) => (reloaded = done)) as never;
       await expectWorking(host, '[data-plugin="notes"] .plugin-card-actions [data-command="reload-plugins"]');
-      reloaded({ status: 200, body: { plugins: [{ ...notes, problem: 'its create failed: boom' }], problem: null } });
+      reloaded({ status: 200, body: { plugins: [{ ...notes, problem: 'the plugin\'s create function failed: boom' }], problem: null } });
       await settle();
       expect(named('plugin-reload')).toHaveLength(1);
-      expect(card('notes')?.querySelector('.plugin-card-problem')?.textContent).toBe('Its create failed: boom');
+      expect(card('notes')?.querySelector('.plugin-card-problem')?.textContent).toBe('The plugin\'s create function failed: boom');
 
       expect(await cardMenu('notes', 'Remove…')).toEqual(['Set release pin…', 'Remove…']);
       expect(host.querySelector('.settings-ask')?.textContent).toContain("The plugin's folder will stay.");
@@ -2953,12 +2953,12 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('.settings-ask')?.textContent).toContain('"Install and turn on" will save your unsaved changes first.');
 
         answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
-        answers['plugin-release-install'] = { status: 200, body: { done: false, message: 'v1.0.0 failed to start: Its create failed: boom. The plugin was removed from settings.json, and nothing was installed.' } };
+        answers['plugin-release-install'] = { status: 200, body: { done: false, message: 'v1.0.0 failed to start: The plugin\'s create function failed: boom. The plugin was removed from settings.json, and nothing was installed.' } };
         button('Install and turn on').click();
         await settle();
         expect(named('page-settings-save')).toHaveLength(1);
         expect(named('plugin-release-install')).toHaveLength(1);
-        expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 failed to start: Its create failed: boom. The plugin was removed from settings.json, and nothing was installed.');
+        expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 failed to start: The plugin\'s create function failed: boom. The plugin was removed from settings.json, and nothing was installed.');
 
         button('Retry').click();
         await settle();
@@ -3010,7 +3010,7 @@ describe('Settings on the web page', () => {
       });
 
       it('offers Use release where this computer chose a development folder settings.json no longer names', async () => {
-        const gone = { ...weekLog, problem: 'settings.json names no development folder for the plugin. Select "Use release".', release: { ...release, source: 'development', development: false } };
+        const gone = { ...weekLog, problem: 'settings.json has no development folder for the plugin. Press "Use release".', release: { ...release, source: 'development', development: false } };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, gone] }) };
         await opened(true, 'plugins');
@@ -3042,7 +3042,7 @@ describe('Settings on the web page', () => {
 
           pinned({ installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' });
           await opened(true, 'plugins');
-          expect(cardState('week-log')).toBe('Not installed here; settings pin v1.1.0');
+          expect(cardState('week-log')).toBe('Not installed on this computer; settings pin v1.1.0');
           expect(button('Install here')).toBeDefined();
 
           pinned({ installed: false, source: 'development', development: true, pinTag: 'v1.1.0', tag: 'v1.1.0' });
@@ -3159,7 +3159,7 @@ describe('Settings on the web page', () => {
         it("tells a paired device where the pin is not installed to install it from that computer's page, with no button", async () => {
           answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...weekLog, release: { ...release, installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' } }] }) };
           await opened(false, 'plugins');
-          expect(cardState('week-log')).toBe("Not installed here; settings pin v1.1.0. Install the plugin from that computer's page");
+          expect(cardState('week-log')).toBe("Not installed on this computer; settings pin v1.1.0. Install the plugin from that computer's page");
           expect(card('week-log')?.querySelector('.plugin-card-actions')).toBeNull();
           expect(named('plugin-updates')).toEqual([]);
         });

@@ -133,7 +133,7 @@ describe('a structured leg followed through the holder', () => {
     const { holder, sessions, input, stored } = setup('multiturn');
 
     await sessions.follow('s1', 'L1', holder.access(), true);
-    expect(await input.interrupt(stored(), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) })).toBe('No turn runs.');
+    expect(await input.interrupt(stored(), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) })).toBe('No turn is running.');
   });
 
   it('acks the floor below an unfinished command and every unsettled request, and the holder keeps the lines above it', async () => {

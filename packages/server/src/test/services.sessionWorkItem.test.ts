@@ -40,14 +40,14 @@ describe('a session work item', () => {
 
     // The conversation's input cannot type now.
     typing = 'Claude Code is not ready for input.';
-    expect(services.flow.send({ type: 'approve', workItemId: 1 }).refused).toBe('The session that reported this review takes no message now: Claude Code is not ready for input. Send the prompt in a reply, or select "Mark done".');
+    expect(services.flow.send({ type: 'approve', workItemId: 1 }).refused).toBe('The session that reported this review cannot receive a message now: Claude Code is not ready for input. Send the prompt in a reply, or select "Mark done".');
     typing = null;
 
     // An ended session resumes for the prompt, which its harness's status refuses while it is not installed.
     services.flow.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'release' });
     expect(store.sessions.session('s1')?.state).toBe('ended');
     statuses['claude'] = 'not-found';
-    expect(services.flow.send({ type: 'approve', workItemId: 1 }).refused).toBe('The session that reported this review takes no message now: Claude is not installed. Send the prompt in a reply, or select "Mark done".');
+    expect(services.flow.send({ type: 'approve', workItemId: 1 }).refused).toBe('The session that reported this review cannot receive a message now: Claude is not installed. Send the prompt in a reply, or select "Mark done".');
     expect(store.work.approval(1)).toMatchObject({ sending: null });
     await activity.settled();
     expect(dispatched).toEqual([]);

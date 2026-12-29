@@ -82,7 +82,7 @@ describe('Appearance', () => {
     write('rules.tokens.json', '{ "tokenColors": [null] }');
     write('rules.css', dark('  --vc-content: #272822;'));
     chosen = { light: '', dark: 'rules' };
-    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["Could not read rules.tokens.json (its tokenColors is not a list of rules with settings). Code will show the colors of the 2026 theme."] });
+    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["Could not read rules.tokens.json (the theme's tokenColors is not a list of rules with settings). Code will show the colors of the 2026 theme."] });
     write('mine.tokens.json', '{ "tokenColors": ');
     write('mine.css', dark('  --vc-content: #272822;'));
     chosen = { light: '', dark: 'mine' };

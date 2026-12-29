@@ -941,11 +941,11 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/session-stop')).map((post) => [post.body['sessionId'], post.body['scopeGen']])).toEqual([['s1', 4]]);
 
     // A setup session stays read-only: the box, off, says why.
-    source.emit('session', { session: session({ id: 's1', title: 'Worktree setup session', state: 'ended', conversation: 'read-only', reason: 'A setup session takes no reply.', earlier: 'read-only' }) });
+    source.emit('session', { session: session({ id: 's1', title: 'Worktree setup session', state: 'ended', conversation: 'read-only', reason: 'You cannot reply in a worktree setup session.', earlier: 'read-only' }) });
     await rendered();
     expect([note(), tone()]).toEqual(['Earlier session.', 'tone-muted']);
     expect(box().disabled).toBe(true);
-    expect(box().placeholder).toBe('A setup session takes no reply.');
+    expect(box().placeholder).toBe('You cannot reply in a worktree setup session.');
     page.close();
   });
 

@@ -207,7 +207,7 @@ describe('Services', () => {
 
     cli.nodeResult = { code: null, stdout: '', stderr: 'spawn node ENOENT', missing: true, timedOut: false };
     await services.startup();
-    expect(services.snapshot().errors.hooks).toBe("Node.js was not found on the PATH Claude Code and Codex get from the server, so Volant Code's hooks and session reports there cannot run. Install Node.js, or set its path in Settings › Advanced.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found on the PATH Claude Code and Codex get from the server, so Volant Code's hooks and session reports cannot run in Claude Code and Codex. Install Node.js, or set its path in Settings › Advanced.");
 
     services.config.apply(config({ nodePath: '/opt/gone/node' }));
     await activity.settled();
@@ -261,7 +261,7 @@ describe('Services', () => {
     await activity.settled();
 
     expect(cli.nodeEnvs.slice(1).map(firstOnPath).sort()).toEqual([bin, undefined].sort());
-    expect(services.snapshot().errors.hooks).toBe("Node.js was not found on the PATH Claude Code gets from the server, so Volant Code's hooks and session reports there cannot run. Install Node.js, or set its path in Settings › Advanced.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found on the PATH Claude Code gets from the server, so Volant Code's hooks and session reports cannot run in Claude Code. Install Node.js, or set its path in Settings › Advanced.");
   });
 
   it("writes a new sessions.nodePath into both agents' hooks and the report command on reload", async () => {

@@ -141,9 +141,9 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     const first = one.input.interrupt(one.stored(), guard());
 
     await tick();
-    expect(await one.input.interrupt(one.stored(), guard())).toBe('An interrupt is already in progress.');
+    expect(await one.input.interrupt(one.stored(), guard())).toBe('Claude is already being interrupted.');
     one.fire(CONTROL_MS);
-    expect(await first).toBe('Claude did not answer interrupt within 10 seconds; its outcome is unknown.');
+    expect(await first).toBe('Claude did not answer interrupt within 10 seconds. It is not known what happened to the request.');
     expect(one.live.reader.interrupt).toBeNull();
   });
 
@@ -176,7 +176,7 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     });
 
     // Claude's recorded answer to the interrupt names that message, the third, as still queued.
-    expect(await one.input.interrupt(one.stored(), { ...guard(), returns: () => true })).toBe('The turn stopped, but Claude kept your waiting message and now runs the message.');
+    expect(await one.input.interrupt(one.stored(), { ...guard(), returns: () => true })).toBe('The turn stopped, but Claude kept your waiting message and is now working on the message.');
     expect(one.heard.filter((event) => event[0] === 'dropped')).toEqual([['dropped', 's1', one.ids[1]!.slice(2)]]);
   });
 });
@@ -218,15 +218,15 @@ describe("a structured leg's idle release (D4)", () => {
     expect(await one.input.releaseRefusal('s1', 'L2')).toBe('Volant Code is not following the session, so it is not known whether the session is idle.');
     expect(await one.input.releaseRefusal('s2', 'L1')).toBe('Volant Code is not following the session, so it is not known whether the session is idle.');
     one.holder.emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
-    expect(await one.input.releaseRefusal('s1', 'L1')).toBe('A turn runs.');
+    expect(await one.input.releaseRefusal('s1', 'L1')).toBe('A turn is running.');
   });
 
   it('releases only when a fresh initialize answers idle with nothing pending and no background work', async () => {
     const idle = { pid: 1, session_state: 'idle', work_in_flight: { background_tasks: 0, session_crons: 0 } };
     const cases: Array<[Record<string, unknown>, string | null]> = [
       [{ response: idle, pending_permission_requests: [] }, null],
-      [{ response: { ...idle, session_state: 'running' }, pending_permission_requests: [] }, 'A turn runs.'],
-      [{ response: idle, pending_permission_requests: [{ request_id: 'r1' }] }, 'A turn runs.'],
+      [{ response: { ...idle, session_state: 'running' }, pending_permission_requests: [] }, 'A turn is running.'],
+      [{ response: idle, pending_permission_requests: [{ request_id: 'r1' }] }, 'A turn is running.'],
       [{ response: { ...idle, work_in_flight: { background_tasks: 2, session_crons: 1 } }, pending_permission_requests: [] }, '2 background tasks run and 1 wakeup is scheduled'],
       [{ response: idle }, 'Claude did not say what it is doing.'],
     ];
@@ -242,7 +242,7 @@ describe("a structured leg's idle release (D4)", () => {
 
     await tick();
     mute.fire(CONTROL_MS);
-    expect(await asked).toBe('Claude did not answer initialize within 10 seconds; its outcome is unknown.');
+    expect(await asked).toBe('Claude did not answer initialize within 10 seconds. It is not known what happened to the request.');
   });
 });
 
@@ -305,7 +305,7 @@ describe('a switch of a structured leg’s model and effort (M192)', () => {
     await tick();
     await tick();
     one.fire(CONTROL_MS);
-    await expect(switched).rejects.toThrow('Claude did not answer apply_flag_settings within 10 seconds; its outcome is unknown.');
+    await expect(switched).rejects.toThrow('Claude did not answer apply_flag_settings within 10 seconds. It is not known what happened to the request.');
     expect(heard).toEqual([[{ model: { requested: { id: 'claude-opus-5-5' }, id: 'claude-opus-5-5' } }, 'claude-opus-5-5']]);
   });
 

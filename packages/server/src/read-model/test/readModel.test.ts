@@ -1,3 +1,4 @@
+import { AUTO_START_OFF } from '@volant/domain/transitions/triage';
 import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { PERMISSION_PROMPT, heldRecord } from '@volant/claude';
@@ -159,7 +160,7 @@ describe('readModel', () => {
     expect(permission).toMatchObject({
       mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' },
       stripe: 'warning',
-      details: [{ text: 'Waits in its terminal for your permission', title: 'Claude asks to approve a tool call. Answer on the page or in the Console tab. Stopping the session drops the prompt.', tone: null }],
+      details: [{ text: 'The session needs your permission in the terminal', title: 'Claude asks to approve a tool call. Answer on the page or in the Console tab. If you stop the session, the prompt will be canceled.', tone: null }],
     });
     expect(permission.main).toBeNull();
   });
@@ -177,6 +178,11 @@ describe('readModel', () => {
 
     expect(waiting.details).toEqual([{ text: 'Nothing new since the earlier work item', title: null, tone: null }]);
     expect(waiting.issue).toEqual({ tone: 'muted', text: 'Nothing new since the earlier work item' });
+
+    // Also the text the store kept for work items held before 2026-12-29.
+    for (const error of [AUTO_START_OFF, 'Auto-start was off, so the work item waits for "Start".']) {
+      expect(row(item(1, { status: 'unstarted', error })).issue).toEqual({ tone: 'muted', text: error });
+    }
   });
 
   it('shows three calm severity tiers for work item errors, warnings and routine stops', () => {
@@ -245,19 +251,19 @@ describe('readModel', () => {
     const blocked = (blockers: typeof one) => ({ ...item(1).ticket, blockers });
 
     expect(row(item(1, { status: 'unstarted', ticket: blocked(one) })).details).toEqual([
-      { text: 'Blocker: #12', title: 'Open issues that block this ticket:\n#12 Migrate the schema\nWork will not start until the blocking issue closes.', tone: 'warning' },
+      { text: 'Blocker: #12', title: 'Open issues that block this ticket:\n#12 Migrate the schema\nVolant Code will not start the work until the blocking issue is closed.', tone: 'warning' },
     ]);
     expect(row(item(1, { ticket: blocked(three), sessions: [session()], state: workState('planning', NOW - 60_000) })).details).toEqual([
-      { text: 'Blockers: #12, #15 and o/docs#7', title: 'Open issues that block this ticket:\n#12 Migrate the schema\n#15 Add the API\no/docs#7 Docs\nWork will not start until the blocking issues close.', tone: 'warning' },
+      { text: 'Blockers: #12, #15 and o/docs#7', title: 'Open issues that block this ticket:\n#12 Migrate the schema\n#15 Add the API\no/docs#7 Docs\nVolant Code will not start the work until the blocking issues are closed.', tone: 'warning' },
       { text: 'planning · 1m', title: null, tone: null },
     ]);
     expect(row(item(1, { status: 'queued', ticket: blocked(three.slice(0, 2)), waits: [{ kind: 'blockers', blockers: three.slice(0, 2) }] })).details).toEqual([
-      { text: 'Starts when #12 and #15 close', title: 'Open issues that block this ticket:\n#12 Migrate the schema\n#15 Add the API', tone: null },
+      { text: 'Queued until #12 and #15 are closed', title: 'Open issues that block this ticket:\n#12 Migrate the schema\n#15 Add the API', tone: null },
     ]);
     expect(row(item(1, { status: 'done', doneAt: NOW, ticket: blocked(one) })).details).toEqual([{ text: 'Finished by the session', title: null, tone: null }]);
 
     const pooled = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows);
-    expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this ticket:\n#12 Migrate the schema\nWork will not start until the blocking issue closes.', tone: 'warning' }]]);
+    expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this ticket:\n#12 Migrate the schema\nVolant Code will not start the work until the blocking issue is closed.', tone: 'warning' }]]);
   });
 
   it('shows the state with its age, in review too, colored when stale', () => {
@@ -271,7 +277,7 @@ describe('readModel', () => {
     expect(row(item(1, { runStartedAt: NOW - 40 * 60_000, sessions: [session({ stateAt: NOW - 40 * 60_000 })] })).details).toEqual([
       { text: 'No state · 40m', title: 'No state reported for 40m', tone: 'warning' },
     ]);
-    expect(row(item(1, { status: 'queued', waits: [{ kind: 'snoozed' }] })).details).toEqual([{ text: 'Starts after the snooze ends', title: 'The ticket is snoozed.', tone: null }]);
+    expect(row(item(1, { status: 'queued', waits: [{ kind: 'snoozed' }] })).details).toEqual([{ text: 'Queued until the snooze ends', title: 'The ticket is snoozed.', tone: null }]);
   });
 
   it("keeps the latest session's state current after its turn or the session ends, and dims an older session's, naming it the last state", () => {

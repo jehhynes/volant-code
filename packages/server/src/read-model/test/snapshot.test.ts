@@ -131,8 +131,8 @@ describe('session views', () => {
 
       expect(shown.history.open).toBeNull();
       expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
-      expect(shown.console).toBe('Volant Code has no harness acme, so the session has no console here.');
-      expect(shown.conversation.view).toMatchObject({ harness: 'acme', conversation: 'none', reason: 'Volant Code has no harness acme, so the session takes no messages here.' });
+      expect(shown.console).toBe('Volant Code has no harness acme, so this page cannot show the session\'s Console.');
+      expect(shown.conversation.view).toMatchObject({ harness: 'acme', conversation: 'none', reason: 'Volant Code has no harness acme, so you cannot send messages to the session from this page.' });
       expect(JSON.stringify(shown)).not.toMatch(/claude|codex|Code Mode/i);
     }
   });

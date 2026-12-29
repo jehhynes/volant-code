@@ -491,7 +491,7 @@ describe('createServerApp', () => {
 
     // A draft is an artifact, which Open report opens in its tab; the local-file route reads no draft outside the work item's folders.
     const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
-    const outside = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    const outside = { status: 404, body: { error: 'No such file in this conversation\'s folders.' } };
 
     expect(await local(report)).toEqual(outside);
     expect(await local(join(drafts, 'other.md'))).toEqual(outside);
@@ -597,7 +597,7 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
     expect(await local(reply)).toMatchObject({ status: 200, body: { kind: 'markdown', contents: '# Reply\n', artifact: '@1/reply.md' } });
-    expect(await local(join(drafts, 'gone.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
+    expect(await local(join(drafts, 'gone.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation\'s folders.' } });
     // A draft's folder replaced by a link to another folder no longer reads, on this computer or a paired device.
     const other = join(temp.home, 'other');
 
@@ -605,11 +605,11 @@ describe('createServerApp', () => {
     writeFileSync(join(other, 'reply.md'), 'not the draft');
     rmSync(drafts, { recursive: true });
     symlinkSync(other, drafts, 'junction');
-    expect(await local(reply)).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
+    expect(await local(reply)).toEqual({ status: 404, body: { error: 'No such file in this conversation\'s folders.' } });
     expect(await routeOf(app, LOCAL_FILE.path)({ path: reply }, { key: page, remote: true })).toEqual({ status: 404, body: { error: t('files.local.paired.error') } });
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
-    expect(await local(join(other, 'reply.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
+    expect(await local(join(other, 'reply.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation\'s folders.' } });
   });
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered", async () => {

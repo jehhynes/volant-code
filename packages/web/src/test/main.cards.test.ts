@@ -340,7 +340,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('shows how many questions wait over the composer while the answerable card is off screen, and goes to it on a click', async () => {
+  it('shows how many questions to answer over the composer while the answerable card is off screen, and goes to it on a click', async () => {
     window.innerWidth = 700;
 
     const { page, source } = start();
@@ -362,7 +362,7 @@ describe('the page in use', () => {
 
       await hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })] });
       expect(chip()!.hidden).toBe(false);
-      expect(chip()!.textContent).toBe('1 question waiting');
+      expect(chip()!.textContent).toBe('1 question to answer');
       await click('#composer .question-waiting');
       expect(scrolled).toEqual(['reply:r1']);
       cardTop = 100;
@@ -385,9 +385,9 @@ describe('the page in use', () => {
       // The server's count is every open question of the conversation, across cards, and the chip goes to the oldest.
       cardTop = -500;
       await hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], questions: { sessionId: 's', open: 3, oldest: 'reply:r1', drafts: {} } });
-      expect(chip()!.textContent).toBe('3 questions waiting');
+      expect(chip()!.textContent).toBe('3 questions to answer');
       await emitQuestions(source, { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} });
-      expect(chip()!.textContent).toBe('2 questions waiting');
+      expect(chip()!.textContent).toBe('2 questions to answer');
       // New session covers the conversation, so the chip hides; it shows again back on the work item.
       await click('[data-action="list-new-session"]');
       expect(chip()!.hidden).toBe(true);
@@ -396,7 +396,7 @@ describe('the page in use', () => {
       expect(chip()!.hidden).toBe(false);
       // Another session's questions change nothing.
       await emitQuestions(source, { sessionId: 'other', open: 9, oldest: 'reply:x', drafts: {} });
-      expect(chip()!.textContent).toBe('2 questions waiting');
+      expect(chip()!.textContent).toBe('2 questions to answer');
       // An answered card does not count. A later reply leaves an unanswered card open.
       await hello(source, { items: [reply('r1', 2, { opening: asked }), message('m1', 3, { text: '1B' })] });
       expect(chip()!.hidden).toBe(true);
@@ -448,7 +448,7 @@ describe('the page in use', () => {
       const chip = root.querySelector<HTMLElement>('#composer > .question-waiting')!;
 
       expect(chip.hidden).toBe(false);
-      expect(chip.textContent).toBe('2 questions waiting');
+      expect(chip.textContent).toBe('2 questions to answer');
       await click('#composer .question-waiting');
       expect(scrolled).toEqual(['reply:gone']);
 

@@ -72,7 +72,7 @@ describe('a structured start (§4, §5)', () => {
   it('reports a spawn that may have run as pending, and one the holder refused as an error, writing nothing', async () => {
     const unconfirmed = runnerOf({}, { spawned: { error: 'The terminal host did not answer.', mayRun: true } });
 
-    expect(await unconfirmed.runner.start(ACTION)).toEqual({ shortId: 'native-1', nativeSessionId: 'native-1', launchId: 'L1', pending: 'The terminal host did not confirm the start: The terminal host did not answer.' });
+    expect(await unconfirmed.runner.start(ACTION)).toEqual({ shortId: 'native-1', nativeSessionId: 'native-1', launchId: 'L1', pending: 'The terminal host did not confirm that the session started: The terminal host did not answer.' });
 
     const refused = runnerOf({}, { spawned: { error: 'Spawning claude failed.' } });
 
@@ -108,7 +108,7 @@ describe('a structured start (§4, §5)', () => {
 
     await tick();
     one.fire(STRUCTURED_START_MS);
-    expect(await started).toEqual({ error: 'Claude did not answer initialize within 60 seconds; its outcome is unknown.' });
+    expect(await started).toEqual({ error: 'Claude did not answer initialize within 60 seconds. It is not known what happened to the request.' });
     expect(one.holder.exited).toEqual({ code: 0, stderr: '' });
     expect(one.events.filter((event) => event.type === 'session-ended')).toEqual([]);
   });
@@ -253,7 +253,7 @@ describe('a structured session a stopped server left starting (revision 12)', ()
     const one = leftStarting([], { transcriptHas: () => arrived }, { access: { kill: async () => (++kills === 1 ? Promise.reject(new Error('The terminal host did not answer.')) : 0) } });
     const starting = session({ state: 'starting' });
 
-    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', pending: 'Volant Code could not tell that the first message reached Claude, nor end the session; it tries again. The process could not be ended either: The terminal host did not answer.', attention: true });
+    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', pending: 'Volant Code could not confirm that Claude received the first message, and could not end the session. Volant Code will try again. The process could not be ended either: The terminal host did not answer.', attention: true });
     // The first kill may still take effect, so the session is ended rather than taken as started.
     arrived = true;
     expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', failed: 'The server stopped before the first message reached Claude, so the session was ended. Start the session again.' });

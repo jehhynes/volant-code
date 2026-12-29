@@ -685,10 +685,10 @@ describe('Code Mode sessions', () => {
       };
       endIt(context);
 
-      expect(await resumeOf(context, 's1')).toEqual('The resume did not finish within 0.005 seconds. The session may still start. Try again in a moment.');
+      expect(await resumeOf(context, 's1')).toEqual('Volant Code could not confirm within 0.005 seconds that the session resumed. The session may still start. Try again in a moment.');
       // Recorded as uncertain: held again under the launch stored before the spawn, for the next roster read to decide.
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
-      expect(context.logs).toContain('session s1: The resume did not finish within 0.005 seconds, so the next roster read decides whether it runs');
+      expect(context.logs).toContain('session s1: Volant Code could not confirm within 0.005 seconds that the session resumed, so the next roster read decides whether it runs');
       expect(context.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await vi.waitFor(() => expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' }));
       spawn.resolve();

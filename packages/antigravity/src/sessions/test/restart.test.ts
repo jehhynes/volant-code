@@ -80,12 +80,12 @@ describe('AgyRestart', () => {
     };
 
     expect((await run({ observed: { state: 'waiting', detail: 'permission-prompt' } })).result).toEqual({ error: expect.stringContaining('prompt') });
-    expect((await run({ observed: { state: 'running', detail: null } })).result).toEqual({ error: 'A turn runs.' });
+    expect((await run({ observed: { state: 'running', detail: null } })).result).toEqual({ error: 'A turn is running.' });
     expect((await run({ observed: { state: 'running', detail: '1 background task' } })).result).toEqual({ error: '1 background task. The switch will end this work.', background: true });
     expect((await run({ observed: { state: 'running', detail: '1 background task' } }, { endsBackgroundWork: true })).result).toBeNull();
     expect((await run({ typedAt: 90_000 })).result).toEqual({ error: expect.stringContaining('typed') });
     expect((await run({ screen: { data: screenOf('draft'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: expect.stringContaining('draft') });
-    expect((await run({ screen: { data: screenOf('running'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: 'A turn runs.' });
+    expect((await run({ screen: { data: screenOf('running'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: 'A turn is running.' });
     expect((await run({ screen: { data: screenOf('permission'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: expect.stringContaining('prompt') });
     expect((await run({ screen: null })).result).toEqual({ error: expect.stringContaining('Could not read') });
     expect((await run({ entries: [] })).result).toEqual({ error: expect.stringContaining('ended') });
@@ -113,7 +113,7 @@ describe('AgyRestart', () => {
     };
     const busy = structured({ observed: { state: 'running', detail: null } });
 
-    expect(await busy.subject.switchMode(action({ to: 'structured', permissionMode: 'bypassPermissions' }), busy.settle, busy.current)).toEqual({ error: 'A turn runs.' });
+    expect(await busy.subject.switchMode(action({ to: 'structured', permissionMode: 'bypassPermissions' }), busy.settle, busy.current)).toEqual({ error: 'A turn is running.' });
     expect(await busy.subject.switchMode(action({ permissionMode: 'bypassPermissions' }), busy.settle, busy.current)).toEqual({ error: expect.stringContaining('Start a new session') });
 
     const t = structured({});

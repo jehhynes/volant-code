@@ -8,7 +8,7 @@ const RULES: EscapeRules<string> = {
   program: 'Acme',
   runningText: 'esc to stop',
   read: async (snapshot) => snapshot.data,
-  refusal: (screen) => (screen === 'menu' ? 'A menu is open.' : screen === 'idle' ? 'No turn runs.' : null),
+  refusal: (screen) => (screen === 'menu' ? 'A menu is open.' : screen === 'idle' ? 'No turn is running.' : null),
   running: (screen) => screen === 'running',
 };
 

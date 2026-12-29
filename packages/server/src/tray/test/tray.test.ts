@@ -237,7 +237,7 @@ describe('Tray', () => {
     one.host.say({ menu: 'end-holder' });
     await vi.waitFor(() =>
       expect(one.host.sent).toContainEqual({
-        confirm: { id: 'end-holder 9120', title: 'Volant Code', text: 'End the terminal host? It is not answering (pid 9120). The sessions in the terminal host will end, and the server will start a new terminal host with the next session.', ok: 'End terminal host' },
+        confirm: { id: 'end-holder 9120', title: 'Volant Code', text: 'End the terminal host? The terminal host is not answering (pid 9120). The sessions in the terminal host will end, and the server will start a new terminal host with the next session.', ok: 'End terminal host' },
       }),
     );
     expect(one.deps.killTree).not.toHaveBeenCalled();

@@ -122,6 +122,6 @@ describe('interruptAgy', () => {
     expect(await interruptAgy(io('running'))).toBeNull();
     expect(writes).toEqual(['\u001b']);
     expect(await interruptAgy(io('permission'))).toBe('Antigravity shows a prompt. Answer the prompt, or press Esc in the Console.');
-    expect(await interruptAgy(io('idle'))).toBe('No turn runs.');
+    expect(await interruptAgy(io('idle'))).toBe('No turn is running.');
   });
 });

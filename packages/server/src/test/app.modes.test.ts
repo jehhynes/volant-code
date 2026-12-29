@@ -277,7 +277,7 @@ describe("a session's active modes", () => {
     expect(await shown('both')).toEqual({ interactions: ['request', 'terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 200 });
     expect(await shown('swap')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: text('harness.noTerminal.note') })}`, answered: 200 });
     // A view in modes the harness does not declare takes no messages and has no console, as an unknown harness's.
-    expect(await shown('odd')).toEqual({ interactions: [], console: `unavailable ${JSON.stringify({ reason: 'Odd showed this session in modes it does not declare, so the session has no console here.' })}`, answered: 409 });
+    expect(await shown('odd')).toEqual({ interactions: [], console: `unavailable ${JSON.stringify({ reason: 'Odd showed this session in modes it does not declare, so this page cannot show the session\'s Console.' })}`, answered: 409 });
     expect(calls.answers).toEqual(['r1', 'r1', 'r1']);
     expect(calls.prepared).toEqual(['kite structured', 'reel terminal', 'both structured', 'swap structured', 'odd terminal']);
   });
@@ -403,10 +403,10 @@ describe('switching and interrupting from the page', () => {
     // The servers share a home, where the repeated New session finds the session it started.
     checking.store.sessions.updateSession(one.sessionId, { state: 'waiting' });
 
-    const busy = await restarting(calls, 'A turn runs.');
+    const busy = await restarting(calls, 'A turn is running.');
     const two = await idle(busy, 'swap');
 
-    expect(await settled(busy, two, 'b', { permissionMode: 'bypass' })).toEqual({ error: 'A turn runs.' });
+    expect(await settled(busy, two, 'b', { permissionMode: 'bypass' })).toEqual({ error: 'A turn is running.' });
     expect(calls.asked).toEqual([]);
   });
 
@@ -472,7 +472,7 @@ describe('switching and interrupting from the page', () => {
     const reel = await idle(app, 'reel');
     const ask = (opId: string, choice: unknown, more: object = {}) => sendWith(app, kite, opId, choice, more);
 
-    expect((await ask('a', { effort: 'high' })).body).toEqual({ error: 'M-1 takes no effort high.' });
+    expect((await ask('a', { effort: 'high' })).body).toEqual({ error: 'M-1 does not support effort high.' });
     expect((await ask('b', { speed: 'fast' })).body).toEqual({ error: 'Kite cannot switch speed in this session.' });
     expect((await sendWith(app, reel, 'd', { effort: 'low' })).body).toEqual({ error: 'Reel switches in its console.' });
     // Not with a slash command, and only while no turn runs.

@@ -23,13 +23,13 @@ describe('snooze and restore', () => {
 
   it('refuses a wake time that has passed before an unknown ticket, and an unknown ticket', () => {
     expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: NOW }, NOW)).toEqual({ refused: 'The snooze time has passed.' });
-    expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: null }, NOW)).toEqual({ refused: 'This ticket is not known here.' });
+    expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: null }, NOW)).toEqual({ refused: 'This environment does not have this ticket.' });
   });
 
   it('restores a ticket by clearing its snooze, and refuses an unknown ticket', () => {
     expect(restore({ ticket: { id: 7 } }, { type: 'restore', ticketId: 7 })).toEqual({ changes: { ticket: { id: 7, patch: UNSNOOZED } }, fact: { type: 'unsnoozed' } });
     expect(UNSNOOZED).toEqual({ snoozed: false, snoozedUntil: null });
-    expect(restore({ ticket: null }, { type: 'restore', ticketId: 9 })).toEqual({ refused: 'This ticket is not known here.' });
+    expect(restore({ ticket: null }, { type: 'restore', ticketId: 9 })).toEqual({ refused: 'This environment does not have this ticket.' });
   });
 });
 

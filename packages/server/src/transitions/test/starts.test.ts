@@ -247,7 +247,7 @@ describe('the start request', () => {
     expect(asked).toEqual(['acme', 'acme']);
   });
 
-  /** Claude's list: `acme` models newest first, its alias, and `acme-1`, which takes no effort or speed. */
+  /** Claude's list: `acme` models newest first, its alias, and `acme-1`, which does not support effort or speed. */
   function listed(h: Rig): void {
     const model = (id: string, efforts: string[], speeds: string[], extra: { alias?: true; defaultEffort?: string; defaultSpeed?: string } = {}) => ({ harness: 'claude', id, label: id, coding: null, efforts, speeds, isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const, family: 'acme', generation: id.slice(-1), ...extra });
     h.modelLists.set('claude', {

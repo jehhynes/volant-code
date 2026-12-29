@@ -377,7 +377,7 @@ describe("a ticket's repository and folder", () => {
     const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', number: '63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
 
     expect(h.triaged(triage, 'dev:repo')).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the default repository acme/widgets, so the work item waits for "Start".' });
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the default repository acme/widgets, so Volant Code did not start the work. Press "Start" to start the work.' });
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([
       expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets-dashboard', prompt: expect.stringContaining('acme/widgets-dashboard 63 acme/widgets-dashboard#63 acme/widgets-dashboard#63') }),
     ]);

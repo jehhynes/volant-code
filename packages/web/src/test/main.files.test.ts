@@ -442,7 +442,7 @@ describe('the page in use', () => {
     expect(root.querySelector('[data-action="local-tab"]')).toBeNull();
 
     // Its file deleted, the artifact is no longer listed: Open report opens the draft's file in a file tab, which says the server's refusal.
-    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation\'s folders.' } };
     source.emit('artifact', { artifact: { path: '@1/reply.md' }, removed: true });
     await flush();
     // The column shows Changes in its place, never an empty Artifacts pane.
@@ -454,7 +454,7 @@ describe('the page in use', () => {
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/drafts/reply.md')}`))).toBe(true);
     expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('reply.md');
     expect(root.querySelector('#detail .local-tab.selected [data-action="local-tab"]')?.getAttribute('data-tip')).toBe('D:/drafts/reply.md');
-    expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation’s folders.');
+    expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation\'s folders.');
     expect(root.querySelector('#detail .artifact-tab')).toBeNull();
 
     answers['/row-command'] = { status: 409, body: { error: 'Could not start VS Code: Code.exe was not found beside code on PATH.' } };
@@ -465,7 +465,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Could not start VS Code: Code.exe was not found beside code on PATH.');
 
     // A draft stored as a file path, whose file was gone at the server's start, opens in a file tab, which says the server's refusal.
-    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation\'s folders.' } };
     await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open report', icon: 'symbol-file', file: 'D:/drafts/gone.md' }] })])] });
     await click('button.actions');
     await click('.actions-menu [data-action="row-report"]');
@@ -501,7 +501,7 @@ describe('the page in use', () => {
     const groups = [listGroup('review', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', opens: [{ label: 'Open report', icon: 'symbol-file', artifact: 'chat/report.md', file }] })])];
     const second = { ...scope, scopeGen: scope.scopeGen + 1, workItemId: 2 };
 
-    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation\'s folders.' } };
     // Work item 1 lists an artifact of the same name; work item 2's was deleted.
     await hello(source, { groups, artifacts: [artifact('chat/report.md', 'markdown', 'md')] });
     act(() => void root.querySelector<HTMLElement>('#list .row[data-work-item="2"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
@@ -516,7 +516,7 @@ describe('the page in use', () => {
     await flush();
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent(file)}`))).toBe(true);
     expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('report.md');
-    expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation’s folders.');
+    expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation\'s folders.');
     expect(root.querySelector('#detail .artifact-tab')).toBeNull();
     page.close();
   });

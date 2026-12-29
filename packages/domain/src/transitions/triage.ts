@@ -16,7 +16,7 @@ import { t } from '@volant/shared/language/serverTexts';
 
 export const NOTHING_NEW = 'Nothing new since the earlier work item';
 /** Why work that would have queued by itself waits in Not started: its project's auto-start (`autoStartOf`) was off. */
-export const AUTO_START_OFF = 'Auto-start was off, so the work item waits for "Start".';
+export const AUTO_START_OFF = 'Auto-start was off, so Volant Code did not start the work. Press "Start" to start the work.';
 
 /** Why the managing environment holds an automatic start: the ticket was last worked in another environment (multi-environment.md § Where a work item runs). */
 export function heldElsewhere(environment: string): string {

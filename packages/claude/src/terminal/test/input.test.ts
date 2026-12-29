@@ -1389,7 +1389,7 @@ describe('interruptTurn', () => {
     const prompt = ['Bash command', '  npm test', 'Do you want to proceed?', '❯ 1. Yes', '  2. No', 'Esc to cancel · Tab to amend'].join('\r\n');
     const draft = working.replace('❯\u00a0\r\n', '❯ half typed\r\n');
     const cases: Array<[ReturnType<typeof terminal>, string]> = [
-      [terminal(ended), 'No turn runs.'],
+      [terminal(ended), 'No turn is running.'],
       [terminal(prompt), 'Claude Code shows a prompt. Answer the prompt, or press Esc in the Console.'],
       [terminal(working, ended, { lost: true }), t('harness.superseded.error')],
       [terminal(draft), 'The input box in the Console holds a draft. Press Esc in the Console.'],

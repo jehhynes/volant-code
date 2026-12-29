@@ -74,7 +74,7 @@ describe('attachment uploads', () => {
 
     files.load('1');
     files.add('1', pageKey('page-1'), 3, since);
-    expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt'), file(902, 'b.txt', '/tmp/b.txt'), file(903, 'c.txt', '/tmp/c.txt')])).toBe('A message takes at most 10 files. These files were not put back: b.txt, c.txt.');
+    expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt'), file(902, 'b.txt', '/tmp/b.txt'), file(903, 'c.txt', '/tmp/c.txt')])).toBe('A message can have at most 10 files. These files were not put back: b.txt, c.txt.');
     expect(files.of('1').map((one) => one.name)).toEqual(['a.txt', ...since.map((one) => one.name)]);
     expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt')])).toBeNull();
   });

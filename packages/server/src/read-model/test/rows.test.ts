@@ -172,7 +172,7 @@ describe('the built-in work item actions', () => {
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:other', text: '', model: { harness: 'codex' }, mode: null })).toBe(t('row.chooseStartMode.error'));
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop', text: '', model: {}, mode: null })).toEqual({ type: 'change-start', workItemId: 7, playbook: 'dev:develop', guidance: '', choice: {}, mode: null });
     // A request that leaves a choice out is from a page with no draft.
-    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop' })).toBe('"Change start…" runs from the composer. Reload the page to use the composer.');
+    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop' })).toBe('"Change start…" is now in the message box. Reload the page, then try again.');
   });
 
   it("makes Start an ad-hoc work item's main control, with no Start with prompt…", () => {
@@ -215,7 +215,7 @@ describe('the built-in work item actions', () => {
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(startPromptText(waiting)).toEqual([{ text: 'Waits in its terminal for your answer before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer on the page or in the Console tab." }]);
+    expect(startPromptText(waiting)).toEqual([{ text: 'The session needs your answer in the terminal before it starts', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer on the page or in the Console tab." }]);
     expect(startPromptText(item(7, { sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
     expect(mainOf(item(7, { status: 'in-review', sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
@@ -225,7 +225,7 @@ describe('the built-in work item actions', () => {
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(startPromptText(waiting)).toEqual([{ text: 'Waits in its terminal for your permission', title: 'Claude asks to approve a tool call. Answer on the page or in the Console tab. Stopping the session drops the prompt.' }]);
+    expect(startPromptText(waiting)).toEqual([{ text: 'The session needs your permission in the terminal', title: 'Claude asks to approve a tool call. Answer on the page or in the Console tab. If you stop the session, the prompt will be canceled.' }]);
     // A released session has no terminal to answer the prompt in.
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
@@ -292,7 +292,7 @@ describe('Code Mode sessions', () => {
 
   it('names the Code Mode session in the start and permission prompt tooltips', () => {
     expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: START_PROMPT })] }))[0]?.title).toBe('Claude asks before the Code Mode session starts, such as to trust the folder. Answer on the page or in the Console tab.');
-    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] }))[0]?.title).toBe('Claude asks to approve a tool call in the Code Mode session. Answer on the page or in the Console tab. Stopping the session drops the prompt.');
+    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] }))[0]?.title).toBe('Claude asks to approve a tool call in the Code Mode session. Answer on the page or in the Console tab. If you stop the session, the prompt will be canceled.');
   });
 });
 
@@ -486,11 +486,11 @@ describe('waitTexts', () => {
         }),
       ),
     ).toEqual([
-      { text: 'Waits to start · 2 of 2 sessions running', title: 'No work starts while 2 sessions are running (Settings › Sessions). This work item will start when fewer are. An approved work item continues without waiting.' },
-      { text: 'Waits to start · 1 of 1 dev:review-pr sessions running', title: 'No dev:review-pr work starts while 1 dev:review-pr sessions are running (Settings › Playbooks). This work item will start when fewer are. An approved work item continues without waiting.' },
-      { text: 'Waits for its running session to finish the turn', title: 'Session s2 of this work item is running or waiting on a question. This work item will start when that session\'s turn ends.' },
-      { text: 'Starts after the snooze ends', title: 'The ticket is snoozed.' },
-      { text: 'Starts when #12 closes', title: 'Open issues that block this ticket:\n#12 Migrate the schema' },
+      { text: 'Queued · 2 of 2 sessions running', title: 'Volant Code runs at most 2 sessions at the same time (Settings › Sessions). Volant Code will start this work item when fewer than 2 are running. The limit does not apply when you approve a work item.' },
+      { text: 'Queued · 1 of 1 dev:review-pr sessions running', title: 'Volant Code runs at most 1 dev:review-pr sessions at the same time (Settings › Playbooks). Volant Code will start this work item when fewer than 1 are running. The limit does not apply when you approve a work item.' },
+      { text: 'Queued until the running session finishes its turn', title: 'Session s2 of this work item is running or waiting on a question. Volant Code will start this work item when that session\'s turn ends.' },
+      { text: 'Queued until the snooze ends', title: 'The ticket is snoozed.' },
+      { text: 'Queued until #12 is closed', title: 'Open issues that block this ticket:\n#12 Migrate the schema' },
     ]);
   });
 });
@@ -533,8 +533,8 @@ describe('errorNotices and setupNotices', () => {
       { id: 'setup:sources', text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } },
       { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add task playbooks under "playbooks" in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
     ]);
-    expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is set up. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);
-    expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is set up. Add one in /home/me/.claude/volant/settings.json.']);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is set up. Add a source in C:\\Users\\me\\.claude\\volant\\settings.json.']);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is set up. Add a source in /home/me/.claude/volant/settings.json.']);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], playbooks: [] })).every((one) => one.dismiss === null)).toBe(true);
   });
 });
@@ -642,10 +642,10 @@ describe('limitTexts', () => {
   it("explains a queued start held by its harness's usage limit", () => {
     const [wait] = waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', harness: 'codex', until: RESET }] }));
 
-    expect(wait!.text).toBe(`Starts when the usage limit resets, ${limitTime(RESET, null)}`);
+    expect(wait!.text).toBe(`Queued until the usage limit resets, ${limitTime(RESET, null)}`);
     expect(wait!.title).toContain('A Codex session stopped at a usage limit');
     // A harness no longer registered is named by its ID, never as Claude.
-    expect(waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', harness: 'gemini', until: RESET }] }))[0]!.title).toContain('A gemini session stopped at a usage limit, so new gemini sessions wait');
+    expect(waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', harness: 'gemini', until: RESET }] }))[0]!.title).toContain('A gemini session stopped at a usage limit, so Volant Code will not start new gemini sessions until');
   });
 });
 

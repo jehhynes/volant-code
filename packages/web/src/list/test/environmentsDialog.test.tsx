@@ -324,11 +324,11 @@ describe('the Your environments dialog', () => {
     it("shows only where the page finds a camera, the Address field's help saying how to add one either way", async () => {
       const { host } = await shown({ status: 200, body: {} }, fakeCamera(false));
 
-      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "On that computer, select \"Pair a device…\" in Settings › Devices. Then type the address and code here."]);
+      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "On that computer, press \"Pair a device…\" in Settings › Devices. Then type the address and code here."]);
 
       const found = await shown({ status: 200, body: {} }, fakeCamera(true));
 
-      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "On that computer, select \"Pair a device…\" in Settings › Devices. Then scan the QR code, or type the address and code here."]);
+      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "On that computer, press \"Pair a device…\" in Settings › Devices. Then scan the QR code, or type the address and code here."]);
     });
 
     it('shows the camera in place of the form until Cancel, Escape or the backdrop, each of which stops it', async () => {

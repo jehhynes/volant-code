@@ -84,8 +84,8 @@ describe('the connection screen (connectionScreen.ts)', () => {
 
   it("shows Turned off or Signed out in the page's place, whose button reloads the page and stays busy, and no button on this computer signed out", () => {
     for (const [deviceOff, local, title, text, label] of [
-      [true, false, 'Turned off', `${t('access.deviceOff.error')} Turn it on there, then try again.`, 'Try again'],
-      [false, false, 'Signed out', 'This device is signed out. Pair it again to continue.', 'Pair again'],
+      [true, false, 'Turned off', 'This device is turned off. On the computer that runs Volant Code, turn the device on in Settings › Devices, then try again.', 'Try again'],
+      [false, false, 'Signed out', 'This device is signed out. Pair the device again to continue.', 'Pair again'],
       [false, true, 'Signed out', 'This browser is signed out. On this computer, run node ~/.volant/server.js web and open the link that the command prints.', undefined],
     ] as const) {
       const page = rig({ state: 'signedOut', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local, deviceOff }, local);

@@ -369,7 +369,13 @@ type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'issue' | 'dim'>;
 const WARNING_GLYPH = '\u{ea6c}';
 
 /** Routine stop reasons that pause a work item calmly rather than alerting with a warning icon. */
-const ROUTINE_STOPS: ReadonlySet<string> = new Set([STOPPED, NOTHING_NEW, AUTO_START_OFF]);
+const ROUTINE_STOPS: ReadonlySet<string> = new Set([
+  STOPPED,
+  NOTHING_NEW,
+  AUTO_START_OFF,
+  // AUTO_START_OFF's text until 2026-12-29, which the store keeps for work items held before then.
+  'Auto-start was off, so the work item waits for "Start".',
+]);
 
 /** The work item's active error or warning and its severity tier, or null when it has neither. */
 function itemIssue(item: WorkItemView): PageRowIssue | null {

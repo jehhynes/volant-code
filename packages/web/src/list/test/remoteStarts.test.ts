@@ -44,7 +44,7 @@ describe('remoteStarts', () => {
     const outcomes: unknown[] = [];
 
     for (const [opId, answered] of [
-      ['r-1', failed(409, '#7 is not assigned to you, so work on the ticket cannot start.')],
+      ['r-1', failed(409, '#7 is not assigned to you, so Volant Code cannot start work on the ticket.')],
       ['r-2', failed(503)],
       ['r-3', failed(0, 'No answer.')],
       ['r-4', failed(500, 'Internal error.')],
@@ -62,12 +62,12 @@ describe('remoteStarts', () => {
       5,
       [],
       [
-        'laptop did not start work on #7: #7 is not assigned to you, so work on the ticket cannot start.',
+        'laptop did not start work on #7: #7 is not assigned to you, so Volant Code cannot start work on the ticket.',
         'laptop did not start work on #7: status 503',
-        'laptop did not answer. The list on laptop shows whether the work started.',
-        'laptop did not answer. The list on laptop shows whether the work started.',
-        'laptop did not answer. The list on laptop shows whether the work started.',
-        'laptop is not connected, so work on #7 did not start.',
+        'laptop did not answer. The list on laptop shows whether laptop started the work.',
+        'laptop did not answer. The list on laptop shows whether laptop started the work.',
+        'laptop did not answer. The list on laptop shows whether laptop started the work.',
+        'laptop is not connected, so Volant Code did not start work on #7.',
       ],
     ]);
   });

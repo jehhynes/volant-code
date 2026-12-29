@@ -575,7 +575,7 @@ describe('CodeModeRunner.start', () => {
       return Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
     };
 
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The terminal host closed the connection.' });
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm that the session started: The terminal host closed the connection.' });
     expect([reads, clock]).toEqual([1, 1_000]);
   });
 
@@ -610,7 +610,7 @@ describe('CodeModeRunner.start', () => {
       holder.entries.push(entry(request.session));
       return Promise.reject(new HolderError('The connection to the terminal host closed.'));
     };
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The connection to the terminal host closed.' });
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm that the session started: The connection to the terminal host closed.' });
 
     // A spawn the client never sent, as on a connection already closed, started nothing.
     holder.spawn = () => Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
@@ -621,7 +621,7 @@ describe('CodeModeRunner.start', () => {
     holder.screens.set('vc-1', { head: '', text: '' });
     const failing = runner({ sleep: () => Promise.reject(new Error('The timer was canceled.')) });
 
-    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The timer was canceled.' });
+    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm that the session started: The timer was canceled.' });
     expect(holder.spawned).toHaveLength(1);
   });
 
@@ -1038,10 +1038,10 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
   it('keeps a start pending when the holder lists it but its screen read is never sent, as from a holder of another protocol', async () => {
     holder.entries = [entry('vc-1')];
-    holder.screen = () => Promise.reject(new HolderError('The terminal host speaks protocol 9, not 2.', false, true));
+    holder.screen = () => Promise.reject(new HolderError('The terminal host uses protocol 9, not 2.', false, true));
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal host speaks protocol 9, not 2.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal host uses protocol 9, not 2.' }]);
   });
 
   it('settles a starting session without Code Mode on its marker alone', async () => {

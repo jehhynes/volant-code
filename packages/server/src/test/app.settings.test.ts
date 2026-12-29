@@ -447,7 +447,7 @@ describe('createServerApp', () => {
 
     const value = inProject({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': playbook } });
 
-    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after Settings read it. Discard your changes to load the changed file.'] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: { ...value, playbooks: { 'dev:develop': { ...playbook, projectKey: TEST_PROJECT.key, reports: ['nope'] } } }, version: first.settings.version })).toMatchObject({ status: 409 });
     expect(file()).toEqual({ harnesses: CHOSEN });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
@@ -457,7 +457,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version, shape?}.', code: 'invalid-input' } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({
       status: 409,
-      body: { errors: [`The config folder is now ${join(temp.home, '.volant')}, not D:/old. "Settings" will read the new folder. Make your change there.`] },
+      body: { errors: [`The config folder is now ${join(temp.home, '.volant')}, not D:/old. Settings will read the new folder. Make your change after Settings has read the folder.`] },
     });
     expect(app.routes.find((one) => one.route.path === '/config/delete')).toBeUndefined();
     // The Settings routes are page commands only.

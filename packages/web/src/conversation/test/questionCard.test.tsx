@@ -231,7 +231,7 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-dismiss')?.getAttribute('aria-label')).toBe('Close');
   });
 
-  it('says how many more questions wait after the first four', () => {
+  it('says how many more questions to answer after the first four', () => {
     const six = Array.from({ length: 6 }, (_, index) => `${index + 1}. Question ${index + 1}? {#question-${index + 1}}\n   - A) x\n   - B) y`).join('\n');
     const view = drawCard(questionLedger([reply('r9', six)]).cards.get('reply:r9')!, undefined, { canAnswer: true });
 
@@ -418,11 +418,11 @@ describe('the waiting chip', () => {
     const go = vi.fn();
 
     render(<QuestionsChip count={1} hidden={false} go={go} />, div);
-    expect(div.textContent).toBe('1 question waiting');
+    expect(div.textContent).toBe('1 question to answer');
     div.querySelector('button')!.click();
     expect(go).toHaveBeenCalledTimes(1);
     render(<QuestionsChip count={5} hidden={false} go={go} />, div);
-    expect(div.textContent).toBe('5 questions waiting');
+    expect(div.textContent).toBe('5 questions to answer');
   });
 });
 

@@ -83,7 +83,7 @@ describe('the Changes tree', () => {
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
       ['200-match-table', '1 commit · behind 3 · #200'],
-      ['main', 'behind 15 · last fetch here 2 h ago'],
+      ['main', 'behind 15 · last fetch in this repository 2 h ago'],
     ]);
     expect(fixture.row('202-ui').querySelector('[data-action="tree-range"]')).toBeNull();
     // The Changes tab's tree shows the changed files alone: the whole worktree is the Files tab's.
@@ -1080,7 +1080,7 @@ describe('the Changes tree', () => {
       ['query the match pool by exact distance', '3 h ago'],
       ['Pushed', ''],
       ['drop HNSW rebuild job', '4 h ago'],
-      ['origin/201-exact-scan', 'ahead 1 · behind 1 · last fetch here 2 h ago'],
+      ['origin/201-exact-scan', 'ahead 1 · behind 1 · last fetch in this repository 2 h ago'],
     ]);
     expect([...fixture.tree().querySelectorAll('.push-count')].map((one) => [one.textContent, one.classList.contains('out')])).toEqual([['1', true], ['1', false]]);
     expect(fixture.row('origin/201-exact-scan').querySelector('.tree-sub .warn')!.textContent).toBe('behind 1');
@@ -1102,7 +1102,7 @@ describe('the Changes tree', () => {
     expect(fixture.rows().slice(4)).toEqual([
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
-      ['origin/201-exact-scan', 'up to date · never fetched here'],
+      ['origin/201-exact-scan', 'up to date · never fetched in this repository'],
     ]);
     expect(fixture.tree().querySelector('.push-group')).toBeNull();
   });
@@ -1148,7 +1148,7 @@ describe('the Changes tree', () => {
       ['Outgoing', 'no upstream'],
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
-      ['main', 'behind 15 · last fetch here 2 h ago'],
+      ['main', 'behind 15 · last fetch in this repository 2 h ago'],
     ]);
     expect(fixture.tree().querySelector('.outgoing-note')).toBeNull();
     // Outgoing shows its count beside it, so it has no tooltip.
@@ -1172,7 +1172,7 @@ describe('the Changes tree', () => {
     expect(fixture.rows().slice(4)).toEqual([
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
-      ['origin/201-exact-scan', 'ahead 1 · never fetched here'],
+      ['origin/201-exact-scan', 'ahead 1 · never fetched in this repository'],
     ]);
   });
 

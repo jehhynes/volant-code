@@ -749,13 +749,13 @@ describe('heldSessions (Server)', () => {
     answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => (release = resolve)) };
     await click('[data-action="list-held-refresh"]');
     await click('[data-action="icon-strip-task-manager"]');
-    answers['/held-list'] = { status: 403, body: { error: 'Remote access no longer allows this device.' } };
+    answers['/held-list'] = { status: 403, body: { error: 'You can no longer use this device with remote access.' } };
     await review();
     await flush();
-    expect(root.querySelector('.dialog-error')?.textContent).toBe('Remote access no longer allows this device.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('You can no longer use this device with remote access.');
     release();
     await flush();
-    expect(root.querySelector('.dialog-error')?.textContent).toBe('Remote access no longer allows this device.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('You can no longer use this device with remote access.');
     page.close();
   });
 

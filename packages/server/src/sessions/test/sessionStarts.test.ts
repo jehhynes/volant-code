@@ -247,7 +247,7 @@ describe('SessionStarts.start', () => {
     let finish: (result: StartResult) => void = () => {};
     const acme = harness({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
     const { subject, sent, unconfirmed, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
-    const why = 'The start did not finish within 0.005 seconds. Volant Code will check the session again.';
+    const why = 'Volant Code could not confirm within 0.005 seconds that the session started. Volant Code will check the session again.';
 
     await subject.start(action());
     expect(subject.unsettled('s1')).toBe(true);

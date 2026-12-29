@@ -88,10 +88,10 @@ describe('Change start…', () => {
 
   it('words the changed choices in History, with the guidance as its detail', () => {
     expect(commandLine({ type: 'start-changed', playbook: 'dev:review', choice: { harness: 'claude', model: { id: 'sonnet' }, effort: 'medium' }, guidance: 'Look at the logs.' })).toMatchObject({
-      text: 'You changed how the work item starts: as dev:review, in claude with sonnet · medium, with guidance',
+      text: 'You changed how Volant Code starts the work item: as dev:review, in claude with sonnet · medium, with guidance',
       detail: 'Look at the logs.',
     });
-    expect(commandLine({ type: 'start-changed', choice: null, mode: 'terminal', guidance: null })).toEqual({ category: 'you', tone: 'accent', icon: 'edit', text: "You changed how the work item starts: with the playbook's model, in terminal mode, without guidance" });
+    expect(commandLine({ type: 'start-changed', choice: null, mode: 'terminal', guidance: null })).toEqual({ category: 'you', tone: 'accent', icon: 'edit', text: "You changed how Volant Code starts the work item: with the playbook's model, in terminal mode, without guidance" });
   });
 });
 

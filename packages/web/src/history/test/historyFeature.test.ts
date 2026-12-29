@@ -82,7 +82,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
   it("reads its ticket's History by its route while it shows, never while hidden, and not after the page ends", async () => {
     vi.useFakeTimers();
-    const { follow, page, posts } = build(() => ({ status: 409, body: { error: 'This ticket is not known here.' }, failure: 'refused' }));
+    const { follow, page, posts } = build(() => ({ status: 409, body: { error: 'This environment does not have this ticket.' }, failure: 'refused' }));
     const reads = () => posts.map((one) => `${one.name} ${String(one.body['ticketId'])}`);
 
     follow(null);
@@ -108,7 +108,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
   it('stops reading its ticket once another tab takes its pane', async () => {
     vi.useFakeTimers();
-    const { follow, posts, tree, pane } = build(() => ({ status: 409, body: { error: 'This ticket is not known here.' }, failure: 'refused' }));
+    const { follow, posts, tree, pane } = build(() => ({ status: 409, body: { error: 'This environment does not have this ticket.' }, failure: 'refused' }));
 
     follow('history');
     expect(posts).toHaveLength(1);
@@ -119,7 +119,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
   it('reads again soon after a list change or a state event that changes the pinned state while it shows, and not for the same state or while hidden', async () => {
     vi.useFakeTimers();
-    const { follow, list, posts, session } = build(() => ({ status: 409, body: { error: 'This ticket is not known here.' }, failure: 'refused' }));
+    const { follow, list, posts, session } = build(() => ({ status: 409, body: { error: 'This environment does not have this ticket.' }, failure: 'refused' }));
 
     follow('history');
     expect(posts).toHaveLength(1);
@@ -143,7 +143,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
   it("reads its ticket again soon after a new stream's list while it shows, as after a reconnect", async () => {
     vi.useFakeTimers();
-    const { follow, list, posts, session } = build(() => ({ status: 409, body: { error: 'This ticket is not known here.' }, failure: 'refused' }));
+    const { follow, list, posts, session } = build(() => ({ status: 409, body: { error: 'This environment does not have this ticket.' }, failure: 'refused' }));
 
     follow('history');
     session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
@@ -167,20 +167,20 @@ describe('the History feature (historyFeature.ts)', () => {
 
   it("shows another ticket's History loading in place of the one before, not the one before, while its read is on its way", async () => {
     let first = true;
-    const { follow, list, pane } = build(() => (first ? ((first = false), { status: 409, body: { error: 'This ticket is not known here.' }, failure: 'refused' }) : (new Promise(() => {}) as never)));
+    const { follow, list, pane } = build(() => (first ? ((first = false), { status: 409, body: { error: 'This environment does not have this ticket.' }, failure: 'refused' }) : (new Promise(() => {}) as never)));
 
     follow('history');
-    await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('This ticket is not known here.'));
+    await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('This environment does not have this ticket.'));
     list.apply(OWN, { type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
     follow('history');
     expect(pane.querySelector('.hist-error')).toBeNull();
   });
 
   it("shows the server's refusal of the read where the History draws", async () => {
-    const { follow, pane } = build(() => ({ status: 409, body: { error: 'This ticket is not known here.' }, failure: 'refused' }));
+    const { follow, pane } = build(() => ({ status: 409, body: { error: 'This environment does not have this ticket.' }, failure: 'refused' }));
 
     follow('history');
-    await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('This ticket is not known here.'));
+    await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('This environment does not have this ticket.'));
   });
 
   it('opens for the work item an address names, and closes when another work item opens', () => {

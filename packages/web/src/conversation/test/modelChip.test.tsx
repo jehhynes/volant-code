@@ -304,8 +304,8 @@ describe("a running session's model chip", () => {
     await flush();
     earlier.page.state = { ...earlier.page.state, scope: { ...scope, earlier: true } };
     expect(earlier.chip.chip()).toMatchObject({ readOnly: 'A reply resumes this session on GPT A.' });
-    earlier.show({ conversation: 'read-only', reason: 'A setup session takes no reply.' });
-    expect(earlier.chip.chip()).toMatchObject({ readOnly: 'A setup session takes no reply.' });
+    earlier.show({ conversation: 'read-only', reason: 'You cannot reply in a worktree setup session.' });
+    expect(earlier.chip.chip()).toMatchObject({ readOnly: 'You cannot reply in a worktree setup session.' });
 
     const none = start(running);
 
@@ -361,8 +361,8 @@ describe("a running session's model chip", () => {
     await flush();
     t.pick({ harness: 'claude', model: { id: 'opus' } });
     expect(t.chip.ahead()).toMatchObject({ blocked: true });
-    expect(t.line()).toBe('Reading what a handoff to Claude carries…');
-    expect(t.chip.plan(t.box('Go'))).toEqual({ error: 'Reading what a handoff to Claude carries…' });
+    expect(t.line()).toBe('Reading the conversation to continue in Claude…');
+    expect(t.chip.plan(t.box('Go'))).toEqual({ error: 'Reading the conversation to continue in Claude…' });
     answers.shift()!({ failed: { status: 0, body: { error: 'Could not read the conversation.' }, failure: 'network' } });
     await flush();
     expect(t.line()).toBe('Could not read the conversation. Open the model chip to try again.');
@@ -379,7 +379,7 @@ describe("a running session's model chip", () => {
     expect(t.chip.ahead()).toMatchObject({ blocked: true });
     answers.shift()!({ value: { ...preview, revision: 'r2', targets: preview.targets.filter((one) => one.model !== 'opus') } });
     await flush();
-    expect(t.line()).toBe('Claude cannot take this conversation here.');
+    expect(t.line()).toBe('You cannot continue this conversation with Claude.');
     t.pick({ harness: 'claude', model: { id: 'sonnet' } });
     expect(t.line()).toBe('About 900 tokens; Sonnet 5.5 takes 200.');
   });

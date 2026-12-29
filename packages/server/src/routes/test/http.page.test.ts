@@ -417,7 +417,7 @@ describe('the web page routes', () => {
     remoteAccess = { hosts: [], logins: [] };
     release!();
     const refused = await pending;
-    expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device }]);
+    expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'You can no longer use this device with remote access.', code: REFUSAL.device }]);
   });
 
   it('gates the iframe status by page sign-in and permits only the extension ancestor in the embedded page CSP', async () => {
@@ -1331,7 +1331,7 @@ describe('the web page routes', () => {
 
     for (const one of [generic, declared]) {
       one.slow.end('"page-2","name":"gh","enabled":true}');
-      expect(await until(one.answer)).toEqual({ status: 403, body: JSON.stringify({ error: 'Remote access no longer allows this device.', code: 'device-not-allowed' }) });
+      expect(await until(one.answer)).toEqual({ status: 403, body: JSON.stringify({ error: 'You can no longer use this device with remote access.', code: 'device-not-allowed' }) });
     }
 
     await until(() => (ended.phone ? true : null));
@@ -1761,7 +1761,7 @@ describe('the web page routes', () => {
     remoteAccess = { hosts: [], logins: [] };
     const phoneRefused = await phoneSending.end();
 
-    expect([phoneRefused.status, JSON.parse(phoneRefused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.', code: 'device-not-allowed' }]);
+    expect([phoneRefused.status, JSON.parse(phoneRefused.body)]).toEqual([403, { error: 'You can no longer use this device with remote access.', code: 'device-not-allowed' }]);
 
     const sending = pending(path, { Cookie: cookie, Origin: origin });
 
@@ -2000,7 +2000,7 @@ describe('the web page routes', () => {
     expect(await get(`${LOCAL_FILE_RAW.path}?pageKey=page-1&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'Only a picture, a PDF, a recording or a video can be opened as a file.' }]);
     expect(await get(`${ARTIFACT.path}page-1/chat/page/my%20shot%20%231.png`, {})).toEqual([200, 'png']);
     // A parameter given twice counts once, by its first value, as the page key does.
-    expect(await get(`${LOCAL_FILE.path}?pageKey=page-1&path=missing.md&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'No such file in this conversation’s folders.' }]);
+    expect(await get(`${LOCAL_FILE.path}?pageKey=page-1&path=missing.md&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'No such file in this conversation\'s folders.' }]);
     expect(reads.splice(0)).toEqual([
       { local: 'notes.md', key: 'page-1', paired: false },
       { local: 'notes.md', key: 'page-1', paired: false },
@@ -2022,12 +2022,12 @@ describe('the web page routes', () => {
 
     // An artifact takes no cookie, so its key must be held by a page from the same place: another place, or a key no page holds, finds nothing.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
-    expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, ts)).toEqual([404, 'No such artifact here.']);
-    expect(await get(`${ARTIFACT.path}page-9/chat/page.html`, {})).toEqual([404, 'No such artifact here.']);
+    expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, ts)).toEqual([404, 'This artifact does not exist.']);
+    expect(await get(`${ARTIFACT.path}page-9/chat/page.html`, {})).toEqual([404, 'This artifact does not exist.']);
     expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, { Host: 'evil.example' })).toMatchObject([403, { code: REFUSAL.address }]);
     expect(reads).toEqual([]);
     // A name the handler does not serve is the same 404.
-    expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, 'No such artifact here.']);
+    expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, 'This artifact does not exist.']);
     expect(reads.splice(0)).toEqual([{ artifact: 'chat/missing.html', key: 'page-1' }]);
     stream.destroy();
     await until(() => (http.clients() === 0 ? true : null));

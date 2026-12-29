@@ -408,7 +408,7 @@ describe('local file tabs', () => {
       'src/a.ts': { status: 200, body: file({ path: 'D:/w/src/a.ts', name: 'a.ts', kind: 'text', contents: 'const a = 1;' }) },
       'doc.pdf': { status: 200, body: file({ path: 'D:/w/doc.pdf', name: 'doc.pdf', kind: 'pdf' }) },
       'big.log': { status: 200, body: file({ path: 'D:/w/big.log', name: 'big.log', tooLarge: true }) },
-      '../secret.txt': { status: 404, body: { error: 'No such file in this conversation’s folders.' } },
+      '../secret.txt': { status: 404, body: { error: 'No such file in this conversation\'s folders.' } },
     };
   });
 
@@ -554,7 +554,7 @@ describe('local file tabs', () => {
     link('out').click();
     await rendered();
     await flush();
-    expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('No such file in this conversation’s folders.');
+    expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('No such file in this conversation\'s folders.');
   });
 
   it('says when a folder link is outside the worktree and opens no tab', async () => {
@@ -797,9 +797,9 @@ describe('local file tabs', () => {
       await tick();
       expect(heading()).toBe('Review');
 
-      answers['.wip/review.md'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+      answers['.wip/review.md'] = { status: 404, body: { error: 'No such file in this conversation\'s folders.' } };
       await tick();
-      expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('No such file in this conversation’s folders.');
+      expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('No such file in this conversation\'s folders.');
 
       answers['.wip/review.md'] = review('# Back');
       await tick();

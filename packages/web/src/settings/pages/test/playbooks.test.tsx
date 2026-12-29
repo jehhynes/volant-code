@@ -236,7 +236,7 @@ describe('Settings playbooks', () => {
     await settle();
 
     expect(control<HTMLInputElement>('approveInNewSession').checked).toBe(false);
-    expect(host.querySelector('[data-path="approveInNewSession"] .settings-help')?.textContent).toBe('"Approve" runs the review\'s prompt in a new session, which has no memory of the session that reported the review. When off, "Approve" sends the prompt to that session as your next message. Needs "Review".');
+    expect(host.querySelector('[data-path="approveInNewSession"] .settings-help')?.textContent).toBe('"Approve" runs the review\'s prompt in a new session, which has no memory of the session that reported the review. When off, "Approve" sends the prompt to the session that reported the review, as your next message. Needs "Review".');
     host.querySelector<HTMLInputElement>('#settings-field-approveInNewSession')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], approveInNewSession: true });
@@ -485,12 +485,12 @@ describe('Settings playbooks', () => {
     const cell = () => host.querySelector<HTMLInputElement>('tbody[data-playbook="dev:build"] input[aria-label$=": Auto-start"]')!;
 
     expect([cell().checked, cell().disabled]).toEqual([false, true]);
-    expect(host.querySelector('.settings-table thead tr:last-child th:nth-child(2)')?.getAttribute('data-tip')).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work items start by themselves.');
+    expect(host.querySelector('.settings-table thead tr:last-child th:nth-child(2)')?.getAttribute('data-tip')).toBe('Off while Settings › Sessions › Auto-start is off. To let Volant Code start work items automatically, turn on that setting.');
 
     entry('build').click();
     await settle();
     expect([control<HTMLInputElement>('autoStart').checked, control<HTMLInputElement>('autoStart').disabled]).toEqual([false, true]);
-    expect(host.querySelector('[data-path="autoStart"] .settings-help')?.textContent).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work items start by themselves.');
+    expect(host.querySelector('[data-path="autoStart"] .settings-help')?.textContent).toBe('Off while Settings › Sessions › Auto-start is off. To let Volant Code start work items automatically, turn on that setting.');
 
     // An unrelated edit saves the playbook with its own Auto-start as stored.
     control<HTMLInputElement>('requiresWorktree').click();

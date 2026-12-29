@@ -201,8 +201,8 @@ describe('PluginReleases.install', () => {
     const before = entries.get('week-log');
 
     repo.releases.push(v2);
-    failure.mockReturnValueOnce('its create failed: no database');
-    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.1.0: Its create failed: no database. v1.0.0 was restored and is running.', others: [] });
+    failure.mockReturnValueOnce('the plugin\'s create function failed: no database');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.1.0: The plugin\'s create function failed: no database. v1.0.0 was restored and is running.', others: [] });
     expect(entries.get('week-log')).toEqual(before);
     expect(readInstall(temp.home, 'week-log')).toMatchObject({ release: { tag: 'v1.0.0' } });
     expect(installed()).toEqual([sha256(v1.assets['week-log-1.0.0.zip']!), 'install.json']);
@@ -214,20 +214,20 @@ describe('PluginReleases.install', () => {
 
     await releases.install(await staged(releases));
     repo.releases.push(v2);
-    failure.mockReturnValueOnce('its create failed: no database').mockReturnValueOnce('its create failed: port in use');
-    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.1.0: Its create failed: no database. Could not start v1.0.0 again: Its create failed: port in use. The plugin is off.', others: [] });
+    failure.mockReturnValueOnce('the plugin\'s create function failed: no database').mockReturnValueOnce('the plugin\'s create function failed: port in use');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.1.0: The plugin\'s create function failed: no database. Could not start v1.0.0 again: The plugin\'s create function failed: port in use. The plugin is off.', others: [] });
   });
 
   it('takes a first install that fails to start out of settings.json, and restores a development folder that ran before', async () => {
     const { releases, entries, failure } = releasesOf(repository(v1));
 
-    failure.mockReturnValueOnce('could not load its server module: SyntaxError');
-    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.0.0: Could not load its server module: SyntaxError. The plugin was removed from settings.json, and nothing was installed.', others: [] });
+    failure.mockReturnValueOnce('could not load the plugin\'s server module: SyntaxError');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.0.0: Could not load the plugin\'s server module: SyntaxError. The plugin was removed from settings.json, and nothing was installed.', others: [] });
     expect([entries.has('week-log'), readInstall(temp.home, 'week-log')]).toEqual([false, null]);
 
     entries.set('week-log', { path: '~/volant-plugins/week-log' });
-    failure.mockReturnValueOnce('its create failed: no database');
-    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.0.0: Its create failed: no database. The development folder was restored and is running.', others: [] });
+    failure.mockReturnValueOnce('the plugin\'s create function failed: no database');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.0.0: The plugin\'s create function failed: no database. The development folder was restored and is running.', others: [] });
     expect(entries.get('week-log')).toEqual({ path: '~/volant-plugins/week-log' });
   });
 
@@ -238,8 +238,8 @@ describe('PluginReleases.install', () => {
     await releases.install(await staged(releases));
     entries.set('week-log', { ...entries.get('week-log'), off: true });
     repo.releases.push(v2);
-    failure.mockReturnValueOnce('its create failed: no database').mockReturnValueOnce('The Week log plugin is off.');
-    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.1.0: Its create failed: no database. v1.0.0 was restored. The plugin is off, as before.', others: [] });
+    failure.mockReturnValueOnce('the plugin\'s create function failed: no database').mockReturnValueOnce('The Week log plugin is off.');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'Could not start v1.1.0: The plugin\'s create function failed: no database. v1.0.0 was restored. The plugin is off, as before.', others: [] });
     expect(entries.get('week-log')).toMatchObject({ off: true });
   });
 
@@ -266,14 +266,14 @@ describe('PluginReleases.install', () => {
     const { releases, writeEntry, failure } = releasesOf(repo);
 
     writeEntry.mockResolvedValueOnce('settings.json changed on disk.');
-    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: "Could not save the release pin in settings.json: settings.json changed on disk. This computer's install record names no release again.", others: [] });
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: "Could not save the release pin in settings.json: settings.json changed on disk. This computer's install record has no release again.", others: [] });
     expect(readInstall(temp.home, 'week-log')).toBeNull();
 
-    failure.mockReturnValueOnce('its create failed: no database');
+    failure.mockReturnValueOnce('the plugin\'s create function failed: no database');
     writeEntry.mockResolvedValueOnce(null).mockResolvedValueOnce('settings.json is not valid JSON.');
     expect(await releases.install(await staged(releases))).toEqual({
       done: false,
-      message: 'Could not start v1.0.0: Its create failed: no database. Could not restore the earlier state: could not write back settings.json (settings.json is not valid JSON.). Install the plugin again, or remove the plugin.',
+      message: 'Could not start v1.0.0: The plugin\'s create function failed: no database. Could not restore the earlier state: could not write back settings.json (settings.json is not valid JSON.). Install the plugin again, or remove the plugin.',
       others: [],
     });
   });
@@ -310,7 +310,7 @@ describe('PluginReleases.install', () => {
 
     expect(await releases.use('week-log', 'development')).toBe('First install the plugin\'s release on this computer.');
     await releases.install(await staged(releases));
-    expect(await releases.use('week-log', 'development')).toBe('settings.json names no development folder for the plugin.');
+    expect(await releases.use('week-log', 'development')).toBe('settings.json has no development folder for the plugin.');
     entries.set('week-log', { ...entries.get('week-log'), path: '~/volant-plugins/week-log' });
     expect(await releases.use('week-log', 'development')).toBeNull();
     expect(readInstall(temp.home, 'week-log')).toMatchObject({ source: 'development' });
@@ -358,7 +358,7 @@ describe('the shared pin', () => {
     expect(others).not.toHaveBeenCalled();
 
     repo.releases.push(v2);
-    failure.mockReturnValueOnce('its create failed: no database');
+    failure.mockReturnValueOnce('the plugin\'s create function failed: no database');
     expect(await releases.install(await token(releases), { everywhere: true })).toMatchObject({ done: false, others: [] });
     expect(others).not.toHaveBeenCalled();
 
@@ -369,7 +369,7 @@ describe('the shared pin', () => {
   it('Set release pin pins the release beside the development folder, installs nothing here and keeps the development folder running', async () => {
     const { releases, entries, activate, others } = releasesOf(repository(v1));
 
-    expect(await releases.install(await token(releases), { pinOnly: true })).toEqual({ done: false, message: 'settings.json names no development folder for week-log. Install the release instead.', others: [] });
+    expect(await releases.install(await token(releases), { pinOnly: true })).toEqual({ done: false, message: 'settings.json has no development folder for week-log. Install the release instead.', others: [] });
 
     entries.set('week-log', { path: '~/volant-plugins/week-log', days: 3 });
     expect(await releases.install(await token(releases), { pinOnly: true, everywhere: true })).toMatchObject({ done: true, message: 'settings.json pins v1.0.0. This computer still runs the development folder.', others: [{ machine: 'laptop' }] });

@@ -769,8 +769,8 @@ describe('drawing', () => {
 
     const button = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
 
-    expect([button.getAttribute('role'), button.getAttribute('aria-label'), button.getAttribute('aria-description'), button.dataset['action'], button.dataset['workItem'], button.tabIndex]).toEqual(['button', 'Questions waiting', 'Opens the work item at its questions', 'goto-questions', '1', -1]);
-    // What matters is that questions wait, not how many (the operator's decision, 2026-12-14): the harness's mark and the dot, no count in
+    expect([button.getAttribute('role'), button.getAttribute('aria-label'), button.getAttribute('aria-description'), button.dataset['action'], button.dataset['workItem'], button.tabIndex]).toEqual(['button', 'Questions to answer', 'Opens the work item at its questions', 'goto-questions', '1', -1]);
+    // What matters is that questions to answer, not how many (the operator's decision, 2026-12-14): the harness's mark and the dot, no count in
     // its text or name; the row's card counts them.
     expect([...button.children].map((child) => [child.className, child.getAttribute('aria-hidden')])).toEqual([['harness row-harness', null], ['needs-you question-dot', 'true']]);
     expect(button.querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');

@@ -4610,7 +4610,7 @@
     "check": [
       {
         "path": "schedules.a.playbook",
-        "message": "schedules.a.playbook names no task playbook: dev:triage.",
+        "message": "schedules.a.playbook names dev:triage, which is not a task playbook.",
         "scope": "file"
       },
       {
@@ -4620,7 +4620,7 @@
       },
       {
         "path": "schedules.c.playbook",
-        "message": "schedules.c.playbook names no task playbook: dev:gone.",
+        "message": "schedules.c.playbook names dev:gone, which is not a task playbook.",
         "scope": "file"
       }
     ],

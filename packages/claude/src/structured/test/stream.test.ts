@@ -288,7 +288,7 @@ describe('StreamReader', () => {
     const during = read(name, new StreamReader(), queuedB);
 
     expect(during.reader.floor()).toBeLessThan(seqOf(name, (e) => e['command_uuid'] === first && e['state'] === 'queued'));
-    expect(during.reader.busy()).toBe('A turn runs.');
+    expect(during.reader.busy()).toBe('A turn is running.');
 
     const after = read(name);
 

@@ -110,7 +110,7 @@ describe('ConfigService.open', () => {
     const config = (await open()).current();
 
     expect(config).toMatchObject({ settingsError: null, settings: { sessions: { concurrency: 3 }, sources: { board: { kind: 'board' } } } });
-    expect(config.settingsWarnings).toEqual(['plugins.board: its folder ~/missing is missing.']);
+    expect(config.settingsWarnings).toEqual(['plugins.board: the plugin\'s folder ~/missing is missing.']);
     expect(logs).toContain(`settings: settings.json: ${config.settingsWarnings[0]}`);
   });
 

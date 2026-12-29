@@ -21,7 +21,7 @@ function card(row: ListRow, open?: (which: string, external: boolean) => void): 
 const facts = (host: HTMLElement): string[][] => [...host.querySelectorAll('dt')].map((name) => [name.textContent!, name.nextElementSibling!.textContent!]);
 
 describe("a list row's card", () => {
-  it('shows the whole title, the status in words with its time, each detail and the error in full, and how many questions wait', () => {
+  it('shows the whole title, the status in words with its time, each detail and the error in full, and how many questions to answer', () => {
     const row = listRow(1, {
       title: 'Coupon and gift card together round the order total twice',
       sourceTitle: 'Rounding bug',
@@ -30,7 +30,7 @@ describe("a list row's card", () => {
       details: [
         { text: 'Answer a question', title: null, tone: null },
         { text: 'Writing the coupon rounding…  · 2m', title: 'Writing the coupon rounding test for refunds', tone: null },
-        { text: 'Waits to start · 2 of 2 sessions running', title: 'Volant Code starts at most 2 sessions at once.', tone: null },
+        { text: 'Queued · 2 of 2 sessions running', title: 'Volant Code starts at most 2 sessions at once.', tone: null },
       ],
       issue: { tone: 'attention', text: 'Ticket left the assigned state' },
       questions: 2,
@@ -46,10 +46,10 @@ describe("a list row's card", () => {
     // The detail that names the mark is not said twice; a cut one shows whole with its age; one with an explanation shows it under it.
     expect([...host.querySelectorAll('.rc-status-text > .rc-line')].map((line) => line.textContent)).toEqual([
       'Writing the coupon rounding test for refunds  · 2m',
-      'Waits to start · 2 of 2 sessions runningVolant Code starts at most 2 sessions at once.',
+      'Queued · 2 of 2 sessions runningVolant Code starts at most 2 sessions at once.',
       'Ticket left the assigned state',
     ]);
-    expect(host.querySelector('.rc-question')!.textContent).toBe('?2 questions wait in an earlier session');
+    expect(host.querySelector('.rc-question')!.textContent).toBe('?2 questions to answer in an earlier session');
   });
 
   it('names the ticket, repository with its folder, branch, playbook, session with its model and effort, times and priority, leaving out what has no value', () => {
@@ -93,7 +93,7 @@ describe("a list row's card", () => {
     expect(detailLines({ text: 'Checking… waiting · 2h', title: 'Checking… waiting\nLast state: drafting', tone: null })).toEqual(['Checking… waiting · 2h', 'Last state: drafting']);
     expect(detailLines({ text: 'Setup failed\nnpm ci exited…', title: 'Setup failed\nnpm ci exited with code 1', tone: null })).toEqual(['Setup failed\nnpm ci exited with code 1', null]);
     // A tooltip that explains rather than repeats follows whole.
-    expect(detailLines({ text: 'Waits to start · 2 of 2 sessions running', title: 'Volant Code starts at most 2 sessions at once.', tone: null })).toEqual(['Waits to start · 2 of 2 sessions running', 'Volant Code starts at most 2 sessions at once.']);
+    expect(detailLines({ text: 'Queued · 2 of 2 sessions running', title: 'Volant Code starts at most 2 sessions at once.', tone: null })).toEqual(['Queued · 2 of 2 sessions running', 'Volant Code starts at most 2 sessions at once.']);
     const host = card(listRow(1, { mark: { kind: 'send', glyph: '', title: 'Approve to send' }, details: [{ text: 'Post the review, approve · 2h', title: 'Post the review, approve\nLast state: 5 of 5 checked', tone: null }] }));
 
     expect([...host.querySelectorAll('.rc-status-text > :not(:first-child)')].map((line) => line.textContent)).toEqual(['Post the review, approve · 2hLast state: 5 of 5 checked']);
@@ -125,7 +125,7 @@ describe("a list row's card", () => {
       '\u{eae2}Rework: 2 earlier work items for this ticket started a session with this playbook or a playbook in "Rework of"',
     ]);
     // The environment it was last worked in is named only where the page knows it.
-    expect(facts(host).slice(-3)).toEqual([['Environment', ' laptop'], ['Project', 'AS ACME Storefront'], ['Starts only here', 'The ticket is snoozed']]);
+    expect(facts(host).slice(-3)).toEqual([['Environment', ' laptop'], ['Project', 'AS ACME Storefront'], ['Starts only on this environment', 'The ticket is snoozed']]);
     expect(host.querySelector('.rc-prompt')!.textContent).toBe('Explain why the nightly import skips archived customers');
   });
 

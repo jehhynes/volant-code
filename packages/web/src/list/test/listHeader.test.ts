@@ -238,7 +238,7 @@ describe('the list header', () => {
     expect(toggle().getAttribute('role')).toBe('switch');
     expect(toggle().getAttribute('aria-label')).toBe('Auto-start');
     expect(toggle().getAttribute('aria-checked')).toBe('true');
-    expect(toggle().dataset['tip']).toBe('Auto-start is on: new work starts by itself');
+    expect(toggle().dataset['tip']).toBe('Auto-start is on: Volant Code starts new work automatically');
     expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-run-all')).toBe(true);
 
     await click('.list-header > button.auto-start');
@@ -250,7 +250,7 @@ describe('the list header', () => {
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ autoStart: false }) });
     await rendered();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
-    expect(toggle().dataset['tip']).toBe('Auto-start is off: new work waits in "Not started"');
+    expect(toggle().dataset['tip']).toBe('Auto-start is off: Volant Code does not start new work automatically');
     expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-debug-pause')).toBe(true);
 
     answers['/page-auto-start'] = { status: 409, body: { error: 'sessions.concurrency must be a whole number from 1 to 10.' } };
@@ -460,7 +460,7 @@ describe('the list header', () => {
     // Work of the hidden source that waits on the operator puts the amber dot on the button, and none on the line.
     source.emit('list', { groups: [listGroup('blocked', [listRow(2, { source: 'desk', sourceKind: 'zoho', stripe: 'warning' })]), listGroup('progress', [listRow(1, { source: 'gh' })])] });
     await rendered();
-    expect(root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')).toBe('Filter: A hidden source has work waiting on you');
+    expect(root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')).toBe('Filter: You have work to review or answer in a hidden source');
     expect(root.querySelector('.filter-line .project-waiting')).toBeNull();
     await click('[data-action="filter-line-open"]');
     expect(root.querySelector('.source-filter-menu [data-value$=" desk"] .project-waiting')).not.toBeNull();

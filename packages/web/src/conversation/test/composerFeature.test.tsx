@@ -673,9 +673,9 @@ describe('the composer', () => {
     type('');
     expect(busy()).toEqual([null, false, false]);
     page.show({ session: session({ state: 'running' }) });
-    pending[0]!.fail(409, 'No turn runs.');
+    pending[0]!.fail(409, 'No turn is running.');
     await flush();
-    expect(error()).toBe('No turn runs.');
+    expect(error()).toBe('No turn is running.');
     expect(busy()).toEqual([null, false, false]);
 
     // Text in the box makes it Send, which joins the turn as before.
@@ -2256,7 +2256,7 @@ describe('attaching files from the composer', () => {
 
     pick(composer, Array.from({ length: 11 }, (_, index) => new File(['c'], `c${index}.txt`)));
     expect(uploads).toHaveLength(12);
-    expect(error()).toBe('A message takes at most 10 files.');
+    expect(error()).toBe('A message can have at most 10 files.');
     uploads.slice(2).forEach((upload, index) => upload.answer(200, { path: `C:\\Temp\\c${index}.txt`, image: false }));
     await flush();
     expect(chipNames(composer)).toHaveLength(10);
@@ -2319,7 +2319,7 @@ describe('attaching files from the composer', () => {
     });
 
     it.each([
-      ['holds only text', async () => [item('text/plain')], 'The clipboard holds no image.'],
+      ['holds only text', async () => [item('text/plain')], 'The clipboard does not contain an image.'],
       ['is refused', () => Promise.reject(new DOMException('denied', 'NotAllowedError')), 'Could not paste: NotAllowedError: denied'],
       ['changes before the image is read', async () => [{ types: ['image/png'], getType: () => Promise.reject(new DOMException('changed', 'InvalidStateError')) }], 'Could not paste: InvalidStateError: changed'],
     ])('says why when the clipboard %s', async (_case, read, said) => {

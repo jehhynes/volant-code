@@ -49,7 +49,7 @@ describe('copyProject', () => {
     expect(value).toEqual({ ...here, sources: { forum: mine } });
     expect(notes).toEqual([
       'Settings copied from desk: 1 source.',
-      'Nothing will be saved until you select "Save".',
+      'Nothing will be saved until you press "Save".',
       'These entries were not copied, because other projects on this environment already use the same names: repository acme/app, playbook dev:fix.',
       'These entries were not copied, because each entry uses a repository or playbook that was not copied: source board, schedule nightly.',
       'No plugin that is turned on supports these source kinds: forum (source forum). Install or turn on a plugin for each source kind in Settings › Plugins.',

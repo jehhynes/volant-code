@@ -165,11 +165,11 @@ describe('the size against a context window', () => {
     expect([aboutTokens(37), aboutTokens(12_449), aboutTokens(12_450)]).toEqual(['37', '12,400', '12,500']);
     expect(fitText(12_400, 12_400, 'Codex', 'GPT-6 Luna', 258_400)).toBe("About 12,400 tokens of messages; fits Codex's 258,400.");
     expect(fitText(412_000, 31_000, 'Codex', 'GPT-6 Luna', 258_400)).toBe("About 412,000 tokens of messages. The new session will first read about 31,000, with your messages before the assistant's messages and tool calls, and will read the rest when it needs to.");
-    expect(fitText(412_000, 31_000, 'Codex', 'GPT-6 Luna', 40_000)).toBe("About 412,000 tokens of messages. Too large for Codex: its 40,000 takes at most 28,000, which keeps 30% for the new session's work.");
-    expect(fitText(12_400, 12_400, 'Codex', 'GPT-6 Luna', null)).toBe('About 12,400 tokens of messages; Volant Code does not know how much GPT-6 Luna takes.');
+    expect(fitText(412_000, 31_000, 'Codex', 'GPT-6 Luna', 40_000)).toBe("About 412,000 tokens of messages. The conversation is too large for Codex. The model can read 40,000 tokens. 30% is reserved for the new session's work, so the conversation can have at most 28,000 tokens.");
+    expect(fitText(12_400, 12_400, 'Codex', 'GPT-6 Luna', null)).toBe('About 12,400 tokens of messages; Volant Code does not know how much GPT-6 Luna can read.');
     // The note counts in the part read first, not in the conversation's size.
     expect(fitText(12_400, 12_900, 'Codex', 'GPT-6 Luna', 258_400, 500)).toBe("About 12,400 tokens of messages, with about 500 of your note; fits Codex's 258,400.");
-    expect(fitText(12_400, 28_400, 'Codex', 'GPT-6 Luna', 40_000, 16_000)).toBe("About 12,400 tokens of messages, with about 16,000 of your note. Too large for Codex: its 40,000 takes at most 28,000, which keeps 30% for the new session's work.");
+    expect(fitText(12_400, 28_400, 'Codex', 'GPT-6 Luna', 40_000, 16_000)).toBe("About 12,400 tokens of messages, with about 16,000 of your note. The conversation is too large for Codex. The model can read 40,000 tokens. 30% is reserved for the new session's work, so the conversation can have at most 28,000 tokens.");
   });
 });
 

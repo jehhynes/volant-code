@@ -140,7 +140,7 @@ describe('PluginHost', () => {
 
     expect(await made.call('week-log', 'constructor', null, PAGE)).toEqual({ error: 'The plugin week-log has no route constructor.' });
     expect(await made.call('week-log', 'summary', null, PAGE)).toEqual({ error: 'The plugin week-log has no route summary.' });
-    expect(await made.call('notes', 'summary', null, PAGE)).toEqual({ error: 'The plugin notes is not running here.' });
+    expect(await made.call('notes', 'summary', null, PAGE)).toEqual({ error: 'The plugin notes is not running on this environment.' });
     expect(ran).not.toHaveBeenCalled();
   });
 
@@ -155,8 +155,8 @@ describe('PluginHost', () => {
 
     await vi.advanceTimersByTimeAsync(PLUGIN_CALL_MS);
     expect(await slow).toEqual({ error: `gave no answer within ${PLUGIN_CALL_MS / 1000} seconds.` });
-    expect(await made.call('week-log', 'big', null, PAGE)).toEqual({ error: `its answer is larger than ${PLUGIN_ANSWER_MAX.toLocaleString('en-US')} characters.` });
-    expect(logs).toEqual(['plugins: week-log: route broken: no board', `plugins: week-log: route slow: gave no answer within ${PLUGIN_CALL_MS / 1000} seconds.`, `plugins: week-log: route big: its answer is larger than ${PLUGIN_ANSWER_MAX.toLocaleString('en-US')} characters.`]);
+    expect(await made.call('week-log', 'big', null, PAGE)).toEqual({ error: `the plugin's answer is larger than ${PLUGIN_ANSWER_MAX.toLocaleString('en-US')} characters.` });
+    expect(logs).toEqual(['plugins: week-log: route broken: no board', `plugins: week-log: route slow: gave no answer within ${PLUGIN_CALL_MS / 1000} seconds.`, `plugins: week-log: route big: the plugin's answer is larger than ${PLUGIN_ANSWER_MAX.toLocaleString('en-US')} characters.`]);
   });
 
   it('makes a plugin again after its keys change, stopping the one before, and stops each it no longer names and all at shutdown', async () => {
@@ -221,7 +221,7 @@ describe('PluginHost', () => {
     })]));
     made.opened('page-a', () => {});
 
-    expect([heard, sent, made.error('week-log')]).toEqual([[], [['page-a', 'plugin', { plugin: 'week-log', data: 'early' }]], 'its create failed: no token']);
+    expect([heard, sent, made.error('week-log')]).toEqual([[], [['page-a', 'plugin', { plugin: 'week-log', data: 'early' }]], 'the plugin\'s create function failed: no token']);
   });
 
   it("logs a stream handler's throw and goes on to the next plugin", async () => {
@@ -244,8 +244,8 @@ describe('PluginHost', () => {
     expect(create).not.toHaveBeenCalled();
 
     await made.sync(pluginSet([loaded({ create: () => { throw new Error('no token'); } })]));
-    expect(made.error('week-log')).toBe('its create failed: no token');
-    expect(logs).toEqual(['plugins: week-log: its create failed: no token']);
-    expect(await made.call('week-log', 'summary', null, PAGE)).toEqual({ error: 'The plugin week-log is not running here.' });
+    expect(made.error('week-log')).toBe('the plugin\'s create function failed: no token');
+    expect(logs).toEqual(['plugins: week-log: the plugin\'s create function failed: no token']);
+    expect(await made.call('week-log', 'summary', null, PAGE)).toEqual({ error: 'The plugin week-log is not running on this environment.' });
   });
 });

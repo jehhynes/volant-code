@@ -179,7 +179,7 @@ describe('HeldResume resume', () => {
     holder.holderIs({ holder: { list: async () => Promise.reject(new Error('The list failed.')), kill: async () => 0 } });
     expect(await new HeldResume(holder.ports).resume('s1')).toEqual('The list failed.');
 
-    expect(await new HeldResume(ports(session(), { launch: () => null }).ports).resume('s1')).toEqual('No work item holds session native-1.');
+    expect(await new HeldResume(ports(session(), { launch: () => null }).ports).resume('s1')).toEqual('No work item has session native-1.');
 
     for (const state of ['ended', 'running'] as const) {
       const h = ports(session({ state, launchId: null }));
@@ -269,7 +269,7 @@ describe('HeldResume resume', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
 
     h.runner.leftovers.mockImplementationOnce(async () => (h.expire(), await held, []));
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds. Try again.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Volant Code could not confirm within 60 seconds that the session resumed. Try again.');
     release();
     await new Promise((resolve) => setImmediate(resolve));
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('HeldResume resume', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
 
     h.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => (h.expire(), await held, { launchId: launchId! }));
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds. The session may still start. Try again in a moment.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Volant Code could not confirm within 60 seconds that the session resumed. The session may still start. Try again in a moment.');
     // Unconfirmed, so the roster read that finds the process confirms its credential.
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2', confirmed: false }]);
     release();

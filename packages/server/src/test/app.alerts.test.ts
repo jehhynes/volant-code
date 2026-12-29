@@ -84,7 +84,7 @@ describe('createServerApp', () => {
     // An unconfigured Volant Code folder: no source and no playbook, each an error the bell counts, which × cannot dismiss.
     expect(hello.header.notices.map((one) => one['id'])).toEqual(['setup:sources', 'setup:playbooks']);
     expect(hello.header.notices[0]).toMatchObject({ class: 'action', dismissible: false, at: expect.any(Number) });
-    expect(await dismiss({ pageKey: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice goes away once its cause is fixed, so the notice cannot be dismissed.' } });
+    expect(await dismiss({ pageKey: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice cannot be dismissed. The notice is removed when its cause is fixed.' } });
     expect(await dismiss({ pageKey: key, id: 'holder-older:x' })).toEqual({ status: 409, body: { error: 'This notice is no longer shown.' } });
     expect(await dismiss({ pageKey: key, all: true })).toEqual({ status: 409, body: { error: 'There is no notice to dismiss.' } });
     expect(await dismiss({ pageKey: key })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' } });

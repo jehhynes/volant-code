@@ -329,8 +329,8 @@ describe('a page that reaches two environments', () => {
       await rendered();
 
       // A refusal shows its reason, and Start comes back.
-      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so work on the ticket cannot start.' } });
-      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start work on #7: #7 is not assigned to you, so work on the ticket cannot start.'));
+      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so Volant Code cannot start work on the ticket.' } });
+      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start work on #7: #7 is not assigned to you, so Volant Code cannot start work on the ticket.'));
       expect(root.querySelector('.row-main')?.textContent).toBe('Start');
 
       // No answer says where to look, and the draft stays read-only with no Start until Cancel drops it; nothing is sent again by itself.
@@ -338,7 +338,7 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(starts()).toHaveLength(2));
       expect(starts()[1]!.body['opId']).not.toBe(sent.body['opId']);
       answers[1]!(new Error('offline'));
-      await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer. The list on laptop shows whether the work started.'));
+      await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer. The list on laptop shows whether laptop started the work.'));
       expect([root.querySelector<HTMLButtonElement>('.row-main')?.disabled, root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([true, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#composer .draft-choices [data-action="draft-cancel"]');
       expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start', 2]);
@@ -419,7 +419,7 @@ describe('a page that reaches two environments', () => {
       await click('#composer [data-action="start-environment"]');
       expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => [one.getAttribute('data-value'), one.textContent])).toEqual([
         ['env-a', 'This computermanaging'],
-        ['env-b', 'laptoplast worked here'],
+        ['env-b', 'laptoplast worked on this ticket'],
       ]);
       // Back in the managing environment, Start starts it there, and every Start says so.
       await click('.start-choice-menu [data-value="env-a"]');
@@ -435,7 +435,7 @@ describe('a page that reaches two environments', () => {
       await click('.start-choice-menu [data-value="env-b"]');
       await vi.waitFor(() => expect(posts.some((one) => one.url === `${LAPTOP}/v1/conversation/harnesses`)).toBe(true));
       await rendered();
-      expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['Not on laptop: Codex was not found.', true]);
+      expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['The harness is not available on laptop: Codex was not found.', true]);
 
       // One it runs goes with the start. The laptop offers Claude alone, so its list shows no harness rail.
       await click('#composer [data-action="model-picker"]');
@@ -557,7 +557,7 @@ describe('a page that reaches two environments', () => {
       await click('.notice-bell');
       const notice = root.querySelector('.notice-panel .notice[data-id="project:acme:left-out"]');
 
-      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual([`ACME's managing environment is not set on This computer, so work on ACME's tickets can start only on the managing environment. Choose the managing environment on ACME's "General" page in Settings.`, 'Open project settings', null]);
+      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual([`ACME's managing environment is not set on This computer, so only the managing environment can start work on ACME's tickets. Choose the managing environment on ACME's "General" page in Settings.`, 'Open project settings', null]);
       await click('.notice-bell');
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
@@ -1347,7 +1347,7 @@ describe('a page that reaches two environments', () => {
     // The saved set goes whole, a key no machine reports included; the laptop, of an earlier build, takes no bind.
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']]]));
     // Contoso, unchecked, has work waiting, which the filter button and Contoso's row say.
-    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')]).toEqual(['ACME', 'Filter: A hidden project has work waiting on you']);
+    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')]).toEqual(['ACME', 'Filter: You have work to review or answer in a hidden project']);
     await click('[data-action="list-search"]');
     expect(document.querySelector('.project-menu [data-value="contoso"] .project-waiting')).not.toBeNull();
 

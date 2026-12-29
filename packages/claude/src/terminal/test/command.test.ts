@@ -69,7 +69,7 @@ describe('typeCommands', () => {
 
     expect(await typeCommands([MODEL, EFFORT], io(terminal).io, terminal.transcript)).toEqual({
       took: 1,
-      why: 'Claude Code answered /effort low with "CLAUDE_CODE_EFFORT_LEVEL=high overrides this session — clear it and low takes over", so Volant Code recorded no effort change. The model switch took.',
+      why: 'Claude Code answered /effort low with "CLAUDE_CODE_EFFORT_LEVEL=high overrides this session — clear it and low takes over", so Volant Code recorded no effort change. The new model applies.',
     });
 
     const silent = commandTerminal();
@@ -78,7 +78,7 @@ describe('typeCommands', () => {
 
     // The effort's Enter is dropped after the model took.
     ports.write = (data: string, rev?: number) => (data === '\r' && silent.written.includes(paste(EFFORT.command)) ? (silent.written.push(data), Promise.resolve({ rev: rev! })) : write(data, rev));
-    expect(await typeCommands([MODEL, EFFORT], ports, silent.transcript)).toEqual({ took: 1, why: 'Claude Code did not answer /effort low, so Volant Code recorded no effort change. Check the Console. The model switch took.' });
+    expect(await typeCommands([MODEL, EFFORT], ports, silent.transcript)).toEqual({ took: 1, why: 'Claude Code did not answer /effort low, so Volant Code recorded no effort change. Check the Console. The new model applies.' });
 
     const refused = commandTerminal({ replies: { '/model claude-sonnet-5-5': 'API error: 400 unknown provider for model claude-sonnet-5-5 · model not changed' } });
 

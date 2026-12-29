@@ -527,7 +527,7 @@ describe('the hold-to-talk button', () => {
     pointer('pointerdown');
     pointer('pointercancel');
     await flush();
-    expect([error(), toastBox.current()?.tone]).toEqual(['Dictation stopped: the browser took the touch.', 'danger']);
+    expect([error(), toastBox.current()?.tone]).toEqual(['Dictation stopped: the browser used the touch for something else.', 'danger']);
     close();
   });
 

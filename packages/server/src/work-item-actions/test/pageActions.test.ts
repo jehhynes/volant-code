@@ -272,7 +272,7 @@ describe('pageActions', () => {
     expect(row.actions.find((one) => one.id === 'retry-in')!.form).toEqual({
       question: 'Retry worktree setup in another harness',
       subtitle: null,
-      detail: "Worktree setup will start now in the harness you choose. The task session after the setup runs in the playbook's harness.",
+      detail: "Worktree setup will start now in the harness you select. Your selection applies only to worktree setup, not to the work after setup.",
       action: 'Retry',
       danger: false,
       clear: null,

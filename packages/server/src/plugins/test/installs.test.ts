@@ -52,7 +52,7 @@ it('reads an install record, none, or one that is damaged', () => {
   expect(readInstall(temp.home, 'week-log')).toBeNull();
 
   mkdirSync(installsFolder(temp.home, 'week-log'), { recursive: true });
-  const damaged = { error: 'its install record ~/.volant/plugins/week-log/install.json is damaged. Install the plugin again.' };
+  const damaged = { error: 'the plugin\'s install record ~/.volant/plugins/week-log/install.json is damaged. Install the plugin again.' };
 
   writeFileSync(join(installsFolder(temp.home, 'week-log'), 'install.json'), '{ "source": "release" }');
   expect(readInstall(temp.home, 'week-log')).toEqual(damaged);

@@ -29,12 +29,15 @@ describe("a not-started work item's start draft", () => {
   let draftWait: Promise<void> | null;
   /** The permission modes Claude lists, in the tests that set them. */
   let permissions: { modes: string[]; default: string } | null;
+  /** Why the environment does not offer Claude, in the tests that set it. */
+  let claudeProblem: string | null;
   /** A playbook the start draft refuses, as one settings removed; null for none. */
   let refused: string | null;
 
   beforeEach(() => {
     draftWait = null;
     permissions = null;
+    claudeProblem = null;
     refused = null;
     posts = [];
     rowAnswers = null;
@@ -72,7 +75,7 @@ describe("a not-started work item's start draft", () => {
             ? { status: 409, body: { error: `${refused} is not a playbook this work item can run.` } }
             : { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
           : url.endsWith('/harnesses')
-            ? { status: 200, body: { ...HARNESSES, modes, ...(permissions === null ? {} : { harnesses: HARNESSES.harnesses.map((one) => ({ ...one, permissions })) }) } }
+            ? { status: 200, body: { ...HARNESSES, modes, ...(permissions === null ? {} : { harnesses: HARNESSES.harnesses.map((one) => ({ ...one, permissions })) }), ...(claudeProblem === null ? {} : { harnesses: [], unavailable: { claude: claudeProblem } }) } }
             : { status: 200, body: serverAnswer(url, init) };
 
       return { status: answered.status, ok: answered.status === 200, json: async () => answered.body, text: async () => '' } as unknown as Response;
@@ -727,7 +730,7 @@ describe("a not-started work item's start draft", () => {
     await playbook('dev:build');
     for (let at = 0; at < 11; at++) await paste();
     expect(attached()).toHaveLength(10);
-    expect(root.textContent).toContain('A message takes at most 10 files.');
+    expect(root.textContent).toContain('A message can have at most 10 files.');
     page.close();
   });
 
@@ -797,7 +800,7 @@ describe("a not-started work item's start draft", () => {
 
     rowAnswers = [];
     pending = { guidance: 'Be brief.', startChoice: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null };
-    source.emit('hello', { key: 'pk', groups: [listGroup('queued', [listRow(1, { title: 'Fix it', actions: [CHANGE], issue: { tone: 'attention', text: 'Waits: Claude is signed out.' } })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('queued', [listRow(1, { title: 'Fix it', actions: [CHANGE], issue: { tone: 'attention', text: 'Queued: Claude is signed out.' } })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await flush();
     await click('.conversation-head .actions, [data-action="actions"]');
     await click('.actions-menu [data-id="change-start"]');
@@ -811,7 +814,7 @@ describe("a not-started work item's start draft", () => {
     ]);
     // The note says why it waits, and the prompt it runs shows above the composer, read-only, as Save keeps guidance alone; the chips' row
     // holds the Playbook chip and Cancel.
-    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out.');
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Queued: Claude is signed out.');
     expect([...root.querySelectorAll('#note .start-strip button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-prompt-toggle']);
     expect([...root.querySelectorAll('#composer .draft-choices button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-playbook', 'draft-cancel']);
     await playbook('dev:fix');
@@ -820,11 +823,46 @@ describe("a not-started work item's start draft", () => {
     await click('#composer .send');
     expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'change-start', choice: 'dev:fix', text: '', model: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null }]);
     // The scheduler started it first: the draft stays with why.
-    act(() => rowAnswers!.shift()!({ status: 409, body: { error: 'The work started before your change, so its session runs as it was.' } }));
+    act(() => rowAnswers!.shift()!({ status: 409, body: { error: 'Volant Code started the work before your change, so the session does not use your change.' } }));
     await flush();
-    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out. The work started before your change, so its session runs as it was.');
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Queued: Claude is signed out. Volant Code started the work before your change, so the session does not use your change.');
     await click('#composer [data-action="draft-cancel"]');
     expect([root.querySelector('#note .start-note'), button().textContent]).toEqual([null, expect.not.stringContaining('Save')]);
     page.close();
+  });
+
+  it('says what an unavailable harness means: Start queues the work item, a queued one stays queued, and a harness the operator named refuses', async () => {
+    const CHANGE = { id: 'change-start', label: 'Change start…', icon: 'edit', group: 'work' as const, form: null };
+    const note = () => [root.querySelector('#note .start-note .session-note-text')?.textContent, button().disabled];
+    const changeStart = async (source: FakeSource) => {
+      source.emit('hello', { key: 'pk', groups: [listGroup('queued', [listRow(1, { title: 'Fix it', actions: [CHANGE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+      await flush();
+      await click('.conversation-head .actions, [data-action="actions"]');
+      await click('.actions-menu [data-id="change-start"]');
+    };
+
+    claudeProblem = 'Claude is off in Settings.';
+
+    const starting = start();
+
+    await open(starting.source);
+    expect(note()).toEqual(['Claude is off in Settings. If you press "Start", the work item will stay queued until the harness is ready.', false]);
+    starting.page.close();
+
+    pending = { guidance: null, startChoice: null, mode: null };
+
+    const queued = start();
+
+    await changeStart(queued.source);
+    expect(note()[0]).toBe('Claude is off in Settings. The work item will stay queued until the harness is ready.');
+    queued.page.close();
+
+    pending = { guidance: null, startChoice: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null };
+
+    const named = start();
+
+    await changeStart(named.source);
+    expect(note()).toEqual(['The selected harness is not available on this environment: Claude is off in Settings.', true]);
+    named.page.close();
   });
 });

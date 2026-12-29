@@ -70,7 +70,7 @@ describe('a theme file', () => {
     expect(parseThemeFile(':root { color-scheme: dark; }\n:root { }', map).error).toEqual({ line: 2, message: 'Only comments may come after the :root block.' });
     expect(parseThemeFile('/* open\n:root { color-scheme: dark; }', map).error?.message).toBe('A comment is not closed with */.');
     expect(parseThemeFile(':root {\n  color-scheme: dark;\n', map).error?.message).toBe('The :root block is not closed with }.');
-    expect(parseThemeFile(':root { --vc-foreground: #fff; }', map).error?.message).toMatch(/^The file names no scheme/);
+    expect(parseThemeFile(':root { --vc-foreground: #fff; }', map).error?.message).toMatch(/^The file does not set a color scheme/);
   });
 
   it('skips and lists an unknown variable, a value that is not a color, a console color that is not hex, any other property and a bad layout value', () => {

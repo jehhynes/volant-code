@@ -398,7 +398,7 @@ describe("Codex's conversation adapter", () => {
     expect(command.decisions.map((one) => [one.id, one.label])).toEqual([['d0', 'Allow once'], ['d3', 'Deny and stop']]);
     expect(command.more).toBe(true);
     for (const hidden of ['d1', 'd2', 'd4', 'd5', 'accept']) await expect(c.permissions.answer(thread(), command.id, { decision: hidden }, 'Phone', guard)).rejects.toThrow('Choose one of the offered answers.');
-    await expect(c.permissions.answer(thread(), command.id, { decision: 'd3', reason: 'No.' }, 'Phone', guard)).rejects.toThrow('Deny and stop takes no reason.');
+    await expect(c.permissions.answer(thread(), command.id, { decision: 'd3', reason: 'No.' }, 'Phone', guard)).rejects.toThrow('You cannot add a reason to "Deny and stop".');
 
     const named = card('item/fileChange/requestApproval', [{ acceptForSession: { scope: 'a' } }, 'toString', 'cancel'], 7);
 
@@ -517,7 +517,7 @@ describe("Codex's conversation adapter", () => {
     // Codex still waits on the file change, which this server can no longer see.
     const unseen = `unseen:launch-1:${String(waiting.stateAt)}`;
 
-    expect(c.permissions.open(waiting)).toEqual([expect.objectContaining({ id: unseen, decisions: [], notNow: 'Codex waits on an approval that Volant Code cannot see since the Codex app-server restarted. Answer the approval in the Console.' })]);
+    expect(c.permissions.open(waiting)).toEqual([expect.objectContaining({ id: unseen, decisions: [], notNow: 'Codex is waiting for an approval. Volant Code cannot show the approval, because the Codex app-server restarted. Answer the approval in the Console.' })]);
     expect(c.permissions.blocker(waiting)).toEqual({ requestId: unseen });
     await expect(c.permissions.answer(waiting, unseen, { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed. Answer the card again.');
 
@@ -695,7 +695,7 @@ describe("Codex's conversation adapter", () => {
     c.emit(settings('gpt-a'));
 
     expect(c.written).toEqual([
-      's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses the changed settings, also for messages you send here.',
+      's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses the changed settings, also for messages you send from Volant Code.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',
     ]);
   });
@@ -728,7 +728,7 @@ describe("Codex's conversation adapter", () => {
     expect(await c.send(thread(), c.message('m3'), '/compact', { command: true })).toEqual({ delivery: 'sent' });
     expect(c.appServer.request).toHaveBeenLastCalledWith('thread/compact/start', { threadId: 'thread-1' }, expect.any(Function));
     expect(c.messages.get('m3')?.provisional).toBe(false);
-    expect(await c.send(thread(), c.message('m4'), '/nope', { command: true })).toEqual({ delivery: 'not-sent', error: 'Codex does not offer /nope here.' });
+    expect(await c.send(thread(), c.message('m4'), '/nope', { command: true })).toEqual({ delivery: 'not-sent', error: 'Codex does not offer /nope in this session.' });
     expect(await c.send(thread(), c.message('m5'), 'hi', { check: () => 'Session ended.' })).toEqual({ delivery: 'not-sent', error: 'Session ended.' });
     c.stored.set('s1', thread({ releasing: true }));
     expect(await c.send(thread(), c.message('m6'), 'hi')).toEqual({ delivery: 'not-sent', error: 'This session is being released. Open the session again before you send.' });
@@ -777,7 +777,7 @@ describe("Codex's conversation adapter", () => {
     const c = setup();
     const models = c.adapter.models;
 
-    expect(await c.send(thread(), c.message('m1'), 'hello', { switch: { effort: null } })).toEqual({ delivery: 'not-sent', error: 'Codex cannot clear the effort here. Choose an effort.' });
+    expect(await c.send(thread(), c.message('m1'), 'hello', { switch: { effort: null } })).toEqual({ delivery: 'not-sent', error: 'Codex cannot clear the effort. Choose an effort.' });
     expect(c.runner.send).not.toHaveBeenCalled();
     expect(models.running(thread())).toMatchObject({ model: 'gpt-a', effort: null });
     c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { model: 'gpt-b', effort: 'high', serviceTier: 'default', approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } } } });
@@ -939,7 +939,7 @@ describe("a Codex thread's running turn", () => {
     const guard = { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) };
 
     c.turns([{ id: 't1', status: 'completed' }]);
-    expect(await c.adapter.interrupt(session, guard)).toBe('No turn runs.');
+    expect(await c.adapter.interrupt(session, guard)).toBe('No turn is running.');
 
     c.turns([{ id: 't1', status: 'completed' }, { id: 't2', status: 'inProgress' }]);
     c.appServer.request.mockImplementation(async (method: string) => {

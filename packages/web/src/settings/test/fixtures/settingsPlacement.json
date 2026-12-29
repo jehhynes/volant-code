@@ -567,18 +567,18 @@
                    }
     },
     "issues": [
-      {"path": "schedules.a.playbook", "message": "schedules.a.playbook names no task playbook: dev:triage.", "scope": "file"},
+      {"path": "schedules.a.playbook", "message": "schedules.a.playbook names dev:triage, which is not a task playbook.", "scope": "file"},
       {"path": "schedules.b.playbook", "message": "schedules.b.playbook names dev:tree, which needs a worktree that a schedule cannot set up.", "scope": "file"},
-      {"path": "schedules.c.playbook", "message": "schedules.c.playbook names no task playbook: dev:gone.", "scope": "file"}
+      {"path": "schedules.c.playbook", "message": "schedules.c.playbook names dev:gone, which is not a task playbook.", "scope": "file"}
     ],
     "placed": [
-      {"message": "schedules.a.playbook names no task playbook: dev:triage.", "field": "schedules.a.playbook", "page": "schedule:a"},
+      {"message": "schedules.a.playbook names dev:triage, which is not a task playbook.", "field": "schedules.a.playbook", "page": "schedule:a"},
       {
         "message": "schedules.b.playbook names dev:tree, which needs a worktree that a schedule cannot set up.",
         "field": "schedules.b.playbook",
         "page": "schedule:b"
       },
-      {"message": "schedules.c.playbook names no task playbook: dev:gone.", "field": "schedules.c.playbook", "page": "schedule:c"}
+      {"message": "schedules.c.playbook names dev:gone, which is not a task playbook.", "field": "schedules.c.playbook", "page": "schedule:c"}
     ],
     "playbooks": {
       "dev:tree": {"loose": [], "message": null, "fields": []},

@@ -1343,6 +1343,7 @@ export interface Messages {
   'conversation.start.start.tip': null;
   'conversation.start.startIn.tip': { environment: string | number };
   'conversation.start.startNoAnswer.error': null;
+  'conversation.start.staysQueued.note': { why: string | number };
   'conversation.start.strip.tip': null;
   'conversation.start.thePlaybook.label': null;
   'conversation.start.thisEnvironment.label': null;

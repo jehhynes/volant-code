@@ -231,7 +231,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     const busy = await setup();
 
     busy.host.emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
-    expect(await busy.run()).toEqual({ error: 'A turn runs.' });
+    expect(await busy.run()).toEqual({ error: 'A turn is running.' });
     expect(busy.steps).toEqual([]);
     expect(busy.host.killed).toEqual([]);
 
@@ -275,7 +275,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     const one = await setup({ harnessRecord: heldRecord(false, 'terminal'), state: 'running' });
 
     one.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: null } }]]);
-    expect(await one.run({ to: 'terminal' })).toEqual({ error: 'A turn runs.' });
+    expect(await one.run({ to: 'terminal' })).toEqual({ error: 'A turn is running.' });
     expect(one.steps).toEqual([]);
   });
 
@@ -331,7 +331,7 @@ describe('a switch whose outcome or quiet point moves while it runs (G-S)', () =
     });
 
     (one.switches as unknown as { ports: { roster: typeof roster } }).ports.roster = roster;
-    expect(await one.run()).toEqual({ error: 'A turn runs.' });
+    expect(await one.run()).toEqual({ error: 'A turn is running.' });
     expect(one.steps).toEqual([]);
     expect(one.host.killed).toEqual([]);
   });
@@ -523,8 +523,8 @@ describe('a switch refused before it ends anything (§10.1)', () => {
 
     const answers: Array<[object, string]> = [
       [{ subtype: 'error', error: 'busy' }, 'Claude did not say what it is doing. Try again.'],
-      [{ subtype: 'success', response: { pid: 900, session_state: 'running', work_in_flight: {} }, pending_permission_requests: [] }, 'A turn runs.'],
-      [{ subtype: 'success', response: { pid: 900, session_state: 'idle', work_in_flight: {} }, pending_permission_requests: [{ request_id: 'r1' }] }, 'A turn runs.'],
+      [{ subtype: 'success', response: { pid: 900, session_state: 'running', work_in_flight: {} }, pending_permission_requests: [] }, 'A turn is running.'],
+      [{ subtype: 'success', response: { pid: 900, session_state: 'idle', work_in_flight: {} }, pending_permission_requests: [{ request_id: 'r1' }] }, 'A turn is running.'],
     ];
 
     for (const [response, error] of answers) {
@@ -561,7 +561,7 @@ describe('a switch refused before it ends anything (§10.1)', () => {
     const busy = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     busy.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: null } }]]);
-    expect(await busy.run({ to: 'structured' })).toEqual({ error: 'A turn runs.' });
+    expect(await busy.run({ to: 'structured' })).toEqual({ error: 'A turn is running.' });
 
     const unread = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 

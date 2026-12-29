@@ -54,7 +54,7 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ item: { ...item, playbook: null }, approval, playbooks: newSession, session }, event, 1000)).toEqual(sent);
     expect(approve({ item, approval, playbooks: inSession, session: null }, event, 1000)).toEqual({ refused: t('work.approve.sessionGone.error') });
     expect(approve({ item, approval, playbooks: inSession, session: { ...session, refusesMessages: "Session ended; it can't be resumed." } }, event, 1000)).toEqual({
-      refused: "The session that reported this review takes no message now: Session ended; it can't be resumed. Send the prompt in a reply, or select \"Mark done\".",
+      refused: "The session that reported this review cannot receive a message now: Session ended; it can't be resumed. Send the prompt in a reply, or select \"Mark done\".",
     });
     expect([approvesInNewSession(item, newSession), approvesInNewSession(item, inSession), approvesInNewSession({ playbook: null }, newSession)]).toEqual([true, false, false]);
   });
@@ -490,10 +490,10 @@ describe('Approve in the session that reported the review', () => {
   it('refuses, writing nothing, when the session that reported the review cannot take a message or is gone', () => {
     const h = rig();
     const { item, session } = reviewed(h);
-    const reason = 'Codex is signed out, so the session takes no messages here.';
+    const reason = 'Codex is signed out, so you cannot send messages to the session from this page.';
 
     h.noMessages.set(session, reason);
-    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: `The session that reported this review takes no message now: ${reason} Send the prompt in a reply, or select "Mark done".`, actions: [] });
+    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: `The session that reported this review cannot receive a message now: ${reason} Send the prompt in a reply, or select "Mark done".`, actions: [] });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'approve', refused: expect.stringContaining(reason) });
     expect(h.item(item)).toMatchObject({ status: 'in-review' });
     expect(h.approval(item)).toMatchObject({ sending: null });
@@ -794,8 +794,8 @@ describe('Snoozed', () => {
 
   it('holds a snoozed pool ticket from triage until restored', () => {
     const h = new Rig();
-    expect(h.send({ type: 'snooze', ticketId: 1, until: null }).refused).toBe('This ticket is not known here.');
-    expect(h.send({ type: 'restore', ticketId: 1 }).refused).toBe('This ticket is not known here.');
+    expect(h.send({ type: 'snooze', ticketId: 1, until: null }).refused).toBe('This environment does not have this ticket.');
+    expect(h.send({ type: 'restore', ticketId: 1 }).refused).toBe('This environment does not have this ticket.');
     expect(h.act({ type: 'poll', source: 'zoho', tickets: [pool('500')] })).toHaveLength(1);
 
     const h2 = new Rig();

@@ -64,8 +64,8 @@ describe('a session as its harness shows it', () => {
         waitsOn: 'question',
         pending: [],
         held: false,
-        noMessages: 'Kite showed this session in modes it does not declare, so the session takes no messages here.',
-        noConsole: 'Kite showed this session in modes it does not declare, so the session has no console here.',
+        noMessages: 'Kite showed this session in modes it does not declare, so you cannot send messages to the session from this page.',
+        noConsole: 'Kite showed this session in modes it does not declare, so this page cannot show the session\'s Console.',
         modes,
         limitContinues: null,
       });
@@ -74,7 +74,7 @@ describe('a session as its harness shows it', () => {
   });
 
   it('of a harness that is not registered takes no messages and has no console', () => {
-    expect(sessionViewOf([], session())).toMatchObject({ held: false, noMessages: 'Volant Code has no harness kite, so the session takes no messages here.', noConsole: 'Volant Code has no harness kite, so the session has no console here.', limitContinues: null });
+    expect(sessionViewOf([], session())).toMatchObject({ held: false, noMessages: 'Volant Code has no harness kite, so you cannot send messages to the session from this page.', noConsole: 'Volant Code has no harness kite, so this page cannot show the session\'s Console.', limitContinues: null });
   });
 });
 

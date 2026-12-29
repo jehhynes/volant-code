@@ -16,7 +16,7 @@
   "github.notJson.error": "gh returned output that is not JSON.",
   "github.notPullRequest.error": "{{url}} is not a GitHub pull request.",
   "github.notSelect.error": "The \"{{field}}\" field on project {{owner}}/{{number}} is a {{type}}, not a single-select field.",
-  "github.otherIssue.error": "Pull request #{{number}} does not close {{ticket}}, and its branch {{branch}} does not name {{ticket}}. Link only the pull request that delivers this work.",
+  "github.otherIssue.error": "Pull request #{{number}} does not close {{ticket}}, and the pull request's branch {{branch}} does not include {{ticket}}. Link only the pull request that delivers this work.",
   "github.pullNotFound.error": "Could not find pull request #{{number}} in {{repository}}.",
   "github.pullRequest.label": "Pull request #{{number}}",
   "github.roles.bad.error": "The roles file {{file}} {{why}}.",

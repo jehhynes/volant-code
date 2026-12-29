@@ -184,7 +184,7 @@ describe("Settings › a project's General page", () => {
     expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work items automatically. Every other environment runs only the work items you start on that environment."]);
     // The warning asks for the sources while the project has none here.
     // The laptop gave the settings, since the desk, its manager, does not list the project.
-    expect(texts('.settings-note')).toEqual(['Nothing was copied from laptop.', "desk will be the project's managing environment.", 'Nothing will be saved until you select "Save".', t('settings.project.noSources.note')]);
+    expect(texts('.settings-note')).toEqual(['Nothing was copied from laptop.', "desk will be the project's managing environment.", 'Nothing will be saved until you press "Save".', t('settings.project.noSources.note')]);
   });
 
   it('offers to join, beside the projects this machine runs, only those it does not run', () => {
@@ -307,7 +307,7 @@ describe("Settings › a project's General page", () => {
     links['settings-project-manager'] = { status: 200, body: { done: true } };
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(0);
-    expect(document.querySelector('.settings-ask .settings-note')?.textContent).toBe('This page cannot reach laptop, and laptop may still be managing ACME Storefront. Make sure Volant Code is stopped on laptop before you select "Change".');
+    expect(document.querySelector('.settings-ask .settings-note')?.textContent).toBe('This page cannot reach laptop, and laptop may still be managing ACME Storefront. Make sure Volant Code is stopped on laptop before you press "Change".');
     document.querySelector<HTMLButtonElement>('[data-action="manager-confirm"]')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(posts.find((one) => one.name === 'settings-project-manager')?.body).toEqual({ project: 'acme-storefront', managedBy: { id: HERE.id } });
@@ -424,7 +424,7 @@ describe("Settings › a project's General page", () => {
       await choose('desk-id');
       runners.shift();
       await confirm();
-      expect([sent, ownWrites(), dialog()?.querySelector('.settings-note')?.textContent]).toEqual([[], 0, 'This page cannot reach laptop, and laptop may still be managing ACME Storefront. Make sure Volant Code is stopped on laptop before you select "Change".']);
+      expect([sent, ownWrites(), dialog()?.querySelector('.settings-note')?.textContent]).toEqual([[], 0, 'This page cannot reach laptop, and laptop may still be managing ACME Storefront. Make sure Volant Code is stopped on laptop before you press "Change".']);
       await confirm();
       expect([sent.map(([name]) => name), ownWrites(), dialog()]).toEqual([[DESK.address], 1, null]);
     });
@@ -458,7 +458,7 @@ describe("Settings › a project's General page", () => {
       await confirm();
       runners.splice(0, 1, laptop);
       await confirm();
-      expect([sent, ownWrites(), dialog()?.querySelector('.settings-note')?.textContent]).toEqual([[], 0, 'This page cannot reach box, and box may still be managing ACME Storefront. Make sure Volant Code is stopped on box before you select "Change".']);
+      expect([sent, ownWrites(), dialog()?.querySelector('.settings-note')?.textContent]).toEqual([[], 0, 'This page cannot reach box, and box may still be managing ACME Storefront. Make sure Volant Code is stopped on box before you press "Change".']);
     });
 
     it('waits while Settings holds unsaved changes, which it never saves', async () => {

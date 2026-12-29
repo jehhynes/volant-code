@@ -597,10 +597,10 @@ describe('the bell', () => {
     const report = { manager: M_ID, machine: 'desk', project: 'acme', paired: true, waiting: 2, waitingSince: now - 10 * 60_000, lastError: 'desk.example.ts.net could not be reached' };
 
     expect(linkNotices({ link: [{ ...report, paired: false, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([
-      { id: `link:unpaired:${M_ID}`, class: 'action', text: 'Not paired with desk: work started here will not be reported to that environment.', title: `Environment ${M_ID}.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: 'project:acme' } },
+      { id: `link:unpaired:${M_ID}`, class: 'action', text: 'Not paired with desk: work started on this environment will not be reported to that environment.', title: `Environment ${M_ID}.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: 'project:acme' } },
     ]);
-    expect(linkNotices({ link: [{ ...report, machine: null, paired: false }] }, now)[0]?.text).toBe(`Not paired with environment ${M_ID}: work started here will not be reported to that environment.`);
-    expect(linkNotices({ link: [report] }, now)).toEqual([expect.objectContaining({ id: `link:waiting:${M_ID}`, class: 'transient', text: '2 notices of work started here have waited 10 minutes for desk: desk.example.ts.net could not be reached' })]);
+    expect(linkNotices({ link: [{ ...report, machine: null, paired: false }] }, now)[0]?.text).toBe(`Not paired with environment ${M_ID}: work started on this environment will not be reported to that environment.`);
+    expect(linkNotices({ link: [report] }, now)).toEqual([expect.objectContaining({ id: `link:waiting:${M_ID}`, class: 'transient', text: 'desk has not answered 2 notices for 10 minutes. The notices are about work started on this environment. desk.example.ts.net could not be reached' })]);
     expect(linkNotices({ link: [{ ...report, waitingSince: now - 10 * 60_000 + 1 }] }, now)).toEqual([]);
     expect(linkNotices({ link: [{ ...report, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([]);
   });
@@ -743,7 +743,7 @@ describe('auto pairing', () => {
     // A page whose own sign-in here came through a relay asks nothing of the desk.
     const calls = manager.calls.length;
 
-    expect(await ask('relayed')).toEqual({ status: 409, body: { error: "This page signed in here through tower. Open Volant Code on tower's page, or pair this device here with a code." } });
+    expect(await ask('relayed')).toEqual({ status: 409, body: { error: "This page signed in to this environment through tower. Open Volant Code on tower's page, or pair this device with this environment with a code." } });
     expect(manager.calls.length).toBe(calls);
 
     const code = ((await ask('k')) as { body: { code: string } }).body.code;
@@ -963,7 +963,7 @@ describe("plugins' messages", () => {
     expect(await one.pluginMessage(M_ID, 'week-log', { commit: 'c1' })).toBeNull();
     expect(manager.calls.slice(-2)).toEqual(['/v1/link/challenge', LINK_PLUGIN_MESSAGE.path]);
     expect(manager.pluginMessages).toEqual([['week-log', 'laptop', { commit: 'c1' }]]);
-    expect(await one.pluginMessage(M_ID, 'notes', 1)).toBe('The plugin notes is off on desk, or takes no messages there.');
+    expect(await one.pluginMessage(M_ID, 'notes', 1)).toBe('The plugin notes is off on desk, or cannot receive messages.');
   });
 
   it('name an older build and an unreachable machine, and are refused without the pairing and from another machine', async () => {
@@ -985,7 +985,7 @@ describe("plugins' messages", () => {
       return { status: 200, body: { protocol: old, proof: linkProof(secret, { manager: M_ID, sender: S_ID, origin: new URL(url).origin, nonce, protocol: old }) } };
     });
 
-    expect(await older.pluginMessage(M_ID, 'week-log', 1)).toBe("desk does not take plugins' messages. Update Volant Code on desk.");
+    expect(await older.pluginMessage(M_ID, 'week-log', 1)).toBe("desk cannot receive messages from plugins. Update Volant Code on desk.");
     expect(manager.pluginMessages).toEqual([]);
   });
 });

@@ -1887,7 +1887,7 @@
               "at": 1791378240000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix (NON-BLOCKING); the work item waits for \"Start\", because no ticket activity is newer than the earlier work item",
+              "text": "Triage chose dev:fix (NON-BLOCKING). Volant Code did not start the work, because no ticket activity is newer than the earlier work item",
               "lines": [
                 "Status: Triaging → Not started"
               ],

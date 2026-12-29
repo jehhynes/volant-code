@@ -47,7 +47,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -291,7 +291,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -520,7 +520,7 @@
         },
         "details": [
           {
-            "text": "Waits in its terminal for your answer before starting",
+            "text": "The session needs your answer in the terminal before it starts",
             "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer on the page or in the Console tab.",
             "tone": null
           }
@@ -535,7 +535,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -764,8 +764,8 @@
         },
         "details": [
           {
-            "text": "Waits in its terminal for your permission",
-            "title": "Claude asks to approve a tool call. Answer on the page or in the Console tab. Stopping the session drops the prompt.",
+            "text": "The session needs your permission in the terminal",
+            "title": "Claude asks to approve a tool call. Answer on the page or in the Console tab. If you stop the session, the prompt will be canceled.",
             "tone": null
           }
         ],
@@ -779,7 +779,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -1008,8 +1008,8 @@
         },
         "details": [
           {
-            "text": "Waits in its terminal for your permission",
-            "title": "Claude asks to approve a tool call in the Code Mode session. Answer on the page or in the Console tab. Stopping the session drops the prompt.",
+            "text": "The session needs your permission in the terminal",
+            "title": "Claude asks to approve a tool call in the Code Mode session. Answer on the page or in the Console tab. If you stop the session, the prompt will be canceled.",
             "tone": null
           }
         ],
@@ -1023,7 +1023,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -1267,7 +1267,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -1511,7 +1511,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -1755,7 +1755,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -2229,7 +2229,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -2933,7 +2933,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -3177,7 +3177,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -3421,7 +3421,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -3665,7 +3665,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -3909,7 +3909,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -4153,7 +4153,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -4397,7 +4397,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -5101,7 +5101,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+              "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
               "danger": true,
               "clear": null,
               "fields": [],

@@ -32,7 +32,7 @@ describe('an environment that does not manage the project (multi-environment.md 
     const pooled = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Pooled', url: 'u5', assigned: false, pool: true, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
     for (const event of [{ type: 'pick', ticketId: pooled.id }, { type: 'retriage-pool', ticketId: pooled.id }] as const) {
-      expect(h.send(event).refused).toBe('Another environment manages Acme. Work the pool of the project there.');
+      expect(h.send(event).refused).toBe('Another environment manages Acme. Start work on the project\'s pool tickets on that environment.');
     }
   });
 
@@ -83,7 +83,7 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     expect(h.store.work.workItem(1)).toMatchObject({ status: 'unstarted', error: heldElsewhere('laptop') });
   });
 
-  it('starts a ticket last worked here, remembers a start here, and keeps the other reasons a start waits', () => {
+  it('starts a ticket last worked on this ticket, remembers a start here, and keeps the other reasons a start waits', () => {
     const h = rig(MANAGER);
     const triage = h.poll(issue('1'))[0];
 
@@ -100,7 +100,7 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     const held = off.poll(issue('1'))[0];
     off.store.link.setTicketWork(1, HERE, off.now);
     off.triaged(held, 'support:defect');
-    expect(off.store.work.workItem(1)!.error).toBe('Auto-start was off, so the work item waits for "Start".');
+    expect(off.store.work.workItem(1)!.error).toBe('Auto-start was off, so Volant Code did not start the work. Press "Start" to start the work.');
   });
 });
 
@@ -174,6 +174,6 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
     start(busy, { playbook: 'dev:develop' });
     expect(start(busy).refused).toBe('The ticket already has an open work item in this environment.');
 
-    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme. Start the work item here, not in another environment.');
+    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme. Start the work item on this environment, not on another environment.');
   });
 });

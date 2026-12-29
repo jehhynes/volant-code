@@ -36,9 +36,9 @@ describe('the message meta line the web page draws', () => {
     const message = { type: 'message', id: 'm-1', delivery: 'open' } as MessageView;
     const text = (hold: NonNullable<MessageView['hold']>) => html(deliveryMark({ ...message, hold }));
 
-    expect(text({ on: 'permission', requestId: 'L:1' })).toBe('<span class="delivery held" role="status"><span class="codicon codicon-watch" aria-hidden="true"></span><span>Waits for your answer to the permission prompt</span></span>');
-    expect(text({ on: 'queue' })).toContain('<span>Waits behind an earlier message</span>');
-    expect(text({ on: 'session', reason: 'a menu is open in the terminal' })).toContain('<span>Waits: a menu is open in the terminal</span>');
+    expect(text({ on: 'permission', requestId: 'L:1' })).toBe('<span class="delivery held" role="status"><span class="codicon codicon-watch" aria-hidden="true"></span><span>Not sent yet: first answer the permission prompt</span></span>');
+    expect(text({ on: 'queue' })).toContain('<span>Not sent yet: an earlier message will be sent first</span>');
+    expect(text({ on: 'session', reason: 'a menu is open in the terminal' })).toContain('<span>Not sent yet: a menu is open in the terminal</span>');
     expect(deliveryMark({ ...message, delivery: 'sent', hold: { on: 'queue' } })).toBeNull();
     expect(deliveryMark(message)).toBeNull();
     // Open console where the session has one, but not for a message that waits behind another.

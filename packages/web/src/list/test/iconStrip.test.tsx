@@ -218,15 +218,15 @@ describe('the status icon strip', () => {
 
     expect(kinds.filter((kind) => kind !== 'other')).toEqual(['pin', 'pin', 'pin', 'pin', 'pin', 'pin', 'pin', 'rule', 'group', 'group', 'group', 'group', 'group']);
     expect(host.children[kinds.indexOf('pin') - 1]?.className).toContain('brand');
-    // The tooltip says why it needs the operator, its group and whether questions wait, never how many.
+    // The tooltip says why it needs the operator, its group and whether questions to answer, never how many.
     expect(pins.map((one) => one.dataset['tip'])).toEqual([
       'Busy · In progress',
       'Look · Ready for review',
-      'Ask · Blocked on you · Questions waiting',
+      'Ask · Blocked on you · Questions to answer',
       'Failed · Blocked on you',
       'Shipped · Done',
-      'Check · Ready for review · Questions waiting',
-      'Pick · In progress · Questions waiting',
+      'Check · Ready for review · Questions to answer',
+      'Pick · In progress · Questions to answer',
     ]);
     // The tile: its icon or letter in its color, or its source's logo on its color or gray; a source without a logo, such as ad-hoc, leaves
     // the tile empty.
@@ -240,7 +240,7 @@ describe('the status icon strip', () => {
       ['work-tile tile-gray strip-tile', false, true],
     ]);
     expect(pins.map((one) => one.querySelector('.work-tile-letter')?.outerHTML ?? null)).toEqual([null, null, null, '<span class="work-tile-letter two">V2</span>', null, null, null]);
-    // The amber needs-you dot, with no count, in Blocked on you (failed too) or with a question waiting in any group; none for Ready for review
+    // The amber needs-you dot, with no count, in Blocked on you (failed too) or with a question to answer in any group; none for Ready for review
     // alone, and no other badge.
     expect(pins.map((one) => one.querySelector('.needs-you')?.className ?? null)).toEqual([null, null, 'needs-you needs-you-dot', 'needs-you needs-you-dot', null, 'needs-you needs-you-dot', 'needs-you needs-you-dot']);
     expect(pins.map((one) => one.querySelector('.needs-you')?.textContent ?? null)).toEqual([null, null, '', '', null, '', '']);

@@ -100,7 +100,7 @@ describe("the list's search", () => {
     expect(one.get()).toMatchObject({ through: 400, more: true, error: null });
     second = { rows: [], more: false };
     one.showMore();
-    await vi.waitFor(() => expect(one.get()).toMatchObject({ through: null, more: true, error: 'Could not load older work from Computer 1. Update Volant Code there.' }));
+    await vi.waitFor(() => expect(one.get()).toMatchObject({ through: null, more: true, error: 'Could not load older work from Computer 1. Update Volant Code on Computer 1.' }));
   });
 
   it('asks again for the rows found further back once the repositories change, dropping an answer asked before', async () => {

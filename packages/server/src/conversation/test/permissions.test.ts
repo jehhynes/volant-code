@@ -807,7 +807,7 @@ describe('messages held while a permission request is open', () => {
       return blocker(session);
     };
     await sendVia(service, body(key));
-    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', hold: { on: 'session', reason: 'its permission requests cannot be read' } } }));
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', hold: { on: 'session', reason: 'the session\'s permission requests cannot be read' } } }));
     expect(held.writes).toEqual([]);
     broken = false;
     state.blocking = null;

@@ -2,7 +2,7 @@
 // a fake server that opens one work item with a session that takes messages and turns hold-to-talk on. The browser's own touch emulation
 // decides whether the button shows. The page dictates with a fake plugin the test drives (`window.heard`), and records each message sent
 // (`window.sent`).
-// Opened with `?question=1`, the session has a conversation taller than the screen and a question waiting at its end.
+// Opened with `?question=1`, the session has a conversation taller than the screen and a question to answer at its end.
 // Opened with `?question=earlier`, the question waits in a reply before the messages the page holds, so the questions chip shows.
 import { startPage } from '../../../main.js';
 import { FakeDictation, importFakeDictation, withFakeDictation } from '../../../test/fakeDictation.js';

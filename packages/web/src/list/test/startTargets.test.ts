@@ -50,7 +50,7 @@ describe('where a row of the managing environment may start its ticket', () => {
     expect(startTargets(listRow(1, { onlyHere: 'The ticket is snoozed' }), 'desk', 'acme', [desk, laptop])).toMatchObject({ default: at(desk, true), places: [at(desk, true)], refused: [{ id: 'laptop', name: 'laptop', reason: 'The ticket is snoozed' }], only: 'The ticket is snoozed' });
     // The managing environment gives the prompt and triage, so it needs the capability too.
     expect(startTargets(row(), 'desk', 'acme', [environment('desk', { capabilities: ['notice', 'start-elsewhere'] }), laptop])?.only).toBe('desk needs a newer version of Volant Code');
-    expect(startTargets(listRow(1), 'desk', 'acme', [desk, laptop])?.only).toBe('The ticket\'s source cannot start the ticket in another environment');
+    expect(startTargets(listRow(1), 'desk', 'acme', [desk, laptop])?.only).toBe('Volant Code cannot start work on this source\'s tickets in another environment');
     expect(startTargets(row(), 'desk', 'acme', [desk, environment('laptop', { managedBy: null })])?.only).toBe('The managing environment is not set to desk on laptop');
     expect(startTargets(row(), 'desk', 'acme', [environment('desk', { managedBy: null }), laptop])?.only).toBe('The managing environment is not set to desk on desk');
   });

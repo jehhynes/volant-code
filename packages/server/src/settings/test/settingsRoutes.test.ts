@@ -314,7 +314,7 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
     writeFileSync(file, JSON.stringify(onDisk));
     const loaded = await plugins.use([{ id: 'week-log', path: '~/volant-plugins/week-log', options: { days: 2, key: 'SYNTHETIC-KEY' } }]);
 
-    expect(loaded.errors.map((one) => one.message)).toContain('plugins.week-log.key is not read from settings.json, which other computers may share. Remove the secret there and enter it in Settings › Plugins.');
+    expect(loaded.errors.map((one) => one.message)).toContain('plugins.week-log.key is not read from settings.json, which other computers may share. Remove the secret from settings.json and enter the secret in Settings › Plugins.');
 
     for (const remote of [false, true]) {
       const page = { key: 'p1', remote };

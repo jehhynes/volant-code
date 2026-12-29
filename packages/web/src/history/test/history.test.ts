@@ -148,8 +148,8 @@ describe("the page's History", () => {
     expect(texts(root, '.hist-meta > *')).toEqual(['Running', 'dev:build']);
     expect(root.querySelector('.hist-now .hist-now-headline')?.textContent).toBe('2/5 fixing tests');
     expect(root.querySelector('.hist-empty')?.textContent).toBe('Loading…');
-    root = draw(open({ view: null, error: 'This ticket is not known here.' }), pinned());
-    expect(root.querySelector('.hist-error')?.textContent).toBe('This ticket is not known here.');
+    root = draw(open({ view: null, error: 'This environment does not have this ticket.' }), pinned());
+    expect(root.querySelector('.hist-error')?.textContent).toBe('This environment does not have this ticket.');
     expect(root.querySelector('h1')?.textContent).toBe('Inbox badge from the row');
     expect(root.querySelector('.hist-empty')).toBeNull();
     root = draw(null, null);
@@ -501,11 +501,11 @@ describe("the page's History tab in use", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await rendered();
     expect(histories()).toEqual([77, 77]);
-    answers['/page-history'] = { status: 409, body: { error: 'This ticket is not known here.' } };
+    answers['/page-history'] = { status: 409, body: { error: 'This environment does not have this ticket.' } };
     await vi.advanceTimersByTimeAsync(30_000);
     await rendered();
     expect(histories()).toEqual([77, 77, 77]);
-    expect(root.querySelector('.hist-error')?.textContent).toBe('This ticket is not known here.');
+    expect(root.querySelector('.hist-error')?.textContent).toBe('This environment does not have this ticket.');
     expect(root.querySelector('.history-view h1')).not.toBeNull();
     expect(root.querySelector<HTMLInputElement>('.hist-filter')!.value).toBe('first saw');
 

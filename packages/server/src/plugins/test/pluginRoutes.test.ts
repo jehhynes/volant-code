@@ -43,14 +43,14 @@ it("loads Week log from its folder, lists it in Settings and in hello, serves it
   expect(hello['plugins']).toEqual([{ id: 'week-log', name: 'Week log', native: { hash, app: { icon: { codicon: 'calendar' } } } }]);
   expect(await routeOf(app, '/v1/conversation/page-settings-read')({})).toMatchObject({ status: 200, body: { plugins: [
     { id: 'week-log', name: 'Week log', version: '1.0.0', off: false, adds: ['Page module page.mjs', 'App'], problem: null, fields: [expect.objectContaining({ key: 'days', label: 'Days to show' })] },
-    { id: 'notes', name: 'notes', version: '', off: false, adds: [], problem: 'its folder ~/plugins/notes is missing.', fields: [] },
+    { id: 'notes', name: 'notes', version: '', off: false, adds: [], problem: 'the plugin\'s folder ~/plugins/notes is missing.', fields: [] },
   ] } });
 
   const call = (body: unknown) => routeOf(app, PLUGIN_CALL.path)(body, { key, remote: false });
 
   expect(await call({ plugin: 'week-log', route: 'summary', input: {} })).toEqual({ status: 200, body: { value: { days: 3, items: [] } } });
   expect(await call({ plugin: 'week-log', route: 'other' })).toEqual({ status: 409, body: { error: 'The plugin week-log has no route other.' } });
-  expect(await call({ plugin: 'notes', route: 'summary' })).toEqual({ status: 409, body: { error: 'The plugin notes is not running here.' } });
+  expect(await call({ plugin: 'notes', route: 'summary' })).toEqual({ status: 409, body: { error: 'The plugin notes is not running on this environment.' } });
 
   // Only the declared page module, by its plugin's ID: not the manifest or the server module beside it, nor a plugin with no page module.
   expect(app.page!.asset('plugin/week-log.mjs')).toEqual({ mime: 'text/javascript; charset=utf-8', body: page });
@@ -117,7 +117,7 @@ it("turns Week log off: its app, its page module and its routes are gone, and Se
   const told = frames.filter((frame) => frame.includes('event: plugins\n')).at(-1)!;
   expect(told).toContain('"plugins":[{"id":"week-log","name":"Week log","native":{"hash":null,"off":true,"app":{"icon":{"codicon":"calendar"}}}}]');
   expect(app.page!.asset('plugin/week-log.mjs')).toBeNull();
-  expect(await routeOf(app, PLUGIN_CALL.path)({ plugin: 'week-log', route: 'summary', input: {} }, { key, remote: false })).toEqual({ status: 409, body: { error: 'The plugin week-log is not running here.' } });
+  expect(await routeOf(app, PLUGIN_CALL.path)({ plugin: 'week-log', route: 'summary', input: {} }, { key, remote: false })).toEqual({ status: 409, body: { error: 'The plugin week-log is not running on this environment.' } });
 });
 
 /** A home with a plugin folder inside it and one outside it, each holding Week log's manifest. */
@@ -144,7 +144,7 @@ it('inspects a folder as data: the plugin as Settings lists it and the path sett
   expect(inspectFolder(home, '~/code/week-log')).toEqual({ plugin, path: '~/code/week-log', link: false });
   expect(inspectFolder(home, outside)).toEqual({ plugin, path: '~/volant-plugins/week-log', link: true });
   expect(inspectFolder(home, 'code/week-log')).toEqual({ error: "Type the full path of the plugin's folder, or a path that starts with ~." });
-  expect(inspectFolder(home, join(home, 'none'))).toEqual({ error: `Its folder ${join(home, 'none')} is missing.` });
+  expect(inspectFolder(home, join(home, 'none'))).toEqual({ error: `The plugin's folder ${join(home, 'none')} is missing.` });
 });
 
 it('links ~/volant-plugins/<id> to a folder outside the home folder, keeps a link that leads there, and refuses a name another folder takes', () => {
@@ -153,14 +153,14 @@ it('links ~/volant-plugins/<id> to a folder outside the home folder, keeps a lin
   expect(linkFolder(home, outside, 'week-log')).toEqual({ path: '~/volant-plugins/week-log' });
   expect(realpathSync(join(home, 'volant-plugins', 'week-log'))).toBe(realpathSync(outside));
   expect(linkFolder(home, outside, 'week-log')).toEqual({ path: '~/volant-plugins/week-log' });
-  expect(linkFolder(home, inside, 'week-log')).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename that folder, or add the plugin from there.' });
+  expect(linkFolder(home, inside, 'week-log')).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename that folder, or add the plugin from that folder.' });
   expect(inspectFolder(home, inside)).toMatchObject({ link: false });
   expect(linkFolder(home, outside, '../evil')).toEqual({ error: 'Name the plugin folder by its full path, and the plugin by its ID.' });
 
   // Once the name is taken by another folder, inspecting a folder outside the home folder says so before Add.
   rmSync(join(home, 'volant-plugins', 'week-log'), { recursive: true, force: true });
   mkdirSync(join(home, 'volant-plugins', 'week-log'));
-  expect(inspectFolder(home, outside)).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename that folder, or add the plugin from there.' });
+  expect(inspectFolder(home, outside)).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename that folder, or add the plugin from that folder.' });
 });
 
 /** Week log's fixture files as its release zip holds them, with `server` in place of its server module. */
@@ -196,10 +196,10 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
 
   repo.releases.push(pluginRelease('week-log', 'v1.1.0', weekLogFiles("export default { create() { throw new Error('boom'); } };")));
-  expect(await install()).toMatchObject({ status: 200, body: { done: false, message: 'Could not start v1.1.0: Its create failed: boom. v1.0.0 was restored and is running.' } });
+  expect(await install()).toMatchObject({ status: 200, body: { done: false, message: 'Could not start v1.1.0: The plugin\'s create function failed: boom. v1.0.0 was restored and is running.' } });
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
   // Without a development folder there is no other source to use.
-  expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'development' })).toMatchObject({ status: 200, body: { problem: 'settings.json names no development folder for the plugin.' } });
+  expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'development' })).toMatchObject({ status: 200, body: { problem: 'settings.json has no development folder for the plugin.' } });
   expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'release' })).toMatchObject({ status: 200, body: { problem: null } });
   // The update check reads the latest release against the one installed here.
   expect(await post(PLUGIN_UPDATES.path, { id: 'week-log' })).toEqual({ status: 200, body: { updates: [{ id: 'week-log', latest: 'v1.1.0', note: null }] } });
@@ -314,17 +314,17 @@ it("runs an included plugin only once this environment turns it on, with setting
   expect(await post(SETTINGS_READ.path, {})).toMatchObject({
     body: {
       plugins: [
-        { id: 'gone', problem: 'Volant Code does not include the plugin, and settings.json names no folder or release for the plugin. Install the plugin, or remove its settings.' },
+        { id: 'gone', problem: 'Volant Code does not include the plugin, and settings.json has no folder or release for the plugin. Install the plugin, or remove its settings.' },
         { id: 'meter', name: 'Meter', included: true, off: true, problem: null },
       ],
     },
   });
-  expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running here.' } });
+  expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running on this environment.' } });
 
   expect(await post(PLUGIN_ENABLE.path, { id: 'meter', on: true })).toMatchObject({ status: 200, body: { problem: null, plugins: [{ id: 'gone' }, { id: 'meter', included: true, off: false }] } });
   expect(await reading()).toEqual({ status: 200, body: { value: { scale: 3 } } });
   expect(await post(PLUGIN_ENABLE.path, { id: 'meter', on: false })).toMatchObject({ status: 200, body: { plugins: [{ id: 'gone' }, { id: 'meter', off: true }] } });
-  expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running here.' } });
+  expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running on this environment.' } });
   expect(await post(PLUGIN_ENABLE.path, { id: 'gone', on: true })).toEqual({ status: 409, body: { error: 'Volant Code includes no plugin gone.' } });
 
   // One ID, one plugin: Add plugin folder… refuses a folder of an included ID in both its steps.
@@ -364,8 +364,8 @@ it("keeps a plugin's secret typed on any page for the plugin alone, says only th
   expect(await length()).toEqual({ status: 200, body: { value: { settings: {}, length: 13 } } });
   expect([JSON.stringify(answers), logs.join('\n'), readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')].filter((text) => text.includes('SYNTHETIC-KEY'))).toEqual([]);
 
-  expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'size', value: 'SYNTHETIC-KEY' })).toEqual({ status: 409, body: { error: 'The plugin vault takes no secret size.' } });
-  expect(await post(PLUGIN_SECRET.path, { id: 'gone', key: 'key', value: 'SYNTHETIC-KEY' })).toEqual({ status: 409, body: { error: 'The plugin gone takes no secret key.' } });
+  expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'size', value: 'SYNTHETIC-KEY' })).toEqual({ status: 409, body: { error: 'The plugin vault has no secret setting size.' } });
+  expect(await post(PLUGIN_SECRET.path, { id: 'gone', key: 'key', value: 'SYNTHETIC-KEY' })).toEqual({ status: 409, body: { error: 'The plugin gone has no secret setting key.' } });
   expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'key', value: '  ' })).toMatchObject({ status: 400 });
 
   expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'key', value: null })).toMatchObject({ status: 200, body: { plugins: [{ id: 'vault', secrets: [] }] } });

@@ -887,7 +887,7 @@ describe('Code Mode sessions', () => {
     services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
     await activity.settled();
 
-    const why = 'The start did not finish within 0.005 seconds. Volant Code will check the session again.';
+    const why = 'Volant Code could not confirm within 0.005 seconds that the session started. Volant Code will check the session again.';
 
     expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
     expect(store.work.workItem(1)!.error).toBe(why);

@@ -92,7 +92,7 @@ describe("another environment's claim", () => {
 
     expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
     expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
-    expect(h.send(notice(KEY, 'env-c')).notice).toEqual({ answer: 'refused', reason: expect.stringContaining('Another claim') });
+    expect(h.send(notice(KEY, 'env-c')).notice).toEqual({ answer: 'refused', reason: expect.stringContaining('already claims') });
     expect(h.store.claims.environmentOf(ticketId, KEY)).toBe('env-b');
   });
 

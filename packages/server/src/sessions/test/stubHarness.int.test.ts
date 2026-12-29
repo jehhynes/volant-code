@@ -113,7 +113,7 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
         close: () => {},
         requests: (session) => [...(script.requests.has(session.id) ? [script.requests.get(session.id)!] : [])],
       // Structured harnesses must take Interrupt; this one has no turn to end.
-      interrupt: async () => 'No turn runs.',
+      interrupt: async () => 'No turn is running.',
         answer: async (session, id, answer) => {
           if (script.requests.get(session.id)?.id !== id) throw new Error('Acme has no such request.');
           script.answers.push({ id, answer });

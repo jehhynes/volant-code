@@ -529,7 +529,7 @@ describe('held sessions', () => {
       return null;
     };
 
-    expect(await h.held.stop('s1')).toEqual({ refused: "The stop of open session s1 was sent, but the terminal host's list could not be read to confirm the stop: connection reset", status: 409 });
+    expect(await h.held.stop('s1')).toEqual({ refused: "Volant Code asked open session s1 to stop, but could not confirm that the session stopped: connection reset", status: 409 });
   });
 });
 
@@ -545,7 +545,7 @@ describe("a held session in the page's console", () => {
 
     const cannotType = h.held.cannotType();
 
-    expect(cannotType).toMatch(/^The terminal host is from an older build and cannot take messages from Volant Code\. To update the terminal host, run \S+ "[^"]+\/\.volant\/server\.js" holder stop --all, review the listed sessions, then run the command again with --yes\. Those sessions will stop\.$/);
+    expect(cannotType).toMatch(/^The terminal host is from an older build and cannot receive messages from Volant Code\. To update the terminal host, run \S+ "[^"]+\/\.volant\/server\.js" holder stop --all, review the listed sessions, then run the command again with --yes\. Those sessions will stop\.$/);
     expect(h.held.holder()).toMatchObject({ protocol: 1 });
     await expect(h.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
   });
@@ -558,7 +558,7 @@ describe("a held session in the page's console", () => {
     h.link.found = { holder: h.link.connected };
     h.link.record = { port: 4100, token: TOKEN };
 
-    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal host is from an older build and cannot show the session's console here\. To update the terminal host, run .* holder stop --all/);
+    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal host is from an older build and cannot show the session's Console\. To update the terminal host, run .* holder stop --all/);
     await expect(h.held.size('s1', 100, 30)).rejects.toBeInstanceOf(NotWritten);
   });
 

@@ -287,7 +287,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       const stopped = t.stop();
 
-      expect(await t.stop()).toBe('A stop is already in progress.');
+      expect(await t.stop()).toBe('The session is already being stopped.');
       await t.message('op-3', 'Later');
       t.state.asks = false;
       t.service.sessionsChanged();
@@ -322,8 +322,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       const stopped = t.stop();
 
-      t.state.settle('No turn runs.');
-      expect(await stopped).toBe('No turn runs.');
+      t.state.settle('No turn is running.');
+      expect(await stopped).toBe('No turn is running.');
       expect(t.back()).toEqual([]);
       await settled(() => expect(t.state.received).toEqual(['m-1']));
       t.service.stop();

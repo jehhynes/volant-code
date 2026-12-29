@@ -76,7 +76,7 @@
         "type": "text",
         "default": "",
         "hint": "Detected automatically",
-        "help": "The program's full path, when Volant Code should not look for it itself.",
+        "help": "The program's full path. Leave empty to let Volant Code find the program.",
         "advanced": true
       },
       {
@@ -114,7 +114,7 @@
         "type": "text",
         "default": "",
         "hint": "Detected automatically",
-        "help": "The program's full path, when Volant Code should not look for it itself.",
+        "help": "The program's full path. Leave empty to let Volant Code find the program.",
         "advanced": true
       },
       {

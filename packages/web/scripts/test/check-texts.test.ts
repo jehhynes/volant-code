@@ -68,7 +68,7 @@ describe('check-texts', () => {
   });
 
   it('passes a line marked as no UI text, and refuses a mark that a line does not need', () => {
-    expect(codeTexts('a.ts', "const why = 'the browser took the touch'; // not UI text: a log line\nconst n = 1; // not UI text: a number\nconst two = 'two words'; // not UI text:\n")).toEqual([2, 3]);
+    expect(codeTexts('a.ts', "const why = 'the browser used the touch for something else'; // not UI text: a log line\nconst n = 1; // not UI text: a number\nconst two = 'two words'; // not UI text:\n")).toEqual([2, 3]);
   });
 
   it('refuses a text looked up while the file loads', () => {

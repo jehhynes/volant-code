@@ -317,7 +317,7 @@ describe('the page in use', () => {
     expect(root.querySelectorAll('#list .row[data-row="item:3"]')).toHaveLength(1);
     // Done is folded; a done row's band stays in Done.
     expect(root.querySelector('#list .group[data-group="pinned"] .band')).toBeNull();
-    // In the Pinned group, a row with questions waiting shows the question dot alone; one Blocked on you with none, the amber dot; Ready for
+    // In the Pinned group, a row with questions to answer shows the question dot alone; one Blocked on you with none, the amber dot; Ready for
     // review, neither.
     const [pinned] = sections;
 
@@ -334,7 +334,7 @@ describe('the page in use', () => {
     // The question dot: the needs-you dot on line 3, never a count, in its text or name.
     const mark = pinned!.querySelector<HTMLElement>('.row[data-row="item:3"] .questions')!;
 
-    expect([mark.parentElement!.className, mark.querySelector('.question-dot')?.className, mark.querySelector('.question-dot')?.textContent, mark.getAttribute('aria-label'), mark.getAttribute('aria-description')]).toEqual(['row-line row-details', 'needs-you question-dot', '', 'Questions waiting', 'Opens the work item at its questions']);
+    expect([mark.parentElement!.className, mark.querySelector('.question-dot')?.className, mark.querySelector('.question-dot')?.textContent, mark.getAttribute('aria-label'), mark.getAttribute('aria-description')]).toEqual(['row-line row-details', 'needs-you question-dot', '', 'Questions to answer', 'Opens the work item at its questions']);
     expect(root.querySelector('#list .row-badge, #list .icon-strip-badge')).toBeNull();
     // The tile takes the source logo's place in the row.
     const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
@@ -393,7 +393,7 @@ describe('the page in use', () => {
       ['blocked', []],
       ['progress', ['Fix it']],
     ]);
-    // A Blocked on you pinned row with questions waiting shows the question dot, not the pinned dot.
+    // A Blocked on you pinned row with questions to answer shows the question dot, not the pinned dot.
     expect([...sections[0]!.querySelectorAll('.row')].map((row) => [row.querySelector('.questions') !== null, row.querySelector('.needs-you-dot') !== null])).toEqual([[true, false], [false, false]]);
     // A status group counts only the rows it lists.
     expect(sections.map((one) => one.querySelector('.group-count')?.textContent)).toEqual(['2', '0', '1']);

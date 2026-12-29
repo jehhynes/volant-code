@@ -96,7 +96,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect((await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft: { step: 'keep-route', picks: {} } })).status).toBe(200);
       expect(listed()).toEqual([2, 3]);
 
-      // A partial answer leaves the card's other question waiting.
+      // A partial answer leaves the card's other question to answer.
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card()] }))).status).toBe(200);
       questions.changedNow('s2');
       expect(listed()).toEqual([2, 3, 2]);

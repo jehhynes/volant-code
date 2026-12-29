@@ -672,7 +672,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -928,7 +928,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then show \"Stopped by you\", or \"Ready for review\" if a review was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],

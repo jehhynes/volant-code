@@ -74,7 +74,7 @@ describe('Handoffs', () => {
     const tight = handoffs([session('s1', 'acme', 'a1')], { a1: big }, 1_000);
 
     expect(await tight.preview(4)).toMatchObject({ tokens: expect.any(Number), targets: [{ id: 'beta beta-1', fits: false }], chosen: 'beta beta-1' });
-    expect(await shown(tight).then((revision) => tight.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages\. Too large for Beta: its 1,000 takes at most 700, which keeps 30%/) });
+    expect(await shown(tight).then((revision) => tight.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages\. The conversation is too large for Beta\. The model can read 1,000 tokens\. 30% is reserved/) });
   });
 
   it("continues a conversation longer than the target's window, reading first what the window takes, and tells the new session to read through that part", async () => {

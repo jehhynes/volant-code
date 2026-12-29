@@ -21,14 +21,14 @@
       "key": "requireAssignee",
       "label": "Require assignee",
       "type": "boolean",
-      "help": "An issue in an assigned status is yours only while one of your logins is assigned. When off, the status alone decides, whoever is assigned.",
+      "help": "An issue in an assigned status is yours only while one of your logins is assigned. When off, an issue in an assigned status is yours, whoever is assigned.",
       "default": true
     },
     {
       "key": "waitForBlockers",
       "label": "Wait for blockers",
       "type": "boolean",
-      "help": "Work on an issue starts only once the issues blocking it close. When off, stacked work can start from a blocker's branch.",
+      "help": "Volant Code starts work on an issue only after the issues that block the issue are closed. When off, Volant Code can start stacked work from a blocker's branch.",
       "default": false
     },
     {
@@ -58,7 +58,7 @@
       "key": "assignedStatuses",
       "label": "Assigned statuses",
       "type": "list",
-      "help": "One per line. An issue in one of these project statuses is yours. Empty for any status, or none."
+      "help": "One per line. An issue must have one of these project statuses to be yours. Leave empty to accept any status, including no status."
     },
     {
       "key": "rolesFile",
@@ -71,7 +71,7 @@
       "key": "branchPattern",
       "label": "Branch pattern",
       "type": "text",
-      "help": "A regular expression whose first group is the issue number a worktree branch names.",
+      "help": "A regular expression that finds the issue number in a worktree's branch name. The first group must match the number.",
       "default": "^(\\d+)-",
       "advanced": true
     },
@@ -86,7 +86,7 @@
       "key": "maxPages",
       "label": "Page limit",
       "type": "integer",
-      "help": "A poll that needs more than this many pages of 100 issues fails.",
+      "help": "The most pages of 100 issues that a source check reads. If the search for the board's issues finds more pages, the source check fails.",
       "default": 5,
       "advanced": true
     }

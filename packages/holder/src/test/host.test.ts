@@ -44,11 +44,11 @@ describe('handshake', () => {
 
     expect(client.compatible).toBe(false);
     expect((await client.list()).map((entry) => entry.session)).toEqual(['s1']);
-    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
-    await expect(client.screen('s1')).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
+    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal host uses protocol 1, not 3 or 4.');
+    await expect(client.screen('s1')).rejects.toThrow('The terminal host uses protocol 1, not 3 or 4.');
     expect(await client.kill('s1')).toBe(1);
     await client.shutdown();
-    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
+    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal host uses protocol 1, not 3 or 4.');
     client.close();
   });
 

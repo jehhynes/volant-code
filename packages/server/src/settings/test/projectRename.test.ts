@@ -83,7 +83,7 @@ describe('renameProject', () => {
 
     const id = ticket('1', 'default');
 
-    expect(rename('default', 'acme-shop', 'stale').errors[0]).toMatch(/^settings\.json changed on disk after "Settings" read it\./);
+    expect(rename('default', 'acme-shop', 'stale').errors[0]).toMatch(/^settings\.json changed on disk after Settings read it\./);
     expect(store.work.ticket(id)?.project).toBe('default');
   });
 
@@ -97,7 +97,7 @@ describe('renameProject', () => {
     expect(store.link.noticeWaits('env-a', 'default')).toBe(false);
 
     store.link.enqueue({ requestId: 'r1', self: 'env-a', createdAt: 1, project: 'default', source: 'board', sourceKey: '1', url: 'u1', key: 'k' });
-    expect(refused()).toEqual(['The key default cannot change yet: a notice that names the project is still waiting to be sent. Rename the project after the notice is answered.']);
+    expect(refused()).toEqual(['The key default cannot change yet: Volant Code is waiting for another environment to answer a notice about the project. Rename the project after Volant Code receives the answer.']);
     store.link.settle('r1', '{"answer":"applied"}', 2);
     expect(refused()).toEqual([]);
   });

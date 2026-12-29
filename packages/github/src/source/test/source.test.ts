@@ -901,7 +901,7 @@ describe('GithubSource.checkLink', () => {
   });
 
   it("refuses a pull request that neither closes the issue nor has the issue's branch, in any spelling of its URL", async () => {
-    const refused = 'Pull request #20401 does not close #20356, and its branch 19953-names-containing-html-run-as-script does not name #20356. Link only the pull request that delivers this work.';
+    const refused = 'Pull request #20401 does not close #20356, and the pull request\'s branch 19953-names-containing-html-run-as-script does not include #20356. Link only the pull request that delivers this work.';
 
     for (const target of [PR, 'http://github.com/acme/widgets/pull/20401', 'https://GitHub.com:443/acme/widgets/pull/20401#discussion']) {
       expect(await new GithubSource(config(), fakeGh(pullRequest())).checkLink(ticket('20356'), target)).toEqual({ refused });

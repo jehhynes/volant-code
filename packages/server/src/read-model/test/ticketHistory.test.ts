@@ -49,6 +49,6 @@ describe('ticketHistoryRoute', () => {
   it('refuses a ticket the store does not know with 409', async () => {
     const { ask } = setup();
 
-    expect(await ask('p1', 999)).toEqual({ status: 409, body: { error: 'This ticket is not known here.' } });
+    expect(await ask('p1', 999)).toEqual({ status: 409, body: { error: 'This environment does not have this ticket.' } });
   });
 });

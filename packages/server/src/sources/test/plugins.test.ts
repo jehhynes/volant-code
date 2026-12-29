@@ -119,12 +119,12 @@ describe('PluginRegistry', () => {
     const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use(entries);
 
     expect(problems(set)).toEqual([
-      ['plugins.missing', 'plugins.missing: its folder ~/plugins/missing is missing.'],
-      ['plugins.broken', expect.stringMatching(/^plugins\.broken: could not load its server module: /)],
-      ['plugins.odd', 'plugins.odd: its server module must export default { sources?, create?, parse? }.'],
-      ['plugins.badkind', 'plugins.badkind: a source kind in the plugin is refused: its kind must be lowercase letters, digits and hyphens.'],
+      ['plugins.missing', 'plugins.missing: the plugin\'s folder ~/plugins/missing is missing.'],
+      ['plugins.broken', expect.stringMatching(/^plugins\.broken: could not load the plugin's server module: /)],
+      ['plugins.odd', 'plugins.odd: the plugin\'s server module must export default { sources?, create?, parse? }.'],
+      ['plugins.badkind', 'plugins.badkind: a source kind in the plugin is refused: a source kind\'s kind must be lowercase letters, digits and hyphens.'],
       ['plugins.renamed', 'plugins.renamed: the plugin in ~/plugins/renamed has the ID other. Name the plugin other under plugins.'],
-      ['plugins.nopage', 'plugins.nopage: its page module page.mjs is missing.'],
+      ['plugins.nopage', 'plugins.nopage: the plugin\'s page module page.mjs is missing.'],
       ['plugins.github', 'plugins.github: another plugin has kind github.'],
       ['plugins.forum2', 'plugins.forum2: another plugin has kind forum.'],
       ['plugins.json', expect.stringMatching(/^plugins\.json: volant-plugin\.json is not valid JSON: /)],
@@ -246,7 +246,7 @@ describe('PluginRegistry', () => {
     const entry = writePlugin('forum', null, { server: 'dist/index.mjs' });
     const set = await new PluginRegistry(temp.home).use([entry]);
 
-    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: its server module dist/index.mjs is missing.']]);
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: the plugin\'s server module dist/index.mjs is missing.']]);
   });
 });
 
@@ -289,7 +289,7 @@ describe('PluginRegistry with a release pin', () => {
 
     installRelease('development');
     expect((await registry.use([both])).plugins[0]).toMatchObject({ folder: join(temp.home, 'plugins', 'forum'), release: { source: 'development', installed: { tag: 'v1.0.0' } } });
-    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json names no development folder for the plugin. Select "Use release".']]);
+    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json has no development folder for the plugin. Press "Use release".']]);
   });
 });
 
@@ -350,7 +350,7 @@ describe('sourcePlugin', () => {
     expect(check(icon)).toBeNull();
     expect(check({ ...icon, color: '#357a', width: 24, fillRule: 'evenodd' })).toBeNull();
     for (const value of [null, {}, { ...icon, viewBox: '0 0 0 24' }, { ...icon, viewBox: '0 0 0x10 24' }, { ...icon, viewBox: '0 0 Infinity 24' }, { ...icon, path: '' }, { ...icon, color: 'url(https://example.test/icon)' }, { ...icon, width: 0 }, { ...icon, width: 65 }, { ...icon, width: NaN }, { ...icon, fillRule: 'other' }, { ...icon, color: { dark: '#fff' } }, { ...icon, color: { dark: '#fff', light: 'red' } }, { ...icon, outline: false }, { ...icon, keyColor: '#fff' }, { ...icon, keyColor: { dark: '#fff', light: '#zzz' } }]) {
-      expect(check(value)).toMatch(/^its icon needs/);
+      expect(check(value)).toMatch(/^the source kind's icon needs/);
     }
   });
 
@@ -360,17 +360,17 @@ describe('sourcePlugin', () => {
 
     expect(pluginError({ ...plugin, icon, keyLabel: 'fo' })).toBeNull();
     for (const keyLabel of ['', 'f o', 7]) {
-      expect(pluginError({ ...plugin, keyLabel })).toBe('its keyLabel must be text without spaces.');
+      expect(pluginError({ ...plugin, keyLabel })).toBe('the source kind\'s keyLabel must be text without spaces.');
     }
   });
 
   it('names what a default export lacks', () => {
-    expect(pluginError(undefined)).toBe('it is not a source plugin.');
+    expect(pluginError(undefined)).toBe('the plugin is not a source plugin.');
     for (const lacking of [{ label: '' }, { create: undefined }, { settings: undefined }, { settings: { fields: [] } }, { settings: { fields: [], parse: {} } }]) {
-      expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null, ...lacking })).toBe('it needs a label, settings with a parse, and create.');
+      expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null, ...lacking })).toBe('the source kind needs a label, settings with a parse, and create.');
     }
     expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null })).toBeNull();
-    expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, describe: {}, create: () => null })).toBe('its describe must be a function.');
+    expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, describe: {}, create: () => null })).toBe('the source kind\'s describe must be a function.');
     const withFields = (fields: unknown) => pluginError({ kind: 'forum', label: 'Forum', settings: { ...SETTINGS, fields }, create: () => null });
     expect(withFields([{ key: 'userId', label: 'User ID', type: 'text', help: 'h', hint: '1', advanced: true }])).toBeNull();
     // The declaration GitHub and Zoho use: a default of the field's type, a hint, and a map only settings.json sets.
@@ -379,11 +379,11 @@ describe('sourcePlugin', () => {
     expect(withFields([{ key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }])).toBeNull();
     const mistyped = [{ type: 'path', default: false }, { type: 'select', default: 'quiet' }, { type: 'select', options: ['quiet', 2] }, { type: 'select', default: 1, options: ['quiet'] }, { type: 'text', default: 5 }, { type: 'integer', default: '5' }, { type: 'integer', default: 1.5 }, { type: 'boolean', default: 'true' }, { type: 'list', default: [1] }, { type: 'map', default: {} }, { type: 'text', hint: 3 }];
     for (const fields of [undefined, {}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'secret' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
-      expect(withFields(fields)).toMatch(/^its settings.fields must list fields, each with a key/);
+      expect(withFields(fields)).toMatch(/^the source kind's settings.fields must list fields, each with a key/);
     }
     // A key every source has, such as repository, is read before the plugin sees its keys.
-    expect(withFields([{ key: 'repository', label: 'Repository', type: 'text' }])).toBe('its settings.fields declares repository, which every source has.');
-    expect(withFields([{ key: 'namespace.default', label: 'Namespace', type: 'text' }])).toBe('its settings.fields declares namespace.default, which every source has.');
+    expect(withFields([{ key: 'repository', label: 'Repository', type: 'text' }])).toBe('the source kind\'s settings.fields declares repository, which every source has.');
+    expect(withFields([{ key: 'namespace.default', label: 'Namespace', type: 'text' }])).toBe('the source kind\'s settings.fields declares namespace.default, which every source has.');
   });
 });
 
@@ -431,6 +431,6 @@ describe('PluginRegistry with included plugins', () => {
   it('names a plugin settings.json holds only by its keys, which no one includes, as missing', async () => {
     const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([{ id: 'gone', options: { days: 2 } }]);
 
-    expect(problems(set)).toEqual([['plugins.gone', 'plugins.gone: Volant Code does not include the plugin, and settings.json names no folder or release for the plugin. Install the plugin, or remove its settings.']]);
+    expect(problems(set)).toEqual([['plugins.gone', 'plugins.gone: Volant Code does not include the plugin, and settings.json has no folder or release for the plugin. Install the plugin, or remove its settings.']]);
   });
 });

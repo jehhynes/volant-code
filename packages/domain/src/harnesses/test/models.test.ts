@@ -172,10 +172,10 @@ describe('switchTarget', () => {
   });
 
   it('checks an effort and speed against the model they run on, and keeps a custom ID unchecked against its own entry', () => {
-    expect(switchTarget({ effort: 'ultra' }, running, all, switchList, 'Acme')).toEqual({ error: 'big-1 takes no effort ultra.' });
+    expect(switchTarget({ effort: 'ultra' }, running, all, switchList, 'Acme')).toEqual({ error: 'big-1 does not support effort ultra.' });
     expect(switchTarget({ model: { id: 'big-2' }, speed: 'fast' }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'big-2' }, id: 'big-2' }, speed: 'fast' });
     expect(switchTarget({ model: { id: 'custom-9' }, effort: 'low' }, running, all, switchList, 'Acme')).toMatchObject({ effort: 'low' });
-    expect(switchTarget({ model: { id: 'custom-9' }, effort: 'ultra' }, running, all, switchList, 'Acme')).toEqual({ error: 'custom-9 takes no effort ultra.' });
+    expect(switchTarget({ model: { id: 'custom-9' }, effort: 'ultra' }, running, all, switchList, 'Acme')).toEqual({ error: 'custom-9 does not support effort ultra.' });
     expect(switchTarget({ effort: 'ultra' }, running, all, null, 'Acme')).toEqual({ effort: 'ultra' });
   });
 

@@ -493,10 +493,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     return inherited === undefined ? null : { id: inherited, chosen: elsewhere(item, row) !== null };
   };
   /**
-   * The harness's problem in the environment the start goes to: one the start names that is not offered there refuses the start; an inherited one
-   * warns, since the start then waits, queued, for it (as a queued start does); a Signed out one warns. Null with none, or before its list.
+   * The harness's problem in the environment that will run the work. A harness that the operator named and that environment does not offer refuses
+   * the start. An inherited one only warns, because the work item stays queued until the harness is ready: `queued` when Change start… shows it
+   * for a work item already queued. A signed-out harness warns. Null without a problem, or before the environment's list is read.
    */
-  const harnessNote = (item: string, row: ListRow | null): { text: string; refuses: boolean } | null => {
+  const harnessNote = (item: string, row: ListRow | null, queued: boolean): { text: string; refuses: boolean } | null => {
     const harness = harnessOf(item, row);
     const lists = listedFor(item, row);
 
@@ -509,9 +510,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const machine = elsewhere(item, row);
 
     if (missing !== undefined) {
-      const why = machine === null ? t('conversation.start.notHere.error', { why: missing }) : t('conversation.start.notThere.error', { environment: machine, why: missing });
+      if (!harness.chosen) return { text: t(queued ? 'conversation.start.staysQueued.note' : 'conversation.start.waitsQueued.note', { why: missing }), refuses: false };
 
-      return harness.chosen ? { text: why, refuses: true } : { text: t('conversation.start.waitsQueued.note', { why }), refuses: false };
+      return { text: machine === null ? t('conversation.start.notHere.error', { why: missing }) : t('conversation.start.notThere.error', { environment: machine, why: missing }), refuses: true };
     }
 
     return warning === undefined ? null : { text: machine === null ? warning : t('conversation.start.warningOn.note', { environment: machine, warning }), refuses: false };
@@ -561,7 +562,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       return t('conversation.start.chooseMode.error');
     }
 
-    const harness = harnessNote(item, row);
+    const harness = harnessNote(item, row, false);
 
     return harness?.refuses === true ? harness.text : null;
   };
@@ -932,7 +933,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           : t('list.new.starting.status')
         : shown.phase === 'unknown'
           ? (shown.error ?? (t(changes ? 'conversation.start.changeNoAnswer.error' : 'conversation.start.startNoAnswer.error')))
-          : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null, true)) : (problem(item, null, true) ?? harnessNote(item, row)?.text ?? null)));
+          : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null, true)) : (problem(item, null, true) ?? harnessNote(item, row, changes)?.text ?? null)));
     const listing = row !== null && listedFor(item, row) === null;
     const failed = listing ? listError(item, row) : null;
     const machine = elsewhere(item, row);

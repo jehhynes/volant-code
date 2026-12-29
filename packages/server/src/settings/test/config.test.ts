@@ -145,8 +145,8 @@ describe('checkSettings', () => {
         playbooks: { 'ops:cleanup': { description: 'Clean up', template: '/cleanup-worktrees' }, 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': TASK },
       }), BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
     ).toEqual([
-      'schedules.gone.playbook names no task playbook: ops:gone.',
-      'schedules.triage.playbook names no task playbook: triage:github.',
+      'schedules.gone.playbook names ops:gone, which is not a task playbook.',
+      'schedules.triage.playbook names triage:github, which is not a task playbook.',
       'schedules.worktree.playbook names dev:develop, which needs a worktree that a schedule cannot set up.',
     ]);
   });
@@ -421,8 +421,8 @@ describe('saveSettings', () => {
   it('refuses a file changed since it was read, and invalid settings, leaving the file alone', () => {
     write(settingsFile(), '{}');
 
-    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'], version: null });
-    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after "Settings" read it. Discard your changes to load the changed file.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after Settings read it. Discard your changes to load the changed file.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after Settings read it. Discard your changes to load the changed file.'], version: null });
     expect(saveSettings(configDir(), { triage: { timeoutSeconds: 0 } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['triage.timeoutSeconds must be a whole number of at least 1.'], version: null });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
   });

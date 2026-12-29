@@ -339,7 +339,7 @@ describe('the address bar', () => {
     const r = await hosted();
     try {
       const controls = { back: true, forward: false, loading: false };
-      for (const [error, reason] of [['BLOCKED_BY_RESPONSE', 'Refused here'], ['NAME_NOT_RESOLVED', 'Address not found'], ['CONNECTION_REFUSED', 'Connection refused'], ['INTERNET_DISCONNECTED', 'Offline'], ['CONNECTION_TIMED_OUT', 'Timed out'], ['CERT_DATE_INVALID', 'Certificate not trusted'], ['EMPTY_RESPONSE', 'Did not load (ERR_EMPTY_RESPONSE)']]) {
+      for (const [error, reason] of [['BLOCKED_BY_RESPONSE', 'This site does not allow tabs in Volant Code'], ['NAME_NOT_RESOLVED', 'Address not found'], ['CONNECTION_REFUSED', 'Connection refused'], ['INTERNET_DISCONNECTED', 'Offline'], ['CONNECTION_TIMED_OUT', 'Timed out'], ['CERT_DATE_INVALID', 'Certificate not trusted'], ['EMPTY_RESPONSE', 'Did not load (ERR_EMPTY_RESPONSE)']]) {
         r.tabs.located(link, 'http://localhost:5173/', true, `net::ERR_${error}`, controls); r.draw(acme(), false);
         expect(bar(r.host).head?.querySelector('.address-note')?.textContent).toBe(reason);
         expect(bar(r.host).head?.querySelector('.address-warning')?.getAttribute('aria-label')).toBe(reason);

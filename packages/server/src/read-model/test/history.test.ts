@@ -143,7 +143,7 @@ describe('History model', () => {
 
     expect(view.sections[0]!.title).toBe('dev:question');
     expect(texts(view.sections[0]!.entries)).toEqual([`The schedule came due at ${timeText(T0 + 60 * MINUTE)}`]);
-    expect(texts(view.sections.at(-1)!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you', `The schedule came due at ${timeText(T0 + 25 * 60 * MINUTE)}; it made no work item, because one is still open`]);
+    expect(texts(view.sections.at(-1)!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you', `The schedule came due at ${timeText(T0 + 25 * 60 * MINUTE)}. No work item was created, because an earlier work item for this schedule is still open`]);
   });
 
   it('says when a schedule changed, was removed from settings.json and came back', () => {
@@ -192,7 +192,7 @@ describe('History model', () => {
     run.send({ type: 'change-start', workItemId: 1, playbook: null, guidance: 'Be brief.', choice: { effort: 'high' }, mode: null });
 
     expect(run.store.work.workItem(1)).toMatchObject({ status: 'queued', guidance: 'Be brief.', startChoice: { effort: 'high' } });
-    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You changed how the work item starts: with high, with guidance', detail: 'Be brief.' });
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You changed how Volant Code starts the work item: with high, with guidance', detail: 'Be brief.' });
 
     // Once its session started, nothing changes.
     run.waits = {};
@@ -303,7 +303,7 @@ describe('History model', () => {
     expect(entries[1]!.lines.some((line) => line.startsWith('Error'))).toBe(false);
     expect(texts(entries)).toEqual([
       'Work item created: Triaging',
-      'Triage chose dev:question; the work item waits for "Start", because no ticket activity is newer than the earlier work item',
+      'Triage chose dev:question. Volant Code did not start the work, because no ticket activity is newer than the earlier work item',
     ]);
   });
 
@@ -567,7 +567,7 @@ describe('History model', () => {
       ),
     ).toMatchObject({
       text: 'Worktree setup session starting in D:/git/widgets',
-      lines: ['session abc12345: working → waiting for you, Why?', 'session abc12345: waiting for you → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Background process held again', 'Reports offered: done → done, link'],
+      lines: ['session abc12345: working → waiting for you, Why?', 'session abc12345: waiting for you → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Background process found running again', 'Reports offered: done → done, link'],
     });
 
     // A headline that says every field leaves out every line but a session's start; one that says a field leaves out that field's line.

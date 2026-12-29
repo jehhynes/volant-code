@@ -485,16 +485,16 @@ describe("Codex settings changed outside Volant Code",()=>{
     p.emit(update());
     expect(notes(p)).toEqual([]);
     p.emit(update({model:'gpt-b'}));
-    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a). Every later turn uses the changed settings, also for messages you send here."]);
+    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a). Every later turn uses the changed settings, also for messages you send from Volant Code."]);
     p.emit(update({model:'gpt-b'}));
     expect(notes(p)).toHaveLength(1);
     p.emit(update({model:'gpt-b',sandboxPolicy:{type:'workspaceWrite'},approvalPolicy:'on-request',collaborationMode:{mode:'plan',settings:{}}}));
-    expect(notes(p).at(-1)).toBe("The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a); approvals on-request, reviewed by user (started with never, reviewed by user); sandbox workspace-write (started with danger-full-access); Plan mode. Every later turn uses the changed settings, also for messages you send here.");
+    expect(notes(p).at(-1)).toBe("The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a); approvals on-request, reviewed by user (started with never, reviewed by user); sandbox workspace-write (started with danger-full-access); Plan mode. Every later turn uses the changed settings, also for messages you send from Volant Code.");
     p.emit(update());
     expect(notes(p).at(-1)).toBe("The session's Codex settings are back to those Volant Code started it with.");
     // Another session's thread is noted in its own conversation only; an ended session and a runner that cannot tell the start's settings note nothing.
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-2',threadSettings:{model:'gpt-z',approvalPolicy:'untrusted',sandboxPolicy:{type:'dangerFullAccess'}}}});
-    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Volant Code: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses the changed settings, also for messages you send here."]);
+    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Volant Code: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses the changed settings, also for messages you send from Volant Code."]);
     expect(notes(p)).toHaveLength(3);
     p.start(null);
     p.emit(update({sandboxPolicy:{type:'readOnly'}}));
@@ -508,6 +508,6 @@ describe("Codex settings changed outside Volant Code",()=>{
     const p=setup();await p.service.poll();
     p.start({model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
     p.emit(update({model:'gpt-c'}));
-    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-c (started with gpt-a). Every later turn uses the changed settings, also for messages you send here."]);
+    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-c (started with gpt-a). Every later turn uses the changed settings, also for messages you send from Volant Code."]);
   });
 });

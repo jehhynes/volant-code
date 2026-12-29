@@ -32,8 +32,8 @@ describe('answerRefusal', () => {
     expect(answerRefusal(undefined, { decision: '1' })).toBe('This prompt has changed. Answer the card again.');
     expect(answerRefusal({ ...request, notNow: 'Claude shows one prompt at a time.' }, { decision: '1' })).toBe('Claude shows one prompt at a time.');
     expect(answerRefusal(request, { decision: '3' })).toBe('Choose one of the offered answers.');
-    expect(answerRefusal(request, { decision: '1', reason: 'because' })).toBe('Allow once takes no reason.');
-    expect(answerRefusal(request, { decision: '4', reason: 'stop\u001b[2J' })).toBe('The reason holds a control character.');
+    expect(answerRefusal(request, { decision: '1', reason: 'because' })).toBe('You cannot add a reason to "Allow once".');
+    expect(answerRefusal(request, { decision: '4', reason: 'stop\u001b[2J' })).toBe('The reason contains a control character.');
     // Line breaks and tabs reach a protocol harness as typed; a terminal turns them into spaces first.
     expect(answerRefusal(request, { decision: '4', reason: 'one\ntwo\tthree' })).toBeNull();
   });
@@ -45,7 +45,7 @@ describe('endNote', () => {
     expect(endNote(request, { how: 'answered', kind: 'allow-always', from: 'Desktop' })).toBe('You always allowed Bash: `npm test` (from Desktop).');
     expect(endNote(request, { how: 'answered', kind: 'deny', from: 'Desktop' })).toBe('You denied Bash: `npm test` (from Desktop).');
     expect(endNote(request, { how: 'answered-elsewhere', where: 'the Console' })).toBe('Answered in the Console: Bash: `npm test`.');
-    expect(endNote(request, { how: 'result' })).toBe('A result of Bash: `npm test` came without an answer from here.');
+    expect(endNote(request, { how: 'result' })).toBe('Bash: `npm test` returned a result, but Volant Code did not send an answer to the request.');
     expect(endNote(request, { how: 'denied', reason: 'auto mode' })).toBe('Denied by the agent: Bash: `npm test` (auto mode).');
     expect(endNote(request, { how: 'withdrawn', why: 'The agent was stopped.' })).toBe('Withdrawn: Bash: `npm test`. The agent was stopped.');
     expect(endNote({ ...request, summary: 'echo `date`' }, { how: 'gone', why: 'The session ended.' })).toBe("Gone: Bash: `echo 'date'`. The session ended.");

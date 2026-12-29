@@ -235,7 +235,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     const [a] = permissions.open(stored());
 
     await expect(permissions.answer(stored(), a!.id, { decision: 'setMode' }, 'Phone', guard)).rejects.toThrow('Choose one of the offered answers.');
-    await expect(permissions.answer(stored(), a!.id, { decision: 'allow', reason: 'Go.' }, 'Phone', guard)).rejects.toThrow('Allow once takes no reason.');
+    await expect(permissions.answer(stored(), a!.id, { decision: 'allow', reason: 'Go.' }, 'Phone', guard)).rejects.toThrow('You cannot add a reason to "Allow once".');
     await expect(permissions.answer(stored(), a!.id, { decision: 'allow' }, 'Phone', { ...guard, check: () => 'This session has ended.' })).rejects.toThrow('This session has ended.');
     await expect(permissions.answer(stored(), 'L0:e29d7b10-4c2a-4f3e-9d1b-2a3c4d5e6f70', { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed. Answer the card again.');
     expect(responses()).toEqual([]);
