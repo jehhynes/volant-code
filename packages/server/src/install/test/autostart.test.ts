@@ -536,6 +536,37 @@ describe('server.js autostart on Linux', () => {
   });
 });
 
+describe('server.js autostart status with a missing Node.js', () => {
+  const GONE = '/gone/node';
+  const SYSTEMS = [
+    { system: windowsAutostart, home: 'C:\\Users\\me', bundle: BUNDLE, launcher: `"${WSCRIPT}" //B //Nologo //E:JScript "${LAUNCHER}" ` },
+    { system: linuxAutostart, home: '/home/me', bundle: '/home/me/.volant/server.js', launcher: '' },
+    { system: macAutostart, home: '/Users/me', bundle: '/Users/me/.volant/server.js', launcher: '' },
+  ];
+
+  /** What status adds when the entries run these Node.js paths and only `/kept/node` exists. */
+  const added = async ({ system, home, bundle, launcher }: (typeof SYSTEMS)[number], nodes: { login?: string; link?: string; supervisor?: string }, linkBundle = bundle): Promise<string[]> => {
+    const command = (node = '/kept/node', script = bundle) => `"${node}" "${script}" "start" "--no-wait" "--home=${home}"`;
+    const state = { login: command(nodes.login), link: command(nodes.link, linkBundle), supervisor: `${launcher}"${nodes.supervisor ?? '/kept/node'}" "${bundle}" "supervise" "--home=${home}"`, supervising: true };
+    const { cli, out } = fake({ system: { ...system, state: async () => state }, home, bundle, exists: (path) => path === '/kept/node' });
+
+    expect(await runAutostart([], cli)).toBe(0);
+    return out.join('').split('\n').filter((line) => line.startsWith('Missing'));
+  };
+
+  it.each(SYSTEMS)('names it with only the entries that need it, on $system.platform', async (on) => {
+    const line = (names: string) => `Missing Node.js: ${GONE}. Cannot start without it: ${names}. To use the Node.js you have now, run: node "${on.bundle}" autostart on`;
+
+    expect(await added(on, {})).toEqual([]);
+    expect(await added(on, { login: GONE })).toEqual([line('login start')]);
+    expect(await added(on, { link: GONE })).toEqual([line('volant: link')]);
+    expect(await added(on, { supervisor: GONE })).toEqual([line('supervisor')]);
+    expect(await added(on, { login: GONE, link: GONE, supervisor: GONE })).toEqual([line('login start, volant: link, supervisor')]);
+    // The link of another Volant Code folder is not this one's to repair.
+    expect(await added(on, { link: GONE }, '/other/.volant/server.js')).toEqual([]);
+  });
+});
+
 describe('server.js autostart on macOS', () => {
   let osHome: string;
 

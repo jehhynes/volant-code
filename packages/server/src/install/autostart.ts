@@ -155,6 +155,24 @@ export function namesBundle(command: string, entry: StartEntry, platform: NodeJS
   return script !== undefined && caseKey(script, platform) === caseKey(entry.bundle, platform);
 }
 
+/**
+ * One line for each Node.js that this Volant Code folder's entries name and that no longer exists, with the entries that need it. In every
+ * platform's command, the Node.js is the quoted argument before the bundle.
+ */
+function missingNode(entries: readonly (readonly [name: string, command: string | null])[], cli: AutostartCli): string {
+  const missing = new Map<string, string[]>();
+
+  for (const [name, command] of entries) {
+    const runtime = /"([^"]*)" "[^"]*" "(?:start|supervise)"/.exec(command ?? '')?.[1];
+
+    if (runtime !== undefined && !cli.exists(runtime)) {
+      missing.set(runtime, [...(missing.get(runtime) ?? []), name]);
+    }
+  }
+
+  return [...missing].map(([runtime, names]) => `Missing Node.js: ${runtime}. Cannot start without it: ${names.join(', ')}. To use the Node.js you have now, run: node "${cli.bundle}" autostart on\n`).join('');
+}
+
 export function describeStep(step: Step): string {
   switch (step.kind) {
     case 'run':
@@ -313,7 +331,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     cli.out(
       `Login start: ${state.login ?? 'off'}\nvolant: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Volant Code folder's server)"}`}\n` +
         `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Volant Code folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Volant Code folder's server; this Volant Code folder's is ${running}`})`}\n` +
-        (state.linger === undefined ? '' : `Start at boot: ${state.linger.on ? `on (lingering${state.linger.ours ? ', which server.js autostart on turned on' : ''})` : 'off (no lingering)'}\n`),
+        (state.linger === undefined ? '' : `Start at boot: ${state.linger.on ? `on (lingering${state.linger.ours ? ', which server.js autostart on turned on' : ''})` : 'off (no lingering)'}\n`) +
+        missingNode([['login start', state.login], ['volant: link', ours ? state.link : null], ['supervisor', supervisor ? state.supervisor : null]], cli),
     );
     return 0;
   }
