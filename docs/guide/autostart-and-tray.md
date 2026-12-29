@@ -20,7 +20,7 @@ node ~/.volant/server.js autostart off
 
 Turning autostart off leaves a running server running. To see what `on` or `off` would change without changing it, add `--dry-run`.
 
-Volant Code runs on the Node.js you installed it with. If you remove that Node.js, as version managers do on an upgrade, run `npx volant-code@latest` again, then `autostart on`.
+Volant Code runs on the Node.js you installed it with. If you remove that Node.js, as version managers do on an upgrade, run `npx volant-code@latest` again, then `autostart on`. When Homebrew upgrades Node.js, you do not need to do this. If `autostart` shows a path that contains `/Cellar/`, run `autostart on` once to replace that path with one that Homebrew keeps.
 
 ### On Linux
 

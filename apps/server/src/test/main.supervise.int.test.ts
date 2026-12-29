@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
-import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@volant/server';
+import { buildOf, stableNode, stopSupervisor, supervisorAddress, supervisorOffPath } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, start, startWith, launch, record, recorded, status, until, stopAndWait } from './serverProcess.js';
 
@@ -78,7 +78,7 @@ describe('server entry point', () => {
       expect(started.stdout).toBe(`Started the server: pid ${found.pid}, build ${buildOf(serverBundlePath(home))}, config folder ${resolve(configDir)}.\n`);
       // The server outlives the command, runs on the command's runtime, and logs to server.log.
       expect(found.pid).not.toBe(started.pid);
-      expect(found.execPath).toBe(process.execPath);
+      expect(found.execPath).toBe(stableNode(process.execPath));
       expect(await status(found)).toBe(200);
       await until(() => (readFileSync(serverLogPath(home), 'utf8').includes(`as pid ${found.pid}`) ? true : null));
 
@@ -100,6 +100,57 @@ describe('server entry point', () => {
       expect((await recorded()).configDir).toBe(resolve(configDir));
     } finally {
       await until(() => (record() !== null ? true : null));
+      await stopAndWait();
+      await until(() => (record() === null ? true : null));
+    }
+  }, 60_000);
+
+  it.skipIf(process.platform === 'win32')("starts a crashed server again after Homebrew replaced the Node.js that the supervisor runs on", async () => {
+    const prefix = join(realpathSync(home), 'homebrew');
+    const keg = (version: string): string => join(prefix, 'Cellar', 'node', version);
+    const link = join(prefix, 'opt', 'node');
+    const crash = join(home, 'crash-server');
+    // A copy, since a hard link can break Homebrew's Node.js on macOS (`nodeOnly`). Homebrew's finds its libnode in the lib folder beside bin.
+    const install = (version: string): void => {
+      mkdirSync(join(keg(version), 'bin'), { recursive: true });
+      copyFileSync(process.execPath, join(keg(version), 'bin', 'node'));
+      symlinkSync(join(dirname(process.execPath), '..', 'lib'), join(keg(version), 'lib'));
+      rmSync(link, { force: true });
+      symlinkSync(keg(version), link);
+    };
+
+    mkdirSync(volantFolderOf(home), { recursive: true });
+    mkdirSync(dirname(link), { recursive: true });
+    install('1.0.0');
+    // A server that finds its pid in the crash file kills itself, so the test signals no pid.
+    writeFileSync(serverBundlePath(home), `
+import { existsSync, readFileSync } from 'node:fs';
+setInterval(() => {
+  if (existsSync(${JSON.stringify(crash)}) && readFileSync(${JSON.stringify(crash)}, 'utf8') === String(process.pid)) process.kill(process.pid, 'SIGKILL');
+}, 25).unref();
+await import(${JSON.stringify(pathToFileURL(main).href)});
+`);
+
+    const supervisor = launch(main, {}, ['supervise', '--grace-ms=0', '--check-ms=200'], join(keg('1.0.0'), 'bin', 'node'));
+
+    try {
+      const first = await recorded();
+
+      install('2.0.0');
+      rmSync(keg('1.0.0'), { recursive: true });
+      writeFileSync(crash, String(first.pid));
+
+      const again = await until(() => {
+        const found = record();
+
+        return found !== null && found.token !== first.token ? found : null;
+      }, 40_000);
+
+      expect(await status(again)).toBe(200);
+      expect(await stopSupervisor(home)).toBe(true);
+      expect((await supervisor.exited).code).toBe(0);
+    } finally {
+      await stopSupervisor(home).catch(() => false);
       await stopAndWait();
       await until(() => (record() === null ? true : null));
     }

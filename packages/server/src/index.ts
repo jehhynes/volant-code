@@ -8,6 +8,7 @@ export * from './lifecycle/serve.js';
 export * from './routes/http.js';
 export * from './routes/routeHandler.js';
 export * from './lifecycle/processEnvironment.js';
+export { stableNode } from './lifecycle/runtime.js';
 export * from './lifecycle/start.js';
 export * from './install/autostart.js';
 export { autostartSystem } from './install/autostart/systems.js';

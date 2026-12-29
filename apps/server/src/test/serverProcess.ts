@@ -180,7 +180,7 @@ export function withFakeAgents(dir: string): Record<string, string | undefined> 
   return { ...env, PATH: [dir, env['PATH']].join(delimiter) };
 }
 
-export function launch(entry: string, extra: Record<string, string | undefined>, args: string[]): { child: ChildProcess; exited: Promise<{ code: number | null; stdout: string; stderr: string; pid: number | undefined }> } {
+export function launch(entry: string, extra: Record<string, string | undefined>, args: string[], node = process.execPath): { child: ChildProcess; exited: Promise<{ code: number | null; stdout: string; stderr: string; pid: number | undefined }> } {
   // isolatedHarnesses keeps hook installation inside the temporary OS home folder and the operator's Antigravity out of reach. PATH holds only a
   // folder with Node.js alone and, on Windows, System32, so the server runs no real Claude or Codex: an orphaned Codex app-server from the hook
   // trust exchange held <home>/.codex past the cleanup.
@@ -191,7 +191,7 @@ export function launch(entry: string, extra: Record<string, string | undefined>,
     delete env[key];
   }
 
-  const child = spawn(process.execPath, [entry, ...args, `--home=${home}`, ...(['report', 'session', 'holder', 'restart', 'install', 'autostart', 'config', 'settings', 'source', 'plugin'].includes(args[0] ?? '') ? [] : ['--extension-port=0', '--page-port=0'])], { windowsHide: true, env });
+  const child = spawn(node, [entry, ...args, `--home=${home}`, ...(['report', 'session', 'holder', 'restart', 'install', 'autostart', 'config', 'settings', 'source', 'plugin'].includes(args[0] ?? '') ? [] : ['--extension-port=0', '--page-port=0'])], { windowsHide: true, env });
   let stdout = '';
   let stderr = '';
 
