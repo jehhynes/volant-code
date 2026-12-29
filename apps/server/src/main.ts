@@ -595,7 +595,7 @@ const SETUP_USAGE = `Usage: server.js setup [--no-autostart] [--no-open] [${STAR
 
 /**
  * What `npx volant-code` runs: installs this build folder's release, starts the server with the flags `start` takes, turns on autostart where none
- * was installed before, so a later run keeps the operator's choice, says which programs it found, offers on that first install to open the page to other devices, and opens the web UI. Exit codes as `install`'s and `start`'s.
+ * was installed before, or else says whether it is on, so a later run keeps the operator's choice, says which programs it found, offers on that first install to open the page to other devices, and opens the web UI. Exit codes as `install`'s and `start`'s.
  */
 async function setup(home: string, rest: readonly string[], bundle: string | undefined): Promise<number> {
   const passed = rest.filter((argument) => argument !== '--no-autostart' && argument !== '--no-open');
@@ -615,8 +615,19 @@ async function setup(home: string, rest: readonly string[], bundle: string | und
 
   if (started !== 0) return started;
 
-  if (first && !rest.includes('--no-autostart') && (await autostart(home, ['on'])) !== 0) {
-    process.stderr.write(`Volant Code runs, but does not start by itself. To try again, run: node "${serverBundlePath(home)}" autostart on\n`);
+  if (!rest.includes('--no-autostart')) {
+    const command = `node "${serverBundlePath(home)}" autostart`;
+
+    if (first) {
+      if ((await autostart(home, ['on'])) !== 0) {
+        process.stderr.write(`Volant Code runs, but autostart is not completely on. To try again, run: ${command} on\n`);
+      }
+    } else {
+      // A first install whose start failed left autostart off, which setup cannot tell from the operator's choice.
+      const on = await autostartOn(autostartCli(home, () => {}, () => {}));
+
+      process.stdout.write(`Start at login is ${on ? 'on. To turn it off' : 'off. To turn it on'}, run: ${command} ${on ? 'off' : 'on'}\n`);
+    }
   }
 
   process.stdout.write(await programsFound(home, !first));

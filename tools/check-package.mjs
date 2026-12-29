@@ -158,6 +158,7 @@ try {
   const again = await npx(newer, ['setup', '--no-open']);
 
   check(/already running/.test(again), 'a second setup keeps the server running');
+  check(again.includes(`Start at login is ${autostart ? 'on' : 'off'}.`), 'a second setup says whether start at login is on');
   await npx(newer, ['uninstall']);
   installed = false;
   check(!existsSync(join(folder, 'server.js')) && !existsSync(join(folder, 'holder')), 'uninstall removes the program');

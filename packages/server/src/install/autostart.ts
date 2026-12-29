@@ -247,7 +247,10 @@ export interface AutostartCli extends AutostartDeps {
   err(text: string): void;
 }
 
-/** Whether the login start runs this Volant Code folder's server, as the tray's Start automatically shows. */
+/**
+ * Whether the login start runs this Volant Code folder's server, as the tray's Start automatically shows. An entry whose Node.js is gone, as after a
+ * version manager's upgrade, starts nothing, so it counts as off: turning autostart on writes it again.
+ */
 export async function autostartOn(cli: AutostartCli): Promise<boolean> {
   if (cli.system === null) {
     return false;
@@ -256,7 +259,7 @@ export async function autostartOn(cli: AutostartCli): Promise<boolean> {
   const entry: StartEntry = { runtime: cli.runtime, bundle: cli.bundle, home: cli.home };
   const { login } = await cli.system.state(entry, cli);
 
-  return login !== null && namesBundle(login, entry, cli.system.platform);
+  return login !== null && namesBundle(login, entry, cli.system.platform) && cli.exists(/^"([^"]*)"/.exec(login)![1]!);
 }
 
 /**
@@ -354,6 +357,12 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
     if (!cli.exists(entry.bundle)) {
       cli.err(`No server is installed in ${entry.bundle}; run <extension folder>/dist/server.js install first.\n`);
+      return 1;
+    }
+
+    // The tray can still run on a Node.js that an upgrade removed, which would start nothing.
+    if (!cli.exists(entry.runtime)) {
+      cli.err(`Refused: ${entry.runtime}, which runs this command, was removed. In a terminal, run: node "${entry.bundle}" autostart on\n`);
       return 1;
     }
 

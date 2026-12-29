@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AUTOSTART_USAGE, refreshAutostartPath, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
+import { autostartOn, AUTOSTART_USAGE, refreshAutostartPath, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
 import { LINGER_LINE, linuxAutostart, supervisorUnit } from '../autostart/linux.js';
 import { agentCommand, launchAgent, linkScript, LSREGISTER, macAutostart } from '../autostart/macos.js';
 import { HIDDEN_LAUNCHER, LINK_KEY, regValue, RUN_KEY, runValueName, supervisorTaskXml, taskCommand, windowsAutostart } from '../autostart/windows.js';
@@ -130,6 +130,18 @@ function fake(overrides: Partial<AutostartCli> = {}): Fake {
 const persisted: boolean[] = [];
 
 const changes = (runs: string[][]): string[][] => runs.filter((run) => run[1] !== 'query' && run[1] !== '/query');
+
+describe('autostartOn', () => {
+  it('counts as on only while the Node.js its login entry runs exists', async () => {
+    const { cli } = fake();
+
+    expect(await autostartOn(cli)).toBe(false);
+    expect(await runAutostart(['on'], cli)).toBe(0);
+    expect(await autostartOn(cli)).toBe(true);
+    // A later install runs on another Node.js, after the entry's was removed.
+    expect(await autostartOn({ ...cli, runtime: 'C:\\new\\node.exe', exists: (path) => path !== NODE })).toBe(false);
+  });
+});
 
 describe('windowsCommandLine', () => {
   it('quotes every argument and doubles trailing backslashes so they do not escape the closing quote', () => {
@@ -319,6 +331,7 @@ describe('server.js autostart on Windows', () => {
       [{ home: 'C:\\Users\\100%', bundle: 'C:\\Users\\100%\\.volant\\server.js' }, 'Refused: C:\\Users\\100%\\.volant\\server.js holds a character the login start cannot quote safely (" % or a line break).\n'],
       [{ env: { SystemRoot: 'C:\\Windows' } }, 'Refused: USERNAME is not set, so the supervisor task cannot name the user whose logon starts it.\n'],
       [{ exists: () => false }, `No server is installed in ${BUNDLE}; run <extension folder>/dist/server.js install first.\n`],
+      [{ exists: (path: string) => path !== NODE }, `Refused: ${NODE}, which runs this command, was removed. In a terminal, run: node "${BUNDLE}" autostart on\n`],
       [{ configDir: async () => ({ error: 'C:\\Users\\me\\.volant\\config.json is not valid JSON; fix it, or run server.js config set configDir <folder>' }) }, 'Refused: C:\\Users\\me\\.volant\\config.json is not valid JSON; fix it, or run server.js config set configDir <folder>.\n'],
     ];
 

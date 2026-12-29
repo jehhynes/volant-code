@@ -390,7 +390,7 @@ describe('setup and uninstall', () => {
     }
   }, 120_000);
 
-  it('says why the first start failed', async () => {
+  it('says why the first start failed, and at the next run that start at login is off', async () => {
     const home = join(root, 'home-failed-start');
     const env = { ...withFakeAgents(join(home, 'bin')), ...isolatedHarnesses(home) };
     const settings = join(volantFolderOf(home), 'settings.json');
@@ -407,6 +407,15 @@ describe('setup and uninstall', () => {
       // The error itself is on a later line of the log entry.
       expect(failed.stderr).toMatch(/^- .*projects\.app\.name/m);
       expect(failed.stderr).toContain(`See ${serverLogPath(home)}.`);
+
+      writeFileSync(settings, '{}');
+
+      // Without --no-autostart: a later run only reads autostart, so it writes no entry of the operating system's user.
+      const next = await setup();
+
+      expect(next.code, next.stderr).toBe(0);
+      expect(next.stdout).toContain(`Start at login is off. To turn it on, run: node "${serverBundlePath(home)}" autostart on\n`);
+      expect((await setup('--no-autostart')).stdout).not.toContain('Start at login');
     } finally {
       await run([join(copy, 'server.js'), 'uninstall', '--yes', `--home=${home}`], env);
     }

@@ -6,7 +6,7 @@ The commands are for Linux and macOS. On Windows, write `"$HOME\.volant\server.j
 
 ## Start with the computer
 
-The first install turns on autostart, so Volant Code starts at login on Windows and macOS and at boot on Linux, and starts again if it stops unexpectedly. Later installs keep your choice.
+The first install turns on autostart, so Volant Code starts at login on Windows and macOS and at boot on Linux, and starts again if it stops unexpectedly. Later installs keep your choice, say whether start at login is on, and print the command that changes it.
 
 - To install without it, run `npx volant-code@latest --no-autostart`.
 - Turn it on and off with the tray icon's **Start automatically**.
