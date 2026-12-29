@@ -121,7 +121,7 @@ describe('server entry point', () => {
     const refused = await start('--idle-ms=60000').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version ${SCHEMA_VERSION}. ${how} Keep volant.db: it holds every work item.`));
+    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version ${SCHEMA_VERSION}. ${how} Keep volant.db: the file contains every work item.`));
     expect(record()).toBeNull();
   }, 60_000);
 
@@ -150,7 +150,7 @@ describe('server entry point', () => {
       mkdirSync(volantFolderOf(home), { recursive: true });
       writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
-      expect(await start('--stop').exited).toMatchObject({ code: 1, stdout: '', stderr: `The Volant Code server (pid ${process.pid}) did not answer, so it was not stopped.\n` });
+      expect(await start('--stop').exited).toMatchObject({ code: 1, stdout: '', stderr: `The Volant Code server (pid ${process.pid}) did not answer, so no server was stopped.\n` });
       expect(shutdowns).toBe(1);
     } finally {
       busy.closeAllConnections();
@@ -168,7 +168,7 @@ describe('server entry point', () => {
       const refused = await start('--wait-ms=200').exited;
 
       expect(refused.code).toBe(1);
-      expect(refused.stderr).toMatch(stamped('warn', "server: did not start: another process holds the server's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which server holds it."));
+      expect(refused.stderr).toMatch(stamped('warn', "server: did not start: another process holds the server's lock but does not answer. The lock is usually released when that process exits. If this error repeats, the lines above show which server holds the lock."));
       expect(record()).toBeNull();
     } finally {
       await releaseServerLock(lock!);

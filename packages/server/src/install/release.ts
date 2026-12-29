@@ -144,7 +144,7 @@ export async function installRelease(dist: string, home: string): Promise<{ serv
   }
 
   if (lock === null) {
-    return { error: `Another install into ${board} is running. Run this one again when it ends.` };
+    return { error: `Another install into ${board} is running. Run this install again when the other install ends.` };
   }
 
   try {

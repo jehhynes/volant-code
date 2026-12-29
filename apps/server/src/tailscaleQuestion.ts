@@ -10,7 +10,7 @@ export interface TailscaleQuestion {
   write(text: string): void;
 }
 
-const LATER = 'To open it on your phone and other devices, choose Set up Tailscale in Settings › Devices.\n';
+const LATER = 'To open Volant Code on your phone and other devices, press "Set up Tailscale" in Settings › Devices.\n';
 
 const yes = (answer: string): boolean => /^(y(es)?)?$/i.test(answer.trim());
 
@@ -37,7 +37,7 @@ export async function askTailscale({ notReady, ask, setUp, write }: TailscaleQue
     const done = await setUp();
 
     if ('address' in done) {
-      write(`Your devices reach Volant Code at ${done.address}. Pair each one in Settings › Devices.\n`);
+      write(`Your devices reach Volant Code at ${done.address}. Pair each device in Settings › Devices.\n`);
       return;
     }
 

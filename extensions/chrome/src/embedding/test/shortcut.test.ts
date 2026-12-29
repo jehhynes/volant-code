@@ -86,7 +86,7 @@ describe('shortcut request authorization', () => {
   it('refuses without downloading when the server check misses its deadline', async () => {
     const sender = { origin: 'http://127.0.0.1:64926', url: 'http://127.0.0.1:64926/page/' };
     const save = vi.fn(async () => 'icon');
-    expect(await shortcutRequest(sender, null, async () => { throw new Error('The server did not answer.'); }, save)).toEqual({ error: 'Open the signed-in Volant Code page with Embedded browser tabs enabled.' });
+    expect(await shortcutRequest(sender, null, async () => { throw new Error('The server did not answer.'); }, save)).toEqual({ error: 'Sign in to Volant Code and turn on "Embedded browser tabs" in Settings › Embedded browser.' });
     expect(save).not.toHaveBeenCalled();
   });
 });

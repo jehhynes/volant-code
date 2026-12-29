@@ -159,7 +159,7 @@ function Measures({ load, detail = false }: { load: EnvironmentLoad; detail?: bo
 /** Why a row shows no readings; null for one with them. */
 function why(row: LoadRow): string | null {
   if (row.state === 'unavailable') {
-    return row.plugin === 'off' ? `Load meter is off on ${row.name}.` : row.plugin === 'problem' ? `Load meter has a problem on ${row.name}; see Settings › Plugins there.` : `Load not reported: ${row.name} does not run the load meter.`;
+    return row.plugin === 'off' ? `Load meter is off on ${row.name}.` : row.plugin === 'problem' ? `Load meter has a problem on ${row.name}. See Settings › Plugins on ${row.name}.` : `Load not reported: ${row.name} does not run the load meter.`;
   }
 
   return row.state === 'off' ? 'Not reached' : row.state === 'older' ? `Load not reported: ${row.name} runs an older Volant Code. Update Volant Code on ${row.name}.` : row.state === 'waiting' ? 'No reading yet.' : null;

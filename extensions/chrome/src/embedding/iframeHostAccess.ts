@@ -44,14 +44,14 @@ export class IframeHostAccess {
         if (access === 'refused') await this.deps.remember(false);
         this.deps.shell(false);
         this.deps.note(access === 'offline'
-          ? 'Cannot reach Volant Code. Connect once to verify this server, then retry.'
-          : typeof probed === 'string' ? 'Sign in to Volant Code and enable Embedded browser tabs, then retry.' : probed.refused);
+          ? 'Could not reach Volant Code. Check that Volant Code runs and that this computer can reach the server. This page checks again every few seconds.'
+          : typeof probed === 'string' ? 'Sign in to Volant Code and turn on "Embedded browser tabs" in Settings › Embedded browser. This page checks again every few seconds.' : probed.refused);
       }
     } catch {
       if (this.#stopped) return;
       this.deps.authority(false);
       this.deps.shell(false);
-      this.deps.note('Cannot read the extension’s saved server. Reload the extension and retry.');
+      this.deps.note('Could not read the saved server address of the extension. If you still see this message, reload the extension.');
     }
   }
   async leave(): Promise<void> {
@@ -64,7 +64,7 @@ export class IframeHostAccess {
       this.deps.leave();
     } catch {
       this.deps.shell(false);
-      this.deps.note('Cannot clear the saved server. Reload the extension and retry.');
+      this.deps.note('Could not clear the saved server address of the extension. Reload the extension, then try again.');
     }
   }
 }

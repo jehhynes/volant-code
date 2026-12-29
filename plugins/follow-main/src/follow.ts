@@ -118,11 +118,11 @@ export class Follow {
   async #follow(told: boolean): Promise<string | null | undefined> {
     const { source, build, installedBuild } = this.ports.server;
 
-    if (source === null) return 'This server was not built from source, so it has no checkout to update.';
+    if (source === null) return 'This server was not built from source, so there is no checkout to update.';
 
     const { checkout, commit } = source;
 
-    if (!existsSync(checkout)) return `The checkout this server was built from is gone: ${checkout}. Build and install main from another one.`;
+    if (!existsSync(checkout)) return `The checkout this server was built from is gone: ${checkout}. Build and install main from another checkout.`;
 
     const fetched = await this.#git(checkout, 'fetch', 'origin', 'main');
 
@@ -138,7 +138,7 @@ export class Follow {
 
     if (commit === null || !(await this.#holds(checkout, main, commit))) {
       // A branch's build that holds all of main misses nothing.
-      return commit !== null && (await this.#holds(checkout, commit, main)) ? null : 'This server runs a build that is not on main, so it takes no updates. Install main to follow it again.';
+      return commit !== null && (await this.#holds(checkout, commit, main)) ? null : 'This server runs a build that is not on main, so Follow main does not update the server. To get updates again, install main.';
     }
 
     const installed = installedBuild();
@@ -154,7 +154,7 @@ export class Follow {
 
     const unfit = await this.#unfit(checkout, main);
 
-    if (unfit !== null) return `Main has moved, but ${checkout} ${unfit}, so it was not updated.`;
+    if (unfit !== null) return `Main has new commits, but ${checkout} ${unfit}, so the checkout was not updated.`;
 
     return this.ports.run('main is being installed', () => this.#install(checkout, main, installed));
   }
@@ -188,7 +188,7 @@ export class Follow {
     // Work begun in the checkout during the build can be in what it built.
     const meanwhile = await this.#unfit(checkout, main);
 
-    if (meanwhile !== null) return `Main was built, but ${checkout} now ${meanwhile}, so it was not installed.`;
+    if (meanwhile !== null) return `Main was built, but ${checkout} now ${meanwhile}, so the build was not installed.`;
 
     // Someone installed another build meanwhile, such as one to test.
     if (installedBuild() !== installed) return OTHER_BUILD;
@@ -217,7 +217,7 @@ export class Follow {
   }
 }
 
-const OTHER_BUILD = 'Another build is installed and starts once this server is quiet.';
+const OTHER_BUILD = 'Another build is installed. The server will restart on that build when the server finishes its current operations.';
 
 /** Whether the checkout's packages are missing or older than its lockfile, which npm's own record of an install tells. */
 function stalePackages(checkout: string): boolean {

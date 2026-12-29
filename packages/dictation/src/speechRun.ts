@@ -22,7 +22,7 @@ export const QUIET_MS = 10 * 60_000;
 
 export const NO_ANSWER = 'Dictation stopped: Volant Code did not answer. The last words may be missing.';
 export const noLastWords = (name: string): string => `Dictation stopped: ${name} did not finish in time. The last words may be missing.`;
-export const CUT = 'Volant Code restarted during dictation, so a word may be missing. Check the text, then send it.';
+export const CUT = 'Volant Code restarted during dictation, so a word may be missing. Check the text, then send the message.';
 /** How much of the start may be pure silence before the page says so: a microphone that hears a room gives some noise, but noise suppression may take all of it. */
 export const SILENT_SAMPLES = RATE * 3;
 export const SILENT = 'No sound from the microphone yet.';

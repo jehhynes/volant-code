@@ -230,7 +230,7 @@ describe('the standalone build (npm run install-local)', () => {
 
     for (const result of results) {
       if (result.code !== 0) {
-        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${volantFolderOf(home)} is running. Run this one again when it ends.\nThe installed server bundle is unchanged.\n` });
+        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${volantFolderOf(home)} is running. Run this install again when the other install ends.\nThe installed server bundle is unchanged.\n` });
       }
     }
 
@@ -350,9 +350,9 @@ describe('setup and uninstall', () => {
       expect(first.stdout).toMatch(/Started the server: pid \d+/);
       expect(first.stdout).toContain('found    Claude Code');
       expect(first.stdout).toContain('missing  GitHub CLI');
-      expect(first.stdout).toContain(`run this in a new terminal:\n  node "${serverBundlePath(home)}" restart\n`);
+      expect(first.stdout).toContain(`run this command in a new terminal:\n  node "${serverBundlePath(home)}" restart\n`);
       // Without a terminal nothing is asked or changed.
-      expect(first.stdout).toContain('choose Set up Tailscale in Settings › Devices');
+      expect(first.stdout).toContain('press "Set up Tailscale" in Settings › Devices');
       expect(first.stdout).not.toContain('[Y/n]');
       expect(readFileSync(join(folder, 'settings.json'), 'utf8')).not.toContain('"tailscale": true');
       expect(first.stdout).toMatch(/http:\/\/127\.0\.0\.1:\d+\/page\?t=[0-9a-f]{64}/);

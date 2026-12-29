@@ -2,7 +2,7 @@
   "id": "follow-main",
   "name": "Follow main",
   "version": "0.0.0",
-  "description": "For a server built from source: when a paired computer installs a new main, this one pulls, builds and installs it too, without asking.",
+  "description": "For a server built from source: when a paired computer installs a new build of main, this computer also pulls, builds and installs main, without asking.",
   "icon": { "codicon": "repo-pull" },
   "server": "server.mjs",
   "defaultOn": false

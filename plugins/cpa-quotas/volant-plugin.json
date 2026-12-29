@@ -2,7 +2,7 @@
   "id": "cpa-quotas",
   "name": "CLI Proxy API quotas",
   "version": "0.0.0",
-  "description": "Multi-subscription quota headroom from a local CLI Proxy API instance on the icon strip.",
+  "description": "Shows on the icon strip how much quota is left on each subscription of a local CLI Proxy API.",
   "icon": { "codicon": "pie-chart" },
   "server": "server.mjs",
   "page": "page.mjs",
@@ -13,14 +13,14 @@
       "label": "CLI Proxy API URL",
       "type": "text",
       "hint": "http://127.0.0.1:8317",
-      "help": "Local CLI Proxy API address on the machine that runs it."
+      "help": "The address of CLI Proxy API on the computer that runs CLI Proxy API."
     },
     {
       "key": "keyFile",
       "label": "Management key file",
       "type": "path",
       "hint": "~/.volant/cpa-management-key",
-      "help": "Local file holding the CLI Proxy API management key. Leave absent on environments without CLI Proxy API (viewer-only). Also reads CPA_MANAGEMENT_KEY."
+      "help": "The local file that contains the CLI Proxy API management key. Volant Code also reads the key from CPA_MANAGEMENT_KEY. On an environment without CLI Proxy API, do not create the file. That environment then shows only the quotas of other environments."
     },
     {
       "key": "pollSeconds",

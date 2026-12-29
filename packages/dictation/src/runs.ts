@@ -9,7 +9,7 @@ export const LAST_WORDS_MS = 9_000;
 /** How long a dictation is kept without a step, longer than the page goes on trying (`GIVE_UP_MS`), so a step sent again still finds its answer. */
 export const IDLE_MS = 60_000;
 
-export const LOST = 'Dictation stopped: Volant Code lost it.';
+export const LOST = 'Dictation stopped: Volant Code lost the connection to the dictation.';
 
 /** What a connection tells its dictation. After the first of `done`, `failed` and `closed`, the rest change nothing. */
 export interface ConnectionEvents {

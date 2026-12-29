@@ -247,7 +247,7 @@ describe('the load meter', () => {
     expect(open().map((row) => [row.dataset['state'], row.querySelector('.load-row-why')?.textContent])).toEqual([
       ['waiting', 'No reading yet.'],
       ['unavailable', 'Load meter is off on forge.'],
-      ['unavailable', 'Load meter has a problem on kestrel; see Settings › Plugins there.'],
+      ['unavailable', 'Load meter has a problem on kestrel. See Settings › Plugins on kestrel.'],
       ['unavailable', 'Load not reported: nimbus does not run the load meter.'],
     ]);
 

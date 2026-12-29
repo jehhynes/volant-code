@@ -61,7 +61,7 @@ export class LimitContinue {
           }
 
           if (typedAt !== null && typedAt > limit.at) {
-            this.ports.log(`session ${session.id} not continued after its usage limit: the operator typed in it`);
+            this.ports.log(`session ${session.id} not continued after its usage limit: the operator typed in the session`);
             this.ports.send({ type: 'limit-skipped', sessionId: session.id, reason: 'input' });
             continue;
           }

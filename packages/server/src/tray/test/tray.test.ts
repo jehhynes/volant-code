@@ -331,7 +331,7 @@ describe('runTrayCommand', () => {
     const status = command(['status'], home);
 
     expect(await status.done).toBe(0);
-    expect(status.out.join('')).toBe('Tray: off (server.js tray off); server.js tray on turns it on, not running.\n');
+    expect(status.out.join('')).toBe('Tray: off, not running. To turn the tray on, run server.js tray on.\n');
 
     const on = command(['on'], home);
 

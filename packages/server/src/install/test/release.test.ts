@@ -195,7 +195,7 @@ describe('installRelease', () => {
 });
 
 describe('one install at a time', () => {
-  const refused = (): string => `Another install into ${volantFolderOf(home)} is running. Run this one again when it ends.`;
+  const refused = (): string => `Another install into ${volantFolderOf(home)} is running. Run this install again when the other install ends.`;
 
   it('refuses a second install started while one runs, leaving a server and holder from one release', async () => {
     const first = join(root, 'first');

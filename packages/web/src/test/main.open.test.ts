@@ -598,7 +598,7 @@ describe('the page in use', () => {
     input.value = 'Ship it';
     input.dispatchEvent(new Event('input'));
     await rendered();
-    answers['/send'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
+    answers['/send'] = { status: 503, body: { error: 'The server is restarting on a new build. Try again in a few seconds.' } };
     await click('button.send');
     await vi.advanceTimersByTimeAsync(SEND_RETRY_MS);
     await rendered();

@@ -22,7 +22,7 @@ describe('host offline shell', () => {
   it('refuses unknown offline origins and forgets trust on an explicit rejection', async () => {
     const r = rig(); r.access('offline'); await r.hostAccess.refresh();
     expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
-    expect(r.note).toHaveBeenLastCalledWith('Cannot reach Volant Code. Connect once to verify this server, then retry.');
+    expect(r.note).toHaveBeenLastCalledWith('Could not reach Volant Code. Check that Volant Code runs and that this computer can reach the server. This page checks again every few seconds.');
     r.access('enabled'); await r.hostAccess.refresh();
     r.access('refused'); await r.hostAccess.refresh(); expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false);
     r.access('offline'); await r.hostAccess.refresh(); expect(r.shell).toHaveBeenLastCalledWith(false);
@@ -33,7 +33,7 @@ describe('host offline shell', () => {
     expect(r.note).toHaveBeenLastCalledWith('Volant Code refused: The page is not served as this name.');
     expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
     r.access('refused'); await r.hostAccess.refresh();
-    expect(r.note).toHaveBeenLastCalledWith('Sign in to Volant Code and enable Embedded browser tabs, then retry.');
+    expect(r.note).toHaveBeenLastCalledWith('Sign in to Volant Code and turn on "Embedded browser tabs" in Settings › Embedded browser. This page checks again every few seconds.');
   });
   it('clears offline trust before leaving through a settings message, even with a save in flight', async () => {
     let saved = false, finish!: () => void;
@@ -69,7 +69,7 @@ describe('host offline shell', () => {
     const hostAccess = new IframeHostAccess({ probe, remembered: async () => { throw new Error('storage'); }, remember: vi.fn(), authority, shell, note, leave: vi.fn() });
     const pending = hostAccess.refresh(); await hostAccess.refresh(); expect(probe).toHaveBeenCalledTimes(1);
     finish('offline'); await pending; expect(authority).toHaveBeenLastCalledWith(false); expect(shell).toHaveBeenLastCalledWith(false);
-    expect(note).toHaveBeenLastCalledWith('Cannot read the extension’s saved server. Reload the extension and retry.');
+    expect(note).toHaveBeenLastCalledWith('Could not read the saved server address of the extension. If you still see this message, reload the extension.');
   });
 });
 
@@ -97,8 +97,8 @@ describe('host access probe', () => {
     expect(await iframeAccess(async () => new Response('{"enabled":true,"origins":[]}'), local, null)).toBe('refused');
   });
   it('names the cause of a refusal the server explains, and no cause for another', async () => {
-    const off = { refused: 'Embedded browser tabs is off. Turn it on in Settings › Embedded browser, then retry.' };
-    expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Volant Code. Sign in, then retry.' });
+    const off = { refused: '"Embedded browser tabs" is off. Turn on "Embedded browser tabs" in Settings › Embedded browser, then try again.' };
+    expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Volant Code. Sign in, then try again.' });
     expect(await iframeProbe(async () => new Response('{"error":"The page is not served as this name."}', { status: 403 }), origin, origin)).toEqual({ refused: 'Volant Code refused: The page is not served as this name.' });
     expect(await iframeProbe(async () => new Response(JSON.stringify({ error: 'x'.repeat(400) }), { status: 403 }), origin, origin)).toEqual({ refused: `Volant Code refused: ${'x'.repeat(300)}` });
     for (const body of ['', 'null', '{}', '{"error":""}', '{"error":3}']) expect(await iframeProbe(async () => new Response(body, { status: 403 }), origin, origin)).toBe('refused');

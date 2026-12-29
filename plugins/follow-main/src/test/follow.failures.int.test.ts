@@ -54,7 +54,7 @@ describe('a failure', () => {
     desk.source = { checkout: join(root, 'moved'), commit: desk.source!.commit };
     desk.create();
     await desk.follow.check();
-    expect(desk.notice).toBe(`The checkout this server was built from is gone: ${join(root, 'moved')}. Build and install main from another one.`);
+    expect(desk.notice).toBe(`The checkout this server was built from is gone: ${join(root, 'moved')}. Build and install main from another checkout.`);
   });
 });
 

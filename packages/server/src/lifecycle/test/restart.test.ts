@@ -98,8 +98,8 @@ describe('ServerRestart', () => {
 
     expect(server.calls).toEqual(['successor', 'handOver']);
     expect(server.lines).toEqual([
-      'server: restart onto build b2 waits: a session is starting',
-      'server: restart onto build b2 waits: a request is being answered',
+      'server: will restart on build b2 after this ends: a session is starting',
+      'server: will restart on build b2 after this ends: a request is being answered',
       'server: restarting from build b1 onto build b2 (it is installed)',
     ]);
 
@@ -139,7 +139,7 @@ describe('ServerRestart', () => {
     await restart.check();
 
     expect(server.calls).toEqual(['successor', 'cancel']);
-    expect(server.lines.at(-1)).toBe('server: restart onto build b2 waits: a message is being sent');
+    expect(server.lines.at(-1)).toBe('server: will restart on build b2 after this ends: a message is being sent');
 
     server.set({ quiet: null, successor: async () => (server.calls.push('successor'), { pid: 42, cancel: () => server.calls.push('cancel'), exited: new Promise<void>(() => {}) }) });
     await restart.check();
@@ -163,7 +163,7 @@ describe('ServerRestart', () => {
     await restart.check();
 
     expect(server.calls).toEqual(['successor', 'handOver']);
-    expect(server.lines).toEqual(['server: restart asked by server.js restart', 'server: restart onto build b1 waits: a triage is running', 'server: restarting from build b1 onto build b1 (asked by server.js restart)']);
+    expect(server.lines).toEqual(['server: restart asked by server.js restart', 'server: will restart on build b1 after this ends: a triage is running', 'server: restarting from build b1 onto build b1 (asked by server.js restart)']);
     expect(restart.request()).toEqual({ refused: 'The server is already restarting.' });
   });
 
@@ -230,8 +230,8 @@ describe('ServerRestart', () => {
 
     expect(server.calls).toEqual(['successor', 'handOver']);
     expect(server.lines).toEqual([
-      'server: restart onto build b2 waits: a source is being read; a triage is running',
-      'server: restart onto build b2 waits: a triage is running',
+      'server: will restart on build b2 after this ends: a source is being read; a triage is running',
+      'server: will restart on build b2 after this ends: a triage is running',
       'server: restarting from build b1 onto build b2 (it is installed)',
     ]);
   });
@@ -257,7 +257,7 @@ describe('ServerRestart', () => {
 
     expect(server.calls).toEqual(['successor', 'handOver']);
     await expect(during).rejects.toThrow(Paused);
-    await expect(server.activity.run('a triage is running', async () => 'triaged')).rejects.toThrow('The server is restarting onto a new build; try again in a few seconds.');
+    await expect(server.activity.run('a triage is running', async () => 'triaged')).rejects.toThrow('The server is restarting on a new build. Try again in a few seconds.');
   });
 
   it('admits operations again when the handover fails', async () => {
@@ -286,7 +286,7 @@ describe('ServerRestart', () => {
     await restart.check();
 
     expect(server.calls).toEqual(['successor', 'cancel']);
-    expect(server.lines.at(-1)).toBe('server: restart onto build b2 waits: a session is starting');
+    expect(server.lines.at(-1)).toBe('server: will restart on build b2 after this ends: a session is starting');
     expect(await server.activity.run('a source is being read', async () => 'read')).toBe('read');
     end();
   });

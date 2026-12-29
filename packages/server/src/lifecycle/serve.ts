@@ -196,7 +196,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
   if (lock === null) {
     const existing = await waitForServer(home, options.waitMs ?? DEFAULT_WAIT_MS);
 
-    return existing === null ? { refused: "another process holds the server's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which server holds it" } : { existing };
+    return existing === null ? { refused: "another process holds the server's lock but does not answer. The lock is usually released when that process exits. If this error repeats, the lines above show which server holds the lock" } : { existing };
   }
 
   const serverLock = lock;

@@ -27,8 +27,8 @@ export function iframeTab(url: string | undefined, remote: string | null): { ori
   return null;
 }
 
-const SIGNED_OUT = 'This browser is not signed in to Volant Code. Sign in, then retry.';
-const DISABLED = 'Embedded browser tabs is off. Turn it on in Settings › Embedded browser, then retry.';
+const SIGNED_OUT = 'This browser is not signed in to Volant Code. Sign in, then try again.';
+const DISABLED = '"Embedded browser tabs" is off. Turn on "Embedded browser tabs" in Settings › Embedded browser, then try again.';
 export const REASON_MS = 2_000;
 
 /**
@@ -249,8 +249,8 @@ export class IframeRules {
           if (!stale) await this.#remove(id!);
           return { error };
         };
-        if (enabled === undefined) return refuse('The server did not answer. Check that it is running, then retry.');
-        if (!enabled) return refuse('Embedded browser tabs is off, or this browser is signed out of Volant Code.');
+        if (enabled === undefined) return refuse('The server did not answer. Check that the server is running, then try again.');
+        if (!enabled) return refuse('"Embedded browser tabs" is off, or this browser is signed out of Volant Code.');
         // The page may navigate while its sign-in is checked.
         const current = iframeTab(await this.deps.tab(id!), this.deps.origin);
         if (current?.origin !== origin || current.hosted !== tab.hosted) return refuse('The Volant Code tab navigated away.');

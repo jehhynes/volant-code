@@ -415,7 +415,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(busyWith(activity)).toEqual(['conversations are being read']);
     await restart.check();
     expect(calls).toEqual([]);
-    expect(lines).toEqual(['server: restart onto build b2 waits: conversations are being read']);
+    expect(lines).toEqual(['server: will restart on build b2 after this ends: conversations are being read']);
 
     release();
     await read;

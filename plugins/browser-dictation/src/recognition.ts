@@ -61,12 +61,12 @@ export function speechRecognition(scope: object = globalThis): RecognitionClass 
 export function dictationError(error: string): string {
   switch (error) {
     case 'aborted':
-      return 'Dictation stopped: the browser canceled it.';
+      return 'Dictation stopped: the browser canceled the dictation.';
     case 'no-speech':
       return 'Dictation stopped: the browser heard no speech.';
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'Dictation needs the microphone. Allow it for this page in the browser.';
+      return 'Dictation needs the microphone. Allow the microphone for this page in the browser.';
     case 'audio-capture':
       return 'Dictation stopped: no microphone was found.';
     case 'network':

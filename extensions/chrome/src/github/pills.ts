@@ -57,7 +57,7 @@ function pill(doc: Document, ticket: BoardTicket): HTMLElement {
   // The group and the mark, each once and only where the pill does not show it already, as its label.
   const said = [...new Set([group, mark])].filter((one) => one !== null && one !== label).join(' · ');
 
-  element.title = `Volant Code${said === '' ? '' : `: ${said}`}. Click to open in Volant Code.`;
+  element.title = `Volant Code${said === '' ? '' : `: ${said}`}. Click to open ${ticket.workItemId === null ? 'Volant Code' : 'the work item in Volant Code'}.`;
   // Screen readers often skip the title, so the name says the group and the mark too.
   element.setAttribute('aria-label', [...new Set([label, group, ...(mark === null ? [] : [mark])]), 'open in Volant Code'].join(', '));
   namespace.className = 'volant-namespace';

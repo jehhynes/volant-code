@@ -176,7 +176,7 @@ describe('server.js autostart on Windows', () => {
     expect(taskCommand(tasks.get(TASK)!)).toBe(SUPERVISOR);
     // A supervisor running an older definition is asked to stop before the task runs the new one.
     expect(supervising.stops).toEqual([supervisorAddress('C:\\Users\\me', 'win32')]);
-    expect(out.join('')).toBe('The server now starts at login, and volant:start links start it, for C:\\Users\\me, with the config folder config.json names, now C:\\Users\\me\\.claude\\volant. A supervisor, the scheduled task "Volant Code supervisor", starts it again if it stops without server.js --stop.\n');
+    expect(out.join('')).toBe('The server now starts at login, and volant:start links start the server, for C:\\Users\\me, with the config folder config.json names, now C:\\Users\\me\\.claude\\volant. A supervisor, the scheduled task "Volant Code supervisor", starts the server again if the server stops without server.js --stop.\n');
     expect(COMMAND).not.toContain('--config');
     expect(SUPERVISOR).not.toContain('--config');
 
@@ -253,7 +253,7 @@ describe('server.js autostart on Windows', () => {
     ]);
     expect(mine.supervising.stops).toEqual([supervisorAddress('C:\\Users\\me', 'win32')]);
     expect([mine.registry.size, mine.tasks.size]).toEqual([0, 0]);
-    expect(mine.out.at(-1)).toBe('The server no longer starts at login, volant: links no longer start it, and no supervisor starts it again.\n');
+    expect(mine.out.at(-1)).toBe('The server no longer starts at login, volant: links no longer start the server, and no supervisor starts the server again.\n');
     // The marker that makes a supervisor the task had already launched exit once it takes its lock.
     expect([...mine.files.keys()]).toEqual([supervisorOffPath('C:\\Users\\me')]);
     expect(changes(mine.runs).length).toBe(3);
@@ -269,7 +269,7 @@ describe('server.js autostart on Windows', () => {
     expect(await runAutostart(['off'], other.cli)).toBe(0);
     expect(changes(other.runs)).toEqual([[REG, 'delete', RUN_KEY, '/v', 'Volant Code', '/f']]);
     expect(other.supervising.stops).toEqual([]);
-    expect(other.out.at(-1)).toBe("The volant: link starts another server, so it was left as it is; anything else of this Volant Code folder's is removed.\n");
+    expect(other.out.at(-1)).toBe("The volant: link starts another server, so the entry was not changed. Everything else that autostart added for this Volant Code folder was removed.\n");
 
     // Entries under the same names whose command runs another script, even one that mentions this bundle, are left alone.
     const foreign = fake();
@@ -280,7 +280,7 @@ describe('server.js autostart on Windows', () => {
     expect(await runAutostart(['off'], foreign.cli)).toBe(0);
     expect(changes(foreign.runs)).toEqual([]);
     expect(foreign.tasks.size).toBe(1);
-    expect(foreign.out.at(-1)).toBe("The login entry, the volant: link and the supervisor task start another server, so they were left as they are; anything else of this Volant Code folder's is removed.\n");
+    expect(foreign.out.at(-1)).toBe("The login entry, the volant: link and the supervisor task start another server, so the entries were not changed. Everything else that autostart added for this Volant Code folder was removed.\n");
 
     // A task shaped like the supervisor's whose script is another, with this bundle only as an argument, is another program's too.
     const lookalike = fake();
@@ -430,8 +430,8 @@ describe('server.js autostart on Linux', () => {
       ['loginctl', 'enable-linger', 'me'],
     ]);
     expect(linger.on).toBe(true);
-    expect(out.join('')).toContain('The server now starts at boot, and volant:start links start it');
-    expect(out.join('')).toContain('A supervisor, the systemd user unit volant-supervisor.service, starts it again if it stops without server.js --stop.\n');
+    expect(out.join('')).toContain('The server now starts at boot, and volant:start links start the server');
+    expect(out.join('')).toContain('A supervisor, the systemd user unit volant-supervisor.service, starts the server again if the server stops without server.js --stop.\n');
     // A supervisor the unit did not start is stopped before the unit restarts.
     expect(supervising.stops).toEqual([supervisorAddress('/home/me', 'linux')]);
 
@@ -568,7 +568,7 @@ describe('server.js autostart status with a missing Node.js', () => {
   };
 
   it.each(SYSTEMS)('names it with only the entries that need it, on $system.platform', async (on) => {
-    const line = (names: string) => `Missing Node.js: ${GONE}. Cannot start without it: ${names}. To use the Node.js you have now, run: node "${on.bundle}" autostart on`;
+    const line = (names: string) => `Missing Node.js: ${GONE}. These parts cannot start without that Node.js: ${names}. To use the Node.js you have now, run: node "${on.bundle}" autostart on`;
 
     expect(await added(on, {})).toEqual([]);
     expect(await added(on, { login: GONE })).toEqual([line('login start')]);
@@ -661,7 +661,7 @@ describe('server.js autostart on macOS', () => {
       ['/bin/launchctl', 'bootstrap', 'gui/501', unit],
     ]);
     expect(supervising.stops).toEqual([supervisorAddress(HOME, 'darwin')]);
-    expect(out.join('')).toContain(`A supervisor, the launchd agent ${label}, starts it again if it stops without server.js --stop.\n`);
+    expect(out.join('')).toContain(`A supervisor, the launchd agent ${label}, starts the server again if the server stops without server.js --stop.\n`);
 
     out.length = 0;
     supervising.now = true;

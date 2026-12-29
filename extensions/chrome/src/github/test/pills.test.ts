@@ -137,9 +137,9 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([needs, working, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', snoozed: true, mark: null, stripe: null, links: [], workItemId: null }]));
 
     expect(pills()).toEqual([
-      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Volant Code: Blocked on you. Click to open in Volant Code.' },
-      { card: '94970044', after: 'board-card-header-title-94970044', namespace: 'dev:', text: 'dev:new-dev', group: 'progress', title: 'Volant Code: In progress. Click to open in Volant Code.' },
-      { card: '126571572', after: 'board-card-header-title-126571572', namespace: '', text: 'Not started', group: 'snoozed', title: 'Volant Code: Snoozed. Click to open in Volant Code.' },
+      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Volant Code: Blocked on you. Click to open Volant Code.' },
+      { card: '94970044', after: 'board-card-header-title-94970044', namespace: 'dev:', text: 'dev:new-dev', group: 'progress', title: 'Volant Code: In progress. Click to open Volant Code.' },
+      { card: '126571572', after: 'board-card-header-title-126571572', namespace: '', text: 'Not started', group: 'snoozed', title: 'Volant Code: Snoozed. Click to open Volant Code.' },
     ]);
   });
 
@@ -270,9 +270,9 @@ describe('applyPills', () => {
     });
 
     expect(marks).toEqual([
-      ['SPAN', 'volant-mark', 'question', 'true', '\u{eb32}dev:review-pr', 'Volant Code: Blocked on you · Answer a question. Click to open in Volant Code.'],
-      ['SPAN', 'volant-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Volant Code: Not started · Queued. Click to open in Volant Code.'],
-      ['SPAN', 'volant-mark', 'blocked', 'true', '\u{ead1}dev:plan-feature', 'Volant Code: Snoozed · Blocked. Click to open in Volant Code.'],
+      ['SPAN', 'volant-mark', 'question', 'true', '\u{eb32}dev:review-pr', 'Volant Code: Blocked on you · Answer a question. Click to open Volant Code.'],
+      ['SPAN', 'volant-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Volant Code: Not started · Queued. Click to open Volant Code.'],
+      ['SPAN', 'volant-mark', 'blocked', 'true', '\u{ead1}dev:plan-feature', 'Volant Code: Snoozed · Blocked. Click to open Volant Code.'],
     ]);
   });
 
@@ -280,19 +280,19 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: null }, working]));
 
     expect(document.querySelectorAll('.volant-mark')).toHaveLength(0);
-    expect(pills().map((pill) => pill.title)).toEqual(['Volant Code: Blocked on you. Click to open in Volant Code.', 'Volant Code: In progress. Click to open in Volant Code.']);
+    expect(pills().map((pill) => pill.title)).toEqual(['Volant Code: Blocked on you. Click to open Volant Code.', 'Volant Code: In progress. Click to open Volant Code.']);
   });
 
   it('names the group in the tooltip only where the pill does not show it', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, playbook: null }, { ...working, playbook: null, mark: 'failed' }]));
 
     expect(pills().map((pill) => [pill.text, pill.title])).toEqual([
-      ['Blocked on you', 'Volant Code. Click to open in Volant Code.'],
-      [expect.stringContaining('In progress'), 'Volant Code: Failed. Click to open in Volant Code.'],
+      ['Blocked on you', 'Volant Code. Click to open Volant Code.'],
+      [expect.stringContaining('In progress'), 'Volant Code: Failed. Click to open Volant Code.'],
     ]);
     // A review mark on a ticket in review says it once.
     applyPills(document, boardTicketsByIssue([{ ...needs, group: 'review', mark: 'review' }]));
-    expect(pills().map((pill) => pill.title)).toContain('Volant Code: Ready for review. Click to open in Volant Code.');
+    expect(pills().map((pill) => pill.title)).toContain('Volant Code: Ready for review. Click to open Volant Code.');
   });
 
   it('colors a Failed mark with content.css and spins Running and Triaging', () => {
@@ -327,7 +327,7 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, playbook: 'dev:review-pr-followup', group: 'progress' }]));
 
     expect(pills()).toEqual([
-      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr-followup', group: 'progress', title: 'Volant Code: In progress. Click to open in Volant Code.' },
+      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr-followup', group: 'progress', title: 'Volant Code: In progress. Click to open Volant Code.' },
     ]);
 
     applyPills(document, new Map());
@@ -424,5 +424,11 @@ describe('watchPills', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(pills().map((pill) => pill.card)).toEqual(['94970044']);
+  });
+
+  it('says that a pill opens the work item only for a ticket that has one', () => {
+    document.body.innerHTML = COLUMN;
+    applyPills(document, boardTicketsByIssue([{ ...needs, workItemId: 7 }, working]));
+    expect(pills().map((pill) => pill.title)).toEqual(['Volant Code: Blocked on you. Click to open the work item in Volant Code.', 'Volant Code: In progress. Click to open Volant Code.']);
   });
 });

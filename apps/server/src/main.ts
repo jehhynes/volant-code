@@ -245,7 +245,7 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
   }
 
   if (verb === 'pair') {
-    process.stdout.write(`Open this link on the device within five minutes; it works once:\n${String(body['url'])}\nOr open https://${String(body['host'])}/ on the device and type the code ${String(body['code'])}.\n`);
+    process.stdout.write(`Open this link on the device within five minutes. The link works once:\n${String(body['url'])}\nOr open https://${String(body['host'])}/ on the device and type the code ${String(body['code'])}.\n`);
     return 0;
   }
 
@@ -275,7 +275,7 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
     process.stderr.write(`${notice}\n`);
   }
 
-  process.stdout.write(`Open this link in a browser on this machine within two minutes; it works once:\n${url}\n`);
+  process.stdout.write(`Open this link in a browser on this machine within two minutes. The link works once:\n${url}\n`);
   return 0;
 }
 
@@ -340,11 +340,11 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   }
 
   if (!rest.includes('--wait')) {
-    process.stdout.write(`The running server (pid ${running.pid}, build ${running.build}) restarts onto it once it is quiet; server.js restart waits for that.\n`);
+    process.stdout.write(`The running server (pid ${running.pid}, build ${running.build}) will restart on the new build when the server finishes its current operations. To wait for the restart, run server.js restart.\n`);
     return failed;
   }
 
-  process.stdout.write(`The running server (pid ${running.pid}, build ${running.build}) restarts onto it once it is quiet; waiting for that.\n`);
+  process.stdout.write(`Waiting for the running server (pid ${running.pid}, build ${running.build}) to finish its current operations and restart on the new build.\n`);
 
   // Asking reports what the restart waits for, and tries again a build whose successor failed. The server may already be handing over, having seen
   // the new bundle itself, and then refuses or does not answer; the wait below covers that too.
@@ -352,13 +352,13 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   const waiting = reply?.status === 200 ? (reply.body as { waiting: string | null }).waiting : null;
 
   if (waiting !== null) {
-    process.stdout.write(`It waits until it is quiet: ${waiting}.\n`);
+    process.stdout.write(`The server will restart after this ends: ${waiting}.\n`);
   }
 
   const found = await newServer(home, running.token);
 
   if (found === null) {
-    process.stderr.write(`The server has not restarted within ${RESTART_WAIT_MS / 1000} seconds; it restarts once it is quiet. See ${serverLogPath(home)}.\n`);
+    process.stderr.write(`The server has not restarted within ${RESTART_WAIT_MS / 1000} seconds. See ${serverLogPath(home)}.\n`);
     return 4;
   }
 
@@ -426,7 +426,7 @@ async function restartServer(home: string, path?: string): Promise<number> {
 
   const { installed, waiting } = reply.body as { installed: string; waiting: string | null };
 
-  process.stdout.write(`Restarting the server (pid ${server.pid}, build ${server.build}) onto build ${installed}${waiting === null ? '' : `; it waits until it is quiet: ${waiting}`}.\n`);
+  process.stdout.write(`Restarting the server (pid ${server.pid}, build ${server.build}) on build ${installed}${waiting === null ? '' : ` after this ends: ${waiting}`}.\n`);
 
   const found = await newServer(home, server.token);
 
@@ -435,7 +435,7 @@ async function restartServer(home: string, path?: string): Promise<number> {
     return 0;
   }
 
-  process.stderr.write(`The server has not restarted within ${RESTART_WAIT_MS / 1000} seconds; it restarts once it is quiet. See ${serverLogPath(home)}.\n`);
+  process.stderr.write(`The server has not restarted within ${RESTART_WAIT_MS / 1000} seconds. See ${serverLogPath(home)}.\n`);
   return 4;
 }
 
@@ -514,7 +514,7 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
   const { child } = launched;
 
   if (rest.includes('--no-wait')) {
-    process.stdout.write(`Starting the server (pid ${child.pid}); its output goes to ${serverLogPath(home)}.\n`);
+    process.stdout.write(`Starting the server (pid ${child.pid}). The server writes its output to ${serverLogPath(home)}.\n`);
     return 0;
   }
 
@@ -690,7 +690,7 @@ async function programsFound(home: string, earlier: boolean): Promise<string> {
     }),
   );
 
-  const restart = `If you install a program later, or Volant Code does not find one that is installed, run this in a new terminal:\n  node "${serverBundlePath(home)}" restart\n`;
+  const restart = `If you install a program later, or Volant Code does not find an installed program, run this command in a new terminal:\n  node "${serverBundlePath(home)}" restart\n`;
 
   return `Programs, of which you need Git and one agent CLI:\n${lines.join('')}${earlier || lines.some((line) => line.startsWith('  missing')) ? restart : ''}`;
 }
@@ -884,7 +884,7 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   if (existsSync(supervisorOffPath(home))) {
     lock.close();
     log('not starting: server.js autostart off removed the supervisor; server.js autostart on turns it on again');
-    process.stdout.write('server.js autostart off removed the supervisor; run server.js autostart on to turn it on again.\n');
+    process.stdout.write('server.js autostart off removed the supervisor. To turn autostart on again, run server.js autostart on.\n');
     return 0;
   }
 
@@ -951,7 +951,7 @@ async function main(argv: readonly string[]): Promise<number> {
     }
 
     if (stopped === 'refused' && recordedServerPid(home) !== null) {
-      process.stderr.write(`${noServer(home)}, so it was not stopped.\n`);
+      process.stderr.write(`${noServer(home)}, so no server was stopped.\n`);
       return 1;
     }
 
@@ -1051,7 +1051,7 @@ async function main(argv: readonly string[]): Promise<number> {
 /** Why the server did not start, with what to do where Volant Code knows it. */
 function failedStart(error: unknown): string {
   if (error instanceof SchemaVersionRefused) {
-    return `${error.message} Keep volant.db: it holds every work item.`;
+    return `${error.message} Keep volant.db: the file contains every work item.`;
   }
 
   if (error instanceof PreflightStop) {

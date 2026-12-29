@@ -92,7 +92,7 @@ describe('runServer restart onto a new build', () => {
     writeFileSync(bundle, 'the new build');
     await until(() => (canceled.length > 0 ? true : null));
 
-    expect(lines.filter((line) => line.startsWith('server: stopping') || line.startsWith('server: restart '))).toEqual(['server: stopping: a client asked it to stop', `server: restart onto build ${buildOf(bundle)} waits: the server is stopping`]);
+    expect(lines.filter((line) => line.startsWith('server: stopping') || line.startsWith('server: will restart '))).toEqual(['server: stopping: a client asked it to stop', `server: will restart on build ${buildOf(bundle)} after this ends: the server is stopping`]);
   });
 
   it('makes a server started during a handover wait for the successor the handover names, rather than take the lock first', async () => {
@@ -183,14 +183,14 @@ describe('runServer restart onto a new build', () => {
     );
 
     writeFileSync(bundle, 'the new build');
-    await until(() => (lines.some((line) => line.includes('waits: a session is starting')) ? true : null));
+    await until(() => (lines.some((line) => line.includes('after this ends: a session is starting')) ? true : null));
 
     const slow = call(old.record.port, 'POST', '/slow', old.record.token, 5000, {});
 
     // The request is being answered before the app stops being busy, or the server could hand over in between.
     await until(() => (release !== null ? true : null));
     busy = null;
-    await until(() => (lines.some((line) => line.includes('waits: a request is being answered')) ? true : null));
+    await until(() => (lines.some((line) => line.includes('after this ends: a request is being answered')) ? true : null));
     expect(successor).toBeNull();
 
     release!();

@@ -88,7 +88,7 @@ document.addEventListener('visibilitychange', resume);
 void (async () => {
   const routes = await readRoutes((url) => fetch(url), chrome.runtime.getURL(REMOTE_FILE));
   if (origin === null || iframePage(`${origin}/page/`, routes.origin) !== origin) {
-    note.textContent = 'This is not a configured Volant Code server. Open the app from its signed-in page.';
+    note.textContent = 'This is not a configured Volant Code server. Open the app from the signed-in Volant Code page.';
     return;
   }
   const saved = `iframe-host:${origin}`;

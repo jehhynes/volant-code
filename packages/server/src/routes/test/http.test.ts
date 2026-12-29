@@ -166,12 +166,12 @@ describe('listenHttp restart support', () => {
     expect((await slow)?.status).toBe(200);
     await until(() => (http.inFlight() === 0 ? true : null));
 
-    http.hold('The server is restarting onto a new build; try again in a few seconds.');
+    http.hold('The server is restarting on a new build. Try again in a few seconds.');
 
     const refused = await call(http.port, 'POST', '/fast', http.token, 5000, {});
 
     expect(refused?.status).toBe(503);
-    expect(JSON.parse(refused!.body)).toEqual({ error: 'The server is restarting onto a new build; try again in a few seconds.' });
+    expect(JSON.parse(refused!.body)).toEqual({ error: 'The server is restarting on a new build. Try again in a few seconds.' });
     // A page waits this long before it sends the command again.
     expect((await fetch(`http://127.0.0.1:${http.port}/fast`, { method: 'POST', headers: { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, body: '{}' })).headers.get('retry-after')).toBe('2');
     expect(http.inFlight()).toBe(0);
@@ -182,7 +182,7 @@ describe('listenHttp restart support', () => {
     const onShutdown = vi.fn();
 
     http = await listenHttp({ identity, onShutdown, onRestart: () => ({ status: 409, body: { error: 'No server bundle is installed.' } }) });
-    http.hold('The server is restarting onto a new build; try again in a few seconds.');
+    http.hold('The server is restarting on a new build. Try again in a few seconds.');
 
     const restart = await call(http.port, 'POST', '/restart', http.token, 5000, {});
 
@@ -210,7 +210,7 @@ describe('listenHttp restart support', () => {
 
     expect(paused.status).toBe(503);
     expect(paused.headers.get('retry-after')).toBe('2');
-    expect(await paused.json()).toEqual({ error: 'The server is restarting onto a new build; try again in a few seconds.' });
+    expect(await paused.json()).toEqual({ error: 'The server is restarting on a new build. Try again in a few seconds.' });
 
     const broken = await call(http.port, 'POST', '/broken', http.token, 5000, {});
 

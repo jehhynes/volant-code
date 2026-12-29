@@ -518,13 +518,13 @@ export async function runTrayCommand(argv: readonly string[], deps: TrayCommandD
   const running = await answers(trayAddress(deps.home));
 
   if (verb === 'status') {
-    deps.out(`Tray: ${off ? 'off (server.js tray off); server.js tray on turns it on' : 'on'}, ${running ? 'running' : 'not running'}.\n`);
+    deps.out(`Tray: ${off ? 'off' : 'on'}, ${running ? 'running' : 'not running'}.${off ? ' To turn the tray on, run server.js tray on.' : ''}\n`);
     return 0;
   }
 
   if (verb === 'off') {
-    writeFileSync(trayOffPath(deps.home), 'server.js tray off turned the tray off; server.js tray on turns it on.\n');
-    deps.out(`The tray is off: ${running ? 'it quits within seconds, and ' : ''}server.js start no longer starts it.\n`);
+    writeFileSync(trayOffPath(deps.home), 'server.js tray off turned the tray off. To turn the tray on, run server.js tray on.\n');
+    deps.out(`The tray is off. ${running ? 'The running tray will quit within seconds. ' : ''}server.js start will not start the tray.\n`);
     return 0;
   }
 
@@ -540,12 +540,12 @@ export async function runTrayCommand(argv: readonly string[], deps: TrayCommandD
       deps.startTray();
     }
 
-    deps.out(`The tray is on${running ? '' : ' and starting'}; server.js start starts it while it is not running.\n`);
+    deps.out(`The tray is on${running ? '' : ' and starting'}. server.js start starts the tray when the tray is not running.\n`);
     return 0;
   }
 
   if (off) {
-    deps.out('server.js tray off turned the tray off; server.js tray on turns it on.\n');
+    deps.out('server.js tray off turned the tray off. To turn the tray on, run server.js tray on.\n');
     return 0;
   }
 

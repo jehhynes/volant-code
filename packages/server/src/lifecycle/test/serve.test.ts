@@ -103,7 +103,7 @@ describe('runServer', () => {
     const lock = await holdServerLock(home);
 
     try {
-      expect(await serve({ waitMs: 200 })).toEqual({ refused: "another process holds the server's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which server holds it" });
+      expect(await serve({ waitMs: 200 })).toEqual({ refused: "another process holds the server's lock but does not answer. The lock is usually released when that process exits. If this error repeats, the lines above show which server holds the lock" });
       expect(recordOnDisk()).toBeNull();
     } finally {
       await releaseServerLock(lock!);

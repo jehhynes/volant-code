@@ -19,11 +19,11 @@ export const CATCH_UP = 3;
 /** A phrase that ends this near the audio's end is the last one. */
 export const TAIL_MS = 500;
 
-export const NO_KEY = 'Dictation needs a Google API key. Enter it in Settings › Plugins › Gemini dictation, on this computer or on another connected one.';
+export const NO_KEY = 'Dictation needs a Google API key. Enter the key in Settings › Plugins › Gemini dictation, on this computer or on another connected computer.';
 export const DOWN = 'Dictation stopped: Google did not answer.';
-export const BAD_KEY = 'Dictation stopped: Google refused the API key. Enter it again in Settings › Plugins › Gemini dictation.';
+export const BAD_KEY = 'Dictation stopped: Google refused the API key. Enter the key again in Settings › Plugins › Gemini dictation.';
 export const LIMIT = "Dictation stopped: the API key's limit at Google is reached. Try again later.";
-export const TOO_LONG = 'Dictation stopped: Google ends a dictation after 10 minutes. Tap the mic to go on.';
+export const TOO_LONG = 'Dictation stopped: Google ends a dictation after 10 minutes. To continue, tap the mic.';
 export const REFUSED = 'Dictation stopped: Google refused the dictation.';
 
 /** The part of a `WebSocket` the connection uses. */

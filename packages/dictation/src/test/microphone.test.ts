@@ -56,7 +56,7 @@ it("goes on after an iPhone interrupts the page's audio, as when earbuds connect
   context.state = 'suspended';
   context.onstatechange!();
   await vi.advanceTimersByTimeAsync(RECOVER_MS);
-  expect(events.failed).toHaveBeenCalledExactlyOnceWith('error:audio-suspended', expect.stringContaining('did not come back'));
+  expect(events.failed).toHaveBeenCalledExactlyOnceWith('error:audio-suspended', expect.stringContaining('did not start again'));
   expect([track.stop.mock.calls.length, context.close.mock.calls.length, session.type]).toEqual([1, 1, 'auto']);
 });
 
@@ -99,7 +99,7 @@ it('says why when the microphone is refused, has no sound, ends, or its capture 
 
   refused.start();
   await refused.refuse('NotAllowedError');
-  expect(refused.events.failed).toHaveBeenCalledExactlyOnceWith('error:not-allowed', expect.stringContaining('Allow it'));
+  expect(refused.events.failed).toHaveBeenCalledExactlyOnceWith('error:not-allowed', expect.stringContaining('Allow the microphone'));
 
   const none = browser();
 

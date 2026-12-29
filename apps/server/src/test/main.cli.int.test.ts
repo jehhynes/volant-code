@@ -57,7 +57,7 @@ describe('server entry point', () => {
         req.on('end', () => {
           posts.push(`${token} ${answer}`);
           res.writeHead(answer, { 'Content-Type': 'application/json' });
-          res.end(answer === 503 ? JSON.stringify({ error: 'The server is restarting onto a new build; try again in a few seconds.' }) : '{}');
+          res.end(answer === 503 ? JSON.stringify({ error: 'The server is restarting on a new build. Try again in a few seconds.' }) : '{}');
 
           if (answer === 503) {
             writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b2', configDir: home, execPath: process.execPath, port: ports[1], token: 'new', pid: process.pid, startedAt: 'now' }));

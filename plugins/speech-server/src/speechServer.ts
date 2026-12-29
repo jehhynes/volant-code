@@ -11,7 +11,7 @@ export const PHRASE_MESSAGES = 3;
 /** How long the server may say nothing while it gets audio, for which it answers even in silence. */
 export const STALLED_MS = 8_000;
 
-export const NO_ADDRESS = 'Dictation needs a speech server. Set its address in Settings › Plugins › Speech server, on this computer or on another connected one.';
+export const NO_ADDRESS = 'Dictation needs a speech server. Set the address of the speech server in Settings › Plugins › Speech server, on this computer or on another connected computer.';
 
 /** The part of a `WebSocket` the connection uses. */
 export type Socket = Pick<WebSocket, 'send' | 'close' | 'onopen' | 'onmessage' | 'onclose' | 'onerror'>;

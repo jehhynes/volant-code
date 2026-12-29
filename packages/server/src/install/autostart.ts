@@ -170,7 +170,7 @@ function missingNode(entries: readonly (readonly [name: string, command: string 
     }
   }
 
-  return [...missing].map(([runtime, names]) => `Missing Node.js: ${runtime}. Cannot start without it: ${names.join(', ')}. To use the Node.js you have now, run: node "${cli.bundle}" autostart on\n`).join('');
+  return [...missing].map(([runtime, names]) => `Missing Node.js: ${runtime}. These parts cannot start without that Node.js: ${names.join(', ')}. To use the Node.js you have now, run: node "${cli.bundle}" autostart on\n`).join('');
 }
 
 export function describeStep(step: Step): string {
@@ -282,7 +282,7 @@ export async function refreshAutostartPath(cli: AutostartCli): Promise<string | 
   }
 
   if (link === null || !namesBundle(link, entry, system.platform) || supervisor === null || !supervisesBundle(supervisor, entry, system.platform)) {
-    return `Autostart keeps its old PATH, because part of it is off or starts another server. To turn all of it on with this terminal's PATH, run: node "${cli.bundle}" autostart on`;
+    return `Autostart keeps its old PATH, because part of autostart is off or starts another server. To turn on every part with this terminal's PATH, run: node "${cli.bundle}" autostart on`;
   }
 
   // As lingering already, so the steps neither turn it on nor record that they did.
@@ -397,8 +397,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
   if (verb === 'on') {
     cli.out(
-      `The server now starts ${when}, and ${LINK_URL} links start it, for ${entry.home}, with the config folder config.json names, now ${folder}.${state.link !== null && !ours ? ` This replaced the link that ran ${state.link}.` : ''}` +
-        ` A supervisor, the ${system.supervisorLabel(name)}, starts it again if it stops without server.js --stop.\n`,
+      `The server now starts ${when}, and ${LINK_URL} links start the server, for ${entry.home}, with the config folder config.json names, now ${folder}.${state.link !== null && !ours ? ` This replaced the link that ran ${state.link}.` : ''}` +
+        ` A supervisor, the ${system.supervisorLabel(name)}, starts the server again if the server stops without server.js --stop.\n`,
     );
   } else {
     const kept = [
@@ -410,8 +410,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
     cli.out(
       kept.length === 0
-        ? `The server no longer starts ${when}, volant: links no longer start it, and no supervisor starts it again.\n`
-        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another server, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Volant Code folder's is removed.\n`,
+        ? `The server no longer starts ${when}, volant: links no longer start the server, and no supervisor starts the server again.\n`
+        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another server, so the ${kept.length === 1 ? 'entry was' : 'entries were'} not changed. Everything else that autostart added for this Volant Code folder was removed.\n`,
     );
   }
 

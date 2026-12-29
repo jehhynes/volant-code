@@ -76,7 +76,7 @@ export class ServerRestart {
     }
 
     if (path !== undefined && path !== this.#path && (this.#running || this.#path !== undefined)) {
-      return { refused: 'The server is already restarting with another PATH. Run the command again once it has restarted.' };
+      return { refused: 'The server is already restarting with another PATH. Run the command again after the server has restarted.' };
     }
 
     this.#asked = true;
@@ -120,7 +120,7 @@ export class ServerRestart {
 
     if (blocker !== null) {
       if (blocker !== this.#waiting) {
-        this.deps.log(`server: restart onto build ${installed} waits: ${blocker}`);
+        this.deps.log(`server: will restart on build ${installed} after this ends: ${blocker}`);
         this.#waiting = blocker;
       }
 
@@ -154,7 +154,7 @@ export class ServerRestart {
         late.resume();
         successor.cancel();
         this.#waiting = late.busy.join('; ');
-        this.deps.log(`server: restart onto build ${installed} waits: ${this.#waiting}`);
+        this.deps.log(`server: will restart on build ${installed} after this ends: ${this.#waiting}`);
         return;
       }
 

@@ -2,7 +2,7 @@
   "id": "browser-dictation",
   "name": "Browser dictation",
   "version": "0.0.0",
-  "description": "Dictate with the browser's own speech recognition, in Chrome, Edge and Safari. It may send the audio to the browser vendor's service.",
+  "description": "Dictate with the browser's own speech recognition, in Chrome, Edge and Safari. The browser may send the audio to the browser vendor's service.",
   "icon": { "codicon": "mic" },
   "page": "page.mjs",
   "dictation": true,

@@ -487,7 +487,7 @@ describe('Code Mode sessions', () => {
     services.flow.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
     await restart.check();
     expect(calls).toEqual([]);
-    expect(logs).toEqual(['server: restart onto build b2 waits: conversations are being read']);
+    expect(logs).toEqual(['server: will restart on build b2 after this ends: conversations are being read']);
 
     append(lines.question, lines.hooks, lines.duration);
     await activity.settled();

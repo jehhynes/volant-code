@@ -79,13 +79,13 @@ describe('dictation with the browser speech recognition', () => {
   });
 
   it('says why dictation stopped in plain words, for each error and for an end the browser chose after a pause or mid-speech', () => {
-    expect(dictationError('not-allowed')).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
-    expect(dictationError('service-not-allowed')).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
+    expect(dictationError('not-allowed')).toBe('Dictation needs the microphone. Allow the microphone for this page in the browser.');
+    expect(dictationError('service-not-allowed')).toBe('Dictation needs the microphone. Allow the microphone for this page in the browser.');
     expect(dictationError('audio-capture')).toBe('Dictation stopped: no microphone was found.');
     expect(dictationError('network')).toBe('Dictation stopped: the browser could not reach its speech service.');
     expect(dictationError('language-not-supported')).toBe('Dictation stopped: language-not-supported.');
     expect(dictationError('no-speech')).toBe('Dictation stopped: the browser heard no speech.');
-    expect(dictationError('aborted')).toBe('Dictation stopped: the browser canceled it.');
+    expect(dictationError('aborted')).toBe('Dictation stopped: the browser canceled the dictation.');
     expect(browserEnd(20_000, PAUSE_MS)).toBe('Dictation stopped: the browser stopped listening after a pause.');
     expect(browserEnd(1_000, 900)).toBe('Dictation stopped: the browser ended dictation after 1 second.');
     expect(browserEnd(42_400, 300)).toBe('Dictation stopped: the browser ended dictation after 42 seconds.');
@@ -981,7 +981,7 @@ describe('dictation with the browser speech recognition', () => {
 
     it('says the microphone is needed when the browser refuses it, and why when the stream fails otherwise', async () => {
       for (const [error, said] of [
-        [new DOMException('Permission denied', 'NotAllowedError'), 'Dictation needs the microphone. Allow it for this page in the browser.'],
+        [new DOMException('Permission denied', 'NotAllowedError'), 'Dictation needs the microphone. Allow the microphone for this page in the browser.'],
         [new DOMException('Requested device not found', 'NotFoundError'), 'Dictation stopped: no microphone was found.'],
         [new DOMException('Could not start audio source', 'NotReadableError'), 'Could not start dictation: Could not start audio source'],
       ] as const) {

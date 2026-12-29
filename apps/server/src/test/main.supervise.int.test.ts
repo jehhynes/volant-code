@@ -95,7 +95,7 @@ describe('server entry point', () => {
 
     try {
       expect(quick.code).toBe(0);
-      expect(quick.stdout).toMatch(/^Starting the server \(pid \d+\); its output goes to /);
+      expect(quick.stdout).toMatch(/^Starting the server \(pid \d+\). The server writes its output to /);
       // The first start imported its --config into config.json, which every later start reads.
       expect((await recorded()).configDir).toBe(resolve(configDir));
     } finally {
@@ -281,7 +281,7 @@ globalThis.setTimeout = (callback, ms, ...args) => {
 
       const late = await start('supervise', '--grace-ms=0', '--check-ms=200').exited;
 
-      expect(late).toMatchObject({ code: 0, stdout: 'server.js autostart off removed the supervisor; run server.js autostart on to turn it on again.\n' });
+      expect(late).toMatchObject({ code: 0, stdout: 'server.js autostart off removed the supervisor. To turn autostart on again, run server.js autostart on.\n' });
       expect(record()).toBeNull();
     } finally {
       writeFileSync(cancel, '');

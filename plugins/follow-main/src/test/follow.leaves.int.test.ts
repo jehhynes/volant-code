@@ -11,7 +11,7 @@ describe('work in the checkout', () => {
 
     push({ 'code.txt': 'two', 'build.cjs': `${BUILD}\nfs.writeFileSync('code.txt', 'mine');` });
     await desk.follow.check();
-    expect([desk.ran.length, desk.installed, desk.notice]).toEqual([1, null, `Main was built, but ${desk.checkout} now has uncommitted changes, so it was not installed.`]);
+    expect([desk.ran.length, desk.installed, desk.notice]).toEqual([1, null, `Main was built, but ${desk.checkout} now has uncommitted changes, so the build was not installed.`]);
     expect(readFileSync(join(desk.checkout, 'code.txt'), 'utf8')).toBe('mine');
   });
 
@@ -26,13 +26,13 @@ describe('work in the checkout', () => {
     await Promise.all([ignored.follow.check(), hidden.follow.check()]);
     expect(readFileSync(join(ignored.checkout, 'notes.txt'), 'utf8')).toBe('mine');
     expect(ignored.notice).toMatch(/^Main was not installed: git merge failed: .*notes\.txt/);
-    expect(hidden.notice).toBe(`Main has moved, but ${hidden.checkout} has uncommitted changes, so it was not updated.`);
+    expect(hidden.notice).toBe(`Main has new commits, but ${hidden.checkout} has uncommitted changes, so the checkout was not updated.`);
     expect([ignored.installed, hidden.installed]).toEqual([null, null]);
   });
 });
 
 describe('a build that is not on main', () => {
-  const TEST_BUILD = 'This server runs a build that is not on main, so it takes no updates. Install main to follow it again.';
+  const TEST_BUILD = 'This server runs a build that is not on main, so Follow main does not update the server. To get updates again, install main.';
 
   it('is never replaced: one with uncommitted changes, or with commits main lacks once main has moved', async () => {
     const dirty = new Machine('dirty');
@@ -65,7 +65,7 @@ describe('a build that is not on main', () => {
     meanwhile.during = () => install(meanwhile);
     push({ 'code.txt': 'two' });
     await Promise.all([waiting.follow.check(), meanwhile.follow.check()]);
-    for (const one of [waiting, meanwhile]) expect([one.notice, one.installed]).toEqual(['Another build is installed and starts once this server is quiet.', 'a test build']);
+    for (const one of [waiting, meanwhile]) expect([one.notice, one.installed]).toEqual(['Another build is installed. The server will restart on that build when the server finishes its current operations.', 'a test build']);
     expect([waiting.ran.length, meanwhile.ran.length]).toEqual([0, 1]);
   });
 
@@ -75,7 +75,7 @@ describe('a build that is not on main', () => {
     desk.source = null;
     desk.create();
     await desk.follow.check();
-    expect(desk.notice).toBe('This server was not built from source, so it has no checkout to update.');
+    expect(desk.notice).toBe('This server was not built from source, so there is no checkout to update.');
   });
 });
 
@@ -91,9 +91,9 @@ it('leaves a checkout with changes, off main or with unpushed commits as it is, 
   push({ 'code.txt': 'two' });
   await Promise.all([changed, off, ahead].map((one) => one.follow.check()));
   expect([changed, off, ahead].map((one) => one.notice)).toEqual([
-    `Main has moved, but ${changed.checkout} has uncommitted changes, so it was not updated.`,
-    `Main has moved, but ${off.checkout} is not on its main branch, so it was not updated.`,
-    `Main has moved, but ${ahead.checkout} has commits that are not on origin, so it was not updated.`,
+    `Main has new commits, but ${changed.checkout} has uncommitted changes, so the checkout was not updated.`,
+    `Main has new commits, but ${off.checkout} is not on its main branch, so the checkout was not updated.`,
+    `Main has new commits, but ${ahead.checkout} has commits that are not on origin, so the checkout was not updated.`,
   ]);
   expect([changed, off, ahead].map((one) => git(one.checkout, 'rev-parse', 'HEAD'))).toEqual(heads);
   expect(readFileSync(join(changed.checkout, 'code.txt'), 'utf8')).toBe('mine');

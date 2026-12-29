@@ -142,7 +142,7 @@ const refused = (error: unknown): [cause: string, said: string] => {
   switch ((error as { name?: unknown } | null)?.name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return ['error:not-allowed', 'Dictation needs the microphone. Allow it for this page in the browser.'];
+      return ['error:not-allowed', 'Dictation needs the microphone. Allow the microphone for this page in the browser.'];
     case 'NotFoundError':
       return ['error:no-microphone', 'Dictation stopped: no microphone was found.'];
     default:
@@ -151,7 +151,7 @@ const refused = (error: unknown): [cause: string, said: string] => {
 };
 
 const STOPPED = 'Dictation stopped: the microphone stopped. Tap the mic to start again.';
-const SILENCED = "Dictation stopped: this device's audio did not come back, as during a call. Tap the mic to start again.";
+const SILENCED = "Dictation stopped: this device's audio did not start again, as during a call. Tap the mic to start again.";
 const MUTED = 'Dictation stopped: the microphone is muted.';
 
 /**

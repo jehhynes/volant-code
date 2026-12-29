@@ -60,7 +60,7 @@ export function workingSessions(database: string): number {
 function workingBusy(deps: UninstallDeps): string | null {
   const count = deps.working();
 
-  return count === 0 ? null : `${count} session${count === 1 ? ' is' : 's are'} still at work outside the terminal host, such as in Codex. Stop ${count === 1 ? 'it' : 'them'} in the web UI first, starting Volant Code if it is stopped, which also corrects a state that is out of date.`;
+  return count === 0 ? null : `${count} session${count === 1 ? '' : 's'} outside the terminal host, such as in Codex, ${count === 1 ? 'is' : 'are'} recorded as active. If Volant Code is stopped, start Volant Code, which updates the record. Then stop each session that the web UI still shows as active.`;
 }
 
 /** Why the terminal host keeps Volant Code from being uninstalled, or null when none runs or it holds no open session. */
@@ -74,7 +74,7 @@ async function holderBusy(deps: UninstallDeps): Promise<string | null> {
   try {
     const live = (await holder.list()).filter((one) => one.exitedAt === null).length;
 
-    return live === 0 ? null : `${live} open session${live === 1 ? ' runs' : 's run'}. Stop ${live === 1 ? 'it' : 'them'} first, or add --yes to end ${live === 1 ? 'it' : 'them'}.`;
+    return live === 0 ? null : `${live} open session${live === 1 ? ' runs' : 's run'}. First stop the session${live === 1 ? '' : 's'}, or add --yes to end the session${live === 1 ? '' : 's'}.`;
   } catch (error) {
     return `The terminal host did not list its open sessions: ${(error as Error).message}.`;
   } finally {
@@ -171,10 +171,10 @@ export async function runUninstall(rest: readonly string[], deps: UninstallDeps)
       rmSync(join(folder, name), { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     }
   } catch (error) {
-    deps.err(`${(error as Error).message}\nRun this again to remove the rest.\n`);
+    deps.err(`${(error as Error).message}\nRun the command again to remove the rest.\n`);
     return 3;
   }
 
-  deps.out(`Uninstalled Volant Code. Your work items, settings and logs are still in ${folder}; delete that folder to remove them too.\n`);
+  deps.out(`Uninstalled Volant Code. Your work items, settings and logs are still in ${folder}. To remove your data too, delete that folder.\n`);
   return 0;
 }

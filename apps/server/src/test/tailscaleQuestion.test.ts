@@ -20,14 +20,14 @@ async function run({ why = null as string | null, answers = null as string[] | n
   return { asked, setups, said };
 }
 
-const LATER = 'choose Set up Tailscale in Settings › Devices';
+const LATER = 'press "Set up Tailscale" in Settings › Devices';
 
 describe('askTailscale', () => {
   it('sets up on Enter, and asks again after a failure', async () => {
     const { asked, said } = await run({ answers: ['', 'y'], outcomes: [{ error: 'Approve it first.' }, { address: 'https://pc.example.ts.net' }] });
 
     expect(asked).toEqual(['Open Volant Code on your phone and other devices through Tailscale? [Y/n] ', 'Try again? [Y/n] ']);
-    expect(said).toBe('Approve it first.\nYour devices reach Volant Code at https://pc.example.ts.net. Pair each one in Settings › Devices.\n');
+    expect(said).toBe('Approve it first.\nYour devices reach Volant Code at https://pc.example.ts.net. Pair each device in Settings › Devices.\n');
   });
 
   it('changes nothing on no, and says where to do it later', async () => {

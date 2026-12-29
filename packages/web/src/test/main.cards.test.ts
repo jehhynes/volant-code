@@ -574,7 +574,7 @@ describe('the page in use', () => {
       // The X dismisses each open question; one whose answer was lost is tried again with the same opId.
       const dismissals = () => posts.filter((post) => post.url.endsWith('/card-dismiss')).map((post) => post.body);
 
-      answers['/card-dismiss'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
+      answers['/card-dismiss'] = { status: 503, body: { error: 'The server is restarting on a new build. Try again in a few seconds.' } };
       await click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       await rendered();

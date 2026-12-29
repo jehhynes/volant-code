@@ -110,7 +110,7 @@ describe('server.js uninstall', () => {
 
       codex.state.working = 1;
       expect(await codex.run(...args)).toBe(3);
-      expect(codex.state.said).toContain('1 session is still at work outside the terminal host');
+      expect(codex.state.said).toContain('1 session outside the terminal host, such as in Codex, is recorded as active');
       expect(codex.state.calls).not.toContain('autostart off');
     }
 

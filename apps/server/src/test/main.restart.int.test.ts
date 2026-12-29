@@ -108,7 +108,7 @@ describe('server entry point', () => {
     }, 5);
 
     const installing = launch(join(dist, 'server.js'), {}, ['install', '--wait']);
-    const waiting = new Promise<void>((done) => installing.child.stdout?.on('data', (chunk: string) => chunk.includes('waiting for that.') && done()));
+    const waiting = new Promise<void>((done) => installing.child.stdout?.on('data', (chunk: string) => chunk.includes('Waiting for the running server') && done()));
 
     await stoodDown;
     expect(record()).toBeNull();
@@ -123,7 +123,7 @@ describe('server entry point', () => {
       expect(result.code).toBe(0);
       expect(posts).toBeLessThanOrEqual(1);
       // A reply would have printed what the restart waits for.
-      expect(result.stdout).not.toContain('It waits until it is quiet');
+      expect(result.stdout).not.toContain('The server will restart after this ends');
       expect(result.stdout).toContain(`Restarted: pid ${process.pid}, build ${buildOf(bundle)}.\n`);
     } finally {
       clearInterval(copied);
@@ -176,7 +176,7 @@ describe('server entry point', () => {
       expect(after.build).toBe(before.build);
       expect(readFileSync(paths, 'utf8')).toBe(`${join(home, 'old')}\n${join(home, 'new')}\n`);
       // A restart soon after start may first wait for the server's own start-up work, such as harness detection, and says so.
-      expect(restarted.stdout).toMatch(new RegExp(`^Restarting the server \\(pid ${before.pid}, build ${before.build}\\) onto build ${before.build}(?:; it waits until it is quiet: [^\\n]+)?\\.\\nRestarted: pid ${after.pid}, build ${after.build}\\.\\n$`));
+      expect(restarted.stdout).toMatch(new RegExp(`^Restarting the server \\(pid ${before.pid}, build ${before.build}\\) on build ${before.build}(?: after this ends: [^\\n]+)?\\.\\nRestarted: pid ${after.pid}, build ${after.build}\\.\\n$`));
     } finally {
       await stopAndWait();
     }
@@ -213,7 +213,7 @@ describe('server entry point', () => {
 
     expect(installed.stderr).toBe('');
     expect(installed.code).toBe(0);
-    expect(installed.stdout).toBe(`Installed server build ${buildOf(join(dist, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${resolve(home, 'running')}.\nThe running server (pid ${process.pid}, build old) restarts onto it once it is quiet; server.js restart waits for that.\n`);
+    expect(installed.stdout).toBe(`Installed server build ${buildOf(join(dist, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${resolve(home, 'running')}.\nThe running server (pid ${process.pid}, build old) will restart on the new build when the server finishes its current operations. To wait for the restart, run server.js restart.\n`);
     expect(JSON.parse(readFileSync(join(volantFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(home, 'running') });
     expect(readFileSync(serverBundlePath(home), 'utf8')).toBe(readFileSync(join(dist, 'server.js'), 'utf8'));
     expect(JSON.parse(readFileSync(join(volantFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: holderBuild });
@@ -256,7 +256,7 @@ describe('server entry point', () => {
       expect(waited.stderr).toBe('');
       expect(after.token).not.toBe(before.token);
       expect(after.build).toBe(next);
-      expect(waited.stdout).toMatch(new RegExp(`^Installed server build ${next} in .*\\.\\nConfig folder: .*\\.\\nThe running server \\(pid ${before.pid}, build ${before.build}\\) restarts onto it once it is quiet; waiting for that\\.\\n(It waits until it is quiet: .*\\.\\n)?Restarted: pid ${after.pid}, build ${next}\\.\\n$`));
+      expect(waited.stdout).toMatch(new RegExp(`^Installed server build ${next} in .*\\.\\nConfig folder: .*\\.\\nWaiting for the running server \\(pid ${before.pid}, build ${before.build}\\) to finish its current operations and restart on the new build\\.\\n(The server will restart after this ends: .*\\.\\n)?Restarted: pid ${after.pid}, build ${next}\\.\\n$`));
     } finally {
       await stopAndWait();
     }

@@ -30,13 +30,13 @@ export const ZOHO_FIELDS: readonly Field[] = [
   { key: 'tokenCommand', label: 'Token command', type: 'text', help: 'Prints a Desk access token. Runs in Git Bash.' },
   { key: 'scopeField', label: 'Scope field', type: 'text', help: 'The custom field whose value puts an Open ticket in scope.' },
   { key: 'scopeValue', label: 'Scope value', type: 'text', help: 'The value that puts a ticket in scope.' },
-  { key: 'poolTeams', label: 'Pool teams', type: 'list', help: 'One per line. A ticket held by a member of one of these teams stays in the pool.' },
-  { key: 'scopeHistoryField', label: 'Scope history field', type: 'text', help: 'The scope field’s name in ticket history. Empty, only a change to Open counts.', advanced: true },
-  { key: 'automationAgentIds', label: 'Automation agent IDs', type: 'list', help: 'One per line. Agents whose hold on a ticket is not a claim.', advanced: true },
-  { key: 'contextFields', label: 'Context fields', type: 'list', help: 'One per line. Custom fields triage sees. Empty, the scope field.', advanced: true },
-  { key: 'historyFields', label: 'History fields', type: 'list', help: 'One per line. History fields whose changes triage sees.', default: ['Status', 'Case Owner', 'Team'], advanced: true },
+  { key: 'poolTeams', label: 'Pool teams', type: 'list', help: 'One per line. A ticket assigned to a member of one of these teams stays in the pool.' },
+  { key: 'scopeHistoryField', label: 'Scope history field', type: 'text', help: 'The name of the scope field in ticket history. Volant Code reads the history to find when a ticket entered scope. When empty, Volant Code uses only changes of the status.', advanced: true },
+  { key: 'automationAgentIds', label: 'Automation agent IDs', type: 'list', help: 'One per line. A ticket assigned to one of these agents counts as unclaimed.', advanced: true },
+  { key: 'contextFields', label: 'Context fields', type: 'list', help: 'One per line. Custom fields that triage reads. Leave empty to use the scope field.', advanced: true },
+  { key: 'historyFields', label: 'History fields', type: 'list', help: 'One per line. History fields whose changes triage reads.', default: ['Status', 'Case Owner', 'Team'], advanced: true },
   { key: 'apiBase', label: 'API base', type: 'text', default: 'https://desk.zoho.com/api/v1', advanced: true },
-  { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'A poll that needs more pages fails.', default: 20, advanced: true },
+  { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'The most pages of tickets that a source check reads. If the search finds more pages, the source check fails.', default: 20, advanced: true },
 ];
 
 const KEYS = new Set(ZOHO_FIELDS.map((field) => field.key));

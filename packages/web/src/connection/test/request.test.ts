@@ -52,7 +52,7 @@ describe('requests', () => {
     expect(await one('hang')).toEqual({ status: 0, body: { error: failureText('timeout') }, failure: 'timeout' });
     expect(await one('stall')).toEqual({ status: 0, body: { error: failureText('timeout') }, failure: 'timeout' });
     expect(await one({ status: 502 })).toEqual({ status: 502, body: { error: failureText('unavailable') }, failure: 'unavailable' });
-    expect(await one({ status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } })).toMatchObject({ body: { error: 'The server is restarting. Try again in a moment.' } });
+    expect(await one({ status: 503, body: { error: 'The server is restarting on a new build. Try again in a few seconds.' } })).toMatchObject({ body: { error: 'The server is restarting. Try again in a moment.' } });
     expect(await one({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' } })).toEqual({ status: 403, body: { error: 'Nothing was done: this page now shows another work item or session. Check what the page shows and try again.' }, failure: 'refused' });
     // A refusal for a stale scope generation reads in the page's words by its code, whatever the server's text says.
     expect(await one({ status: 409, body: { error: "Nothing was done: you switched to another session. Try again.", code: 'scope-changed' } })).toEqual({ status: 409, body: { error: 'Nothing was done: you switched to another session. Try again.', code: 'scope-changed' }, failure: 'refused' });
