@@ -54,6 +54,8 @@
   "codex.lost.error": "The connection to Codex was lost.",
   "codex.lostConnecting.error": "Codex disconnected while connecting.",
   "codex.mcpAsks.note": "{{server}} asks: {{text}}",
+  "codex.mcpNotStarted.note": "Codex could not start the MCP server {{server}}.",
+  "codex.mcpSignIn.note": "Codex could not start the MCP server {{server}}. Sign in to {{server}} again.",
   "codex.messageFrom.label": "Message from {{sender}}:",
   "codex.modeNotUsed.error": "Codex cannot use this permission mode.",
   "codex.modeUnsupported.error": "Codex cannot use permission mode {{mode}}.",

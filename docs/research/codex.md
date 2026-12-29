@@ -216,4 +216,5 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 
 - **Versions and method:** as M213, with a scratch stdio MCP server whose tools ask through `elicitation/create`.
 - **An elicitation:** `thread/status/changed` with `waitingOnApproval`, then `mcpServer/elicitation/request` with `serverName`, `mode`, `message` and, for `url`, the `url`. The schema's `openai/userVerification` mode has `title` and `description` instead of `message`.
-- **Current use:** the request's card in [adapter.ts](../../packages/codex/src/conversation/adapter.ts).
+- **A server that fails to start:** `mcpServer/startupStatus/updated` with the `threadId`, `status: "failed"` and an `error` text, after the `thread/start` answer. The same server failed twice in one launch, and no `warning` followed.
+- **Current use:** the startup note and the request's card in [adapter.ts](../../packages/codex/src/conversation/adapter.ts).

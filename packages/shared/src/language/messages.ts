@@ -783,6 +783,8 @@ export interface Messages {
   'codex.lost.error': null;
   'codex.lostConnecting.error': null;
   'codex.mcpAsks.note': { server: string | number; text: string | number };
+  'codex.mcpNotStarted.note': { server: string | number };
+  'codex.mcpSignIn.note': { server: string | number };
   'codex.messageFrom.label': { sender: string | number };
   'codex.modeNotUsed.error': null;
   'codex.modeUnsupported.error': { mode: string | number };

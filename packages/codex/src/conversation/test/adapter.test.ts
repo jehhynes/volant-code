@@ -217,6 +217,20 @@ describe("Codex's conversation adapter", () => {
     expect(c.written[3]!.slice(-18)).not.toBe(c.written[4]!.slice(-18));
   });
 
+  it('notes an MCP server that failed to start under one key per launch, without its error text, and none that started', () => {
+    const c = setup();
+    const startup = JSON.parse(readFileSync(new URL('../../test/fixtures/mcp-startup.json', import.meta.url), 'utf8')) as Json[];
+    const note = 's1 note Codex could not start the MCP server broken. [s1-launch-1-mcp-broken]';
+
+    // Recorded: the server failed twice in the launch, and the log keeps a key's first note.
+    startup.forEach(c.emit);
+    expect(c.written).toEqual([note, note]);
+
+    c.stored.set('s1', thread({ launchId: 'launch-2' }));
+    c.emit({ method: 'mcpServer/startupStatus/updated', params: { threadId: 'thread-1', name: 'store', status: 'failed', error: 'error sending request for url (https://widgets.example/mcp?key=hunter2)', failureReason: 'reauthenticationRequired' } });
+    expect(c.written.slice(2)).toEqual(['s1 note Codex could not start the MCP server store. Sign in to store again. [s1-launch-2-mcp-store]']);
+  });
+
   it('stores no report credential that a retry or a warning echoes, redacting it before the note is clipped', () => {
     const c = setup();
     const sentinel = `vsc_${'N'.repeat(43)}`;

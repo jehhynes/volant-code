@@ -1,0 +1,9 @@
+[
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"broken","environmentId":null,"status":"starting","durationMs":null,"error":null,"failureReason":null},"emittedAtMs":1798514128166},
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"widgets","environmentId":null,"status":"starting","durationMs":null,"error":null,"failureReason":null},"emittedAtMs":1798514128166},
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"widgets","environmentId":null,"status":"ready","durationMs":72,"error":null,"failureReason":null},"emittedAtMs":1798514128218},
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"broken","environmentId":null,"status":"failed","durationMs":123,"error":"MCP client for `broken` failed to start: MCP startup failed: handshaking with MCP server failed: connection closed: initialize response: connection closed: initialize response","failureReason":null},"emittedAtMs":1798514128268},
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"broken","environmentId":null,"status":"starting","durationMs":null,"error":null,"failureReason":null},"emittedAtMs":1798514130467},
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"broken","environmentId":null,"status":"failed","durationMs":104,"error":"MCP client for `broken` failed to start: MCP startup failed: handshaking with MCP server failed: connection closed: initialize response: connection closed: initialize response","failureReason":null},"emittedAtMs":1798514130571},
+  {"method":"mcpServer/startupStatus/updated","params":{"threadId":"thread-1","name":"widgets","environmentId":null,"status":"ready","durationMs":null,"error":null,"failureReason":null},"emittedAtMs":1798514130571}
+]

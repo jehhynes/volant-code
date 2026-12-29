@@ -474,7 +474,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#delta(object(event['params']));
       return;
     }
-    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/settings/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
+    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/settings/updated', 'error', 'warning', 'guardianWarning', 'mcpServer/startupStatus/updated'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') {
@@ -498,6 +498,12 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
       if (event['method'] === 'guardianWarning' && AUTO_APPROVED.test(params['message'])) return;
       this.#log(session).note(redactCredentials(t('codex.warns.note', { text: params['message'] })).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
+      return;
+    }
+    // Codex starts a thread's servers more than once in a launch. Its error text is left out, since it can hold a server's URL with a credential.
+    if (event['method'] === 'mcpServer/startupStatus/updated') {
+      const server = String(params['name']);
+      if (params['status'] === 'failed') this.#log(session).note(t(params['failureReason'] === 'reauthenticationRequired' ? 'codex.mcpSignIn.note' : 'codex.mcpNotStarted.note', { server }), null, `${session.id}-${session.launchId ?? ''}-mcp-${server}`);
       return;
     }
     if (event['method'] === 'thread/settings/updated') {
