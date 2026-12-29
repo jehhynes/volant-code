@@ -29,7 +29,7 @@ const harness = (patch: Partial<Harness> = {}): Harness => ({
   subagentConversation: vi.fn(async (_session: Session, id: string, after: string | null): Promise<SubagentConversation | { error: string }> =>
     id !== 'a1'
       ? { error: 'No such subagent.' }
-      : entriesAfter({ subagent: { id, label: 'Explore agent', task: null, parent: null, startedAt: 1, state: 'running' }, identity: 'r', entries: [{ role: 'user', text: `Use ${CREDENTIAL}` }, { role: 'tool', text: 'Bash: npm test', error: 'exit 1' }, { role: 'assistant', text: 'Done' }] }, after),
+      : entriesAfter({ subagent: { id, label: 'Explore agent', task: null, parent: null, startedAt: 1, state: 'running' }, identity: 'r', entries: [{ role: 'user', text: `Use ${CREDENTIAL}` }, { role: 'tool', text: 'Bash: npm test', error: 'exit 1', at: 7 }, { role: 'assistant', text: 'Done' }] }, after),
   ),
   ...patch,
 });
@@ -73,7 +73,7 @@ describe('the subagent routes', () => {
     expect(first.status).toBe(200);
     expect([body.from, body.reset, body.cursor, body.entries.length]).toEqual([0, true, 'r:3', 3]);
     expect(body.entries[0]!.text).not.toContain(CREDENTIAL);
-    expect(body.entries[1]).toEqual({ role: 'tool', text: 'Bash: npm test', error: 'exit 1' });
+    expect(body.entries[1]).toEqual({ role: 'tool', text: 'Bash: npm test', error: 'exit 1', at: 7 });
 
     const next = await call(one, SUBAGENT_CONVERSATION, { of: 's1', id: 'a1', after: 'r:3' });
 

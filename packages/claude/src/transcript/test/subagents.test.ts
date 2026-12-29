@@ -127,16 +127,16 @@ describe('ClaudeSubagents', () => {
     return read;
   };
 
-  it("reads a subagent's prompt, replies and tool calls with the error of one that failed, though every line is a sidechain's", async () => {
+  it("reads a subagent's prompt, replies and tool calls, each with its time and a failed one with its error, though every line is a sidechain's", async () => {
     const read = await conversation('a1fore');
 
     expect(read.subagent).toMatchObject({ id: 'a1fore', state: 'finished' });
     expect(read.entries).toEqual([
-      { role: 'user', text: 'Map the upload code and say where a retry would go.' },
-      { role: 'assistant', text: 'I will read the upload module.' },
-      { role: 'tool', text: 'Read: D:\\git\\widgets\\upload.ts' },
-      { role: 'tool', text: 'Bash: npm test -- upload', error: 'Exit code 1 FAIL upload.test.ts' },
-      { role: 'assistant', text: 'A retry belongs in `upload()`, around the request.' },
+      { role: 'user', text: 'Map the upload code and say where a retry would go.', at: Date.parse('2026-12-20T10:00:00.000Z') },
+      { role: 'assistant', text: 'I will read the upload module.', at: Date.parse('2026-12-20T10:00:01.000Z') },
+      { role: 'tool', text: 'Read: D:\\git\\widgets\\upload.ts', at: Date.parse('2026-12-20T10:00:02.000Z') },
+      { role: 'tool', text: 'Bash: npm test -- upload', error: 'Exit code 1 FAIL upload.test.ts', at: Date.parse('2026-12-20T10:00:04.000Z') },
+      { role: 'assistant', text: 'A retry belongs in `upload()`, around the request.', at: Date.parse('2026-12-20T10:00:06.000Z') },
     ]);
   });
 
@@ -192,7 +192,7 @@ describe('ClaudeSubagents', () => {
 
   it("answers no entries for a listed subagent whose transcript is not written yet, and reads a retired copy's subagent", async () => {
     expect((await conversation('a2back')).entries).toEqual([]);
-    expect((await conversation('r1old')).entries).toEqual([{ role: 'user', text: 'Read the change log.' }]);
+    expect((await conversation('r1old')).entries).toMatchObject([{ role: 'user', text: 'Read the change log.' }]);
   });
 
   it('takes only an ID the records list, before building any path from it', async () => {

@@ -6,9 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { TranscriptCursor, TranscriptLine } from '@volant/core/transcript/jsonlFile';
-import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import { isSubagentId } from '@volant/domain/conversation/subagents';
-import type { Subagent, SubagentRead } from '@volant/domain/conversation/subagents';
+import type { Subagent, SubagentEntry, SubagentRead } from '@volant/domain/conversation/subagents';
 import type { Session } from '@volant/domain/model';
 import { rolloutMessage } from './export.js';
 
@@ -16,6 +15,13 @@ type Json = Record<string, unknown>;
 
 const object = (value: unknown): Json => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {});
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+
+/** A rollout line's time as an entry's `at`; nothing for a line with none. */
+function timeOf(raw: Json): { at?: number } {
+  const at = Date.parse(String(raw['timestamp'] ?? ''));
+
+  return Number.isNaN(at) ? {} : { at };
+}
 
 /** The folders under Codex's home that hold rollouts: live threads', then archived ones'. */
 const ROLLOUT_FOLDERS = ['sessions', 'archived_sessions'];
@@ -49,7 +55,7 @@ class RolloutScan {
   /** Each child by thread ID, in the order first started, with its path and its last activity. */
   readonly children = new Map<string, { path: string; last: string; at: number | null }>();
   /** Its own messages, replies and tool calls, each task it received a user entry. */
-  readonly entries: CarriedEntry[] = [];
+  readonly entries: SubagentEntry[] = [];
   /** Whether a turn of its own runs now, and how the last one ended. */
   turnOpen = false;
   lastTurn: 'complete' | 'aborted' | null = null;
@@ -82,7 +88,7 @@ class RolloutScan {
         this.lastTurn = payload['type'] === 'task_complete' ? 'complete' : 'aborted';
         return;
       case 'agent_message':
-        this.#task(payload);
+        this.#task(payload, raw);
         return;
       case 'item_completed': {
         const item = object(payload['item']);
@@ -91,7 +97,7 @@ class RolloutScan {
 
         const entry = rolloutMessage(line.text);
 
-        if (entry !== null) this.entries.push(entry);
+        if (entry !== null) this.entries.push({ ...entry, ...timeOf(raw) });
       }
     }
   }
@@ -117,7 +123,7 @@ class RolloutScan {
   }
 
   /** A task this thread received: a message to its own path from another agent. */
-  #task(payload: Json): void {
+  #task(payload: Json, raw: Json): void {
     if (this.spawn === null || payload['recipient'] !== this.spawn.path || payload['author'] === this.spawn.path) return;
 
     const header = (Array.isArray(payload['content']) ? payload['content'] : []).map(object).find((part) => part['type'] === 'input_text');
@@ -127,7 +133,7 @@ class RolloutScan {
 
     const what = kind === 'NEW_TASK' ? 'New task' : kind === 'MESSAGE' ? 'Message' : kind;
 
-    this.entries.push({ role: 'user', text: `${what} from ${sender}:\n\n${UNREADABLE_TASK}` });
+    this.entries.push({ role: 'user', text: `${what} from ${sender}:\n\n${UNREADABLE_TASK}`, ...timeOf(raw) });
   }
 
   #activity(item: Json, raw: Json): void {

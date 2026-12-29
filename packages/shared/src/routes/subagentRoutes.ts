@@ -19,8 +19,8 @@ export interface SubagentView {
   state: SubagentState;
 }
 
-/** A subagent's message, reply or tool call, as its harness's transcript gives it. */
-export type SubagentEntry = { role: 'user' | 'assistant'; text: string } | { role: 'tool'; text: string; error?: string };
+/** A subagent's message, reply or tool call, as its harness's transcript gives it, and when; an older server sends no time. */
+export type SubagentEntry = ({ role: 'user' | 'assistant'; text: string } | { role: 'tool'; text: string; error?: string }) & { at?: number };
 
 /** The subagents of `of`, a session of the shown work item. */
 export type SubagentsRead = { scopeGen: number; workItemId: number; of: string };
@@ -33,7 +33,7 @@ export interface SubagentsAnswer {
 
 /**
  * A subagent now and the part of its conversation the page lacks: `entries` start at index `from` of the whole conversation and replace the
- * page's from there on (its last entry may have grown); with `reset`, the page drops what it had first. The next read names `cursor` as `after`.
+ * page's from there on (its last entry or tool calls may have changed); with `reset`, the page drops what it had first. The next read names `cursor` as `after`.
  */
 export interface SubagentAnswer {
   subagent: SubagentView;
@@ -51,8 +51,8 @@ const entry: Schema<SubagentEntry> = {
     const role = isObject(value) ? value['role'] : undefined;
 
     return role === 'tool'
-      ? objectOf<{ role: 'tool'; text: string; error?: string }>({ role: oneOf('tool'), text: stringSchema, error: absentOr(stringSchema) }).parse(value)
-      : objectOf<{ role: 'user' | 'assistant'; text: string }>({ role: oneOf('user', 'assistant'), text: stringSchema }).parse(value);
+      ? objectOf<{ role: 'tool'; text: string; error?: string; at?: number }>({ role: oneOf('tool'), text: stringSchema, error: absentOr(stringSchema), at: absentOr(numberSchema) }).parse(value)
+      : objectOf<{ role: 'user' | 'assistant'; text: string; at?: number }>({ role: oneOf('user', 'assistant'), text: stringSchema, at: absentOr(numberSchema) }).parse(value);
   },
 };
 const subagentsRead = expecting('Expected {pageKey, scopeGen, workItemId, of}.', objectOf<SubagentsRead>({ scopeGen: numberSchema, workItemId: integerSchema, of: stringSchema }));

@@ -19,9 +19,18 @@ describe('entriesAfter', () => {
   });
 
   it('continues from the last entry the caller had, which may have grown, and sends it again when nothing was added', () => {
-    expect(entriesAfter(read(5), 'i1:3')).toMatchObject({ from: 2, reset: false, cursor: 'i1:5', entries: [{ text: 'Read: f2' }, { text: 'Read: f3' }, { text: 'Read: f4' }] });
-    expect(entriesAfter(read(5), 'i1:5')).toMatchObject({ from: 4, reset: false, entries: [{ text: 'Read: f4' }] });
+    const replies = { ...read(0), entries: ['a', 'b', 'c'].map((text) => ({ role: 'assistant' as const, text })) };
+
+    expect(entriesAfter(replies, 'i1:2')).toMatchObject({ from: 1, reset: false, cursor: 'i1:3', entries: [{ text: 'b' }, { text: 'c' }] });
+    expect(entriesAfter(replies, 'i1:3')).toMatchObject({ from: 2, reset: false, entries: [{ text: 'c' }] });
     expect(entriesAfter(read(0), 'i1:0')).toMatchObject({ from: 0, reset: false, entries: [] });
+  });
+
+  it('sends every call of a batch the caller had last again, since an earlier one may have failed after the caller read it', () => {
+    const call = (text: string, error?: string): CarriedEntry => ({ role: 'tool', text, ...(error === undefined ? {} : { error }) });
+    const batch = { ...read(0), entries: [call('Read: old'), { role: 'assistant' as const, text: 'Checking.' }, call('Bash: a', 'Exit code 1'), call('Bash: b'), { role: 'assistant' as const, text: 'Failed.' }] };
+
+    expect(entriesAfter(batch, 'i1:4')).toMatchObject({ from: 2, reset: false, entries: [{ text: 'Bash: a', error: 'Exit code 1' }, { text: 'Bash: b' }, { text: 'Failed.' }] });
   });
 
   it('starts over with reset for another identity, a count past the end, or a cursor it cannot read', () => {

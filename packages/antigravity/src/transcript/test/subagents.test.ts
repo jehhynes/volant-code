@@ -145,7 +145,7 @@ describe("an Antigravity session's subagents (AG37)", () => {
       subagent: { id: CHILD_ID, state: 'finished' },
       identity: expect.any(String),
     });
-    expect((read as SubagentRead).entries).toEqual([
+    expect((read as SubagentRead).entries).toMatchObject([
       { role: 'user', text: 'Reply with the single word: done' },
       { role: 'assistant', text: 'done' },
       { role: 'assistant', text: 'done' },
@@ -163,7 +163,7 @@ describe("an Antigravity session's subagents (AG37)", () => {
 
     expect(next.identity).toBe(first.identity);
     expect(next.subagent.state).toBe('running');
-    expect(next.entries).toEqual([...first.entries, { role: 'assistant', text: 'Also this.' }]);
+    expect(next.entries).toEqual([...first.entries, { role: 'assistant', text: 'Also this.', at: expect.any(Number) }]);
   });
 
   it('starts over under a new identity once its transcript is replaced', async () => {
@@ -178,8 +178,8 @@ describe("an Antigravity session's subagents (AG37)", () => {
     const next = (await reader.conversation(session, CHILD_ID, NONE)) as SubagentRead & { identity: string; entries: unknown[] };
 
     expect(next.identity).not.toBe(first.identity);
-    expect(next.entries).toContainEqual({ role: 'assistant', text: 'Omega.' });
-    expect(next.entries).not.toContainEqual({ role: 'assistant', text: 'Alpha.' });
+    expect(next.entries).toContainEqual(expect.objectContaining({ role: 'assistant', text: 'Omega.' }));
+    expect(next.entries).not.toContainEqual(expect.objectContaining({ role: 'assistant', text: 'Alpha.' }));
   });
 
   it("refuses an ID that is not one of the session's subagents before it builds any path from it", async () => {
@@ -190,7 +190,7 @@ describe("an Antigravity session's subagents (AG37)", () => {
     }
   });
 
-  it("keeps a failed call's error and gives each later message the subagent was sent", () => {
+  it("keeps a failed call's error, gives each later message the subagent was sent, and times the prompt by its start, a call by its result and the rest by their steps", () => {
     const steps = [
       message(0, 'p', 'Run it'),
       step(1, {
@@ -206,15 +206,16 @@ describe("an Antigravity session's subagents (AG37)", () => {
       reply(4, 'Fixed.'),
     ].map((line) => parseStep(JSON.parse(line) as Record<string, unknown>)!);
 
-    expect(subagentEntries(steps, 'Run it')).toEqual([
-      { role: 'user', text: 'Run it' },
+    expect(subagentEntries(steps, 'Run it', 5)).toEqual([
+      { role: 'user', text: 'Run it', at: 5 },
       {
         role: 'tool',
         text: 'run_command: npm test',
         error: 'Command exited with code 1.',
+        at: steps[2]!.at,
       },
-      { role: 'user', text: 'Try again' },
-      { role: 'assistant', text: 'Fixed.' },
+      { role: 'user', text: 'Try again', at: steps[3]!.at },
+      { role: 'assistant', text: 'Fixed.', at: steps[4]!.at },
     ]);
     expect(sentMessage(parseStep(JSON.parse(message(0, 'system', 'restart')) as Record<string, unknown>)!)).toBeNull();
   });

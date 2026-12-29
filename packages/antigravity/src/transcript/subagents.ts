@@ -5,9 +5,8 @@ import { existsSync } from 'node:fs';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { TranscriptCursor } from '@volant/core/transcript/jsonlFile';
 import { toolError } from '@volant/domain/conversation/handoff';
-import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import { isSubagentId } from '@volant/domain/conversation/subagents';
-import type { Subagent, SubagentRead } from '@volant/domain/conversation/subagents';
+import type { Subagent, SubagentEntry, SubagentRead } from '@volant/domain/conversation/subagents';
 import type { Session } from '@volant/domain/model';
 import { callLine, parseStep, stepItem } from './steps.js';
 import type { Step } from './steps.js';
@@ -223,8 +222,8 @@ export class AgySubagents {
     const own = await this.#index(id);
 
     return own === null
-      ? { subagent: listed.subagent, identity: 'unwritten', entries: listed.prompt === '' ? [] : [{ role: 'user', text: listed.prompt }] }
-      : { subagent: listed.subagent, identity: own.identity, entries: subagentEntries(own.steps, listed.prompt) };
+      ? { subagent: listed.subagent, identity: 'unwritten', entries: subagentEntries([], listed.prompt, listed.subagent.startedAt) }
+      : { subagent: listed.subagent, identity: own.identity, entries: subagentEntries(own.steps, listed.prompt, listed.subagent.startedAt) };
   }
 
   close(): void {
@@ -236,31 +235,33 @@ export class AgySubagents {
 
 /**
  * A subagent's conversation: the prompt its parent gave first, each later message it was sent, its replies, and one line per tool call, but
- * each `send_message` as the text it sent, since that is its answer. The message that carries its prompt again is left out.
+ * each `send_message` as the text it sent, since that is its answer; each with its step's time, the
+ * prompt with when the subagent started. The message that carries its prompt again is left out.
  */
-export function subagentEntries(steps: readonly Step[], prompt: string): CarriedEntry[] {
-  const entries: CarriedEntry[] = prompt === '' ? [] : [{ role: 'user', text: prompt }];
+export function subagentEntries(steps: readonly Step[], prompt: string, startedAt: number | null): SubagentEntry[] {
+  const entries: SubagentEntry[] = prompt === '' ? [] : [{ role: 'user', text: prompt, ...(startedAt === null ? {} : { at: startedAt }) }];
   let promptSeen = prompt === '';
 
   for (let at = 0; at < steps.length; at++) {
     const step = steps[at]!;
+    const { at: time } = step;
     const sent = sentMessage(step);
 
     if (sent !== null) {
       if (!promptSeen && sent.text === prompt.trim()) promptSeen = true;
-      else entries.push({ role: 'user', text: sent.text });
+      else entries.push({ role: 'user', text: sent.text, at: time });
       continue;
     }
 
     const item = stepItem(step);
 
-    if (item?.kind === 'reply') entries.push({ role: 'assistant', text: item.text });
+    if (item?.kind === 'reply') entries.push({ role: 'assistant', text: item.text, at: time });
 
     for (const [nth, call] of (step.type === 'PLANNER_RESPONSE' ? step.calls : []).entries()) {
       const message = call.name === 'send_message' ? text((call.args as Record<string, unknown> | null)?.['Message']) : null;
 
       if (message !== null) {
-        entries.push({ role: 'assistant', text: message });
+        entries.push({ role: 'assistant', text: message, at: time });
         continue;
       }
 
@@ -273,8 +274,9 @@ export function subagentEntries(steps: readonly Step[], prompt: string): Carried
               role: 'tool',
               text: callLine(call),
               error: toolError(result.content),
+              at: result.at,
             }
-          : { role: 'tool', text: callLine(call) },
+          : { role: 'tool', text: callLine(call), at: result?.at ?? time },
       );
     }
   }

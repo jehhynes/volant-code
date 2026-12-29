@@ -2,6 +2,7 @@
 // and its tool calls, each as one line.
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import type { CarriedEntry, CarriedTool } from '@volant/domain/conversation/handoff';
+import type { SubagentEntry } from '@volant/domain/conversation/subagents';
 import type { Session } from '@volant/domain/model';
 import { findTranscript } from '../sessions/transcript.js';
 import { TranscriptFile, TranscriptLine } from './file.js';
@@ -42,16 +43,18 @@ function asMainThread(line: TranscriptLine): TranscriptLine {
  * The entries of one transcript's lines, in order: each message Claude received from the operator, each reply, whose lines Claude Code
  * writes one per content block, joined per API message, and each tool call the model made, with the error of a result Claude Code marked as
  * one. Copies of messages sent while Claude was busy (`sent`) are left out: the line where Claude received each is kept.
+ * Each entry of a subagent's transcript (`sidechain`) has its line's time.
  */
-export function transcriptMessages(lines: readonly TranscriptLine[], { sidechain = false }: { sidechain?: boolean } = {}): CarriedEntry[] {
-  const entries: CarriedEntry[] = [];
+export function transcriptMessages(lines: readonly TranscriptLine[], { sidechain = false }: { sidechain?: boolean } = {}): SubagentEntry[] {
+  const entries: SubagentEntry[] = [];
   const calls = new Map<string, CarriedTool>();
   let reply: string | null = null;
 
   // A subagent's own transcript marks every line `isSidechain`; read as its own thread, its lines are read as a main thread's.
   for (const line of sidechain ? lines.map(asMainThread) : lines) {
-    const { entry } = parseLine(line);
+    const { entry, at } = parseLine(line);
     const blocks = mainBlocks(line);
+    const before = entries.length;
 
     if (entry?.kind === 'message') {
       entries.push({ role: 'user', text: entry.text });
@@ -86,6 +89,10 @@ export function transcriptMessages(lines: readonly TranscriptLine[], { sidechain
           call.error = toolError(resultText(block['content']));
         }
       }
+    }
+
+    if (sidechain && at !== null) {
+      for (const added of entries.slice(before)) added.at = at;
     }
   }
 

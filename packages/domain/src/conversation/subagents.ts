@@ -21,6 +21,9 @@ export interface Subagent {
   state: SubagentState;
 }
 
+/** An entry of a subagent's conversation, with when its harness's transcript recorded it, where the transcript says. */
+export type SubagentEntry = CarriedEntry & { at?: number };
+
 /**
  * A subagent's whole conversation as its harness holds it in memory: its entries so far, and `identity`, which changes whenever the harness
  * starts them over, as when its transcript was replaced or the harness dropped what it had read.
@@ -28,12 +31,12 @@ export interface Subagent {
 export interface SubagentRead {
   subagent: Subagent;
   identity: string;
-  entries: readonly CarriedEntry[];
+  entries: readonly SubagentEntry[];
 }
 
 /**
  * A subagent now and the part of its conversation the caller lacks: `entries` start at index `from` of the whole conversation, which replace
- * the caller's from there on (the last entry the caller has may have grown); with `reset`, the caller's entries are dropped first.
+ * the caller's from there on (the last entry or tool calls the caller has may have changed); with `reset`, the caller's entries are dropped first.
  * `cursor` is what the next read names as `after`.
  */
 export interface SubagentConversation {
@@ -41,7 +44,7 @@ export interface SubagentConversation {
   cursor: string;
   from: number;
   reset: boolean;
-  entries: CarriedEntry[];
+  entries: SubagentEntry[];
 }
 
 /** A subagent ID a harness may give: letters, digits, `.`, `_` and `-`, at most 128, and never `.` or `..`. */
@@ -70,13 +73,15 @@ export function boundSubagent(subagent: Subagent): Subagent {
   return { ...subagent, label: clip(subagent.label, SUBAGENT_NAME_CHARS), task: subagent.task === null ? null : clip(subagent.task, SUBAGENT_NAME_CHARS) };
 }
 
-const boundEntry = (entry: CarriedEntry): CarriedEntry =>
-  entry.role === 'tool'
-    ? { role: 'tool', text: clip(entry.text, SUBAGENT_ENTRY_CHARS), ...(entry.error === undefined ? {} : { error: clip(entry.error, SUBAGENT_ERROR_CHARS) }) }
-    : { role: entry.role, text: clip(entry.text, SUBAGENT_ENTRY_CHARS) };
+const boundEntry = (entry: SubagentEntry): SubagentEntry => ({
+  ...entry,
+  text: clip(entry.text, SUBAGENT_ENTRY_CHARS),
+  ...(entry.role === 'tool' && entry.error !== undefined ? { error: clip(entry.error, SUBAGENT_ERROR_CHARS) } : {}),
+});
 
 /**
- * The part of `read` a caller whose last cursor was `after` lacks: from its last entry on, which may have grown, while the identity holds;
+ * The part of `read` a caller whose last cursor was `after` lacks, while the identity holds: from its last entry on, which may have grown, or from the
+ * first of the tool calls it ends with, any of which may have failed since;
  * else the newest `SUBAGENT_FIRST_ENTRIES`, with `reset`. Each entry is clipped and redacted.
  */
 export function entriesAfter(read: SubagentRead, after: string | null): SubagentConversation {
@@ -84,7 +89,9 @@ export function entriesAfter(read: SubagentRead, after: string | null): Subagent
   const cut = after?.lastIndexOf(':') ?? -1;
   const had = cut < 0 || after!.slice(0, cut) !== read.identity ? null : Number(after!.slice(cut + 1));
   const continues = had !== null && Number.isInteger(had) && had >= 0 && had <= total;
-  const from = continues ? Math.max(0, had - 1) : Math.max(0, total - SUBAGENT_FIRST_ENTRIES);
+  let from = continues ? Math.max(0, had - 1) : Math.max(0, total - SUBAGENT_FIRST_ENTRIES);
+
+  while (continues && from > 0 && read.entries[from]?.role === 'tool' && read.entries[from - 1]!.role === 'tool') from--;
 
   return { subagent: boundSubagent(read.subagent), cursor: `${read.identity}:${total}`, from, reset: !continues, entries: read.entries.slice(from).map(boundEntry) };
 }

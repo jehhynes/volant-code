@@ -142,21 +142,21 @@ describe('CodexSubagents.subagents', () => {
 });
 
 describe('CodexSubagents.conversation', () => {
-  it("shows a forked child's own part only: each task it received by its header, its replies and tool calls", async () => {
+  it("shows a forked child's own part only: each task it received by its header, its replies and tool calls, each with its time", async () => {
     const read = await readers.conversation(live, A);
 
     expect(read).toEqual({
       subagent: expect.objectContaining({ id: A, label: 'Kepler · worker' }),
       identity: expect.any(String),
       entries: [
-        { role: 'user', text: `New task from /root:\n\n${UNREADABLE_TASK}` },
-        { role: 'assistant', text: 'I will read the diff.' },
-        { role: 'tool', text: 'Subagent: /root/review/check' },
-        { role: 'tool', text: 'Shell: git diff upload.ts' },
-        { role: 'assistant', text: 'The diff looks right.' },
-        { role: 'user', text: `Message from /root:\n\n${UNREADABLE_TASK}` },
-        { role: 'user', text: `Message from /root/lint:\n\n${UNREADABLE_TASK}` },
-        { role: 'assistant', text: 'The tests pass.' },
+        { role: 'user', text: `New task from /root:\n\n${UNREADABLE_TASK}`, at: Date.parse('2026-12-17T16:00:27.000Z') },
+        { role: 'assistant', text: 'I will read the diff.', at: Date.parse('2026-12-17T16:00:28.000Z') },
+        { role: 'tool', text: 'Subagent: /root/review/check', at: Date.parse('2026-12-17T16:00:30.000Z') },
+        { role: 'tool', text: 'Shell: git diff upload.ts', at: Date.parse('2026-12-17T16:00:31.000Z') },
+        { role: 'assistant', text: 'The diff looks right.', at: Date.parse('2026-12-17T16:00:33.000Z') },
+        { role: 'user', text: `Message from /root:\n\n${UNREADABLE_TASK}`, at: Date.parse('2026-12-17T16:00:36.000Z') },
+        { role: 'user', text: `Message from /root/lint:\n\n${UNREADABLE_TASK}`, at: Date.parse('2026-12-17T16:00:37.000Z') },
+        { role: 'assistant', text: 'The tests pass.', at: Date.parse('2026-12-17T16:00:38.000Z') },
       ],
     });
     expect(JSON.stringify(read)).not.toContain('Inherited');
@@ -196,7 +196,7 @@ describe('CodexSubagents.conversation', () => {
 
     const replaced = await readers.conversation(live, A);
 
-    expect(replaced).toMatchObject({ entries: expect.arrayContaining([{ role: 'assistant', text: 'I will read the code now, then the tests.' }]) });
+    expect(replaced).toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ role: 'assistant', text: 'I will read the code now, then the tests.' })]) });
     expect('identity' in replaced && replaced.identity).not.toBe('identity' in first ? first.identity : '');
   });
 
