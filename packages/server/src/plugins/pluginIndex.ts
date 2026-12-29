@@ -72,7 +72,8 @@ export class PluginIndex {
     const result = await this.exec('gh', ['api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${INDEX_REPO}/contents/${name}`], { timeoutMs: API_MS });
     const said = (result.stderr.trim() || result.stdout.trim()).replace(/^gh: /, '');
 
-    if (result.missing || result.code === 4 || /gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
+    if (result.missing) return { error: t('plugins.gh.missing.error') };
+    if (result.code === 4 || /gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
     if (result.timedOut) return { error: t('plugins.gh.noAnswer.error', { seconds: API_MS / 1000 }) };
     if (result.code !== 0) return { error: t('plugins.gh.answered.error', { why: said || t('plugins.gh.exited.error', { code: String(result.code) }) }) };
 

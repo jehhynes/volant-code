@@ -2466,6 +2466,7 @@ export interface Messages {
   'plugins.folder.typePath.error': null;
   'plugins.gh.answered.error': { why: string | number };
   'plugins.gh.exited.error': { code: string | number };
+  'plugins.gh.missing.error': null;
   'plugins.gh.noAnswer.error': { seconds: string | number };
   'plugins.gh.noRepository.error': null;
   'plugins.gh.notJson.error': { path: string | number };

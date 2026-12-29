@@ -141,7 +141,8 @@ export async function verifyScan(exec: Exec, release: ScannedRelease, policy: Sc
   const result = await exec('gh', [...args, '--predicate-type', SCAN_PREDICATE, '--deny-self-hosted-runners', '--format', 'json'], { timeoutMs: 60_000 });
   const said = result.stderr.trim();
 
-  if (result.missing || /gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
+  if (result.missing) return { error: t('plugins.gh.missing.error') };
+  if (/gh auth login/.test(said)) return { error: t('plugins.gh.signIn.error') };
   if (result.timedOut) return { error: t('plugins.scan.ghNoAnswer.error') };
   if (result.code !== 0) return { error: t('plugins.scan.noRecord.error'), diagnostic: said || t('plugins.gh.exited.error', { code: String(result.code) }) };
 

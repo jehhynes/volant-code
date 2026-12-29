@@ -172,7 +172,7 @@ describe('verifyScan', () => {
   });
 
   it('asks for gh where it is missing or signed out', async () => {
-    expect(await verifyScan(gh({ missing: true, code: null }).exec, RELEASE, POLICY)).toEqual({ error: 'Install the GitHub CLI, then run gh auth login.' });
+    expect(await verifyScan(gh({ missing: true, code: null }).exec, RELEASE, POLICY)).toEqual({ error: 'The GitHub CLI was not found. Install the GitHub CLI, run gh auth login, then run node "$HOME/.volant/server.js" restart in a new terminal.' });
     expect(await verifyScan(gh({ code: 4, stderr: 'To get started with GitHub CLI, please run:  gh auth login' }).exec, RELEASE, POLICY)).toEqual({ error: 'Install the GitHub CLI, then run gh auth login.' });
   });
 });

@@ -110,7 +110,7 @@ describe('describeGithub', () => {
 
 describe('ghError', () => {
   it('names a missing gh, a sign-in failure and a timeout, and otherwise passes stderr through', () => {
-    expect(ghError('C:/gh.exe', 'ENOENT', false, '')).toBe('The GitHub CLI was not found at C:/gh.exe. Install the GitHub CLI, or set "gh path" in the source\'s settings.');
+    expect(ghError('C:/gh.exe', 'ENOENT', false, '')).toBe('The GitHub CLI was not found at C:/gh.exe. Install the GitHub CLI, then run node "$HOME/.volant/server.js" restart in a new terminal, or set "gh path" in the source\'s settings.');
     expect(ghError('gh', 4, false, 'To get started with GitHub CLI, please run:  gh auth login')).toBe('The GitHub CLI is not signed in. Run gh auth login.');
     expect(ghError('gh', null, true, '')).toBe('GitHub did not answer within 30 seconds.');
     expect(ghError('gh', 1, false, ' gh: Could not resolve to an Issue \n')).toBe('gh: Could not resolve to an Issue');

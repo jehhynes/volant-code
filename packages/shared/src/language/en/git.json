@@ -5,7 +5,7 @@
   "git.exited.error": "git exited with code {{code}}.",
   "git.filesUnread.error": "Could not list the files with git: {{why}}",
   "git.grepFailed.error": "git grep exited with code {{code}}.",
-  "git.missing.error": "Git was not found on Volant Code's PATH. Install Git from https://git-scm.com/downloads, then stop Volant Code and start it from a new terminal.",
+  "git.missing.error": "Git was not found on Volant Code's PATH. Install Git from https://git-scm.com/downloads, then run node \"$HOME/.volant/server.js\" restart in a new terminal.",
   "git.noAnswer.error": "no answer in time",
   "git.noCommit.error": "The repository has no commits yet.",
   "git.notInRepository.error": "{{folder}} is not in a git repository.",

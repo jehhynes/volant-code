@@ -18,6 +18,7 @@ npx volant-code@latest
 
 This installs Volant Code into `%USERPROFILE%\.volant` and starts it. The first install also sets it to start with your computer. It then lists any program it did not find, offers to open Volant Code on [your phone and other devices](devices.md) when Tailscale is signed in, prints a sign-in link and opens it in your browser.
 
+- If you install a missing program later, run `node "$HOME\.volant\server.js" restart` in a new terminal, so that [Volant Code finds it](autostart-and-tray.md#if-a-program-is-not-found).
 - To leave out steps, add `--no-autostart` or `--no-open`.
 - Keep `@latest`: without it, npx can run an older copy it downloaded before.
 

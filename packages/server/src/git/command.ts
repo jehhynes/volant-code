@@ -36,7 +36,7 @@ export type Git = (args: string[], cwd: string, options?: GitOptions) => Promise
 export type SpawnGit = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 
 /** What `stderr` says when the server finds no git, which `gitRefusal` tells by these words. */
-export const GIT_MISSING = "Git was not found on Volant Code's PATH. Install it from https://git-scm.com/downloads, then stop Volant Code and start it from a new terminal.";
+export const GIT_MISSING = `Git was not found on Volant Code's PATH. Install Git from https://git-scm.com/downloads, then run node "$HOME/.volant/server.js" restart in a new terminal.`;
 
 /** Why a git command failed: git is missing, or is macOS's placeholder for it; else `otherwise`. */
 export function gitRefusal(result: Pick<GitResult, 'stderr'>, otherwise: string): string {

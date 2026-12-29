@@ -616,7 +616,7 @@ async function setup(home: string, rest: readonly string[], bundle: string | und
     process.stderr.write(`Volant Code runs, but does not start by itself. To try again, run: node "${serverBundlePath(home)}" autostart on\n`);
   }
 
-  process.stdout.write(await programsFound());
+  process.stdout.write(await programsFound(home, !first));
 
   if (first) {
     await askTailscale({
@@ -653,8 +653,11 @@ function systemTar(): string {
   return process.platform === 'win32' ? join(process.env['SystemRoot'] || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 }
 
-/** Which programs Volant Code works with are on PATH or in their usual folder, and where to get the others. */
-async function programsFound(): Promise<string> {
+/**
+ * Which programs Volant Code works with are on PATH or in their usual folder, where to get the others, and how the server finds one installed
+ * later. With `earlier`, a server may have run before a program found here was installed.
+ */
+async function programsFound(home: string, earlier: boolean): Promise<string> {
   const programs = [
     { name: 'Git', command: 'git', candidates: () => [], get: 'https://git-scm.com/downloads' },
     { name: 'GitHub CLI, for GitHub tickets', command: 'gh', candidates: () => [], get: 'https://cli.github.com' },
@@ -673,7 +676,9 @@ async function programsFound(): Promise<string> {
     }),
   );
 
-  return `Programs, of which you need Git and one agent CLI:\n${lines.join('')}`;
+  const restart = `If you install a program later, or Volant Code does not find one that is installed, run this in a new terminal:\n  node "${serverBundlePath(home)}" restart\n`;
+
+  return `Programs, of which you need Git and one agent CLI:\n${lines.join('')}${earlier || lines.some((line) => line.startsWith('  missing')) ? restart : ''}`;
 }
 
 function openBrowser(url: string): void {

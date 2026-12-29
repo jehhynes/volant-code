@@ -9,7 +9,7 @@
   "github.issueNotFound.error": "Could not find issue {{issue}}.",
   "github.issueNotFoundIn.error": "Could not find issue {{number}} in {{repository}}.",
   "github.leftUnconfirmed.error": "Could not confirm that {{ticket}} left the assigned state: {{why}}",
-  "github.noCli.error": "The GitHub CLI was not found at {{path}}. Install the GitHub CLI, or set \"gh path\" in the source's settings.",
+  "github.noCli.error": "The GitHub CLI was not found at {{path}}. Install the GitHub CLI, then run node \"$HOME/.volant/server.js\" restart in a new terminal, or set \"gh path\" in the source's settings.",
   "github.noData.error": "GitHub returned no data.",
   "github.noField.error": "Project {{owner}}/{{number}} has no field named \"{{field}}\". Set \"Status field\" (sources.{{source}}.project.statusField).",
   "github.noRepository.error": "GitHub has no repository {{owner}}/{{name}} that your GitHub sign-in can read.",

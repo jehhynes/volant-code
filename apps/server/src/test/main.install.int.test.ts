@@ -349,6 +349,8 @@ describe('setup and uninstall', () => {
       expect(first.code, first.stderr).toBe(0);
       expect(first.stdout).toMatch(/Started the server: pid \d+/);
       expect(first.stdout).toContain('found    Claude Code');
+      expect(first.stdout).toContain('missing  GitHub CLI');
+      expect(first.stdout).toContain(`run this in a new terminal:\n  node "${serverBundlePath(home)}" restart\n`);
       // Without a terminal nothing is asked or changed.
       expect(first.stdout).toContain('choose Set up Tailscale in Settings › Devices');
       expect(first.stdout).not.toContain('[Y/n]');
@@ -360,6 +362,7 @@ describe('setup and uninstall', () => {
 
       expect(second.code, second.stderr).toBe(0);
       expect(second.stdout).toContain(`The server is already running: pid ${pid}`);
+      expect(second.stdout).toContain(`node "${serverBundlePath(home)}" restart\n`);
 
       // Only the first install offers it.
       expect(second.stdout).not.toContain('Set up Tailscale');

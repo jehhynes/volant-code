@@ -6,7 +6,7 @@ import { spawnGh } from '../gh.js';
 
 describe('spawnGh', () => {
   it('reports a missing executable', async () => {
-    expect(await spawnGh('D:/no/such/gh.exe')('query', {})).toEqual({ error: 'The GitHub CLI was not found at D:/no/such/gh.exe. Install the GitHub CLI, or set "gh path" in the source\'s settings.' });
+    expect(await spawnGh('D:/no/such/gh.exe')('query', {})).toEqual({ error: 'The GitHub CLI was not found at D:/no/such/gh.exe. Install the GitHub CLI, then run node "$HOME/.volant/server.js" restart in a new terminal, or set "gh path" in the source\'s settings.' });
   });
 
   it("passes gh's error output through", async () => {

@@ -130,7 +130,7 @@ describe('PluginReleases.inspect', () => {
   it('says to sign in to gh where it is missing or signed out, and passes on what else GitHub answers', async () => {
     const answer = (result: Partial<Awaited<ReturnType<ReleaseDeps['exec']>>>) => releasesOf(repository(), { exec: async () => ({ code: 1, stdout: '', stderr: '', missing: false, timedOut: false, ...result }) }).releases.inspect('octo/x');
 
-    expect(await answer({ code: null, missing: true })).toEqual({ error: 'Install the GitHub CLI, then run gh auth login.' });
+    expect(await answer({ code: null, missing: true })).toEqual({ error: 'The GitHub CLI was not found. Install the GitHub CLI, run gh auth login, then run node "$HOME/.volant/server.js" restart in a new terminal.' });
     expect(await answer({ code: 4, stderr: 'To get started with GitHub CLI, please run:  gh auth login' })).toEqual({ error: 'Install the GitHub CLI, then run gh auth login.' });
     expect(await answer({ stderr: 'gh: API rate limit exceeded (HTTP 403)' })).toEqual({ error: 'GitHub answered: API rate limit exceeded (HTTP 403)' });
   });

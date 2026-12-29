@@ -30,6 +30,7 @@
   "plugins.folder.typePath.error": "Type the full path of the plugin's folder, or a path that starts with ~.",
   "plugins.gh.answered.error": "GitHub answered: {{why}}",
   "plugins.gh.exited.error": "gh exited with {{code}}",
+  "plugins.gh.missing.error": "The GitHub CLI was not found. Install the GitHub CLI, run gh auth login, then run node \"$HOME/.volant/server.js\" restart in a new terminal.",
   "plugins.gh.noAnswer.error": "The GitHub CLI gave no answer within {{seconds}} seconds.",
   "plugins.gh.noRepository.error": "GitHub cannot find this repository, or your gh account cannot access the repository.",
   "plugins.gh.notJson.error": "GitHub's answer to {{path}} is not JSON.",
