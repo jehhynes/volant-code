@@ -90,6 +90,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .search-links { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 3); }
 .search-field button.icon { min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .menu-row .source-logo { flex: none; margin-right: calc(var(--vc-space) * 0.5); }
+/* A source's check row gives every logo the width of a project's tile, a wide one scaled to fit, so the names line up. */
+:is(.filter-check, .more-source > .menu-row) > .source-logo { width: 20px; text-align: center; }
 /* On a phone, and in a row too narrow for them (`.sources-folded`, headerFit.ts), the source icons leave the title row for the top of More
    Actions, as check rows; otherwise they are in the row. Folded outside the phone's layout, they and the separator stay drawn out of sight and
    out of the row's flow, so the header can measure whether they fit again, at the header's right edge, so a wide set spills only to the left,
