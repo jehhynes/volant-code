@@ -1,6 +1,6 @@
 # Conversations and tabs
 
-Open a work item to see its conversation with the agent. Everything the agent made is in tabs beside it.
+Open a work item to see its conversation with the agent: Claude Code, Codex or Antigravity. Everything the agent made is in tabs beside it.
 
 ## Send a message
 

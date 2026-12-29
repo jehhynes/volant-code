@@ -1,6 +1,6 @@
 # Install on Linux
 
-This covers Ubuntu 26.04 with GNOME. Other distributions work with equivalent packages.
+Install Volant Code on Linux with one command, and run Claude Code, Codex and Antigravity from it. This page covers Ubuntu 26.04 with GNOME. Other distributions work with equivalent packages.
 
 ## Before you start
 

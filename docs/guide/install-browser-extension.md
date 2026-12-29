@@ -1,6 +1,8 @@
 # Browser extension
 
-The browser extension is optional. With it:
+The optional browser extension for Chrome and Edge connects Volant Code to the web pages your work is on.
+
+With the extension:
 
 - Cards on a GitHub project board show their work item in Volant Code, and open it.
 - A ticket's issue, pull request and other links open as tabs inside its work item, with your browser's sign-in.

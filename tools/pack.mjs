@@ -18,6 +18,7 @@ export function packageJson(version) {
     name: 'volant-code',
     version,
     description: 'Control plane for coding agents: runs on your machine, triages tickets into playbooks and launches sessions in Claude Code, Codex and Antigravity.',
+    keywords: ['claude-code', 'codex', 'antigravity', 'coding-agents', 'ai-agents', 'agent-orchestration', 'control-plane', 'developer-tools'],
     license: 'MIT',
     homepage: 'https://volantcode.dev',
     repository: { type: 'git', url: 'git+https://github.com/jehhynes/volant-code.git' },

@@ -1,6 +1,6 @@
 # Install on macOS
 
-This covers macOS 15 or newer, on Apple silicon or Intel.
+Install Volant Code on a Mac with one command, and run Claude Code, Codex and Antigravity from it. This page covers macOS 15 or newer, on Apple silicon or Intel.
 
 ## Before you start
 

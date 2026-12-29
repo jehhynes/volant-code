@@ -1,6 +1,6 @@
 # Install on Windows
 
-This covers Windows 11, on x64 or arm64.
+Install Volant Code on Windows with one command, and run Claude Code, Codex and Antigravity from it. This page covers Windows 11, on x64 or arm64.
 
 ## Before you start
 

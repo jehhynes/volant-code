@@ -1,6 +1,6 @@
 # Getting started
 
-Run your first session. If Volant Code is not installed yet, install it on [Windows](install-windows.md), [Linux](install-linux.md) or [macOS](install-macos.md).
+Connect your tickets and repositories to Volant Code, and run your first Claude Code, Codex or Antigravity session in it. If Volant Code is not installed yet, install it on [Windows](install-windows.md), [Linux](install-linux.md) or [macOS](install-macos.md).
 
 ## Let an agent connect your process
 

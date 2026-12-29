@@ -1,6 +1,6 @@
 # Phones and other devices
 
-Use Volant Code from your phone, tablet or another computer. There is no app to install: it opens in the browser. Your agents keep running on your own computer, so leave that on.
+Use Volant Code from your phone, tablet or another computer, to follow and answer your Claude Code, Codex and Antigravity sessions from anywhere. There is no app to install: it opens in the browser. Your agents keep running on your own computer, so leave that on.
 
 To run Volant Code itself on more than one computer, see [Several computers](several-computers.md).
 

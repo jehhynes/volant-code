@@ -1,6 +1,6 @@
 # Connect GitHub
 
-Have the issues assigned to you turn into work items, each matched to one of your playbooks.
+Have the GitHub issues assigned to you turn into work items, each matched to one of your playbooks, which Claude Code, Codex or Antigravity then works through.
 
 One of your agents can do all of this for you: see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To do it by hand, follow this page.
 

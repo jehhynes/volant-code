@@ -1,6 +1,6 @@
 # Questions and permissions
 
-An agent that needs you asks in its conversation, and waits for your answer.
+An agent that needs you asks in its conversation, and waits for your answer. Claude Code, Codex and Antigravity all ask in one consistent way.
 
 ## Answer a question
 
