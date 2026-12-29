@@ -37,7 +37,7 @@ This document holds the product's purpose, limits, principles and terms. It is n
 - **Work item first, sessions second.** The operator manages work items; sessions are how work runs.
 - **The operator decides.** Volant Code passes the operator's chosen permission mode, rules and answers to the harness, and shows every request that still needs a decision. The operator can set a default permission mode per harness, choose one at a start and change it in a running session, in every harness.
 - **Least authority.** Unattended sessions get the least permission level under which they can finish.
-- **Auto-start local work, wait for external writes.** Playbooks that only read, draft or commit locally can auto-start. Playbooks that push, post, assign or act on unclear requests wait for the operator's Start or stop at an approval gate. The operator can turn off every automatic start in an environment at once.
+- **Start local work automatically; ask before external writes.** Volant Code can automatically start work whose playbook only reads, drafts or commits locally. When a playbook pushes, posts, assigns or acts on unclear requests, Volant Code waits for the operator to press Start, or the session stops at an approval gate. The operator can turn off every automatic start in an environment at once.
 - **Never cut off work.** Stop a session only when the operator asks or when the idle timeout allows, never for hitting a usage or rate limit.
 - **Observed state only.** Show what sources, harnesses and session reports actually state. A failed or incomplete source poll changes nothing.
 - **Visible failure, no silent retries.** Every failure appears on its work item with its cause.
