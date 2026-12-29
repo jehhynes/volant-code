@@ -607,7 +607,7 @@ describe('the work items left whose frames stay loaded', () => {
       r.visit(1);
       expect(r.kept()).toEqual([]);
       r.browser.follow(row(2));
-      expect(r.postMessage.mock.calls.map(([sent]) => sent as { item: number | null }).filter((sent) => sent.item === null).at(-1)).toMatchObject({ tabs: [], keep: [1] });
+      expect(r.postMessage.mock.calls.map(([sent]) => sent as { item: number | null }).filter((sent) => sent.item === null).at(-1)).toMatchObject({ tabs: [], keep: [1, 2] });
       r.browser.follow(row(3));
       expect(r.kept()).toEqual([1]);
       r.browser.follow(row(1));

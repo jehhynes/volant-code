@@ -1696,8 +1696,18 @@ describe('the page in use', () => {
     await located(1, `${url}#late`);
     expect(root.querySelector('.address-bar .address')?.getAttribute('data-tip') ?? '').not.toContain('#late');
 
-    source.emit('list', { groups: [listGroup('progress', [rows[1]!]), listGroup('done', [rows[0]!])] }); await flush();
-    expect(reports().at(-1)).toMatchObject({ item: 2, keep: [] });
+    // On the way back every report until the one that shows it keeps it too: the host removes at once what a report leaves out.
+    await located(2, url);
+    postMessage.mockClear();
+    await click('#list .row[data-row="item:1"]'); await flush();
+    await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', rows)], scope: { ...scope, workItemId: 1, scopeGen: scope.scopeGen + 2 } }); await flush();
+    const shown = reports().findIndex((sent) => sent.item === 1);
+    expect(shown).toBeGreaterThan(0);
+    expect(reports().slice(0, shown).filter((sent) => sent.item === null && !sent.keep.includes(1))).toEqual([]);
+    expect(reports().at(-1)).toMatchObject({ item: 1, keep: [2] });
+
+    source.emit('list', { groups: [listGroup('progress', [rows[0]!]), listGroup('done', [rows[1]!])] }); await flush();
+    expect(reports().at(-1)).toMatchObject({ item: 1, keep: [] });
     page.close();
   });
 

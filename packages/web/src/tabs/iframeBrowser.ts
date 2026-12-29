@@ -142,7 +142,12 @@ export class IframeBrowser {
   get tabs(): readonly FrameLink[] { return this.deps.tabs.tabs(); }
   get selected(): string { return this.deps.tabs.selected(); }
   follow(row: PageRow | null, review = false): void {
-    if (this.deps.tabs.follow(row, review, this.#keeps ? this.deps.now() : null)) { this.#forgetTyped(); this.#discardFrame(); }
+    if (this.deps.tabs.follow(row, review, this.#keeps ? this.deps.now() : null)) {
+      const item = this.#hostItem();
+      this.#forgetTyped();
+      // This report names no work item, so the one shown next is named to keep, or the host removes its frames just before it shows them.
+      this.#discardFrame(item === null ? this.#keep() : [...this.#keep(), item]);
+    }
     this.#sync();
   }
   /**
@@ -237,9 +242,9 @@ export class IframeBrowser {
     this.deps.tabs.forgetItems();
     this.#discardFrame();
   }
-  /** Takes the shown frame down; those of `#keep` stay loaded. */
-  #discardFrame(): void {
-    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [], keep: this.#keep(), scheme: lightScheme().matches ? 'light' : 'dark' });
+  /** Takes the shown frame down; those of the work items in `keep` stay loaded. */
+  #discardFrame(keep: number[] = this.#keep()): void {
+    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [], keep, scheme: lightScheme().matches ? 'light' : 'dark' });
   }
   requireReload(): void {
     this.configure(false);
