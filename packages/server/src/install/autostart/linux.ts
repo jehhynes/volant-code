@@ -50,12 +50,16 @@ function linuxPaths(entry: StartEntry, deps: AutostartDeps): { login: string; li
   };
 }
 
-function desktopEntry(entry: StartEntry, extra: string[]): string {
-  return ['[Desktop Entry]', 'Type=Application', 'Name=Volant Code', 'Comment=Starts the Volant Code server', `Exec=${desktopExec(startArguments(entry))}`, 'Terminal=false', 'NoDisplay=true', ...extra, ''].join('\n');
+/** Desktop entries start the server with `path`, since a desktop session's PATH can lack what the terminal's has; one `Exec` cannot quote is left out. */
+function desktopEntry(entry: StartEntry, path: string | undefined, extra: string[]): string {
+  const env = path && !/["%\r\n\\$`]/.test(path) ? `env "PATH=${path}" ` : '';
+
+  return ['[Desktop Entry]', 'Type=Application', 'Name=Volant Code', 'Comment=Starts the Volant Code server', `Exec=${env}${desktopExec(startArguments(entry))}`, 'Terminal=false', 'NoDisplay=true', ...extra, ''].join('\n');
 }
 
+/** An entry's command without the PATH it sets. */
 function execOf(text: string): string | null {
-  return /^Exec=(.*)$/m.exec(text)?.[1] ?? null;
+  return /^Exec=(?:env "PATH=[^"]*" )?(.*)$/m.exec(text)?.[1] ?? null;
 }
 
 function execStartOf(text: string): string | null {
@@ -99,8 +103,8 @@ export const linuxAutostart: AutostartSystem = {
     const user = lingerUser(deps);
 
     return [
-      { kind: 'write', path: paths.login, content: desktopEntry(entry, ['X-GNOME-Autostart-enabled=true']) },
-      { kind: 'write', path: paths.link, content: desktopEntry(entry, [`MimeType=${LINK_SCHEME};`]) },
+      { kind: 'write', path: paths.login, content: desktopEntry(entry, deps.env['PATH'], ['X-GNOME-Autostart-enabled=true']) },
+      { kind: 'write', path: paths.link, content: desktopEntry(entry, deps.env['PATH'], [`MimeType=${LINK_SCHEME};`]) },
       { kind: 'run', command: 'xdg-mime', args: ['default', 'volant-link.desktop', LINK_SCHEME] },
       // It records that this turns lingering on, unless something else had.
       { kind: 'write', path: paths.unit, content: supervisorUnit(entry, !linger.on || linger.ours, deps.env['PATH']) },

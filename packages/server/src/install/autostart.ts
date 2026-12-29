@@ -241,6 +241,35 @@ export async function autostartOn(cli: AutostartCli): Promise<boolean> {
   return login !== null && namesBundle(login, entry, cli.system.platform);
 }
 
+/**
+ * Gives autostart the PATH of `cli.env`, keeping the runtime it runs and, on Linux, whether the user lingers; answers why it could not, or null
+ * when it is done or autostart is off. Windows entries keep no PATH.
+ */
+export async function refreshAutostartPath(cli: AutostartCli): Promise<string | null> {
+  const { system } = cli;
+
+  if (system === null || system.platform === 'win32') {
+    return null;
+  }
+
+  const entry: StartEntry = { runtime: cli.runtime, bundle: cli.bundle, home: cli.home };
+  const state = await system.state(entry, cli);
+  const { login, link, supervisor, linger } = state;
+
+  if (login === null || !namesBundle(login, entry, system.platform)) {
+    return null;
+  }
+
+  if (link === null || !namesBundle(link, entry, system.platform) || supervisor === null || !supervisesBundle(supervisor, entry, system.platform)) {
+    return `Autostart keeps its old PATH, because part of it is off or starts another server. To turn all of it on with this terminal's PATH, run: node "${cli.bundle}" autostart on`;
+  }
+
+  // As lingering already, so the steps neither turn it on nor record that they did.
+  const kept: AutostartState = linger === undefined ? state : { ...state, linger: { on: true, ours: linger.ours } };
+
+  return applySteps(system.onSteps({ ...entry, runtime: /^"([^"]*)"/.exec(login)![1]! }, cli, kept), cli);
+}
+
 export const AUTOSTART_USAGE ='Usage: server.js autostart [on | off] [--dry-run]\n';
 
 /**

@@ -82,11 +82,11 @@ export const SHUTDOWN: ControlRoute<Record<string, never>, { stopping: true }, '
   lifecycle: true,
 };
 
-/** `server.js restart`: restarts the server onto the installed build once it is quiet; 409 with why not. */
-export const RESTART: ControlRoute<Record<string, never>, { build: string; installed: string; waiting: string | null }, 'POST'> = {
+/** `server.js restart`: restarts the server onto the installed build once it is quiet, with `path` as its PATH, else its own; 409 with why not. */
+export const RESTART: ControlRoute<{ path?: string }, { build: string; installed: string; waiting: string | null }, 'POST'> = {
   method: 'POST',
   path: '/restart',
-  input: anything,
+  input: objectOf<{ path?: string }>({ path: absentOr(stringSchema) }),
   response: objectOf<{ build: string; installed: string; waiting: string | null }>({ build: stringSchema, installed: stringSchema, waiting: nullOr(stringSchema) }),
   access: token,
   lifecycle: true,

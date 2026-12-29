@@ -30,7 +30,7 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { gitProblem, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, tailscaleCli, tailscaleIdentity, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { gitProblem, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, tailscaleCli, tailscaleIdentity, workingSessions, autostartOn, refreshAutostartPath, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -385,8 +385,8 @@ async function newServer(home: string, token: string): Promise<Awaited<ReturnTyp
 }
 
 /**
- * Restarts the running server onto the installed bundle once it is quiet, and waits for the new server. Exit codes: 0
- * restarted, 1 usage, 2 no server, 3 refused, 4 not restarted within 60 seconds.
+ * `server.js restart`: restarts the server with this terminal's PATH and gives autostart that PATH too, so programs installed since the server
+ * started are found. Exit codes: 1 usage, else as `restartServer`'s.
  */
 async function restart(home: string, rest: readonly string[]): Promise<number> {
   if (rest.length > 0) {
@@ -394,8 +394,25 @@ async function restart(home: string, rest: readonly string[]): Promise<number> {
     return 1;
   }
 
+  const code = await restartServer(home, process.env['PATH']);
+
+  // 4: the server took the PATH and restarts later.
+  if (code === 0 || code === 4) {
+    const failed = await refreshAutostartPath(autostartCli(home, () => {}, () => {}));
+
+    if (failed !== null) process.stderr.write(`${failed}\n`);
+  }
+
+  return code;
+}
+
+/**
+ * Restarts the running server onto the installed bundle once it is quiet, with `path` as its PATH, else the one it has, and waits for the new
+ * server. Exit codes: 0 restarted, 2 no server, 3 refused, 4 not restarted within 60 seconds.
+ */
+async function restartServer(home: string, path?: string): Promise<number> {
   const server = await findServer(home, REPORT_TIMEOUT_MS);
-  const reply = server === null ? null : await postToServer(server, '/restart', {}, REPORT_TIMEOUT_MS);
+  const reply = server === null ? null : await postToServer(server, '/restart', { path }, REPORT_TIMEOUT_MS);
 
   if (server === null || reply === null) {
     process.stderr.write(`${noServer(home)}.\n`);
@@ -760,7 +777,7 @@ function config(home: string, rest: readonly string[]): Promise<number> {
   return runConfig(rest, {
     ...configDeps(home),
     running: async () => (await findServer(home, REPORT_TIMEOUT_MS))?.configDir ?? null,
-    restart: () => restart(home, []),
+    restart: () => restartServer(home),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
   });
@@ -984,7 +1001,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, build, source: SOURCE, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, released: RELEASED, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle), gitScript: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, build, source: SOURCE, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, released: RELEASED, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle), gitScript: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: (path) => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, path, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');

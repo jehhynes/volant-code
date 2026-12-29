@@ -40,8 +40,8 @@ export interface HttpServerOptions {
   identity: ServerIdentity;
   onShutdown(): void;
   log?(line: string, level?: LogLevel): void;
-  /** `POST /restart`, from `server.js restart`: restarts the server onto the installed build once it is quiet. */
-  onRestart?(): ReplyTo<typeof RESTART>;
+  /** `POST /restart`, from `server.js restart`: restarts the server onto the installed build once it is quiet, with `path` as its PATH. */
+  onRestart?(path?: string): ReplyTo<typeof RESTART>;
   /**
    * The declared routes: page routes, each answered only once the caller passes its access and owns the page key it names, and control-port
    * routes, each answered only with the server token.
@@ -247,7 +247,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       setImmediate(options.onShutdown);
       return { status: 200, body: { stopping: true } };
     }),
-    ...(options.onRestart === undefined ? [] : [handleRoute(RESTART, async () => options.onRestart!())]),
+    ...(options.onRestart === undefined ? [] : [handleRoute(RESTART, async ({ path }) => options.onRestart!(path))]),
   ];
   // The router answers a page's pairing itself (`pairPage`), before any sign-in.
   const isDeclared = (path: string): boolean => path === PAGE_PAIR_PAGE.path || LINK_PATHS.includes(path) || routes.has(path) || streamRoutes.has(path) || controlRoutes.has(path) || artifactRoutes.some((one) => one.route.path === path);

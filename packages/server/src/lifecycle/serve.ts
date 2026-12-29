@@ -80,8 +80,8 @@ export interface ServeOptions {
 export interface RestartOptions {
   /** The installed bundle, `<home folder>/.volant/server.js`. */
   bundle: string;
-  /** Starts the installed bundle as the successor and resolves once it is ready. */
-  successor(): Promise<Successor | { error: string }>;
+  /** Starts the installed bundle as the successor, with `path` as its PATH, and resolves once it is ready. */
+  successor(path?: string): Promise<Successor | { error: string }>;
   checkMs?: number;
   takeoverWaitMs?: number;
 }
@@ -212,8 +212,8 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
     build,
     log,
     onShutdown: () => void stop('a client asked it to stop').then(() => exit(0)),
-    onRestart: () => {
-      const asked = restart?.request() ?? { refused: 'This server cannot restart itself.' };
+    onRestart: (path) => {
+      const asked = restart?.request(path) ?? { refused: 'This server cannot restart itself.' };
 
       return 'refused' in asked ? { status: 409, body: { error: asked.refused } } : { status: 200, body: { build, ...asked } };
     },
@@ -308,7 +308,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
               resume: paused.resume,
             };
           },
-          successor: () => restartOptions.successor(),
+          successor: (path) => restartOptions.successor(path),
           handOver: async (started) => {
             try {
               writeHandover(home, started.pid);

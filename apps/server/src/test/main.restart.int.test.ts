@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { serverBundlePath, serverLogPath, serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
 import { buildOf, runServer } from '@volant/server';
 import { describe, expect, it } from 'vitest';
-import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, serverLog } from './serverProcess.js';
+import { main, home, useTestHome, writeBuildFolder, start, startWith, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, serverLog } from './serverProcess.js';
 
 useTestHome();
 
@@ -154,8 +154,12 @@ describe('server entry point', () => {
 
     const bundle = serverBundlePath(home);
 
-    writeFileSync(bundle, `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
-    launch(bundle, {}, ['--idle-ms=60000']);
+    const paths = join(home, 'paths.txt');
+    const pathKey = Object.keys(process.env).find((name) => name.toUpperCase() === 'PATH')!;
+
+    // Each server writes the PATH it got.
+    writeFileSync(bundle, `if (process.argv.some((one) => one.startsWith('--idle-ms'))) require('node:fs').appendFileSync(${JSON.stringify(paths)}, process.env.PATH + '\\n');\nimport(${JSON.stringify(pathToFileURL(main).href)});\n`);
+    launch(bundle, { [pathKey]: join(home, 'old') }, ['--idle-ms=60000']);
 
     const before = await until(() => {
       const found = record();
@@ -164,12 +168,13 @@ describe('server entry point', () => {
     });
 
     try {
-      const restarted = await start('restart').exited;
+      const restarted = await startWith({ [pathKey]: join(home, 'new') }, 'restart').exited;
       const after = record()!;
 
       expect(restarted.code, serverLog()).toBe(0);
       expect(after.token).not.toBe(before.token);
       expect(after.build).toBe(before.build);
+      expect(readFileSync(paths, 'utf8')).toBe(`${join(home, 'old')}\n${join(home, 'new')}\n`);
       // A restart soon after start may first wait for the server's own start-up work, such as harness detection, and says so.
       expect(restarted.stdout).toMatch(new RegExp(`^Restarting the server \\(pid ${before.pid}, build ${before.build}\\) onto build ${before.build}(?:; it waits until it is quiet: [^\\n]+)?\\.\\nRestarted: pid ${after.pid}, build ${after.build}\\.\\n$`));
     } finally {

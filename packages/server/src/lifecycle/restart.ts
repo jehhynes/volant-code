@@ -32,8 +32,8 @@ export interface RestartDeps {
   installed(): string | null;
   /** Stops the server admitting operations until `resume`, and names what still runs; the server is quiet when `busy` is empty. */
   pause(): { busy: readonly string[]; resume(): void };
-  /** Starts the server that takes over; resolves once it is ready, or with why it did not start. */
-  successor(): Promise<Successor | { error: string }>;
+  /** Starts the server that takes over, with `path` as its PATH, else this server's; resolves once it is ready, or with why it did not start. */
+  successor(path?: string): Promise<Successor | { error: string }>;
   /**
    * Refuses new requests, stops this server so the successor takes its lock, port and record, and exits; or, when it could not hand over before
    * stopping anything, ends the successor and answers why, and this server runs on.
@@ -49,6 +49,8 @@ export interface RestartDeps {
 export class ServerRestart {
   /** `server.js restart` asked, so the restart runs whatever build is installed. */
   #asked = false;
+  /** The PATH the restart asked for gives the successor. */
+  #path: string | undefined;
   /** An installed build whose successor did not start, tried again only when asked or once another build is installed. */
   #failed: string | null = null;
   /** The reason last logged for waiting, so each is logged once. */
@@ -58,8 +60,11 @@ export class ServerRestart {
 
   constructor(private readonly deps: RestartDeps) {}
 
-  /** `POST /restart`: restarts once quiet; answers the installed build and what the restart waits for, or why not. */
-  request(): { installed: string; waiting: string | null } | { refused: string } {
+  /**
+   * `POST /restart`: restarts once quiet, with `path` as the new server's PATH; answers the installed build and what the restart waits for, or why
+   * not. A request whose `path` the new server would not get is refused, so its caller does not take that restart for its own.
+   */
+  request(path?: string): { installed: string; waiting: string | null } | { refused: string } {
     const installed = this.deps.installed();
 
     if (installed === null) {
@@ -70,7 +75,12 @@ export class ServerRestart {
       return { refused: 'The server is already restarting.' };
     }
 
+    if (path !== undefined && path !== this.#path && (this.#running || this.#path !== undefined)) {
+      return { refused: 'The server is already restarting with another PATH. Run the command again once it has restarted.' };
+    }
+
     this.#asked = true;
+    this.#path = path ?? this.#path;
     this.deps.log('server: restart asked by server.js restart', 'debug');
 
     const waiting = this.#running ? null : this.#busy();
@@ -125,12 +135,13 @@ export class ServerRestart {
     try {
       this.deps.log(`server: restarting from build ${this.deps.build} onto build ${installed} (${this.#asked ? 'asked by server.js restart' : 'it is installed'})`);
 
-      const successor = await this.deps.successor();
+      const successor = await this.deps.successor(this.#path);
 
       if ('error' in successor) {
         this.deps.log(`server: restart failed: ${successor.error}; this server keeps running`, 'warn');
         this.#failed = installed;
         this.#asked = false;
+        this.#path = undefined;
         this.#waiting = null;
         return;
       }
@@ -163,6 +174,7 @@ export class ServerRestart {
       this.#handedOver = false;
       this.#failed = installed;
       this.#asked = false;
+      this.#path = undefined;
       this.#waiting = null;
     }
   }
@@ -195,6 +207,11 @@ export function installedBuild(bundle: string): () => string | null {
   };
 }
 
+/** `env` with `path` as its PATH, under the environment's own spelling, such as Windows' `Path`. */
+function withPath(env: NodeJS.ProcessEnv, path: string): NodeJS.ProcessEnv {
+  return { ...env, [Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH']: path };
+}
+
 export interface SuccessorOptions {
   /** The runtime of this server: Node.js, or an Electron executable in Node mode. */
   execPath: string;
@@ -202,6 +219,8 @@ export interface SuccessorOptions {
   /** This server's arguments, without any `--takeover`; `--takeover=<this pid>` is added. */
   args: readonly string[];
   env: NodeJS.ProcessEnv;
+  /** Replaces the PATH of `env`. */
+  path?: string | undefined;
   logPath: string;
   readyMs?: number;
   /** Starts the process; tests pass a fake. */
@@ -235,7 +254,7 @@ export function startSuccessor(options: SuccessorOptions): Promise<Successor | {
       }
     };
     const child = (options.spawn ?? spawn)(options.execPath, [options.bundle, ...options.args.filter((argument) => !argument.startsWith('--takeover')), `--takeover=${process.pid}`], {
-      env: options.env,
+      env: options.path === undefined ? options.env : withPath(options.env, options.path),
       detached: true,
       stdio: ['ignore', log, log, 'ipc'],
       windowsHide: true,

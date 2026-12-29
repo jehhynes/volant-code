@@ -34,6 +34,20 @@ describe('startSuccessor', () => {
     (started as Successor).cancel();
   });
 
+  it("replaces the PATH under the environment's own spelling, and keeps it when none is given", async () => {
+    const seen = join(home, 'path.json');
+    const bundle = script(`require('node:fs').writeFileSync(${JSON.stringify(seen)}, JSON.stringify(Object.entries(process.env).filter(([name]) => name.toUpperCase() === 'PATH'))); process.send(${JSON.stringify(READY_MESSAGE)}, () => process.disconnect()); setTimeout(() => {}, 20000);`);
+    const pathOf = async (path?: string): Promise<unknown> => {
+      const started = await startSuccessor({ execPath: process.execPath, bundle, args: [], env: { SystemRoot: process.env['SystemRoot'], Path: 'old' }, path, logPath: join(home, 'server.log') });
+
+      (started as Successor).cancel();
+      return JSON.parse(readFileSync(seen, 'utf8'));
+    };
+
+    expect(await pathOf('new')).toEqual([['Path', 'new']]);
+    expect(await pathOf()).toEqual([['Path', 'old']]);
+  });
+
   it('answers why when the successor exits before it is ready, or does not report in time', async () => {
     const crashing = script("process.stdout.write('broken bundle\\n'); process.exit(3);");
     const log = join(home, 'server.log');

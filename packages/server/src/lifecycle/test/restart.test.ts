@@ -167,6 +167,48 @@ describe('ServerRestart', () => {
     expect(restart.request()).toEqual({ refused: 'The server is already restarting.' });
   });
 
+  it('gives the successor the PATH asked for, kept while the server is busy and through a request that names none', async () => {
+    const server = fake();
+    const given: (string | undefined)[] = [];
+    const restart = new ServerRestart({ ...server.deps, successor: (path) => (given.push(path), server.deps.successor()) });
+
+    server.set({ quiet: 'a triage is running' });
+    expect(restart.request('/new')).toMatchObject({ waiting: 'a triage is running' });
+    expect(restart.request()).toMatchObject({ waiting: 'a triage is running' });
+    // The same command run again, as after it stopped waiting.
+    expect(restart.request('/new')).toMatchObject({ waiting: 'a triage is running' });
+    expect(restart.request('/other')).toEqual({ refused: expect.stringContaining('another PATH') });
+
+    server.set({ quiet: null });
+    await restart.check();
+    expect(given).toEqual(['/new']);
+  });
+
+  it('refuses a PATH while a successor started without it loads, and takes it once that successor failed', async () => {
+    const server = fake();
+    const given: (string | undefined)[] = [];
+    let fail = (): void => {};
+    const restart = new ServerRestart({
+      ...server.deps,
+      successor: (path) => {
+        given.push(path);
+        return new Promise((done) => (fail = () => done({ error: 'broken' })));
+      },
+    });
+    const first = restart.check();
+
+    expect(restart.request('/new')).toEqual({ refused: expect.stringContaining('another PATH') });
+    fail();
+    await first;
+    expect(restart.request('/new')).toMatchObject({ installed: 'b2' });
+    expect(given).toEqual([undefined, '/new']);
+    fail();
+    // A failed restart forgets its PATH, so another terminal's is taken.
+    await until(() => ('installed' in restart.request('/other') ? true : null));
+    expect(given.at(-1)).toBe('/other');
+    fail();
+  });
+
   it('waits for each operation running, naming all of them, and restarts once they end', async () => {
     const server = fake();
     const restart = new ServerRestart(server.deps);

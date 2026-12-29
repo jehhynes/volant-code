@@ -192,6 +192,17 @@ describe('listenHttp restart support', () => {
     expect((await call(http.port, 'POST', '/nothing', http.token, 5000, {}))?.status).toBe(503);
   });
 
+  it('passes on the PATH a restart names, if any, and refuses one that is not text', async () => {
+    const onRestart = vi.fn(() => ({ status: 409 as const, body: { error: 'Not now.' } }));
+
+    http = await listenHttp({ identity, onShutdown: () => {}, onRestart });
+
+    expect((await call(http.port, 'POST', '/restart', http.token, 5000, {}))?.status).toBe(409);
+    expect((await call(http.port, 'POST', '/restart', http.token, 5000, { path: '/new' }))?.status).toBe(409);
+    expect((await call(http.port, 'POST', '/restart', http.token, 5000, { path: 5 }))?.status).toBe(400);
+    expect(onRestart.mock.calls).toEqual([[undefined], ['/new']]);
+  });
+
   it('answers a POST whose operation the paused server refused as it answers a held one, and any other failure 500', async () => {
     http = await listenHttp({ identity, onShutdown: () => {}, routes: [handleRoute(controlRoute('/paused'), () => Promise.reject(new Paused())), handleRoute(controlRoute('/broken'), () => Promise.reject(new Error('disk full')))] });
 

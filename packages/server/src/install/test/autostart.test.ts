@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AUTOSTART_USAGE, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
+import { AUTOSTART_USAGE, refreshAutostartPath, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
 import { LINGER_LINE, linuxAutostart, supervisorUnit } from '../autostart/linux.js';
 import { agentCommand, launchAgent, linkScript, LSREGISTER, macAutostart } from '../autostart/macos.js';
 import { HIDDEN_LAUNCHER, LINK_KEY, regValue, RUN_KEY, runValueName, supervisorTaskXml, taskCommand, windowsAutostart } from '../autostart/windows.js';
@@ -474,6 +474,48 @@ describe('server.js autostart on Linux', () => {
     expect(linger.on).toBe(true);
   });
 
+  it('gives every entry the new PATH, keeping the Node.js registered and lingering off', async () => {
+    const runs: string[][] = [];
+    const { cli } = linux({ run: lingering({ on: false, refuse: 'Access denied' }, runs) });
+    const files = ['config/autostart/volant.desktop', 'data/applications/volant-link.desktop', 'config/systemd/user/volant-supervisor.service'].map((path) => join(xdg, path));
+
+    // Its entries are on with lingering refused, as for a user without the permission.
+    expect(await runAutostart(['on'], cli)).toBe(3);
+    runs.length = 0;
+
+    const terminal = { ...cli, env: { ...cli.env, PATH: '/new/bin:/usr/bin' }, runtime: '/other/node' };
+
+    expect(await refreshAutostartPath(terminal)).toBeNull();
+
+    const [login, link, unit] = files.map((path) => readFileSync(path, 'utf8'));
+
+    expect(login).toContain(`\nExec=env "PATH=/new/bin:/usr/bin" ${EXEC.slice(5)}\n`);
+    expect(link).toContain(`\nExec=env "PATH=/new/bin:/usr/bin" ${EXEC.slice(5)}\n`);
+    expect(unit).toBe(supervisorUnit(ENTRY, true, '/new/bin:/usr/bin'));
+    expect(runs.filter(([command, verb]) => command === 'loginctl' && verb !== 'show-user')).toEqual([]);
+
+    // Entries that set PATH are still this folder's: another refresh finds them, and off removes them.
+    expect(await refreshAutostartPath({ ...terminal, env: { ...cli.env, PATH: '/a$b' } })).toBeNull();
+    expect(readFileSync(files[0]!, 'utf8')).toContain(`\n${EXEC}\n`);
+    expect(await refreshAutostartPath(terminal)).toBeNull();
+    expect(await runAutostart(['off'], cli)).toBe(0);
+    expect(files.map((path) => existsSync(path))).toEqual([false, false, false]);
+    expect(await refreshAutostartPath(terminal)).toBeNull();
+    expect(files.map((path) => existsSync(path))).toEqual([false, false, false]);
+  });
+
+  it("changes nothing when the link starts another folder's server, and says what to run", async () => {
+    const { cli } = linux();
+    const login = join(xdg, 'config', 'autostart', 'volant.desktop');
+    const link = join(xdg, 'data', 'applications', 'volant-link.desktop');
+
+    expect(await runAutostart(['on'], cli)).toBe(0);
+    writeFileSync(link, readFileSync(link, 'utf8').replaceAll('/home/me/.volant', '/home/me/other/.volant'));
+    expect(await refreshAutostartPath({ ...cli, env: { ...cli.env, PATH: '/new/bin' } })).toContain('node "/home/me/.volant/server.js" autostart on');
+    expect(readFileSync(login, 'utf8')).toContain(`\n${EXEC}\n`);
+    expect(readFileSync(link, 'utf8')).toContain('/home/me/other/.volant');
+  });
+
   it('says how to turn lingering on when this user may not, with the rest of autostart on, and shows it off in status', async () => {
     const linger = { on: false, refuse: 'Could not enable linger: Access denied' };
     const { cli, err, out } = linux({ run: lingering(linger) });
@@ -591,6 +633,29 @@ describe('server.js autostart on macOS', () => {
       ['/bin/launchctl', 'bootout', `gui/501/${label}`],
     ]);
     expect(supervising.stops).toEqual([supervisorAddress(HOME, 'darwin'), supervisorAddress(HOME, 'darwin')]);
+  });
+
+  it('gives both agents and the link app the new PATH, keeping the Node.js registered', async () => {
+    const { cli } = mac([]);
+
+    expect(await runAutostart(['on'], cli)).toBe(0);
+
+    const agents = join(osHome, 'Library', 'LaunchAgents');
+    const scripts: string[] = [];
+    const run: AutostartCli['run'] = async (command, args) => {
+      if (command === '/usr/bin/osacompile') scripts.push(readFileSync(args[2]!, 'utf8'));
+      return cli.run(command, args);
+    };
+
+    expect(await refreshAutostartPath({ ...cli, run, env: { PATH: '/new/bin:/usr/bin' }, runtime: '/other/node' })).toBeNull();
+
+    const label = supervisorName(ENTRY, osHome, 'darwin');
+    const [login, supervisor] = [label.replace('.supervisor.', '.start.'), label].map((name) => readFileSync(join(agents, `${name}.plist`), 'utf8'));
+
+    for (const agent of [login, supervisor]) expect(agent).toContain('<string>/new/bin:/usr/bin</string>');
+    expect(agentCommand(login!)).toBe(START);
+    expect(agentCommand(supervisor!)).toBe(SUPERVISE_MAC);
+    expect(scripts).toEqual([linkScript(ENTRY, '/new/bin:/usr/bin')]);
   });
 
   it('names the agents without a hash for the user\'s own Volant Code folder, and fails on a launchctl error other than a job not loaded', async () => {
