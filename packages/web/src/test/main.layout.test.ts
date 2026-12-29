@@ -273,7 +273,7 @@ describe('the page in use', () => {
       ['head', ['header']],
     ]);
     expect(root.querySelector('#head > .tabs')).not.toBeNull();
-    expect(root.querySelector('.side-head .filter-line-text')?.textContent).toBe('“#1”');
+    expect(root.querySelector('.side-head .filter-line-text')?.textContent).toBe('"#1"');
     expect(root.querySelector('.side-head .filter-line')!.closest('.bar-frame')).toBeNull();
 
     // Clear all, in the sheet the line opened, removes the line: the focus stays in the sheet, then goes to the filter's button.
@@ -868,7 +868,7 @@ describe('the page in use', () => {
     act(() => void box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     await rendered();
     expect([root.querySelector('.filter-panel'), document.activeElement === root.querySelector('.search-toggle')]).toEqual([null, true]);
-    expect(root.querySelector('.filter-line-text')?.textContent).toBe('“#1”');
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('"#1"');
     // The line opens the panel with the text still in the box.
     await click('[data-action="filter-line-open"]');
     expect(root.querySelector<HTMLInputElement>('.filter-panel .search-box')?.value).toBe('#1');

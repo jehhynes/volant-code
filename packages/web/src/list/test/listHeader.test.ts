@@ -250,7 +250,7 @@ describe('the list header', () => {
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ autoStart: false }) });
     await rendered();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
-    expect(toggle().dataset['tip']).toBe('Auto-start is off: new work waits in Not started');
+    expect(toggle().dataset['tip']).toBe('Auto-start is off: new work waits in "Not started"');
     expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-debug-pause')).toBe(true);
 
     answers['/page-auto-start'] = { status: 409, body: { error: 'sessions.concurrency must be a whole number from 1 to 10.' } };
@@ -401,7 +401,7 @@ describe('the list header', () => {
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     await rendered();
     expect(titles()).toEqual([]);
-    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “zzz” in the last 2 weeks.');
+    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "zzz" in the last 2 weeks.');
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Search further back', 'All time', 'Clear search']);
     await click('.search-links [data-action="list-search-clear"]');
     expect(root.querySelector<HTMLInputElement>('.search-box')!.value).toBe('');
@@ -413,7 +413,7 @@ describe('the list header', () => {
     await rendered();
     expect(root.querySelector('.search-box')).toBeNull();
     expect(titles()).toEqual([['progress', ['Quotes']]]);
-    expect(root.querySelector('.filter-line-text')?.textContent).toBe('“#2”');
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('"#2"');
     expect(filter.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(filter);
     page.close();
@@ -467,7 +467,7 @@ describe('the list header', () => {
     // The search text stays and is named too.
     await input('#1');
     await click('.search-toggle');
-    expect(line()).toBe('“#1” · github');
+    expect(line()).toBe('"#1" · github');
     await click('[data-action="filter-line-clear"]');
     expect(root.querySelector('.filter-line, .search-toggle .project-waiting')).toBeNull();
     expect(titles()).toHaveLength(2);
@@ -494,9 +494,9 @@ describe('the list header', () => {
     expect(titles()).toEqual([['done', ['Older refund']]]);
     answers['/page-search'] = { status: 200, body: { rows: [], more: false } };
     await input('refund badge');
-    await vi.waitFor(() => expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “refund badge” from the selected sources in the last month.'));
+    await vi.waitFor(() => expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "refund badge" from the selected sources in the last month.'));
     expect(titles()).toEqual([]);
-    expect(root.querySelector('.filter-line-text')?.textContent).toBe('“refund badge” · 0 of 1 sources');
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('"refund badge" · 0 of 1 sources');
     // Checking it shows its rows.
     act(() => root.querySelector<HTMLElement>('[data-action="source-check"]')!.click());
     await rendered();
@@ -516,7 +516,7 @@ describe('the list header', () => {
     act(() => root.querySelectorAll<HTMLElement>('[data-action="source-check"]')[1]!.click());
     await rendered();
     expect(titles()).toEqual([]);
-    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “refund” from the selected sources in the results returned.');
+    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "refund" from the selected sources in the results returned.');
     expect(root.querySelector('.search-note')?.textContent).toBe('There are more older matches than the search returned. Add words to the search to narrow it.');
     page.close();
   });
@@ -581,12 +581,12 @@ describe('the list header', () => {
     replies.push({ status: 500, body: { error: 'disk full' } });
     releases.shift()!();
     await settle();
-    expect(root.querySelector('.search-note')?.textContent).toBe('Volant Code could not search further back: disk full');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Could not search further back: disk full');
     await click('[data-action="list-search-further"]');
     replies.push({ status: 200, body: { rows: [], more: false } });
     releases.shift()!();
     await settle();
-    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “4”.');
+    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "4".');
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Clear search']);
     // Clear search keeps the range.
     await click('.search-links [data-action="list-search-clear"]');
@@ -605,7 +605,7 @@ describe('the list header', () => {
     releases.shift()!();
     await settle();
     expect(root.textContent).not.toContain('Unreadable row');
-    expect(root.querySelector('.search-note')?.textContent).toBe('Volant Code could not search further back: Could not complete the action. Try again.');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Could not search further back: Could not complete the action. Try again.');
     expect(warn.mock.calls).toEqual([[expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /)]]);
     second.close();
   });
@@ -630,7 +630,7 @@ describe('the list header', () => {
     await click('.more-actions');
     await click('.more-menu [data-action="list-poll"]');
     await flush();
-    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('The sources were not checked: no project is connected yet.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Could not check the sources: no project is connected yet.');
     expect(posts.filter((one) => one.url.endsWith('/page-poll'))).toEqual([]);
     page.close();
   });

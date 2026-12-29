@@ -338,7 +338,7 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(starts()).toHaveLength(2));
       expect(starts()[1]!.body['opId']).not.toBe(sent.body['opId']);
       answers[1]!(new Error('offline'));
-      await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
+      await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer. The list on laptop shows whether the work started.'));
       expect([root.querySelector<HTMLButtonElement>('.row-main')?.disabled, root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([true, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#composer .draft-choices [data-action="draft-cancel"]');
       expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start', 2]);
@@ -531,7 +531,7 @@ describe('a page that reaches two environments', () => {
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
       await click('#composer [data-action="start-environment"]');
-      expect(root.querySelector('.start-choice-menu [data-value="env-b"]')?.textContent).toContain('Needs a newer Volant Code');
+      expect(root.querySelector('.start-choice-menu [data-value="env-b"]')?.textContent).toContain('Needs a newer version of Volant Code');
       await click('#composer [data-action="start-environment"]');
 
       // A snoozed ticket starts only in its managing environment: the Environment chip still lists the laptop, disabled with why.
@@ -781,7 +781,7 @@ describe('a page that reaches two environments', () => {
 
       const switcher = () => root.querySelector<HTMLButtonElement>('[data-action="list-auto-start"]')!;
 
-      expect([switcher().getAttribute('aria-checked'), switcher().dataset['tip']]).toEqual(['mixed', 'On for some selected projects']);
+      expect([switcher().getAttribute('aria-checked'), switcher().dataset['tip']]).toEqual(['mixed', 'Auto-start is on for some of the selected projects']);
       await click('[data-action="list-auto-start"]');
       await vi.waitFor(() =>
         expect(posts.filter((one) => one.url.endsWith('/page-auto-start')).map((one) => [one.url, one.body['enabled'], one.body['project']])).toEqual([
@@ -859,7 +859,7 @@ describe('a page that reaches two environments', () => {
       await click('[data-action="list-search"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       await vi.waitFor(() => expect(switcher()?.disabled).toBe(true));
-      expect(switcher()!.dataset['tip']).toBe('Auto-start cannot be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions');
+      expect(switcher()!.dataset['tip']).toBe('Auto-start cannot be set. The environments that manage the selected projects are not connected, or have "Auto-start" off in Settings › Sessions.');
       switcher()!.click();
       await rendered();
       expect(sent()).toHaveLength(1);
@@ -1226,13 +1226,13 @@ describe('a page that reaches two environments', () => {
     await type('home');
     await vi.waitFor(() => expect(checks()).toContain('  wiki true'));
     for (const one of ['acme adhoc', 'acme forum', 'acme github']) await check(one);
-    expect(line()).toBe('“home” · ACME › wiki · Home lab');
+    expect(line()).toBe('"home" · ACME › wiki · Home lab');
     older = [];
     await type('home git');
-    await vi.waitFor(() => expect(line()).toBe('“home git” · ACME › 0 of 3 sources · Home lab'));
+    await vi.waitFor(() => expect(line()).toBe('"home git" · ACME › 0 of 3 sources · Home lab'));
     expect(checks().slice(0, 4)).toEqual(['ACME mixed', '  Ad-hoc false', '  forum false', '  github false']);
     await check('acme');
-    expect(line()).toBe('“home git”');
+    expect(line()).toBe('"home git"');
     page.close();
   });
 

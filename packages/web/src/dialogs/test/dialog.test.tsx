@@ -213,7 +213,7 @@ describe('the dialogs over the page', () => {
     draw(renderDialog(dialog, false, actions));
     expect(texts('.dialog-foot button')).toEqual(['Cancel', 'Save']);
     expect(host.querySelector('.dialog-hint')).toBeNull();
-    expect(texts('.icon-chosen-name')).toEqual(['None: the source logo']);
+    expect(texts('.icon-chosen-name')).toEqual(['None: shows the source\'s logo']);
     unregister();
   });
 
@@ -260,7 +260,7 @@ describe('the dialogs over the page', () => {
     expect(dialog.values.slice(1, 3)).toEqual(['', 'R']);
     expect([box()!.value, document.activeElement === box(), host.querySelector('.icon-search-input')]).toEqual(['R', true, null]);
     expect([texts('.icon-chosen-name'), texts('.icon-chosen .work-tile-letter'), host.querySelectorAll('.work-tile').length]).toEqual([[], ['R'], 1]);
-    expect([box()!.placeholder, box()!.dataset['tip']]).toEqual(['Aa', 'One or two characters: a letter, digits or an emoji. Empty shows the source logo.']);
+    expect([box()!.placeholder, box()!.dataset['tip']]).toEqual(['Aa', 'One or two characters: a letter, digits or an emoji. When empty, the tile shows the source\'s logo.']);
 
     // The box keeps two characters in capitals, the third dropped even when the value would not change.
     type('v2');
@@ -272,7 +272,7 @@ describe('the dialogs over the page', () => {
     });
     expect(go).toHaveBeenLastCalledWith({ icon: null, letter: 'V2' });
     type('');
-    expect([dialog.values[2], texts('.icon-chosen-name')]).toEqual(['', ['None: the source logo']]);
+    expect([dialog.values[2], texts('.icon-chosen-name')]).toEqual(['', ['None: shows the source\'s logo']]);
 
     // Icon brings the icon back and clears the letter; Letter again starts on the name as it is now.
     press('icon');
@@ -325,7 +325,7 @@ describe('the dialogs over the page', () => {
     });
     expect([texts('.dialog-title'), texts('.dialog-label'), texts('.dialog-foot button')]).toEqual([['Pin work item'], ['Tile', 'Color'], ['Cancel', 'Pin']]);
     expect([host.querySelector('.dialog-line'), host.querySelector('.dialog-check')]).toEqual([null, null]);
-    expect([pinButton().disabled, texts('.icon-chosen-name')]).toEqual([true, ['None: choose one to pin']]);
+    expect([pinButton().disabled, texts('.icon-chosen-name')]).toEqual([true, ['None: choose an icon or a letter to pin']]);
 
     // A color alone leaves Pin disabled.
     act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
@@ -335,7 +335,7 @@ describe('the dialogs over the page', () => {
     // Letter starts on the title's first letter, which Enter pins with the color; an empty letter does not.
     act(() => host.querySelector<HTMLElement>('[data-tile-kind="letter"]')!.click());
     redraw();
-    expect([box().value, pinButton().disabled, box().dataset['tip']]).toEqual(['R', false, 'One or two characters: a letter, digits or an emoji. A pin needs an icon or a letter.']);
+    expect([box().value, pinButton().disabled, box().dataset['tip']]).toEqual(['R', false, 'One or two characters: a letter, digits or an emoji. A pinned work item needs an icon or a letter.']);
     act(() => {
       box().value = '';
       box().dispatchEvent(new Event('input', { bubbles: true }));
@@ -370,7 +370,7 @@ describe('the dialogs over the page', () => {
     await act(async () => {
       await rendered();
     });
-    expect(texts('.icon-picker .dialog-error')).toEqual(['The icons did not load.']);
+    expect(texts('.icon-picker .dialog-error')).toEqual(['Could not load the icons.']);
 
     ok = true;
     draw(renderDialog(null, false, actions));

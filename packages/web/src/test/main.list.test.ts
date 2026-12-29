@@ -78,7 +78,7 @@ describe('the page in use', () => {
     // Why? opens the bell on it, and again while the bell is open, by a real press outside it.
     await click('[data-action="hidden-work-why"]');
     expect([entry()?.querySelector('.notice-text')?.textContent, document.activeElement === entry(), entry()?.querySelector('[data-action="list-notice-dismiss"]') ?? null]).toEqual([
-      expect.stringMatching(/^liberty is not reached from this page at http:\/\/.+, so its work items are not shown\. Open https:\/\/pc\.example\.ts\.net\/page\/ to see them\.$/),
+      expect.stringMatching(/^liberty is not reachable from this page at http:\/\/.+, so its work items are not shown\. Open https:\/\/pc\.example\.ts\.net\/page\/ to see the work items\.$/),
       true,
       null,
     ]);

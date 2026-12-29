@@ -1,3 +1,4 @@
+import { english } from '@volant/shared/language/texts';
 import { openReview } from '@volant/domain/list/group';
 import type { LinkReport } from '../link/linkSender.js';
 import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
@@ -278,7 +279,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
           : sessionCount > 0
             ? 'It already had a session'
             : ticket.keyed !== true || !lookups.has(ticket.source) || settings.sources[ticket.source] === undefined
-              ? 'Its source cannot start it elsewhere'
+              ? english.t('list.start.sourceCannot.note')
               : null;
   const workedIn = (ticket: Ticket): string | null => {
     const worked = own === undefined || !manages(ticket) ? null : store.link.ticketWork(ticket.id);

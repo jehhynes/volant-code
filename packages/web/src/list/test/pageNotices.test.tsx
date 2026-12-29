@@ -55,18 +55,18 @@ function fixture() {
 }
 
 describe("the page's own notices", () => {
-  it('lists each added environment that is not reached and not still connecting or pairing, with Open Your environments, keeping when it first showed', () => {
+  it('lists each added environment that is not reached and not still connecting or pairing, with Open "Your environments", keeping when it first showed', () => {
     const one = fixture();
     const shown = () => one.notices.notices().map(({ id, text, at, machine, action }) => [id, text, at, machine?.name ?? null, action?.label ?? null]);
 
-    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Not reachable. Check that the computer is on and Volant Code runs there.", 1_000, 'laptop', 'Open Your environments']]);
+    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Not reachable. Check that the computer is on and that Volant Code runs on the computer.", 1_000, 'laptop', 'Open "Your environments"']]);
     // Unrelated updates keep its time; once it clears and comes back, it counts from its return.
     one.tick(5_000);
     expect(shown()[0]![2]).toBe(1_000);
     one.states[LAPTOP] = view({});
     expect(shown()).toEqual([]);
     one.states[LAPTOP] = view({ state: 'incompatible', outdated: 'page' });
-    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Newer version. It runs a newer Volant Code. Update Volant Code on the computer that serves this page.", 6_000, 'laptop', 'Open Your environments']]);
+    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Newer version. That environment runs a newer version of Volant Code. Update Volant Code on the computer that serves this page.", 6_000, 'laptop', 'Open "Your environments"']]);
 
     // Pairing through the page's own environment is no notice; its refusal, auto pairing off there included, is one, saying why.
     one.relays[LAPTOP] = { asking: true };
@@ -74,7 +74,7 @@ describe("the page's own notices", () => {
     one.relays[LAPTOP] = { error: 'Auto pairing is off on laptop.', off: true };
     expect(shown()[0]![1]).toBe("laptop's work items are not shown. Auto pairing is off on laptop.");
 
-    one.notices.act({ kind: 'environments', label: 'Open Your environments' });
+    one.notices.act({ kind: 'environments', label: 'Open "Your environments"' });
     expect(one.dialog.open).toHaveBeenCalled();
   });
 
@@ -83,12 +83,12 @@ describe("the page's own notices", () => {
 
     one.states[LAPTOP] = view({});
     one.setUnreached({ names: ['liberty', 'desk'], page: 'https://pc.example.ts.net/page/' });
-    expect(one.notices.notices().map(({ id, text, action }) => [id, text, action])).toEqual([['unreached', `liberty and desk are not reached from this page at ${OWN.address}, so their work items are not shown. Open https://pc.example.ts.net/page/ to see them.`, { kind: 'tailnet', label: 'Open' }]]);
+    expect(one.notices.notices().map(({ id, text, action }) => [id, text, action])).toEqual([['unreached', `liberty and desk are not reachable from this page at ${OWN.address}, so their work items are not shown. Open https://pc.example.ts.net/page/ to see the work items.`, { kind: 'tailnet', label: 'Open' }]]);
     one.notices.act({ kind: 'tailnet', label: 'Open' });
     expect(one.dialog.openTailnet).toHaveBeenCalled();
 
     one.setUnreached({ names: ['liberty'], page: null });
-    expect(one.notices.notices().map(({ text, action }) => [text, action])).toEqual([[`liberty is not reached from this page at ${OWN.address}, so its work items are not shown. This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page.`, null]]);
+    expect(one.notices.notices().map(({ text, action }) => [text, action])).toEqual([[`liberty is not reachable from this page at ${OWN.address}, so its work items are not shown. This computer's page has no tailnet name now. Check that Tailscale runs on this computer and is on in Settings › Devices, then reload this page.`, null]]);
   });
 
   it("lists the checked projects' manager notices, with this computer's Settings only where its definition is one to change", () => {
@@ -98,7 +98,7 @@ describe("the page's own notices", () => {
     one.setProjects([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false, managers: ['This computer', 'laptop'], unreachedManagers: [], ownDeclares: true }, { key: 'contoso', name: 'CONTOSO', managedTwice: false, managerLeftOut: [], unmanaged: true, managers: [], unreachedManagers: ['desk', 'laptop'], ownDeclares: true }]);
     expect(one.notices.notices().map(({ text }) => text).filter((text) => text.includes('more than one managing environment') || text.includes('managing environments,') || text.startsWith('CONTOSO'))).toEqual([
       'ACME has more than one managing environment set: This computer and laptop. Choose one managing environment on ACME\'s "General" page in Settings.',
-      "CONTOSO's managing environments, desk and laptop, are not reached; its sources cannot be changed now.",
+      "CONTOSO's managing environments, desk and laptop, are not reachable, so the project's sources cannot be changed now.",
     ]);
     expect(one.notices.notices().map(({ id, action }) => [id, action?.kind ?? null])).toEqual([
       ['project:acme:managers', 'project-settings'],

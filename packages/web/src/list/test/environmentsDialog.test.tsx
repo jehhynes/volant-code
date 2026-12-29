@@ -138,7 +138,7 @@ describe('the Your environments dialog', () => {
     dialog.type('address', 'https://laptop-2.example.ts.net');
     dialog.type('code', 'Y');
     await dialog.add();
-    expect([environments.add.mock.calls.length, dialog.get().error]).toEqual([1, 'https://laptop-2.example.ts.net is https://laptop.example.ts.net, which this page already reaches.']);
+    expect([environments.add.mock.calls.length, dialog.get().error]).toEqual([1, 'https://laptop-2.example.ts.net is the same environment as https://laptop.example.ts.net, which this page already reaches.']);
 
     dialog.remove('https://laptop.example.ts.net');
     expect(JSON.parse(kept.get(ENVIRONMENTS_KEY)!)).toEqual([]);
@@ -180,7 +180,7 @@ describe('the Your environments dialog', () => {
     environments.clients[0]!.link.build = () => null;
     environments.clients[1]!.link.shown = view({ state: 'offline' });
     render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
-    expect(states()).toEqual([['Connected', undefined], ['Not reachable', 'Check that the computer is on and Volant Code runs there.']]);
+    expect(states()).toEqual([['Connected', undefined], ['Not reachable', 'Check that the computer is on and that Volant Code runs on the computer.']]);
     render(null, host);
     host.remove();
   });
@@ -213,7 +213,7 @@ describe('the Your environments dialog', () => {
     // Another computer's code adds nothing in its place.
     await dialog.scanned(`https://other.example.ts.net/page?t=${'a'.repeat(64)}&c=KX4P-9TQM`);
     draw();
-    expect([posted, host.querySelector('[role="alert"]')?.textContent, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')!.value, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')!.disabled]).toEqual([[], 'This QR code is from https://other.example.ts.net. Scan the one in Pair a device on laptop.', LAPTOP, true]);
+    expect([posted, host.querySelector('[role="alert"]')?.textContent, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')!.value, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')!.disabled]).toEqual([[], 'This QR code is from https://other.example.ts.net. Scan the QR code in "Pair a device" on laptop.', LAPTOP, true]);
     dialog.type('code', 'ABCD-EFGH');
     await dialog.add();
     draw();
@@ -263,7 +263,7 @@ describe('the Your environments dialog', () => {
       host.querySelector('.dialog-detail')?.textContent,
       host.querySelector('[data-field="environment-address"]'),
       host.querySelector('[data-action="environment-add"]'),
-    ]).toEqual([`At ${OWN.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.`, null, null]);
+    ]).toEqual([`At ${OWN.address}, this page reaches only this computer's environment. To add another environment, open this page at this computer's tailnet name.`, null, null]);
     render(null, host);
     host.remove();
   });
@@ -324,11 +324,11 @@ describe('the Your environments dialog', () => {
     it("shows only where the page finds a camera, the Address field's help saying how to add one either way", async () => {
       const { host } = await shown({ status: 200, body: {} }, fakeCamera(false));
 
-      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "Take a code from Pair a device on that computer's own page, then give its address and the code here."]);
+      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "On that computer, open \"Pair a device\" in Settings › Devices. Then type the address and code here."]);
 
       const found = await shown({ status: 200, body: {} }, fakeCamera(true));
 
-      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "Open Pair a device on that computer's own page, then scan its QR code, or give its address and code here."]);
+      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "On that computer, open \"Pair a device\" in Settings › Devices. Then scan the QR code, or type the address and code here."]);
     });
 
     it('shows the camera in place of the form until Cancel, Escape or the backdrop, each of which stops it', async () => {
@@ -337,7 +337,7 @@ describe('the Your environments dialog', () => {
 
       await press('[data-action="environment-scan"]');
       expect(camera.start).toHaveBeenCalledWith(host.querySelector('.scan-view video'), expect.any(Function));
-      expect([host.querySelector('.scan-help')?.textContent, host.querySelector('[data-field="environment-address"]'), buttons()]).toEqual(['Scan the code from Pair a device.', null, ['Cancel']]);
+      expect([host.querySelector('.scan-help')?.textContent, host.querySelector('[data-field="environment-address"]'), buttons()]).toEqual(['Scan the QR code in "Pair a device".', null, ['Cancel']]);
       await press('[data-action="environment-scan-cancel"]');
       expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), buttons()]).toEqual([1, null, ['Back', 'Add']]);
 
@@ -364,7 +364,7 @@ describe('the Your environments dialog', () => {
       await press('[data-action="environment-scan"]');
       act(() => camera.read('https://example.com/menu'));
       draw();
-      expect([camera.stop.mock.calls.length, host.querySelector('[role="alert"]')?.textContent, posted]).toEqual([1, 'This QR code is not a pairing code from Volant Code. Scan the one in Pair a device.', []]);
+      expect([camera.stop.mock.calls.length, host.querySelector('[role="alert"]')?.textContent, posted]).toEqual([1, 'This QR code is not a pairing code from Volant Code. Scan the QR code in "Pair a device".', []]);
 
       await press('[data-action="environment-scan"]');
       act(() => camera.read(LINK));
@@ -394,15 +394,15 @@ describe('the Your environments dialog', () => {
       await refused.press('[data-action="environment-scan"]');
       await vi.waitFor(() => expect(refused.dialog.get().scanning).toBe(false));
       refused.draw();
-      expect([refused.host.querySelector('.scan-view'), refused.host.querySelector('[role="alert"]')?.textContent]).toEqual([null, "The browser did not allow the camera. Allow it in this site's settings and scan again, or type the address and code."]);
+      expect([refused.host.querySelector('.scan-view'), refused.host.querySelector('[role="alert"]')?.textContent]).toEqual([null, "The browser did not allow the camera. Allow the camera in the browser's settings for this site and scan again, or type the address and code."]);
     });
   });
 
   it('names what fixes each state, and which computer to update', () => {
     expect([environmentState(view({ state: 'incompatible', outdated: 'environment' })), environmentState(view({ state: 'incompatible', outdated: 'page' })), environmentState(view({ state: 'otherEnvironment' }))]).toEqual([
-      { label: 'Older version', tone: 'problem', fix: 'It runs an older Volant Code. Update Volant Code on that computer.' },
-      { label: 'Newer version', tone: 'problem', fix: 'It runs a newer Volant Code. Update Volant Code on the computer that serves this page.' },
-      { label: 'Wrong environment', tone: 'problem', fix: 'Another environment answers at this address. Remove this one, then add the one there with a new code.' },
+      { label: 'Older version', tone: 'problem', fix: 'That environment runs an older version of Volant Code. Update Volant Code on that computer.' },
+      { label: 'Newer version', tone: 'problem', fix: 'That environment runs a newer version of Volant Code. Update Volant Code on the computer that serves this page.' },
+      { label: 'Wrong environment', tone: 'problem', fix: 'Another environment answers at this address. Remove this environment, then add the other environment with a new code.' },
     ]);
   });
 
@@ -498,10 +498,10 @@ describe('the Your environments dialog', () => {
       answer = { value: { url: 'https://other.example.com/page?t=abc' } };
       await dialog.openTailnet();
       expect(tab.close).toHaveBeenCalledTimes(1);
-      expect(refused).toHaveBeenLastCalledWith("This computer's tailnet name changed: reload this page.");
+      expect(refused).toHaveBeenLastCalledWith("This computer's tailnet name changed. Reload this page.");
       answer = { value: { url: 'not a url' } };
       await dialog.openTailnet();
-      expect([tab.close.mock.calls.length, refused.mock.lastCall]).toEqual([2, ["This computer's tailnet name changed: reload this page."]]);
+      expect([tab.close.mock.calls.length, refused.mock.lastCall]).toEqual([2, ["This computer's tailnet name changed. Reload this page."]]);
       answer = { failed: { status: 409, body: { error: 'This computer has no tailnet name now.' } } };
       await dialog.openTailnet();
       expect([tab.close.mock.calls.length, refused.mock.lastCall]).toEqual([3, ['This computer has no tailnet name now.']]);

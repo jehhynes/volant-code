@@ -144,7 +144,7 @@ describe('the page in use', () => {
     await flush();
     expect(asked).toHaveBeenCalledTimes(1);
     expect(switchOf('notify').checked).toBe(false);
-    expect(root.querySelector('[data-key="alerts-notify"] .notice-switch-help')?.textContent).toBe('Blocked by the browser: allow notifications for this site in its settings.');
+    expect(root.querySelector('[data-key="alerts-notify"] .notice-switch-help')?.textContent).toBe('The browser blocks notifications. Allow notifications in the browser\'s settings for this site.');
 
     // Allowed: on, kept on the device; a notification per work item, whose click shows it.
     FakeNotice.permission = 'default';

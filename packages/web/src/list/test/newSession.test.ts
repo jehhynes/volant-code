@@ -337,7 +337,7 @@ describe("the list header's New session draft", () => {
     const [first, second, third] = sent('page-new-session');
 
     expect([second!['opId'] === first!['opId'], third!['opId'] === second!['opId']]).toEqual([false, false]);
-    expect([note()[0], button(), sent('select')]).toEqual(['Could not complete the action. Try again. It may have been made; the list shows whether it was.', null, []]);
+    expect([note()[0], button(), sent('select')]).toEqual(['Could not complete the action. Try again. The work item may have been created. Check the list.', null, []]);
     await enter();
     expect(sent('page-new-session')).toHaveLength(3);
     // Cancel, offered only now, drops it, as the list shows whether it was made.
@@ -428,7 +428,7 @@ describe("the list header's New session draft", () => {
     await click('[data-action="list-new-session"]');
     await flush();
     expect(chips()).toEqual(['widgets']);
-    expect(note()[0]).toMatch(/^This computer did not list its harnesses/);
+    expect(note()[0]).toMatch(/^Could not list the harnesses on This computer/);
     page.close();
   });
 
@@ -461,7 +461,7 @@ describe("the list header's New session draft", () => {
     await flush();
     answers[HARNESS_LIST.path] = { status: 503, body: { error: 'The server is restarting.' } };
     await click('[data-action="list-new-session"]');
-    expect([note()[0], button()?.disabled]).toEqual(['This computer did not list its harnesses: The server is restarting. Try again in a moment.', true]);
+    expect([note()[0], button()?.disabled]).toEqual(['Could not list the harnesses on This computer: The server is restarting. Try again in a moment.', true]);
     answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER };
     await click('[data-action="new-retry"]');
     expect([note(), chips()[0], button()?.disabled]).toEqual([[], 'widgets', false]);

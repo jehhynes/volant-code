@@ -36,7 +36,7 @@ describe('remoteStarts', () => {
     expect([sent.map((one) => one.input.opId), starts.of('acme', input('x').url)?.machine]).toEqual([['r-1'], 'laptop']);
     await sent[0]!.answer({ value: { workItemId: 5 } });
     expect([opened, starts.of('acme', input('x').url)]).toEqual([[[5, 'env-b']], null]);
-    expect([await first, await second]).toEqual([{ done: true }, { refused: 'A start of #7 is already on its way.' }]);
+    expect([await first, await second]).toEqual([{ done: true }, { refused: 'Work on #7 is already being started.' }]);
   });
 
   it('shows and answers a refusal with its reason, and no answer with where to look, and keeps nothing', async () => {
@@ -64,9 +64,9 @@ describe('remoteStarts', () => {
       [
         'laptop did not start work on #7: #7 is not assigned to you, so work on it cannot start.',
         'laptop did not start work on #7: status 503',
-        'laptop did not answer; its list shows whether the work started.',
-        'laptop did not answer; its list shows whether the work started.',
-        'laptop did not answer; its list shows whether the work started.',
+        'laptop did not answer. The list on laptop shows whether the work started.',
+        'laptop did not answer. The list on laptop shows whether the work started.',
+        'laptop did not answer. The list on laptop shows whether the work started.',
         'laptop is not connected, so work on #7 did not start.',
       ],
     ]);

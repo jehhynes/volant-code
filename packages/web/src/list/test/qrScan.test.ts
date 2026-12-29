@@ -40,12 +40,12 @@ describe('Scan QR code (qrScan.tsx)', () => {
 
   it('says why the camera did not start, by the error the browser gives', () => {
     expect(['NotAllowedError', 'NotFoundError', 'NotReadableError'].map((name) => cameraError(new DOMException('x', name)))).toEqual([
-      "The browser did not allow the camera. Allow it in this site's settings and scan again, or type the address and code.",
+      "The browser did not allow the camera. Allow the camera in the browser's settings for this site and scan again, or type the address and code.",
       'This device has no camera. Type the address and code.',
-      'The camera is in use by another app. Close it and scan again.',
+      'Another app uses the camera. Close that app, then scan again.',
     ]);
-    expect(cameraError(Object.assign(new Error('x'), { name: 'QrReaderError' }))).toBe('The QR reader did not load; type the address and code.');
-    expect(cameraError(new TypeError('Failed to start'))).toBe('The camera did not start: Failed to start. Scan again, or type the address and code.');
+    expect(cameraError(Object.assign(new Error('x'), { name: 'QrReaderError' }))).toBe('Could not load the QR reader. Type the address and code.');
+    expect(cameraError(new TypeError('Failed to start'))).toBe('Could not start the camera: Failed to start. Scan again, or type the address and code.');
   });
 
   describe('the QR reader, loaded the first time Scan QR code… shows', () => {
@@ -73,7 +73,7 @@ describe('Scan QR code (qrScan.tsx)', () => {
 
       const error = await failed.then(() => null, (reason: unknown) => reason);
 
-      expect([cameraError(error), getUserMedia.mock.calls.length]).toEqual(['The QR reader did not load; type the address and code.', 0]);
+      expect([cameraError(error), getUserMedia.mock.calls.length]).toEqual(['Could not load the QR reader. Type the address and code.', 0]);
 
       // The next Scan loads the reader again; once it has, the camera opens, and the stop it answers ends it.
       const started = browserCamera.start(video, () => {});

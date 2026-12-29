@@ -39,7 +39,7 @@ describe('the environment picker', () => {
     expect(rows.map((one) => [one.querySelector('.title')?.textContent, one.querySelector('.menu-note')?.textContent ?? null, one.getAttribute('aria-checked'), one.disabled, one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([
       ['desk', 'this computer', 'false', false, 'monitor'],
       ['laptop', null, 'true', false, 'laptop'],
-      ['build-box', 'Not reached', 'false', true, 'server'],
+      ['build-box', 'Not reachable', 'false', true, 'server'],
     ]);
     act(() => rows[0]!.click());
     expect(chosen).toEqual([DESK.address]);
@@ -75,7 +75,7 @@ describe('the picker of several environments', () => {
     expect(rows().map((one) => [one.getAttribute('role'), one.getAttribute('aria-checked'), one.disabled, one.querySelector('.menu-note')?.textContent ?? null])).toEqual([
       ['menuitemcheckbox', 'false', false, 'this computer'],
       ['menuitemcheckbox', 'true', true, null],
-      ['menuitemcheckbox', 'false', true, 'Not reached'],
+      ['menuitemcheckbox', 'false', true, 'Not reachable'],
     ]);
     act(() => rows()[0]!.click());
     expect([toggled, host.querySelector('.environment-menu') !== null]).toEqual([[DESK.address], true]);
