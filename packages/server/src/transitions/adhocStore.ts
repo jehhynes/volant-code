@@ -43,7 +43,11 @@ export function applyNewSession(store: AdhocStore, event: NewSessionEvent, proje
 export function applyConversationTitle(work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateTicket' | 'updateWorkItem'>, sessions: Pick<SessionQueries, 'sessionsFor'>, replied: (sessionId: string) => boolean, event: ConversationTitleEvent): void {
   const item = work.workItem(event.workItemId);
   const ticket = item === null ? null : work.ticket(item.ticketId);
-  const naming = event.sessionId === undefined ? null : namingSession(sessions.sessionsFor(event.workItemId), replied)?.id === event.sessionId;
+  const all = sessions.sessionsFor(event.workItemId);
+  const current = all.at(-1);
+  const naming = event.sessionId === undefined ? null
+    : namingSession(all, replied)?.id === event.sessionId ? 'initial'
+    : current?.kind === 'task' && current.id === event.sessionId ? 'current' : 'other';
   const changes = conversationTitle({ item, ticket, sessionName: item === null || ticket === null ? '' : sessionName('task', item, ticket), naming }, event);
 
   if (changes !== null) {

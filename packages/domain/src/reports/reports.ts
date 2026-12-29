@@ -111,7 +111,7 @@ export interface ReportChanges {
   approval?: Approval;
   /** The work item's writes, such as a new status with the times that change with it. */
   workItem?: { id: number; patch: Partial<NewWorkItem> };
-  /** The session's new name, which also names its work item when it is the work item's naming session (`applyConversationTitle`). */
+  /** The session's new name, which also names its work item when `conversationTitle` lets the session name it. */
   sessionTitle?: { sessionId: string; workItemId: number; title: string };
 }
 
@@ -243,7 +243,7 @@ const title = reportTool({
   args: [{ key: 'title', meta: 'title', type: 'trimmed', rest: true, kept: true }],
   offer: 'task',
   contract: '- `title <title>`, at the start of your first turn and again when the operator redirects the work entirely: names this session with the whole goal in at most 8 words, such as `title Agent-written conversation titles`.',
-  // The session's name, which names its work item too while it is the work item's naming session and no name given in its harness outranks it.
+  // The session's name, which names its work item too when `conversationTitle` lets the session name it.
   apply: ({ session }, input) => ({ changes: { sessionTitle: { sessionId: session.id, workItemId: session.workItemId, title: cutTitle(input.title.replace(/\s+/g, ' ').trim()) } } }),
   // The name as the session got it, cut as `apply` cuts it, though History keeps the report as sent.
   history: (detail) => ({ icon: 'edit', text: english.t('history.reportedTitle.event', { title: cutTitle(oneLine(str(detail['title']))) }) }),

@@ -4,7 +4,7 @@ import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { WorkQueries } from '../db/work.js';
 
 /**
- * Titles a session work item after the session that names it: the name given it in its harness (its title report names it in the report's own transaction), and
+ * Titles a session work item after a session that may name it (`conversationTitle`): the name given it in its harness (its title report names it in the report's own transaction), and
  * until then a short label from its first message, sent to the flow only while the work item still has the new session's title and no name.
  */
 export function conversationTitles(work: Pick<WorkQueries, 'workItem' | 'ticket'>, send: (event: FlowEvent) => FlowResult) {

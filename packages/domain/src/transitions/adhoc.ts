@@ -148,8 +148,8 @@ export interface TitleRecords {
   ticket: Pick<Ticket, 'id' | 'source' | 'title'> | null;
   /** The name a task session of the work item starts with, which a harness's own title of it repeats. */
   sessionName: string;
-  /** Whether the event's session is the one that names the work item (`namingSession`); null for an event that names no session. */
-  naming: boolean | null;
+  /** The event's session: the work item's initial one (`namingSession`), else its current task session, else any `other`; null for an event that names no session. */
+  naming: 'initial' | 'current' | 'other' | null;
 }
 
 export interface TitleChanges {
@@ -158,12 +158,14 @@ export interface TitleChanges {
 }
 
 /**
- * Names a session work item after the session that names it (`namingSession`), whose own name is, by precedence, a name given in its harness,
- * then its title report; a title the session whose `session new` made the work item gave it outlasts that report. Its first message
+ * Names a session work item after its session's name. Any current session names it the first time, while its title is still the new session's or
+ * its first message's; only its initial session (`namingSession`) renames it (operator decision 2026-12-28). A name given in the harness
+ * outranks a title report, whichever session gave it; a title the session whose `session new` made the work item gave it outlasts that report. Its first message
  * titles it only while it has the new session's title and no name yet. Null when the title stays.
  */
 export function conversationTitle({ item, ticket, sessionName, naming }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
-  if (item === null || ticket === null || !isSession(item, ticket) || naming === false) return null;
+  if (item === null || ticket === null || !isSession(item, ticket) || naming === 'other') return null;
+  if (naming === 'current' && item.titleOrigin != null && item.titleOrigin !== 'generated') return null;
   const { origin } = event;
   const title = origin === undefined ? summarizeMessage(event.text) : event.text.trim();
   if (title === '') return null;

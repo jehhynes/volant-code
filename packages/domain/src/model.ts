@@ -88,11 +88,11 @@ export interface WorkItem {
   effort?: string | null;
   speed?: string | null;
   /**
-   * Where a session work item's title came from: its first message (`generated`), a title the session whose `session new` made it gave it (`session`), its naming session's title report (`reply`, the value an earlier title line stored too), a
-   * name given in that session's harness (`harness-manual`), or, before Volant Code stopped reading them, the harness's own title (`harness-auto`).
+   * Where a session work item's title came from: its first message (`generated`), a title the session whose `session new` made it gave it (`session`), a session's title report (`reply`, the value an earlier title line stored too), a
+   * name given in a session's harness (`harness-manual`), or, before Volant Code stopped reading them, the harness's own title (`harness-auto`).
    */
   titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | 'session' | 'reply' | null;
-  /** The last name a harness gave the work item's naming session, which the work item took. */
+  /** The last name given in a session's harness that the work item took. */
   lastHarnessName?: string | null;
   /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
   name?: string | null;

@@ -92,7 +92,7 @@ describe('standalone sessions', () => {
     expect([title(), h.item(1).titleOrigin]).toEqual(['New session', 'reply']);
   });
 
-  it('keeps the first session naming the work item after it fails mid-turn, and a later session never titles it from its first message', () => {
+  it('takes the title of the session that follows one which failed mid-turn unnamed, and lets only the first session rename it', () => {
     const h = new Rig();
     const first = h.started(start(h, 'claude', null));
     const title = () => h.store.work.ticket(h.item(1).ticketId)?.title;
@@ -103,10 +103,44 @@ describe('standalone sessions', () => {
     const second = h.started(h.act({ type: 'item-session', workItemId: 1, prompt: 'Carry on', harness: 'codex' }).find((action) => action.type === 'start-session'));
 
     h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Please carry on with the badge.' });
+    expect([title(), h.item(1).titleOrigin]).toEqual(['carry on with the badge', 'generated']);
+    h.act({ type: 'report', sessionId: second, report: { kind: 'title', title: 'Fix the badge' } });
+    expect([title(), h.item(1).titleOrigin]).toEqual(['Fix the badge', 'reply']);
     h.act({ type: 'report', sessionId: second, report: { kind: 'title', title: 'Ship the badge fix' } });
-    expect(title()).toBe('New session');
+    expect(title()).toBe('Fix the badge');
     h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'Inbox badge counts' } });
     expect(title()).toBe('Inbox badge counts');
+  });
+
+  it('takes its first name from its current session, also an earlier one picked again, and keeps a name given in its harness over the first session\'s title report', () => {
+    const h = new Rig();
+    const next = () => {
+      h.now += 60_000;
+      return h.started(only(h.act({ type: 'item-session', workItemId: 1, prompt: 'Carry on', harness: 'claude' })));
+    };
+    const end = (id: string) => h.store.sessions.updateSession(id, { state: 'ended', outcome: 'stopped' });
+    const title = () => h.store.work.ticket(h.item(1).ticketId)?.title;
+    const first = h.started(start(h, 'claude', null, 'Look around'));
+
+    end(first);
+    const second = next();
+    end(second);
+    const third = next();
+
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Tour', origin: 'harness-manual' });
+    expect(title()).toBe('Look around');
+    end(third);
+    h.now += 60_000;
+    h.act({ type: 'pick-session', workItemId: 1, sessionId: second });
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: third, text: 'Other tour', origin: 'harness-manual' });
+    expect(title()).toBe('Look around');
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'harness-manual' });
+    expect(title()).toBe('Repository tour');
+
+    h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'Widgets overview' } });
+    expect(title()).toBe('Repository tour');
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Widgets overview', origin: 'harness-manual' });
+    expect(title()).toBe('Widgets overview');
   });
 
   it('names a session work item after a session retried after a failed start, which ran, and never after the failed one', () => {

@@ -68,17 +68,27 @@ describe("a session work item's title", () => {
   });
 
   it("takes its naming session's title report over the first message and an earlier server's automatic title, never over a name given in the harness, and records no harness name", () => {
-    expect(conversationTitle({ item: { ...item, titleOrigin: 'generated' }, ticket: { ...ticket, title: 'fix it' }, sessionName: '', naming: true }, event('Plug icon shows twice', 'reply'))).toEqual({ ticket: { id: 7, title: 'Plug icon shows twice' }, workItem: { id: 1, patch: { titleOrigin: 'reply' } } });
-    expect(conversationTitle({ item: { ...item, titleOrigin: 'harness-auto' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))?.ticket.title).toBe('Plug icon');
-    expect(conversationTitle({ item: { ...item, titleOrigin: 'harness-manual' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))).toBeNull();
+    expect(conversationTitle({ item: { ...item, titleOrigin: 'generated' }, ticket: { ...ticket, title: 'fix it' }, sessionName: '', naming: 'initial' }, event('Plug icon shows twice', 'reply'))).toEqual({ ticket: { id: 7, title: 'Plug icon shows twice' }, workItem: { id: 1, patch: { titleOrigin: 'reply' } } });
+    expect(conversationTitle({ item: { ...item, titleOrigin: 'harness-auto' }, ticket, sessionName: '', naming: 'initial' }, event('Plug icon', 'reply'))?.ticket.title).toBe('Plug icon');
+    expect(conversationTitle({ item: { ...item, titleOrigin: 'harness-manual' }, ticket, sessionName: '', naming: 'initial' }, event('Plug icon', 'reply'))).toBeNull();
     // A title the session whose `session new` made the work item gave it outlasts a title report too.
-    expect(conversationTitle({ item: { ...item, titleOrigin: 'session' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))).toBeNull();
-    expect(conversationTitle({ item, ticket, sessionName: '', naming: false }, event('Plug icon', 'reply'))).toBeNull();
-    expect(conversationTitle({ item: { ...item, titleOrigin: 'reply' }, ticket, sessionName: '', naming: true }, event('Rename', 'harness-manual'))?.workItem.patch).toEqual({ titleOrigin: 'harness-manual', lastHarnessName: 'Rename' });
+    expect(conversationTitle({ item: { ...item, titleOrigin: 'session' }, ticket, sessionName: '', naming: 'initial' }, event('Plug icon', 'reply'))).toBeNull();
+    expect(conversationTitle({ item, ticket, sessionName: '', naming: 'other' }, event('Plug icon', 'reply'))).toBeNull();
+    expect(conversationTitle({ item: { ...item, titleOrigin: 'reply' }, ticket, sessionName: '', naming: 'initial' }, event('Rename', 'harness-manual'))?.workItem.patch).toEqual({ titleOrigin: 'harness-manual', lastHarnessName: 'Rename' });
+  });
+
+  it('takes any name of a later current session while it has none, and then none of them', () => {
+    const from = (titleOrigin: 'generated' | 'harness-auto' | 'harness-manual' | 'reply' | 'session' | null, origin: 'harness-manual' | 'reply') =>
+      conversationTitle({ item: { ...item, titleOrigin }, ticket, sessionName: '', naming: 'current' }, event('Plug icon', origin))?.ticket.title ?? null;
+
+    for (const origin of ['reply', 'harness-manual'] as const) {
+      expect([from(null, origin), from('generated', origin)]).toEqual(['Plug icon', 'Plug icon']);
+      expect([from('reply', origin), from('session', origin), from('harness-manual', origin), from('harness-auto', origin)]).toEqual([null, null, null, null]);
+    }
   });
 
   it("leaves a playbook's or a source ticket's work item alone", () => {
-    expect(conversationTitle({ item: { ...item, playbook: 'dev:fix' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))).toBeNull();
-    expect(conversationTitle({ item, ticket: { ...ticket, source: 'github' }, sessionName: '', naming: true }, event('Plug icon', 'reply'))).toBeNull();
+    expect(conversationTitle({ item: { ...item, playbook: 'dev:fix' }, ticket, sessionName: '', naming: 'initial' }, event('Plug icon', 'reply'))).toBeNull();
+    expect(conversationTitle({ item, ticket: { ...ticket, source: 'github' }, sessionName: '', naming: 'initial' }, event('Plug icon', 'reply'))).toBeNull();
   });
 });

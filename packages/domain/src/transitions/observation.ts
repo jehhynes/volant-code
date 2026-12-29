@@ -103,9 +103,10 @@ export function startFailed(session: Pick<Session, 'outcome' | 'outcomeDetail'>)
 }
 
 /**
- * The work item's session whose name names a session work item: its first task session, in the order they were added, that did not fail at
- * its start, so a retried start names it; one that failed after it replied still names it. A later task session, as one that ships the work,
- * names only itself. `replied` says whether a session stored a reply. Undefined before one was added.
+ * The work item's initial session, the only one that renames a session work item that has a name: its first task session, in the order they
+ * were added, that did not fail at its start, so a retried start is the initial session; one that failed after it replied still is. A later
+ * task session names the work item only while that session is current and the work item has no name (`conversationTitle`). `replied` says whether a session stored a reply. Undefined
+ * before one was added.
  */
 export function namingSession<S extends Pick<Session, 'id' | 'kind' | 'startedAt' | 'currents' | 'outcome' | 'outcomeDetail'>>(sessions: readonly S[], replied: (sessionId: string) => boolean): S | undefined {
   // A task session's first entry in `currents` is the time it was added, which rises with each session the work item adds.
