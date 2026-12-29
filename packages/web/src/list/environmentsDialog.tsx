@@ -83,7 +83,7 @@ export function environmentState(view: ConnectionView): EnvironmentState {
     case 'signedOut':
       return view.deviceOff === true ? problem('Turned off', 'Turn this device on in Settings › Devices on that computer.') : problem('Not signed in', 'Sign in with a new code from that computer.');
     case 'incompatible':
-      return view.outdated === 'page' ? problem('Newer version', 'It runs a newer Volant Code. Update Volant Code on this computer.') : problem('Older version', 'It runs an older Volant Code. Update Volant Code on that computer.');
+      return view.outdated === 'page' ? problem('Newer version', 'It runs a newer Volant Code. Update Volant Code on the computer that serves this page.') : problem('Older version', 'It runs an older Volant Code. Update Volant Code on that computer.');
     case 'otherEnvironment':
       return problem('Wrong environment', 'Another environment answers at this address. Remove this one, then add the one there with a new code.');
   }

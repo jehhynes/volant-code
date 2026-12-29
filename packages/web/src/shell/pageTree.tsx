@@ -2,6 +2,7 @@
 // once a frame after a change of any slice but the composer's own; the composer, Settings and the toast draw into hosts of their own. What a
 // part does once drawn is its own component's layout effect; the tree orders only two: the root's classes first, which lay out what the
 // others measure, and the focus a command named before the panes, so a pane that focuses what it drew has the last word.
+import { t } from '../language/pageTexts.js';
 import type { Post } from '../connection/call.js';
 import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -411,7 +412,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(barFrame(h(AppHead, { apps: header.apps }) as VNode), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
-        panesTree({ id: `app ${appOf(view)}`, classes: ['plugin-app-pane'], content: h(AppPane, { apps: header.apps, pages: owners.plugins, projects: listed.checked() }) }, null),
+        panesTree({ id: `app:${appOf(view)}`, classes: ['plugin-app-pane'], content: h(AppPane, { apps: header.apps, pages: owners.plugins, projects: listed.checked() }) }, null),
       ];
     }
 
@@ -435,8 +436,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       // As a not-started work item: its head, its draft's stage over the note and the composer, and its link tabs in the column, or on a narrow
       // page in one strip after Agent.
       const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent() };
-      const website = poolRow === null ? null : { id: `pool ${rowKey(ticket)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) };
-      const stage = { id: `pool start ${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: 'Not started' }) };
+      const website = poolRow === null ? null : { id: `pool:${rowKey(ticket)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) };
+      const stage = { id: `pool-start:${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: t('common.workItem.notStarted.status') }) };
 
       return tree(
         [headControls(barFrame(renderPoolHead(ticket, dot))), side || website === null ? null : renderTabs(pool.covers() ? 'browser' : choice.home.id, { ...strip, kinds: [choice.home, pool.strip] })],
@@ -448,7 +449,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     if (covering) {
       // Its head and a line of what it is for; the note and the composer below are its draft's.
-      return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null);
+      return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new-session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null);
     }
 
     if (scope === null || pending !== null) {
@@ -456,9 +457,9 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
         pending === null ? null : renderOpeningTabs(true),
         pending === null
-          ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), (workItemId) => void selecting.select(workItemId, null, false, listed.firstBlocked()?.environment ?? null)) }
+          ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), (workItemId) => void selecting.select(workItemId, null, false, listed.firstBlocked()?.environment ?? null)) }
           : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) },
-        side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
+        side && pending !== null ? { id: 'opening-side', classes: [], content: renderOpeningSide(pending) } : null,
       );
     }
 

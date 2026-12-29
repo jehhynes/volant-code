@@ -4,6 +4,7 @@ import { PAGE_PAIR_PAGE, PROTOCOL, protocolFit } from '@volant/shared/routes/pag
 import { environmentAddress } from '@volant/shared/routes/linkRoutes';
 
 export { environmentAddress };
+import { t } from '../language/pageTexts.js';
 import { otherEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
 import { timedFetch } from './request.js';
@@ -68,25 +69,25 @@ export async function pairEnvironment(requests: RequestDeps, address: string, co
     response = await timedFetch(requests, PAIR_MS)(`${address}${PAGE_PAIR_PAGE.path}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code.trim() }) });
     body = await response.json().catch(() => null);
   } catch {
-    return { error: `${address} did not answer. Check the address, that Volant Code runs there and that tailscale serve serves it, and that it is a version that pairs pages.` };
+    return { error: t('app.pairing.noAnswer.error', { address }) };
   }
 
   if (!response.ok) {
     const said = (body as { error?: unknown } | null)?.error;
 
-    return { error: typeof said === 'string' ? said : `${address} refused the pairing (status ${response.status}).` };
+    return { error: typeof said === 'string' ? said : t('app.pairing.refused.error', { address, status: String(response.status) }) };
   }
 
   const paired = PAGE_PAIR_PAGE.response.parse(body);
 
   if ('error' in paired) {
-    return { error: `${address} answered in a form this page does not read.` };
+    return { error: t('app.pairing.unreadable.error', { address }) };
   }
 
   const fit = protocolFit(PROTOCOL, paired.value.protocol);
 
   if (fit !== 'fits') {
-    return { error: fit === 'environment' ? `${address} runs an older Volant Code than this page works with. Update Volant Code on that computer.` : `${address} runs a newer Volant Code than this page works with. Update Volant Code on this computer.` };
+    return { error: t(fit === 'environment' ? 'app.pairing.older.error' : 'app.pairing.newer.error', { address }) };
   }
 
   return { environment: otherEnvironment(address, paired.value.environment) };

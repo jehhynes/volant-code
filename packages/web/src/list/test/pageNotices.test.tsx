@@ -66,7 +66,7 @@ describe("the page's own notices", () => {
     one.states[LAPTOP] = view({});
     expect(shown()).toEqual([]);
     one.states[LAPTOP] = view({ state: 'incompatible', outdated: 'page' });
-    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Newer version. It runs a newer Volant Code. Update Volant Code on this computer.", 6_000, 'laptop', 'Open Your environments']]);
+    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Newer version. It runs a newer Volant Code. Update Volant Code on the computer that serves this page.", 6_000, 'laptop', 'Open Your environments']]);
 
     // Pairing through the page's own environment is no notice; its refusal, auto pairing off there included, is one, saying why.
     one.relays[LAPTOP] = { asking: true };

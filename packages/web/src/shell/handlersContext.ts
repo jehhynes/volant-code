@@ -20,7 +20,7 @@ export function handlersContext<T>(name: string): HandlersContext<T> {
     use() {
       const handlers = useContext(context);
 
-      if (handlers === null) throw new Error(`${name} drawn outside its provider`);
+      if (handlers === null) throw new Error(`${name} drawn outside its provider`); // not UI text: a defect in the page's code
       return handlers;
     },
   };

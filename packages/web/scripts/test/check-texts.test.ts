@@ -33,18 +33,28 @@ describe('check-texts', () => {
       'error ??= `${key} must be true or false.`;',
       'const said = `model must be an ID or {"follow": family}.`;',
       "const parts = [count, 'tool calls'].join(' ');",
+      "toast.show('sign-in failed');",
+      "toast.show('use {project} to continue');",
+      "const detail = '(waiting for approval)';",
+      "toast.show('set the field to mode=\"off\" first');",
+      'const name = `environment ${id}`;',
+      "const pane = { id: 'no work item', key: 'Not a key' };",
     ].join('\n');
 
-    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
 
   it('passes class names, selectors, styles, markup and texts that are looked for', () => {
     const text = [
       '<p class={open ? "row is open" : "row"} style="display: flex" />;',
-      'const line = `settings-row repo with-base${on ? " with-commands" : ""}`;',
       "host.querySelector('.settings-nav button.current, .settings-nav-entry');",
       'const html = `<a class="card link" href="${url}">`;',
       "const color = `--harness: light-dark(${light}, ${dark})`;",
+      '<input type="radio" name={`field-${at}`} class={`menu glass ${menu}`.trim()} />;',
+      "send({ method: 'POST', headers: { 'Content-Type': type } });",
+      "type Place = Pick<List, 'Rows' | 'Form'>;",
+      "soon(() => load(), 'The theme failure toast');",
+      "if (['Tab', 'ArrowDown'].includes(event.key)) load();",
       "if (note.includes('changed since install') || said.startsWith('must be ')) load();",
     ].join('\n');
 

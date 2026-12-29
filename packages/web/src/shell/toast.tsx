@@ -4,6 +4,7 @@
 // stays beside it, and what the operator should fix goes in the bell.
 import type { IconTone } from '@volant/shared/list/marks';
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { mount, unmount } from './island.js';
 
 /**
@@ -91,7 +92,7 @@ function ToastCard({ card, leave }: { card: Card; leave: (id: number) => void })
           </button>
         )}
       </div>
-      <button type="button" class="icon dismiss" data-action="toast-dismiss" data-tip="Dismiss" aria-label="Dismiss" onClick={() => leave(card.id)}>
+      <button type="button" class="icon dismiss" data-action="toast-dismiss" data-tip={t('common.dismiss.label')} aria-label={t('common.dismiss.label')} onClick={() => leave(card.id)}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </div>

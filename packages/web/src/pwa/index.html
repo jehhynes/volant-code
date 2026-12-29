@@ -44,7 +44,7 @@ button[aria-busy="true"]:not(.mic, .hold-talk)::after { content: ""; position: a
 </style>
 </head>
 <body>
-<div id="boot" role="status"><div><img src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt=""><p class="boot-wait">Connecting…</p><div class="boot-failed"><h2>The server is not reachable</h2><button type="button">Try now</button></div></div></div>
+<div id="boot" role="status"><div><img src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt=""><p class="boot-wait">{{text.connecting}}</p><div class="boot-failed"><h2>{{text.unreachable}}</h2><button type="button">{{text.tryNow}}</button></div></div></div>
 <script>{{boot}}</script>
 <div id="safe-top" aria-hidden="true"></div>
 <div id="root"></div>

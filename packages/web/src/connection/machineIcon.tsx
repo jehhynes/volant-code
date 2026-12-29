@@ -3,8 +3,10 @@
 // current color except Tux's yellow beak and feet, and credited in the page's CSS with the extra icons (packages/core/icons/LICENSE.txt).
 import { h } from 'preact';
 import type { VNode } from 'preact';
+import type { PlainKey } from '@volant/shared/language/texts';
 import { ENVIRONMENT_ICONS } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import { t } from '../language/pageTexts.js';
 import type { IconChoice } from '../shell/iconGrid.js';
 
 /** A machine as the page names it: an environment's name and icon. */
@@ -13,25 +15,25 @@ export interface Machine {
   readonly icon: EnvironmentIcon;
 }
 
-/** Each icon's name in Settings. */
-export const ICON_LABELS: Readonly<Record<EnvironmentIcon, string>> = {
-  windows: 'Windows',
-  apple: 'macOS',
-  linux: 'Linux',
-  monitor: 'Desktop',
-  laptop: 'Laptop',
-  server: 'Server',
-  cloud: 'Cloud',
-  house: 'Home',
-  'building-2': 'Office',
-  school: 'School',
-  plane: 'Travel',
-  user: 'Personal',
-  'flask-conical': 'Test',
-  hammer: 'Build',
-  presentation: 'Demo',
-  users: 'Shared',
-};
+/** The key of each icon's name in Settings. */
+const ICON_LABELS = {
+  windows: 'app.machineIcon.windows.label',
+  apple: 'app.machineIcon.apple.label',
+  linux: 'app.machineIcon.linux.label',
+  monitor: 'app.machineIcon.monitor.label',
+  laptop: 'app.machineIcon.laptop.label',
+  server: 'app.machineIcon.server.label',
+  cloud: 'app.machineIcon.cloud.label',
+  house: 'app.machineIcon.house.label',
+  'building-2': 'app.machineIcon.building.label',
+  school: 'app.machineIcon.school.label',
+  plane: 'app.machineIcon.plane.label',
+  user: 'app.machineIcon.user.label',
+  'flask-conical': 'app.machineIcon.flask.label',
+  hammer: 'app.machineIcon.hammer.label',
+  presentation: 'app.machineIcon.presentation.label',
+  users: 'app.machineIcon.users.label',
+} as const satisfies Record<EnvironmentIcon, PlainKey>;
 
 type Brand = 'windows' | 'apple' | 'linux';
 
@@ -144,4 +146,4 @@ export function MachineIcon({ icon }: { icon: EnvironmentIcon }): VNode {
 }
 
 /** The environment icons as the icon grid offers them, in its order. */
-export const MACHINE_ICON_CHOICES: readonly IconChoice[] = ENVIRONMENT_ICONS.map((icon) => ({ id: icon, label: ICON_LABELS[icon], icon: <MachineIcon icon={icon} /> }));
+export const machineIconChoices = (): readonly IconChoice[] => ENVIRONMENT_ICONS.map((icon) => ({ id: icon, label: t(ICON_LABELS[icon]), icon: <MachineIcon icon={icon} /> }));

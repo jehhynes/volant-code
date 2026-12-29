@@ -55,7 +55,7 @@ export function copyProject(value: JsonObject, join: ProjectJoin, read: Pick<Edi
   for (const { name, base } of (read.repos ?? []).filter((one) => one.projectKey === key)) {
     const here = own.find((one) => isObject(one) && one['name'] === name);
 
-    if (free(`repository ${name}`, here)) repos.push({ [PROJECT_ENTRY_KEY]: key, name, folder: '', ...(base === undefined ? {} : { base }) });
+    if (free(t('settings.copy.repository.label', { name }), here)) repos.push({ [PROJECT_ENTRY_KEY]: key, name, folder: '', ...(base === undefined ? {} : { base }) });
     else if (isObject(here) && here[PROJECT_ENTRY_KEY] !== key) left.repos.add(name);
   }
 
@@ -66,7 +66,7 @@ export function copyProject(value: JsonObject, join: ProjectJoin, read: Pick<Edi
   for (const [name, body] of theirs('playbooks')) {
     const here = section('playbooks')[name];
 
-    if (free(`playbook ${name}`, here)) {
+    if (free(t('settings.copy.playbook.label', { name }), here)) {
       section('playbooks')[name] = clone(body);
       playbooks++;
     } else if (isObject(here) && here[PROJECT_ENTRY_KEY] !== key) left.playbooks.add(name);
@@ -76,10 +76,10 @@ export function copyProject(value: JsonObject, join: ProjectJoin, read: Pick<Edi
   let sources = 0;
 
   for (const [name, body] of theirs('sources')) {
-    if (!free(`source ${name}`, section('sources')[name])) continue;
+    if (!free(t('settings.copy.source.label', { name }), section('sources')[name])) continue;
 
     if (left.repos.has(body['repository']) || left.playbooks.has(body['triagePlaybook'])) {
-      dependent.push(`source ${name}`);
+      dependent.push(t('settings.copy.source.label', { name }));
       continue;
     }
 
@@ -88,16 +88,16 @@ export function copyProject(value: JsonObject, join: ProjectJoin, read: Pick<Edi
 
     section('sources')[name] = paths.reduce((entry, field) => setAt(entry, field.key, undefined), clone(body));
     sources++;
-    if (!here.sourceKinds.includes(kind)) missing.push(`${kind} (source ${name})`);
+    if (!here.sourceKinds.includes(kind)) missing.push(t('settings.copy.kindOfSource.label', { kind, name }));
   }
 
   let schedules = 0;
 
   for (const [name, body] of theirs('schedules')) {
-    if (!free(`schedule ${name}`, section('schedules')[name])) continue;
+    if (!free(t('settings.copy.schedule.label', { name }), section('schedules')[name])) continue;
 
     if (left.repos.has(body['repo']) || left.playbooks.has(body['playbook'])) {
-      dependent.push(`schedule ${name}`);
+      dependent.push(t('settings.copy.schedule.label', { name }));
       continue;
     }
 

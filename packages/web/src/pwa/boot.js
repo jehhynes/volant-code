@@ -30,10 +30,10 @@
       var note = document.createElement('div');
       note.id = 'incomplete';
       note.setAttribute('role', 'alert');
-      note.textContent = 'The page did not load completely. ';
+      note.textContent = '{{text.incomplete}} ';
       var reload = document.createElement('button');
       reload.type = 'button';
-      reload.textContent = 'Reload page';
+      reload.textContent = '{{text.reload}}';
       reload.addEventListener('click', reloadPage);
       note.appendChild(reload);
       document.body.appendChild(note);

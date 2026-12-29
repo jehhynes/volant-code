@@ -3,6 +3,7 @@
 // more environments, whichever projects are checked. The page's own until the operator chooses another.
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import { t } from '../language/pageTexts.js';
 import { environmentName } from './environment.js';
 import type { EnvironmentClient, PageEnvironments } from './environments.js';
 import { MachineIcon } from './machineIcon.js';
@@ -49,7 +50,7 @@ export type DialogEnvironment = ReturnType<typeof dialogEnvironment>;
 const noteOf = (one: EnvironmentChoice, note: ((address: string) => VNode | undefined) | undefined): VNode | string | undefined =>
   // A page at a loopback address already names its own environment "This computer".
   // Server's pickers also note each environment's load (the load meter's gauge, plugins/load-meter).
-  !one.reached ? 'Not reached' : (note?.(one.address) ?? (one.local && one.name !== 'This computer' ? 'this computer' : undefined));
+  !one.reached ? t('app.environment.notReached.status') : (note?.(one.address) ?? (one.local && one.name !== t('app.environment.thisComputer.label') ? t('app.environment.thisComputer.note') : undefined));
 
 /**
  * The picker of the environments a view shows together, as Server's Sessions: the one environment's icon and name, "All environments" while
@@ -63,11 +64,11 @@ export function EnvironmentsPicker({ choices, shown, toggle, note }: { choices: 
     return null;
   }
 
-  const label = showing.length === 1 ? showing[0]!.name : showing.length === choices.filter((one) => one.reached).length ? 'All environments' : `${showing.length} environments`;
+  const label = showing.length === 1 ? showing[0]!.name : showing.length === choices.filter((one) => one.reached).length ? t('app.environment.all.label') : t('app.environment.count.label', { count: showing.length });
   const icon = showing.length === 1 ? <MachineIcon icon={showing[0]!.icon} /> : <span class="codicon codicon-layers" aria-hidden="true"></span>;
 
   return (
-    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environments-switch" name={`Environments: ${label}`} title={label} icon={icon} label={label} menu="environment-menu" menuName="Environments">
+    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environments-switch" name={t('app.environment.severalShown.label', { environments: label })} title={label} icon={icon} label={label} menu="environment-menu" menuName={t('app.environment.several.menuHead')}>
       {() =>
         choices.map((one) => {
           const checked = shown.includes(one.address);
@@ -93,7 +94,7 @@ export function EnvironmentPicker({ choice, disabled = false, note }: { choice: 
   }
 
   return (
-    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environment-switch" disabled={disabled} name={`Environment: ${current.name}`} title={current.name} icon={<MachineIcon icon={current.icon} />} label={current.name} menu="environment-menu" menuName="Environment">
+    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environment-switch" disabled={disabled} name={t('app.environment.oneShown.label', { environment: current.name })} title={current.name} icon={<MachineIcon icon={current.icon} />} label={current.name} menu="environment-menu" menuName={t('app.environment.one.menuHead')}>
       {(close) =>
         choices.map((one) => (
           <MenuRow

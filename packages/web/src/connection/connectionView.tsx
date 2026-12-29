@@ -1,8 +1,7 @@
 // What the page shows of its connection: a dot in the heads, a banner once offline, and a screen in the page's place when it never connected
 // or is signed out. Nothing changes during the grace period.
 import type { VNode } from 'preact';
-import { timeAt } from '../language/pageTexts.js';
-import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
+import { t, timeAt } from '../language/pageTexts.js';
 import type { ConnectionState, Outdated } from './connection.js';
 
 /** How long offline before the dot turns from amber to gray. */
@@ -38,14 +37,14 @@ export function dotView(view: ConnectionView, now: number): DotView | null {
   }
 
   if (view.state === 'live' || view.state === 'reconnecting') {
-    return { tone: 'live', label: 'Connected' };
+    return { tone: 'live', label: t('app.connection.connected.status') };
   }
 
   if (view.state === 'signedOut') {
-    return { tone: 'off', label: view.deviceOff === true ? 'Turned off' : 'Signed out' };
+    return { tone: 'off', label: t(view.deviceOff === true ? 'app.connection.turnedOff.status' : 'app.connection.signedOut.status') };
   }
 
-  return now - view.since < GRAY_MS ? { tone: 'waiting', label: 'Offline. Reconnecting…' } : { tone: 'off', label: 'Offline' };
+  return now - view.since < GRAY_MS ? { tone: 'waiting', label: t('app.connection.reconnecting.status') } : { tone: 'off', label: t('app.connection.offline.status') };
 }
 
 export function ConnectionDot({ dot }: { dot: DotView | null | undefined }): VNode | null {
@@ -54,7 +53,7 @@ export function ConnectionDot({ dot }: { dot: DotView | null | undefined }): VNo
 
 /** When the next attempt runs, in words. */
 function retryText(view: ConnectionView, now: number): string {
-  return view.nextAt === null ? 'Trying now…' : `Trying again in ${Math.max(1, Math.ceil((view.nextAt - now) / 1000))} s.`;
+  return view.nextAt === null ? t('app.connection.trying.status') : t('app.connection.nextTry.status', { seconds: Math.max(1, Math.ceil((view.nextAt - now) / 1000)) });
 }
 
 /**
@@ -69,10 +68,10 @@ export function renderBanner(view: ConnectionView, now: number, retry: () => voi
   return (
     <div class="conn-banner">
       <span class="conn-banner-text">
-        <span role="status">Offline. Showing what was here at {clock(view.lastLiveAt)}.</span> <span class="conn-next">{retryText(view, now)}</span>
+        <span role="status">{t('app.connection.stale.status', { time: clock(view.lastLiveAt) })}</span> <span class="conn-next">{retryText(view, now)}</span>
       </span>
       <button type="button" class="conn-retry" data-action="conn-retry" aria-busy={view.nextAt === null ? 'true' : undefined} onClick={retry}>
-        Retry
+        {t('common.retry.label')}
       </button>
     </div>
   );
@@ -92,8 +91,8 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
       <div class="conn-screen" role="alert">
         <div class="conn-screen-body">
           <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
-          <h2>{off ? 'Turned off' : 'Signed out'}</h2>
-          <p>{off ? `${DEVICE_OFF} Turn it on there, then try again.` : local ? 'This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
+          <h2>{t(off ? 'app.connection.turnedOff.status' : 'app.connection.signedOut.status')}</h2>
+          <p>{t(off ? 'app.connection.deviceTurnedOff.note' : local ? 'app.connection.browserSignedOut.note' : 'app.connection.deviceSignedOut.note')}</p>
           {local && !off ? null : (
             <button
               type="button"
@@ -103,7 +102,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
                 reload();
               }}
             >
-              {off ? 'Try again' : 'Pair again'}
+              {t(off ? 'common.tryAgain.label' : 'app.connection.pairAgain.label')}
             </button>
           )}
         </div>
@@ -119,14 +118,14 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
     <div class="conn-screen" role="alert">
       <div class="conn-screen-body">
         <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
-        <h2>The server is not reachable</h2>
+        <h2>{t('app.connection.unreachable.label')}</h2>
         <p class="conn-screen-status">{retryText(view, now)}</p>
         <button type="button" class="conn-primary" data-action="conn-retry" aria-busy={view.nextAt === null ? 'true' : undefined} onClick={retry}>
-          Try now
+          {t('app.connection.tryNow.label')}
         </button>
         {local ? (
           <p class="conn-screen-start">
-            <a href="volant:start">Start Volant Code</a>
+            <a href="volant:start">{t('app.connection.startServer.label')}</a>
           </p>
         ) : null}
       </div>

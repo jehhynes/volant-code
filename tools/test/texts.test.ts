@@ -47,6 +47,12 @@ describe('textProblems', () => {
     expect(problems(texts)).toEqual([expect.stringContaining(problem)]);
   });
 
+  it("counts the start screen's keys, which the build puts in the page", () => {
+    problems({ 'log.pause.label': 'Pause' }, ['log.pause.label']);
+    write('packages/web/assets.mjs', "const START_TEXTS = { pause: 'log.pause.label' };");
+    expect(textProblems(root)).toEqual([]);
+  });
+
   it('counts no use in a comment', () => {
     problems({ 'log.pause.label': 'Pause' });
     write('packages/web/src/log.tsx', "// Replaced t('log.pause.label') with a menu.\n/**\n * As 'log.pause.label' says.\n */\nstart(); // t('log.pause.label')\nconst bar = <p>{/* <b>{t('log.pause.label')}</b> */}</p>;\n");

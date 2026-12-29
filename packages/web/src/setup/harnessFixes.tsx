@@ -14,20 +14,20 @@ function Fix({ state, openHarnesses }: { state: HarnessState; openHarnesses(): v
     return (
       <>
         <a href={install.url} target="_blank" rel="noreferrer">
-          Install
+          {t('settings.harness.install.label')}
         </a>
-        {command === undefined ? null : <CopyValue value={command} label="the command" />}
+        {command === undefined ? null : <CopyValue value={command} label={t('settings.harness.command.label')} />}
       </>
     );
   }
 
   return command !== undefined ? (
-    <CopyValue value={command} label="the command" />
+    <CopyValue value={command} label={t('settings.harness.command.label')} />
   ) : (
     <>
       {state.status === 'error' && state.reason !== null ? <span class="setup-harness-reason">{state.reason}</span> : null}
       <button type="button" class="link" onClick={openHarnesses}>
-        Models and harnesses
+        {t('settings.harnesses.page.label')}
       </button>
     </>
   );
@@ -47,7 +47,7 @@ export function HarnessFixes({ states, checking, check, openHarnesses }: { state
         ))}
       </ul>
       <button type="button" class="dialog-button setup-check" data-action="setup-check" disabled={checking} aria-busy={checking ? 'true' : undefined} onClick={check}>
-        Check again
+        {t('common.checkAgain.label')}
       </button>
     </div>
   );

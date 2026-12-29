@@ -2,9 +2,11 @@
 // until setup starts or is skipped, which it confirms; Settings › This environment › General opens it any time. The `setupDialog` slice holds
 // its mode, its selector's choice and what the server listed; only this module writes it. Its words never say that Volant Code needs setup before
 // use (operator decision 2026-12-26).
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ModelPreference } from '@volant/shared/models';
 import { SETUP_SKIP, SETUP_START } from '@volant/shared/routes/setupRoutes';
 import type { SetupMode } from '@volant/shared/routes/setupRoutes';
+import { t } from '../language/pageTexts.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { ModelPicker } from '../models/modelPicker.js';
@@ -29,9 +31,10 @@ interface Setup {
 
 const CLOSED: Setup = { offered: false, skipping: false, mode: 'suggest', start: UNREAD, opId: '', busy: false, error: null };
 
-const MODES: ReadonlyArray<{ mode: SetupMode; label: string; detail: string }> = [
-  { mode: 'suggest', label: 'Suggest a setup for me', detail: 'Looks at your tools, repositories and skill names, then proposes a setup.' },
-  { mode: 'steps', label: 'Walk me through each step', detail: 'Explains each part and asks what you want. Looks at nothing without asking.' },
+/** The modes with the keys of their name and what each does. */
+const MODES: ReadonlyArray<{ mode: SetupMode; label: PlainKey; detail: PlainKey }> = [
+  { mode: 'suggest', label: 'app.setup.suggest.label', detail: 'app.setup.suggest.help' },
+  { mode: 'steps', label: 'app.setup.steps.label', detail: 'app.setup.steps.help' },
 ];
 
 export interface SetupDialogDeps {
@@ -84,7 +87,7 @@ export function setupDialog(store: Store, { dialogs, client, local, select, open
     const answer = await command();
 
     if (mine !== opening) return;
-    if ('failed' in answer) return update({ busy: false, error: String(answer.failed.body['error'] ?? 'The server did not answer.') });
+    if ('failed' in answer) return update({ busy: false, error: String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) });
 
     close();
     if ('workItemId' in answer.value) select(answer.value.workItemId);
@@ -132,7 +135,7 @@ export function SetupDialogView({ dialog }: { dialog: SetupDialog }) {
     return (
       <ModalFrame
         key="skip"
-        title="Skip this for now?"
+        title={t('app.setup.skip.question')}
         titleId="setup-title"
         role="alertdialog"
         dismiss={dialog.dismiss}
@@ -141,15 +144,15 @@ export function SetupDialogView({ dialog }: { dialog: SetupDialog }) {
         buttons={
           <>
             <button type="button" class="dialog-button" data-action="setup-back" data-dismiss disabled={busy} onClick={dialog.dismiss}>
-              Back
+              {t('common.back.label')}
             </button>
             <button type="button" class="dialog-button primary" data-action="setup-skip" disabled={busy} onClick={() => void dialog.skip()}>
-              Skip for now
+              {t('app.setup.skip.label')}
             </button>
           </>
         }
       >
-        <p>You can connect your process any time from Settings › General.</p>
+        <p>{t('app.setup.skip.note')}</p>
         {failure}
       </ModalFrame>
     );
@@ -161,7 +164,7 @@ export function SetupDialogView({ dialog }: { dialog: SetupDialog }) {
   return (
     <ModalFrame
       key="setup"
-      title="Connect your process"
+      title={t('app.setup.page.label')}
       titleId="setup-title"
       wide="setup-dialog"
       dismiss={dialog.dismiss}
@@ -171,28 +174,26 @@ export function SetupDialogView({ dialog }: { dialog: SetupDialog }) {
       buttons={
         <>
           <button type="button" class="link setup-skip" data-action="setup-myself" disabled={busy} onClick={dialog.dismiss}>
-            Set it up myself
+            {t('app.setup.myself.label')}
           </button>
           <button type="button" class="dialog-button primary" data-action="setup-start" disabled={busy || !anyReady(start)} aria-busy={busy ? 'true' : undefined} onClick={() => void dialog.start()}>
-            Continue
+            {t('app.setup.continue.label')}
           </button>
         </>
       }
     >
       <p class="setup-lead">
-        {stuck
-          ? 'You can use an agent to connect the tickets, repositories and skills you already work with. Get one of these ready, then check again.'
-          : 'You can use Volant Code right away, or let an agent connect the tickets, repositories and skills you already work with. You review its setup before anything is applied.'}
+        {t(stuck ? 'app.setup.noHarness.note' : 'app.setup.page.help')}
       </p>
       {stuck ? <HarnessFixes states={start.read!.states} checking={start.checking} check={dialog.check} openHarnesses={dialog.openHarnesses} /> : null}
       <fieldset class="dialog-field">
-        <legend>How should the agent help?</legend>
+        <legend>{t('app.setup.mode.question')}</legend>
         {MODES.map((one) => (
           <label key={one.mode} class="setup-mode">
             <input type="radio" name="setup-mode" value={one.mode} checked={mode === one.mode} disabled={busy} onChange={() => dialog.setMode(one.mode)} />
             <span>
-              <span class="setup-mode-label">{one.label}</span>
-              <span class="setup-mode-detail">{one.detail}</span>
+              <span class="setup-mode-label">{t(one.label)}</span>
+              <span class="setup-mode-detail">{t(one.detail)}</span>
             </span>
           </label>
         ))}
@@ -200,14 +201,14 @@ export function SetupDialogView({ dialog }: { dialog: SetupDialog }) {
       {stuck ? null : (
         <div class="dialog-field">
           <label class="dialog-label" for="setup-run-with">
-            Run with
+            {t('app.harnesses.runWith.label')}
           </label>
           <ModelPicker id="setup-run-with" {...runWith(start, busy, dialog.setChoice)} />
           {start.failed === null ? null : (
             <p class="dialog-error" role="alert">
               {start.failed}{' '}
               <button type="button" class="link" onClick={dialog.check}>
-                Try again
+                {t('common.tryAgain.label')}
               </button>
             </p>
           )}

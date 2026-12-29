@@ -3,6 +3,7 @@
 // loses the focus; Up and Down move between its rows that show.
 import type { ComponentChildren, Ref, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from './layout.js';
 import { MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
@@ -387,7 +388,7 @@ export const filtersLook = (own: string, count: number, { label, name }: { label
 });
 
 /** The unread mark's dot, named for a screen reader and on hover. */
-export function UnreadDot({ label = 'Unread' }: { label?: string }) {
+export function UnreadDot({ label = t('common.unread.label') }: { label?: string }) {
   return <span class="unread-dot" role="img" data-tip={label} aria-label={label}></span>;
 }
 

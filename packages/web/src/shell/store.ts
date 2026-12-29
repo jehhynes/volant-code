@@ -84,7 +84,7 @@ export class Store {
   /** Adds the slice `name` and gives its owner the writer; a name is owned once. */
   own<N extends string, T>(name: N, initial: T): Writer<N, T> {
     if (this.#values.has(name)) {
-      throw new Error(`The slice ${name} has an owner.`);
+      throw new Error(`The slice ${name} has an owner.`); // not UI text: a defect in the page's code
     }
 
     this.#values.set(name, initial);

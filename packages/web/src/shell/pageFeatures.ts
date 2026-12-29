@@ -15,7 +15,7 @@ import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
 import { browserCamera } from '../list/qrScan.js';
 import { upload } from '../connection/call.js';
-import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
+import { failureText, READ_MS, timedFetch } from '../connection/request.js';
 import { consoleFeature } from '../console/consoleFeature.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
 import { heldSessions } from '../console/heldSessions.js';
@@ -304,7 +304,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           client.callRoute(PAGE_PROJECTS, { projects }).then((answer) => {
             if ('value' in answer) return null;
             if (bound.get(address) === sent) bound.delete(address);
-            return String(answer.failed.body['error'] ?? FAILURE_TEXT.bad);
+            return String(answer.failed.body['error'] ?? failureText('bad'));
           }),
         );
       }
@@ -351,7 +351,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
       // An environment the page no longer reaches opens nothing, never the same ID on another.
       if (client === null) {
-        return { status: 0, error: 'This environment is no longer on this page. Add it again in Environments.' };
+        return { status: 0, error: t('app.environment.gone.error') };
       }
 
       // A new stream's key is bound first, so the select is checked against the project the page shows, not the first project; a refused
@@ -372,7 +372,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       const answer = await client.callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
 
       // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
-      return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? FAILURE_TEXT.bad) };
+      return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? failureText('bad')) };
     },
     answered: (target, outcome, error) => hooks.answered(target, outcome, error),
   });
@@ -587,7 +587,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         setIcon: async (icon) => {
           const answer = await own.callRoute(ENVIRONMENT_ICON, { icon });
 
-          if ('failed' in answer) return String(answer.failed.body['error'] ?? 'The icon was not kept.');
+          if ('failed' in answer) return String(answer.failed.body['error'] ?? t('app.environment.iconNotSaved.error'));
           own.link.iconChosen(icon);
           return null;
         },
@@ -615,27 +615,27 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           const key = own.link.key();
 
           if (key === null) {
-            return 'The page is not connected to Volant Code.';
+            return t('app.background.notConnected.error');
           }
 
           try {
             const answer = await upload(timers, BACKGROUND_UPLOAD, key, { scheme, name: file.name }, file, signal);
 
-            return 'value' in answer ? null : String(answer.failed.body['error'] ?? `${file.name} was not set as the background (status ${answer.failed.status}).`);
+            return 'value' in answer ? null : String(answer.failed.body['error'] ?? t('app.background.notSetStatus.error', { file: file.name, status: String(answer.failed.status) }));
           } catch (failure) {
-            return `${file.name} was not set as the background: the server did not answer (${String(failure)}).`;
+            return t('app.background.notSetNoAnswer.error', { file: file.name, reason: String(failure) });
           }
         },
         remove: async (scheme) => {
           const answer = await own.callRoute(BACKGROUND_REMOVE, { scheme });
 
-          return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The background image was not removed.');
+          return 'value' in answer ? null : String(answer.failed.body['error'] ?? t('app.background.notRemoved.error'));
         },
       },
       copyTheme: async (id) => {
         const answer = await own.callRoute(THEME_COPY, { id });
 
-        return 'value' in answer ? null : String(answer.failed.body['error'] ?? `${id} was not copied to the themes folder.`);
+        return 'value' in answer ? null : String(answer.failed.body['error'] ?? t('app.theme.notCopied.error', { theme: id }));
       },
       closed: () => {
         focus.after(() => {
@@ -712,7 +712,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     for (const failure of shown.failures.filter((one) => !toldThemes.has(one))) {
       toldThemes.add(failure);
       // Once the event's own effects have run, since a hello's selection clears the danger cards it found.
-      soon(() => toastBox.show(failure, 'danger', { action: { label: 'Appearance', run: () => settingsPane.open('appearance') }, sticky: true }), 'The theme failure toast');
+      soon(() => toastBox.show(failure, 'danger', { action: { label: t('settings.appearance.page.label'), run: () => settingsPane.open('appearance') }, sticky: true }), 'The theme failure toast');
     }
   };
 
@@ -856,7 +856,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const postOf = (project: string): typeof post => {
     const client = clientOf(project);
 
-    return client !== null ? client.post : async () => ({ status: 0, body: { error: `The environment that manages ${listed.nameOf(project)} is not reached.` }, failure: 'refused' });
+    return client !== null ? client.post : async () => ({ status: 0, body: { error: t('app.environment.managerNotReached.error', { project: listed.nameOf(project) }) }, failure: 'refused' });
   };
   // The dialogs that start a session following an included skill, in the page's own environment. Its work item opens in place of Settings, which
   // both open from; unsaved changes there are asked about first.
@@ -924,7 +924,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       const holder = environment === null ? own : environments.byId(environment);
 
       if (holder === null) {
-        toastBox.show('This environment is no longer on this page. Add it again in Environments.');
+        toastBox.show(t('app.environment.gone.error'));
         return;
       }
 

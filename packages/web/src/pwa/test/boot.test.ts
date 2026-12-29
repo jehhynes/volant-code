@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { ENGLISH_MESSAGES } from '@volant/shared/language/messages';
 import { PAGE_ASSETS } from '@volant/web';
+import { pageAssets } from '../../../assets.mjs';
 
 /**
  * The built page, with its boot script running, in a frame of its own. jsdom loads no file, so each failure is the error event a browser fires
  * on the element.
  */
-function page(scheme?: string) {
+function page(scheme?: string, body = PAGE_ASSETS['index.html']!.body) {
   const frame = document.createElement('iframe');
 
   document.body.append(frame);
@@ -18,7 +20,7 @@ function page(scheme?: string) {
   }
 
   doc.open();
-  doc.write(PAGE_ASSETS['index.html']!.body);
+  doc.write(body);
   doc.close();
 
   const sheet = (name: string) => doc.querySelector(`link[href="${PAGE_ASSETS[name]!.hashed}"]`)!;
@@ -35,6 +37,17 @@ it("dims the start screen's own pressed buttons, before any stylesheet loads", (
 it('listens for touches on the body, without which iOS applies no :active style', () => {
   // The listener does nothing a test could see, so this reads the script.
   expect(PAGE_ASSETS['index.html']!.body).toContain("document.body.addEventListener('touchstart', function () {}, { passive: true });");
+});
+
+it("takes the start screen's text from the language files, with no script of the page", async () => {
+  const texts = { 'app.start.connecting.status': 'Finding <it>…', 'app.connection.unreachable.label': 'Nobody & nothing', 'app.connection.tryNow.label': 'Once more', 'app.start.incomplete.error': "It is 'half' here.", 'app.start.reload.label': 'Anew' };
+  const built = await pageAssets(async () => '', 'test', { ...ENGLISH_MESSAGES, ...texts });
+  const { doc, sheet, fail } = page(undefined, built.PAGE_ASSETS['index.html']!.body);
+
+  expect(['.boot-wait', '.boot-failed h2', '.boot-failed button'].map((one) => doc.querySelector(one)?.textContent)).toEqual(['Finding <it>…', 'Nobody & nothing', 'Once more']);
+  fail(sheet('theme.css'));
+  fail(sheet('theme.css'));
+  expect(doc.getElementById('incomplete')?.textContent).toBe("It is 'half' here. Anew");
 });
 
 describe('a stylesheet that fails to load', () => {

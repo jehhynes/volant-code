@@ -1,4 +1,5 @@
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { WorkItemIcon } from './workItemIcon.js';
 
 /**
@@ -8,11 +9,11 @@ import { WorkItemIcon } from './workItemIcon.js';
 export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null, open: (workItemId: number) => void): VNode {
   return (
     <div class="empty-pane">
-      {connected ? <p class="empty">No work item open.</p> : renderConnecting()}
+      {connected ? <p class="empty">{t('app.noWorkItem.empty')}</p> : renderConnecting()}
       {connected && next !== null ? (
-        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={`Open ${next.title}`} onClick={() => open(next.workItemId)}>
+        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={t('app.openItem.label', { title: next.title })} onClick={() => open(next.workItemId)}>
           <WorkItemIcon />
-          <span class="empty-pane-label">Open {next.title}</span>
+          <span class="empty-pane-label">{t('app.openItem.label', { title: next.title })}</span>
         </button>
       ) : null}
     </div>
@@ -23,7 +24,7 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
 export function renderConnecting(): VNode {
   return (
     <p class="empty" aria-busy="true">
-      <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> Connecting to the server…
+      <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> {t('app.connection.connecting.status')}
     </p>
   );
 }

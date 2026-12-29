@@ -1,11 +1,12 @@
 // The page's commands to one environment: each posts to it with its page key and an `opId`, and fails at once while the page is
 // offline or signed out.
 import type { Route as Declared } from '@volant/shared/routes/route';
+import { t } from '../language/pageTexts.js';
 import { call } from './call.js';
 import type { Called } from './call.js';
 import type { ConnectionSlice } from './connectionSlice.js';
 import { credentialsOf, environmentUrl } from './environment.js';
-import { COMMAND_MS, FAILURE_TEXT, request } from './request.js';
+import { COMMAND_MS, failureText, request } from './request.js';
 import type { Answer, RequestDeps } from './request.js';
 
 export interface CommandOptions {
@@ -27,18 +28,18 @@ export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'e
 
     // The state stays offline until the page has read the new stream's `hello`, whose handling already sends the project binding and the select.
     if ((state === 'offline' && !link.connected()) || state === 'signedOut') {
-      return { status: 0, body: { error: state === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: state === 'offline' ? 'network' : 'signedOut' };
+      return { status: 0, body: { error: failureText(state === 'offline' ? 'network' : 'signedOut') }, failure: state === 'offline' ? 'network' : 'signedOut' };
     }
 
     // Another environment takes commands only once its handshake said which environment answers and that its protocol fits: its `hello` has
     // come, which a command sent while that `hello` is handled, as a reload's project binding is, finds.
     if (!link.environment.own && state === 'connecting' && !link.connected()) {
       // Never sent, so a refusal: a draft does not take it for a send with no answer.
-      return { status: 0, body: { error: 'That environment is still connecting. Try again in a moment.' }, failure: 'refused' };
+      return { status: 0, body: { error: t('app.environment.connecting.error') }, failure: 'refused' };
     }
 
     if (state === 'incompatible' || state === 'otherEnvironment') {
-      return { status: 0, body: { error: FAILURE_TEXT.refused }, failure: 'refused' };
+      return { status: 0, body: { error: failureText('refused') }, failure: 'refused' };
     }
 
     const op = options.opId ?? newOp();

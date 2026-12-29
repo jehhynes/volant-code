@@ -2,6 +2,7 @@
 // source for it. The `pluginBuild` slice holds what is entered and what the server listed; only this module writes it.
 import type { ModelPreference } from '@volant/shared/models';
 import { PLUGIN_BUILD, SERVICE_MAX } from '@volant/shared/routes/setupRoutes';
+import { t } from '../language/pageTexts.js';
 import { ModalFrame, pressPrimary } from '../dialogs/modalFrame.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { ModelPicker } from '../models/modelPicker.js';
@@ -79,7 +80,7 @@ export function pluginBuildDialog(store: Store, { dialogs, client, select, openH
       const answer = await client.callRoute(PLUGIN_BUILD, { opId, service, project, ...sentChoice(start) });
 
       if (mine !== opening) return;
-      if ('failed' in answer) return update({ busy: false, error: String(answer.failed.body['error'] ?? 'The server did not answer.') });
+      if ('failed' in answer) return update({ busy: false, error: String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) });
 
       close();
       select(answer.value.workItemId);
@@ -100,7 +101,7 @@ export function PluginBuildView({ dialog }: { dialog: PluginBuildDialog }) {
 
   return (
     <ModalFrame
-      title="Build a plugin"
+      title={t('app.pluginBuild.page.label')}
       titleId="plugin-build-title"
       wide="setup-dialog"
       dismiss={dialog.close}
@@ -109,18 +110,18 @@ export function PluginBuildView({ dialog }: { dialog: PluginBuildDialog }) {
       buttons={
         <>
           <button type="button" class="dialog-button" data-dismiss disabled={busy} onClick={dialog.close}>
-            Cancel
+            {t('common.cancel.label')}
           </button>
           <button type="button" class="dialog-button primary" data-action="plugin-build-start" disabled={busy || service.trim() === '' || project === '' || !anyReady(start)} aria-busy={busy ? 'true' : undefined} onClick={() => void dialog.go()}>
-            Start
+            {t('common.start.label')}
           </button>
         </>
       }
     >
-      <p class="setup-lead">An agent builds a plugin that brings your tickets from a service into Volant Code. It asks before it adds the plugin, and you enter the key in Settings.</p>
+      <p class="setup-lead">{t('app.pluginBuild.page.help')}</p>
       <div class="dialog-field">
         <label class="dialog-label" for="plugin-build-service">
-          Service
+          {t('app.pluginBuild.service.label')}
         </label>
         <input
           type="text"
@@ -128,7 +129,7 @@ export function PluginBuildView({ dialog }: { dialog: PluginBuildDialog }) {
           class="dialog-input"
           value={service}
           maxLength={SERVICE_MAX}
-          placeholder="Linear"
+          placeholder={t('app.pluginBuild.service.placeholder')}
           autocomplete="off"
           disabled={busy}
           onInput={(event) => dialog.setService(event.currentTarget.value)}
@@ -137,13 +138,13 @@ export function PluginBuildView({ dialog }: { dialog: PluginBuildDialog }) {
       </div>
       {projects.length > 0 ? null : (
         <p class="dialog-error" role="alert">
-          This computer runs none of the projects the list shows. Check one of its projects in the list's filter, then open this again.
+          {t('app.pluginBuild.noProject.error')}
         </p>
       )}
       {projects.length < 2 ? null : (
         <div class="dialog-field">
           <label class="dialog-label" for="plugin-build-project">
-            Project
+            {t('app.pluginBuild.project.label')}
           </label>
           <select id="plugin-build-project" class="dialog-select" value={project} disabled={busy} onChange={(event) => dialog.setProject(event.currentTarget.value)}>
             {projects.map((one) => (
@@ -159,7 +160,7 @@ export function PluginBuildView({ dialog }: { dialog: PluginBuildDialog }) {
       ) : (
         <div class="dialog-field">
           <label class="dialog-label" for="plugin-build-run-with">
-            Run with
+            {t('app.harnesses.runWith.label')}
           </label>
           <ModelPicker id="plugin-build-run-with" {...runWith(start, busy, dialog.setChoice)} />
         </div>

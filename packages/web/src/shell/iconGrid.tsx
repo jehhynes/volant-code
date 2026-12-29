@@ -3,6 +3,7 @@
 // and row, Home and End to the ends, a letter to the next icon whose name starts with it, or with a search to the search box.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { isPhone } from './layout.js';
 import { MenuButton } from './menu.js';
 
@@ -62,12 +63,12 @@ export function IconGrid({ icons, value, label, choose, search, focus = false }:
       {search === undefined ? null : (
         <div class="icon-search">
           <span class="codicon codicon-search" aria-hidden="true"></span>
-          <input ref={box} type="search" class="dialog-input icon-search-input" aria-label="Search icons" placeholder={search.placeholder} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+          <input ref={box} type="search" class="dialog-input icon-search-input" aria-label={t('app.icons.search.label')} placeholder={search.placeholder} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
         </div>
       )}
-      {found === null || found.count === 0 ? null : <div class="icon-count">{`${found.count} ${found.count === 1 ? 'match' : 'matches'}`}</div>}
+      {found === null || found.count === 0 ? null : <div class="icon-count">{t('app.icons.matches.status', { count: found.count })}</div>}
       <div ref={grid} class={`icon-grid${searching ? ' icon-matches' : ''}`} role="radiogroup" aria-label={label} onKeyDown={move}>
-        {found?.count === 0 ? <p class="icon-empty">{`No icon matches “${query.trim()}”.`}</p> : null}
+        {found?.count === 0 ? <p class="icon-empty">{t('app.icons.noMatch.empty', { query: query.trim() })}</p> : null}
         {shown.map((one) => (
           <button
             key={one.id}

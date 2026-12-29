@@ -401,7 +401,7 @@ describe('the Your environments dialog', () => {
   it('names what fixes each state, and which computer to update', () => {
     expect([environmentState(view({ state: 'incompatible', outdated: 'environment' })), environmentState(view({ state: 'incompatible', outdated: 'page' })), environmentState(view({ state: 'otherEnvironment' }))]).toEqual([
       { label: 'Older version', tone: 'problem', fix: 'It runs an older Volant Code. Update Volant Code on that computer.' },
-      { label: 'Newer version', tone: 'problem', fix: 'It runs a newer Volant Code. Update Volant Code on this computer.' },
+      { label: 'Newer version', tone: 'problem', fix: 'It runs a newer Volant Code. Update Volant Code on the computer that serves this page.' },
       { label: 'Wrong environment', tone: 'problem', fix: 'Another environment answers at this address. Remove this one, then add the one there with a new code.' },
     ]);
   });

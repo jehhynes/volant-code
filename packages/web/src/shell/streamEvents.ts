@@ -1,5 +1,6 @@
 // The page's stream: each event it sends, applied to the page's slices in the order the page needs, then
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
+import { t } from '../language/pageTexts.js';
 import { buildText } from '../connection/buildText.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@volant/shared/routes/pageEvents';
@@ -114,7 +115,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
     if (alerts.inApp && last !== undefined) {
-      toast.show(needsText(last.message), 'default', { action: { label: 'Open', run: () => open(last.workItemId) }, icon: last.icon ?? WORK_ITEM_ICON, iconTone: last.tone ?? 'muted' });
+      toast.show(needsText(last.message), 'default', { action: { label: t('common.open.label'), run: () => open(last.workItemId) }, icon: last.icon ?? WORK_ITEM_ICON, iconTone: last.tone ?? 'muted' });
     }
 
     if (notify) {
@@ -202,8 +203,8 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       const id = link.id();
 
       // A message this page sent there, or one the server gives back, goes back below that work item's draft, as for the one shown.
-      if (data.type === 'message' && data.message.delivery === 'not-sent' && data.message.workItemId !== null && id !== null && !interactions.notSent(data.message.id, data.message.error ?? 'Your message was not sent. Try again.')) {
-        composer.notSent(data.message, data.message.error ?? 'Your message was not sent. Try again.', data.giveBack === true, `${id}/${data.message.workItemId}`);
+      if (data.type === 'message' && data.message.delivery === 'not-sent' && data.message.workItemId !== null && id !== null && !interactions.notSent(data.message.id, data.message.error ?? t('common.messageNotSent.error'))) {
+        composer.notSent(data.message, data.message.error ?? t('common.messageNotSent.error'), data.giveBack === true, `${id}/${data.message.workItemId}`);
       }
 
       return true;
@@ -261,7 +262,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
     if (data.type === 'message' && data.message.delivery === 'not-sent') {
       const message = data.message;
-      const error = message.error ?? 'Your message was not sent. Try again.';
+      const error = message.error ?? t('common.messageNotSent.error');
 
       // A card's answer: its card shows why.
       if (!interactions.notSent(message.id, error)) {

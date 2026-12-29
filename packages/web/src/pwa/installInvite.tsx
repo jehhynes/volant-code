@@ -3,6 +3,8 @@
 // screen from the Share sheet, gets those two taps; any other browser the steps in its own menu. It is asked at most twice per device: Not now
 // puts it off for ASK_AGAIN_MS, and any other answer, or any answer the second time, ends it.
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
+import { RichText } from '../language/richText.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import { mount, unmount } from '../shell/island.js';
 
@@ -110,23 +112,27 @@ const AddIcon = (): VNode => (
 
 /** The numbered steps: iOS's Share sheet taps, in Safari or another iOS browser, or the browser menu's. */
 function Steps({ view, safari }: { view: 'ios' | 'menu'; safari: boolean }): VNode {
+  const icon = (Icon: () => VNode) => (name: string) => (
+    <>
+      <Icon /> <b>{name}</b>
+    </>
+  );
   const steps =
     view === 'ios'
       ? [
-          <>
-            Tap <ShareIcon /> <b>Share</b> in {safari ? "Safari's" : "the browser's"} bar
-          </>,
-          <>
-            Tap <AddIcon /> <b>Add to Home Screen</b>
-          </>,
+          <RichText text={t(safari ? 'app.install.safariShare.note' : 'app.install.browserShare.note')} bold={icon(ShareIcon)} />,
+          <RichText text={t('app.install.shareSheet.note')} bold={icon(AddIcon)} />,
         ]
       : [
-          <>
-            Open the browser's <span class="install-invite-menu" aria-hidden="true">⋮</span> menu
-          </>,
-          <>
-            Tap <b>Add to Home screen</b> or <b>Install app</b>
-          </>,
+          <RichText
+            text={t('app.install.browserMenu.note')}
+            bold={(dots) => (
+              <span class="install-invite-menu" aria-hidden="true">
+                {dots}
+              </span>
+            )}
+          />,
+          <RichText text={t('app.install.menuItem.note')} />,
         ];
 
   return (
@@ -151,28 +157,28 @@ export function InviteCard({ view, safari, act }: { view: InviteView; safari: bo
         <img class="install-invite-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="40" height="40" />
         <div>
           <h2 id={TITLE_ID} class="install-invite-title">
-            Add Volant Code to your home screen
+            {t('app.install.add.label')}
           </h2>
           <p id={LINE_ID} class="install-invite-line">
-            Opens full screen, like an app.
+            {t('app.install.add.help')}
           </p>
         </div>
       </div>
-      <button type="button" class="icon install-invite-close" data-action="install-invite-close" data-tip="Close" aria-label="Close" onClick={act.done}>
+      <button type="button" class="icon install-invite-close" data-action="install-invite-close" data-tip={t('common.close.label')} aria-label={t('common.close.label')} onClick={act.done}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
       {view === 'install' ? null : <Steps view={view} safari={safari} />}
       <div class="dialog-buttons install-invite-buttons">
         <button type="button" class="dialog-button" data-action="install-invite-later" onClick={act.later}>
-          Not now
+          {t('app.install.later.label')}
         </button>
         {view === 'install' ? (
           <button type="button" class="dialog-button primary" data-action="install-invite-install" onClick={act.install}>
-            Install
+            {t('app.install.install.label')}
           </button>
         ) : (
           <button type="button" class="dialog-button primary" data-action="install-invite-done" onClick={act.done}>
-            Got it
+            {t('app.install.done.label')}
           </button>
         )}
       </div>

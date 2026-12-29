@@ -3,7 +3,7 @@ import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/rou
 import { CHANGES, DIFF, FILE_RAW, TREE } from '@volant/shared/routes/changeRoutes';
 import { call, read, routeUrl } from '../call.js';
 import type { Post, Posted } from '../call.js';
-import { FAILURE_TEXT } from '../request.js';
+import { failureText } from '../request.js';
 import { UNDECLARED } from '../../../scripts/browser-process.mjs';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
 
@@ -36,7 +36,7 @@ describe('the typed client', () => {
     const issue = { path: 'sources.acme.repo', message: 'sources.acme.repo must be set.', scope: 'source' };
 
     for (const other of [{ ...issue, path: 3 }, { path: 'sources.acme', scope: 'file' }, { ...issue, scope: 'error' }, null]) {
-      expect(await call(posting({ status: 200, body: { issues: [issue, other] } }).post, SETTINGS_CHECK, { settings: {} })).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
+      expect(await call(posting({ status: 200, body: { issues: [issue, other] } }).post, SETTINGS_CHECK, { settings: {} })).toEqual({ failed: { status: 200, body: { error: failureText('bad') } } });
     }
 
     expect(await call(posting({ status: 200, body: { issues: [issue] } }).post, SETTINGS_CHECK, { settings: {} })).toEqual({ value: { issues: [issue] } });
@@ -52,7 +52,7 @@ describe('the typed client', () => {
   it('turns a 200 answer the declaration does not read into a failure, never a value', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const bad = { failed: { status: 200, body: { error: FAILURE_TEXT.bad } } };
+    const bad = { failed: { status: 200, body: { error: failureText('bad') } } };
     const save = { value: {}, version: 'v1' };
 
     expect(await call(posting({ status: 200, body: { saved: true } }).post, SETTINGS_SAVE, save)).toEqual(bad);
@@ -145,7 +145,7 @@ describe("the typed client's reads", () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     for (const body of [{ ...tree, ignored: undefined }, { ...tree, scopeGen: '3' }, [], null]) {
-      expect(await read(requesting(() => responding(200, body)).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
+      expect(await read(requesting(() => responding(200, body)).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 200, body: { error: failureText('bad') } } });
     }
 
     expect(warn).toHaveBeenCalledWith('Volant Code: /v1/conversation/tree answered in another form: ignored: Expected a list.');

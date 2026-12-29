@@ -3,6 +3,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
+import { t } from '../language/pageTexts.js';
 import { firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText, tileRequired } from './dialogModel.js';
 import { defaultLetter, isTileColor } from '@volant/shared/list/workLook';
 import { ColorSwatches, IconPicker } from '../list/workIcon.js';
@@ -75,7 +76,7 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
   };
   const cancel = (
     <button type="button" ref={cancelButton} class="dialog-button" data-action="dialog-cancel" data-dismiss onClick={actions.cancel}>
-      Cancel
+      {t('common.cancel.label')}
     </button>
   );
   const buttons = (label: string, disabled: boolean, danger = false) => (
@@ -98,7 +99,7 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
     <Frame title={form.question} subtitle={form.subtitle ?? undefined} cancel={actions.cancel} submit={hasMainText(form) ? go : undefined} focus={hasMainText(form) ? '.dialog-input' : form.fields.length === 0 ? '.dialog-foot [data-dismiss]' : undefined} buttons={buttons(form.action, acting || !formReady(dialog), form.danger)}>
       {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
       {form.fields.map((field, index) => formField(dialog, field, index, actions, go))}
-      {hasMainText(form) ? <p class="dialog-note keys">{hasLine(form) ? 'Enter' : 'Ctrl+Enter'} to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}
+      {hasMainText(form) ? <p class="dialog-note keys">{t(hasLine(form) ? 'app.dialog.enterKey.tip' : 'app.dialog.ctrlEnterKey.tip', { action: form.action.toLowerCase().replace(/…$/, '') })}</p> : null}
     </Frame>
   );
 }
@@ -223,8 +224,8 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
         {timed.map(row)}
         <label class="dialog-choice">
           <input type="radio" name={`field-${at}`} data-field={at} value="date" checked={value === 'date'} onChange={() => actions.enter(index, 'date')} />
-          <span class="dialog-choice-label">On</span>
-          <input type="date" class="dialog-date" data-field={at} min={first} value={dialog.day} aria-label={`${dialog.form.question} end date`} onInput={(event) => actions.pick(index, event.currentTarget.value)} />
+          <span class="dialog-choice-label">{t('app.dialog.wakeOn.label')}</span>
+          <input type="date" class="dialog-date" data-field={at} min={first} value={dialog.day} aria-label={t('app.dialog.wakeDate.label', { question: dialog.form.question })} onInput={(event) => actions.pick(index, event.currentTarget.value)} />
         </label>
         {open.map(row)}
       </div>

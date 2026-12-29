@@ -19,7 +19,7 @@ export function reportRunaway(what: string): void {
 let depth = 0;
 
 /** Runs `run` in a microtask, once the current task's code has run. */
-export function soon(run: () => void, what = 'A microtask chain'): void {
+export function soon(run: () => void, what = 'A microtask chain'): void { // not UI text: names what looped in the console
   const next = depth + 1;
 
   if (next > RUNAWAY_LIMIT) {

@@ -1370,7 +1370,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const known = [here.id, ...others.map((one) => one.id)];
     const chosen = others.find((one) => one.id === id);
     const before = id === here.id ? manager.id : (chosen?.managedBy ?? '');
-    const unreached = [...new Set([manager.id, ...others.map((one) => one.managedBy ?? '')])].filter((one) => one !== '' && one !== id && !known.includes(one) && !lost.has(one)).map((one) => (one === manager.id ? manager.value : `environment ${one}`));
+    const unreached = [...new Set([manager.id, ...others.map((one) => one.managedBy ?? '')])].filter((one) => one !== '' && one !== id && !known.includes(one) && !lost.has(one)).map((one) => (one === manager.id ? manager.value : t('settings.environmentNamed.label', { id: one })));
     const missing = [...unreached, ...lost.values()];
     const name = getAt(state.value ?? undefined, `projects.${key}.name`);
 

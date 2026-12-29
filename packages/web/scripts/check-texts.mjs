@@ -10,7 +10,7 @@ import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
 /** The folders and files of src whose text is not in the language files yet. Take one off when its text is; add none, so a new folder is checked. */
-const NOT_CONVERTED = ['changes', 'connection', 'console', 'conversation', 'dialogs', 'diff', 'documents', 'files', 'list', 'markdown', 'models', 'plugins', 'pwa', 'setup', 'shell', 'tabs', 'worktrees'];
+const NOT_CONVERTED = ['changes', 'console', 'conversation', 'diff', 'documents', 'files', 'list', 'markdown', 'models', 'plugins', 'tabs', 'worktrees'];
 /** What marks a string on its line that is no UI text though it reads as one, with the reason. */
 const MARK = /\/\/ not UI text: \S/;
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
@@ -35,43 +35,51 @@ function named(node) {
   if (ts.isConditionalExpression(parent) && parent.condition !== node) return named(parent);
   if (ts.isBinaryExpression(parent) && FALLBACKS.has(parent.operatorToken.kind) && parent.right === node) return named(parent);
   if (ts.isJsxExpression(parent)) return ts.isJsxAttribute(parent.parent) ? named(parent) : true;
-  if (ts.isJsxAttribute(parent)) return TEXT_NAMES.has(parent.name.text);
+  // An HTML element's `name`, as an input's, is a code; a component's names a control.
+  if (ts.isJsxAttribute(parent)) return TEXT_NAMES.has(parent.name.text) && !(parent.name.text === 'name' && /^[a-z]/.test(parent.parent.parent.tagName.text));
   if (ts.isPropertyAssignment(parent)) return parent.initializer === node && TEXT_NAMES.has(parent.name.text);
   return ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && parent.expression.text === 'showToast' && parent.arguments[0] === node;
 }
 
-/** Whether `text` holds two words in a row, so it reads as wording, and is no class list, selector, CSS or markup. */
+/** Whether `text` holds two words in a row, or a word beside a value (`…`), so it reads as wording, and is no selector, CSS or markup. */
 function wording(text) {
-  if (!/\p{L}{2}[,;:.]? \p{L}{2}/u.test(text) || /^\s*(<|[.#[(:]|--)/.test(text) || /\{[^"}]*\}|="/.test(text)) return false;
-  // A class list: names in lower case, at least one of them hyphenated.
-  return !(text.trim().split(/\s+/).every((one) => /^[a-z0-9…-]+$/.test(one)) && /[a-z…]-[a-z…]/.test(text));
+  return /(?:\p{L}{2}|…)[,;:.]? \p{L}{2}|\p{L}{2} …/u.test(text) && !/^\s*(?:<\/?[a-z]|[.#:]{1,2}[a-z]|\[[a-z-]+[\]~|^$*=]|--[a-z]|\((?:hover|pointer|display-mode|prefers|min|max)\b)/.test(text) && !/\{[^"}]*:[^"}]*\}|\[[a-z-]+[~|^$*]?="/.test(text);
 }
 
 /** The attributes and properties that take codes in words, such as class names. */
-const CODES = new Set(['class', 'classes', 'look', 'style', 'rel', 'allow', 'sandbox', 'transform', 'd', 'viewBox']);
+const CODES = new Set(['class', 'classes', 'look', 'style', 'rel', 'allow', 'sandbox', 'transform', 'd', 'viewBox', 'anchor', 'icon', 'argument']);
+/** The properties that take a single word in capitals, such as `'Escape'` and `'POST'`. */
+const CODE_WORDS = new Set(['key', 'method']);
 
-/** Whether `node` is given to one of `CODES`, through a choice or a template. */
+/** Whether `node` is given to one of `CODES`, through a choice, a template or its `trim()`. */
 function codeWords(node) {
   const { parent } = node;
 
-  if (ts.isConditionalExpression(parent) || ts.isBinaryExpression(parent) || ts.isTemplateSpan(parent) || ts.isTemplateExpression(parent) || ts.isJsxExpression(parent) || ts.isParenthesizedExpression(parent)) return codeWords(parent);
+  if (ts.isConditionalExpression(parent) || ts.isBinaryExpression(parent) || ts.isTemplateSpan(parent) || ts.isTemplateExpression(parent) || ts.isJsxExpression(parent) || ts.isParenthesizedExpression(parent) || (ts.isPropertyAccessExpression(parent) && parent.name.text === 'trim') || (ts.isCallExpression(parent) && parent.expression.end === node.end)) return codeWords(parent);
   return (ts.isJsxAttribute(parent) || ts.isPropertyAssignment(parent)) && CODES.has(parent.name.text);
 }
 
-/** Whether `node` is a console call's argument, which the operator does not see. An Error's text is no exception: the page shows caught ones. */
+/** The page's functions whose string names what looped, for the console (soon.ts). */
+const LOGGERS = new Set(['soon', 'reportRunaway']);
+
+/** Whether `node` is an argument of a console call, or of one of `LOGGERS`, which the operator does not see. An Error's text is no exception: the page shows caught ones. */
 function logged(node) {
   const { parent } = node;
 
+  if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression)) return LOGGERS.has(parent.expression.text);
   return ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) && ts.isIdentifier(parent.expression.expression) && parent.expression.expression.text === 'console';
 }
 
-/** The methods that look for a string in another. */
-const SEARCHES = new Set(['includes', 'startsWith', 'endsWith', 'indexOf', 'split', 'replace', 'replaceAll']);
+/** The methods that look for a string, or read by a name. */
+const SEARCHES = new Set(['get', 'includes', 'startsWith', 'endsWith', 'indexOf', 'split', 'replace', 'replaceAll']);
 
-/** Whether `node` is a code's name: compared with a value, such as a key's `'Escape'`, looked for in a text, or the name of a handlers context. */
+/** Whether `node` is a code's name: compared with a value, such as a key's `'Escape'`, looked for in a text, a type, a property's name or the name of a handlers context. */
 function coded(node) {
   const { parent } = node;
 
+  if (ts.isPropertyAssignment(parent) && CODE_WORDS.has(parent.name.text) && !/\s/.test(words(node) ?? '')) return true;
+  if (ts.isLiteralTypeNode(parent) || (ts.isPropertyAssignment(parent) && parent.name.end === node.end)) return true;
+  if (ts.isArrayLiteralExpression(parent)) return ts.isPropertyAccessExpression(parent.parent) && parent.parent.name.text === 'includes';
   if (ts.isCallExpression(parent)) return ts.isIdentifier(parent.expression) ? parent.expression.text === 'handlersContext' : ts.isPropertyAccessExpression(parent.expression) && SEARCHES.has(parent.expression.name.text) && parent.arguments[0] === node;
   return ts.isCaseClause(parent) || (ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(parent.operatorToken.kind));
 }
@@ -94,7 +102,7 @@ export function codeTexts(path, text) {
   const visit = (node) => {
     const own = words(node);
 
-    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || (wording(own) && !codeWords(node) && !logged(node) && !coded(node)) || (/^\p{Lu}(?:[\p{L}'’-]* |[\p{L}'’-]+(?:[:.…]|$))/u.test(own) && !logged(node) && !coded(node)))) lines.add(line(node.end));
+    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || ((wording(own) || /^\p{Lu}(?:[\p{L}'’-]* |[\p{L}'’-]+(?:[:.…]|$))/u.test(own)) && !codeWords(node) && !logged(node) && !coded(node)))) lines.add(line(node.end));
     if (loadedEarly(node)) lines.add(line(node.end));
     node.forEachChild(visit);
   };

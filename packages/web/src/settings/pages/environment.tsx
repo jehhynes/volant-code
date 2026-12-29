@@ -6,7 +6,7 @@ import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
 import { t } from '../../language/pageTexts.js';
 import { CopyValue } from '../../dialogs/copyValue.js';
-import { MACHINE_ICON_CHOICES } from '../../connection/machineIcon.js';
+import { machineIconChoices } from '../../connection/machineIcon.js';
 import type { Machine } from '../../connection/machineIcon.js';
 import { IconSelect } from '../../shell/iconGrid.js';
 import { showWorking } from '../../shell/working.js';
@@ -97,7 +97,7 @@ function EnvironmentRow({ machine, error, choose }: { machine: Machine; error: s
       <Caption id="settings-environment" label={t('settings.nav.environment.label')} help={t('settings.machine.help')} />
       <div class="settings-input environment-row-value">
         <span class="environment-row-name">{machine.name}</span>
-        <IconSelect icons={MACHINE_ICON_CHOICES} value={machine.icon} label={t('common.icon.label')} action="environment-icon" class="settings-select environment-icon" choose={(icon) => choose(icon as EnvironmentIcon)} />
+        <IconSelect icons={machineIconChoices()} value={machine.icon} label={t('common.icon.label')} action="environment-icon" class="settings-select environment-icon" choose={(icon) => choose(icon as EnvironmentIcon)} />
       </div>
       {error === null ? null : (
         <div class="settings-row-errors">

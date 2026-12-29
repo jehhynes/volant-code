@@ -11,6 +11,8 @@ import * as ts from 'typescript/ast';
 import { parse } from './boundaries.mjs';
 
 const FOLDER = 'packages/shared/src/language';
+/** Names the start screen's keys, whose text the build puts in the page's HTML. */
+const ASSETS = 'packages/web/assets.mjs';
 const GENERATED = `${FOLDER}/messages.ts`;
 
 /** What a text is, the last part of its key (AGENTS.md § UI text keys). */
@@ -95,6 +97,7 @@ function sources(root) {
   };
 
   for (const group of ['packages', 'plugins', 'apps', 'extensions']) if (existsSync(join(root, group))) walk(group);
+  if (existsSync(join(root, ASSETS))) files.push({ path: ASSETS, lines: readFileSync(join(root, ASSETS), 'utf8').split(/\r?\n/) });
   return files;
 }
 

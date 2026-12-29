@@ -61,10 +61,22 @@ export async function pageThemes() {
 }
 
 /**
- * The page's files by their name under /page/, and the CSP sources of its inline scripts. `bundle(entry, define)` answers the script an
- * entry in src bundles to, with `define`'s globals replaced; `diffBuild` names the diff viewer build the page loads.
+ * The start screen's text, which index.html and boot.js name as `{{text.<name>}}`. It shows before the page's script runs, or when a file does not
+ * load, so it is in English whatever the page's language.
  */
-export async function pageAssets(bundle, diffBuild) {
+const START_TEXTS = {
+  connecting: 'app.start.connecting.status',
+  unreachable: 'app.connection.unreachable.label',
+  tryNow: 'app.connection.tryNow.label',
+  incomplete: 'app.start.incomplete.error',
+  reload: 'app.start.reload.label',
+};
+
+/**
+ * The page's files by their name under /page/, and the CSP sources of its inline scripts. `bundle(entry, define)` answers the script an
+ * entry in src bundles to, with `define`'s globals replaced; `diffBuild` names the diff viewer build the page loads, and `texts` holds the start screen's.
+ */
+export async function pageAssets(bundle, diffBuild, texts = ENGLISH_MESSAGES) {
   const codicons = dirname(require.resolve('@vscode/codicons/dist/codicon.css'));
   const theme = read('src/theme.css', 'utf8');
   // The installed page's window and splash take the color of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
@@ -122,8 +134,9 @@ export async function pageAssets(bundle, diffBuild) {
 
   // The boot script, inline in index.html so it runs before any file loads, which the page's CSP allows by its hash: it shows Can't reach
   // Volant Code when page.js or a stylesheet fails to load, or the page has not started within 8 s.
-  const boot = read('src/pwa/boot.js', 'utf8').trim();
-  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/pwa/index.html').replace('{{boot}}', () => boot));
+  const withTexts = (body, escaped) => Object.entries(START_TEXTS).reduce((all, [name, key]) => all.replaceAll(`{{text.${name}}}`, () => escaped(texts[key])), body);
+  const boot = withTexts(read('src/pwa/boot.js', 'utf8').trim(), (text) => JSON.stringify(text).slice(1, -1).replaceAll("'", "\\'"));
+  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), withTexts(html('src/pwa/index.html'), (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')).replace('{{boot}}', () => boot));
   // What the service worker keeps for each build (src/pwa/sw.ts): the page and its shell's files, the icons and the manifest.
   // Every PNG of the set's installed-app folder, the manifest's icons and the Apple touch icons, and its favicon with 16, 32 and 48 px.
   const icons = {

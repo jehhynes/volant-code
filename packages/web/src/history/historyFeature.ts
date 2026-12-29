@@ -117,7 +117,7 @@ export function historyFeature({ store, post, signal, now, sheetHost }: HistoryP
   const Pane = ({ workItemId }: { workItemId: number | null }) => {
     const { box } = usePanePlace();
 
-    useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null));
+    useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null)); // not UI text: the key a tab's scroll place is kept by
     // While the page shows the History tab, not under the phone's list, its ticket's History is read and its filter sheet shows, in its own
     // host; the page's layers take the sheet in at the end of the page's draw.
     const shows = tabs.showing() === kind;

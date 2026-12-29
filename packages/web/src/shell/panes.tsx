@@ -40,7 +40,7 @@ const ScrollScope = createContext('');
 export function usePanePlace(): PanePlace {
   const place = useContext(PlaceContext);
 
-  if (place === null) throw new Error('A pane drawn outside the panes');
+  if (place === null) throw new Error('A pane drawn outside the panes'); // not UI text: a defect in the page's code
   return place;
 }
 

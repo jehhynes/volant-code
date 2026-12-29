@@ -92,7 +92,7 @@ export function applyScheme(choice: SchemeChoice): void {
     html().setAttribute('data-scheme', choice);
   }
 
-  document.querySelector('meta[name="theme-color"][media]')?.setAttribute('media', choice === 'system' ? LIGHT_SCHEME : choice === 'light' ? 'all' : 'not all');
+  document.querySelector('meta[name="theme-color"][media]')?.setAttribute('media', choice === 'system' ? LIGHT_SCHEME : choice === 'light' ? 'all' : 'not all'); // not UI text: a media query
 
   if (showsLight(system) !== before) {
     html().dispatchEvent(new Event(CHANGED));

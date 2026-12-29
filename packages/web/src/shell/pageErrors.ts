@@ -28,7 +28,7 @@ const nameOf = (error: unknown): string => {
   if (error instanceof Error || (typeof error === 'object' && error !== null && typeof (error as { stack?: unknown }).stack === 'string')) {
     const name = (error as { name?: unknown }).name;
 
-    return typeof name === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(name) ? name : 'Error';
+    return typeof name === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(name) ? name : 'Error'; // not UI text: an error name for the server log
   }
 
   return error === null ? 'null' : typeof error;
@@ -40,8 +40,8 @@ const nameOf = (error: unknown): string => {
  */
 export function browserErrorName(message: unknown): string | null {
   if (typeof message !== 'string') return null;
-  if (/^ResizeObserver loop /.test(message)) return 'ResizeObserverLoop';
-  return /^(?:Uncaught )?Script error\.?$/.test(message) ? 'ScriptError' : null;
+  if (/^ResizeObserver loop /.test(message)) return 'ResizeObserverLoop'; // not UI text: an error name for the server log
+  return /^(?:Uncaught )?Script error\.?$/.test(message) ? 'ScriptError' : null; // not UI text: an error name for the server log
 }
 
 /** A frame's function name, `?` for none, kept to the characters the log takes. */
@@ -91,7 +91,7 @@ export function pageErrors(ports: PageErrorsPorts, signal: AbortSignal): void {
       const message = (error as { message?: unknown } | null | undefined)?.message;
       // Chrome's stack starts with the name and message, which can hold words shaped as a frame, so that head is cut before the frames are read;
       // only the head, since the message's text can also be part of a frame's URL, which framesOf reduces to its file.
-      const head = `${String((error as { name?: unknown } | null | undefined)?.name ?? 'Error')}${typeof message === 'string' && message !== '' ? `: ${message}` : ''}`;
+      const head = `${String((error as { name?: unknown } | null | undefined)?.name ?? 'Error')}${typeof message === 'string' && message !== '' ? `: ${message}` : ''}`; // not UI text: an error name for the server log
       let frames = typeof stack === 'string' ? framesOf(stack.startsWith(head) ? stack.slice(head.length) : stack) : [];
 
       // An error with no stack, as a cross-origin script's, has only the event's place.

@@ -97,7 +97,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
   const branches = state.config.repoBranches ?? {};
   // A paired device does not read the command folders, which only this computer's page sets.
   const columns = state.local ? allColumns() : allColumns().filter((column) => column.key !== 'commandFolder');
-  const line = `settings-row repo with-base${state.local ? ' with-commands' : ''}`;
+  const line = `settings-row repo with-base${state.local ? ' with-commands' : ''}`; // not UI text: class names
 
   return (
     <>

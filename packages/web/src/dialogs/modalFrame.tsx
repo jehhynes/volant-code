@@ -1,5 +1,6 @@
 // The frame every dialog over the page is drawn in: a title bar, a body that scrolls, and a footer of
 // buttons, over a backdrop that dismisses it.
+import { t } from '../language/pageTexts.js';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
@@ -76,7 +77,7 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
             </div>
           )}
           {close ? (
-            <button type="button" class="icon dialog-close" {...action} onClick={typeof dismiss === 'string' ? undefined : dismiss} data-dismiss data-tip="Close" aria-label="Close">
+            <button type="button" class="icon dialog-close" {...action} onClick={typeof dismiss === 'string' ? undefined : dismiss} data-dismiss data-tip={t('common.close.label')} aria-label={t('common.close.label')}>
               <span class="codicon codicon-close" aria-hidden="true"></span>
             </button>
           ) : null}

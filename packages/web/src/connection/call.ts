@@ -2,9 +2,10 @@
 // by the declaration.
 import { PAGE_COMMAND_PATH } from '@volant/shared/routes/route';
 import type { FileRoute, Route, UploadRoute } from '@volant/shared/routes/route';
+import { t } from '../language/pageTexts.js';
 import { credentialsOf, environmentUrl } from './environment.js';
 import type { PageKey } from './environment.js';
-import { FAILURE_TEXT, timedFetch } from './request.js';
+import { failureText, timedFetch } from './request.js';
 import type { RequestDeps } from './request.js';
 
 export interface Posted {
@@ -32,7 +33,7 @@ export async function call<I extends Record<string, unknown>, O, P extends Poste
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
-    return { failed: { ...answer, body: { error: FAILURE_TEXT.bad } } };
+    return { failed: { ...answer, body: { error: failureText('bad') } } };
   }
 
   return { value: parsed.value };
@@ -69,18 +70,18 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
 
     body = ((await response.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   } catch (failure) {
-    return { failed: { status: 0, body: { error: `The server did not answer: ${String(failure)}` } } };
+    return { failed: { status: 0, body: { error: t('app.request.noAnswer.error', { reason: String(failure) }) } } };
   }
 
   if (!response.ok) {
-    return { failed: { status: response.status, body: { ...body, error: String(body['error'] ?? `Volant Code could not load this (status ${response.status}). Try again.`) } } };
+    return { failed: { status: response.status, body: { ...body, error: String(body['error'] ?? t('app.request.notLoaded.error', { status: String(response.status) })) } } };
   }
 
   const parsed = route.response.parse(body);
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
-    return { failed: { status: 200, body: { error: FAILURE_TEXT.bad } } };
+    return { failed: { status: 200, body: { error: failureText('bad') } } };
   }
 
   return { value: parsed.value, etag: response.headers?.get?.('ETag') ?? null };
@@ -111,7 +112,7 @@ export async function upload<I extends Record<string, string | undefined>, O>(de
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
-    return { failed: { status: response.status, body: { error: FAILURE_TEXT.bad } } };
+    return { failed: { status: response.status, body: { error: failureText('bad') } } };
   }
 
   return { value: parsed.value };

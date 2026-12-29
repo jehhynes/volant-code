@@ -1,3 +1,4 @@
+import { t } from '../language/pageTexts.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 
 /**
@@ -11,7 +12,7 @@ export function HarnessMark({ harness, mark, class: className = 'harness', tip =
 
   if (mark === undefined) {
     return (
-      <span class={className} data-tip={tip ? "The session's harness" : undefined}>
+      <span class={className} data-tip={tip ? t('app.harness.unknown.tip') : undefined}>
         {harness}
       </span>
     );

@@ -55,7 +55,7 @@ export function projectJoins(environments: { all(): readonly CatalogEnvironment[
       const manager = all.find((each) => !each.environment.own && each.link.connected() && each.link.id() === id) ?? null;
       const from = manager !== null && run(manager).some((each) => each.key === project.key) ? manager : one;
 
-      found.set(project.key, { key: project.key, name: project.name, ...(project.color === undefined || !isTileColor(project.color) ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }), managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? `environment ${id}` : environmentName(manager.environment), from: { address: from.environment.address, name: environmentName(from.environment) } });
+      found.set(project.key, { key: project.key, name: project.name, ...(project.color === undefined || !isTileColor(project.color) ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }), managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? t('settings.environmentNamed.label', { id }) : environmentName(manager.environment), from: { address: from.environment.address, name: environmentName(from.environment) } });
     }
   }
 

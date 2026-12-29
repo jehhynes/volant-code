@@ -3,6 +3,7 @@
 import { createPortal } from 'preact';
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import type { Frame } from '../shell/shell.js';
 import type { Toast } from '../shell/toast.js';
 import type { ConnectionSlice } from './connectionSlice.js';
@@ -39,7 +40,7 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
       // stays until dismissed, and comes again only for a newer build; signed out, the screen in the page's place says what to do instead.
       useLayoutEffect(() => {
         if (signedOut) toast.clear('primary');
-        else if (shown.update !== null) toast.show('Update ready', 'primary', { action: { label: 'Reload', run: () => link.reload(), stays: true }, icon: 'sync', sticky: true });
+        else if (shown.update !== null) toast.show(t('app.connection.updateReady.status'), 'primary', { action: { label: t('common.reload.label'), run: () => link.reload(), stays: true }, icon: 'sync', sticky: true });
       }, [shown.update, signedOut]);
       useLayoutEffect(() => {
         root.classList.toggle('stale', stale);

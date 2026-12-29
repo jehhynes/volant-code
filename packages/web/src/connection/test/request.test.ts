@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FAILURE_TEXT, failureOf, request, RETRY_MS, timedFetch, transient } from '../request.js';
+import { failureText, failureOf, request, RETRY_MS, timedFetch, transient } from '../request.js';
 import type { RequestDeps } from '../request.js';
 
 /** Request deps over a scripted fetch, with real timers (the tests use vi's fake ones). */
@@ -48,10 +48,10 @@ describe('requests', () => {
       return result;
     };
 
-    expect(await one('down')).toEqual({ status: 0, body: { error: FAILURE_TEXT.network }, failure: 'network' });
-    expect(await one('hang')).toEqual({ status: 0, body: { error: FAILURE_TEXT.timeout }, failure: 'timeout' });
-    expect(await one('stall')).toEqual({ status: 0, body: { error: FAILURE_TEXT.timeout }, failure: 'timeout' });
-    expect(await one({ status: 502 })).toEqual({ status: 502, body: { error: FAILURE_TEXT.unavailable }, failure: 'unavailable' });
+    expect(await one('down')).toEqual({ status: 0, body: { error: failureText('network') }, failure: 'network' });
+    expect(await one('hang')).toEqual({ status: 0, body: { error: failureText('timeout') }, failure: 'timeout' });
+    expect(await one('stall')).toEqual({ status: 0, body: { error: failureText('timeout') }, failure: 'timeout' });
+    expect(await one({ status: 502 })).toEqual({ status: 502, body: { error: failureText('unavailable') }, failure: 'unavailable' });
     expect(await one({ status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } })).toMatchObject({ body: { error: 'The server is restarting. Try again in a moment.' } });
     expect(await one({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' }, failure: 'refused' });
     // A refusal for a stale scope generation reads in the page's words by its code, whatever the server's text says.
@@ -61,10 +61,10 @@ describe('requests', () => {
     expect(await one({ status: 500 })).toEqual({ status: 500, body: { error: 'Could not complete the action (status 500). Try again.' }, failure: 'bad' });
     expect(await one({ status: 200, body: { ok: 1 } })).toEqual({ status: 200, body: { ok: 1 }, failure: null });
     // A 2xx answer stands only with its body: one cut short is no answer, so a send is tried again rather than taken as sent.
-    expect(await one('cut')).toEqual({ status: 0, body: { error: FAILURE_TEXT.network }, failure: 'network' });
+    expect(await one('cut')).toEqual({ status: 0, body: { error: failureText('network') }, failure: 'network' });
     expect(await one({ status: 204 })).toEqual({ status: 204, body: {}, failure: null });
     // An error status keeps its meaning with no body, as a proxy's 502 or a bare 401.
-    expect(await one({ status: 401 })).toEqual({ status: 401, body: { error: FAILURE_TEXT.signedOut }, failure: 'signedOut' });
+    expect(await one({ status: 401 })).toEqual({ status: 401, body: { error: failureText('signedOut') }, failure: 'signedOut' });
     expect(await one({ status: 409 })).toEqual({ status: 409, body: { error: 'Volant Code did not allow that (status 409).' }, failure: 'refused' });
     vi.useRealTimers();
   });

@@ -1,6 +1,7 @@
 // The environments the page reaches (docs/multi-environment.md § The page and its environments): each one Volant Code server, kept by its
 // address. The page's own environment, the server that served it, is reached by relative paths with its own origin's cookie; another is
 // reached at its address, with that environment's cookie sent cross-origin.
+import { t } from '../language/pageTexts.js';
 
 /** One environment the page reaches. */
 export interface Environment {
@@ -59,7 +60,7 @@ export function itemKey(environmentId: string | null, id: number | string): stri
 export function environmentName(environment: Pick<Environment, 'address'>): string {
   const host = new URL(environment.address).hostname;
 
-  return LOOPBACK.has(host) ? 'This computer' : (host.split('.')[0] ?? host);
+  return LOOPBACK.has(host) ? t('app.environment.thisComputer.label') : (host.split('.')[0] ?? host);
 }
 
 /**

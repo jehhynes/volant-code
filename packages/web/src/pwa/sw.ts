@@ -110,7 +110,7 @@ async function keepShell(store: CacheStorage, fetcher: (request: Request) => Pro
     const missing = responses.filter(([, response]) => response?.ok !== true).map(([path]) => path);
 
     if (missing.length > 0) {
-      throw new Error(`The shell could not be kept: ${missing.join(', ')}`);
+      throw new Error(`The shell could not be kept: ${missing.join(', ')}`); // not UI text: only the browser's developer tools show it
     }
 
     const staged = await store.open(staging);
@@ -123,7 +123,7 @@ async function keepShell(store: CacheStorage, fetcher: (request: Request) => Pro
       const response = await staged.match(path);
 
       if (response === undefined) {
-        throw new Error(`The shell could not be kept: ${path}`);
+        throw new Error(`The shell could not be kept: ${path}`); // not UI text: only the browser's developer tools show it
       }
 
       await cache.put(path, response);

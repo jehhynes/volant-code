@@ -1,6 +1,7 @@
 // A question before an action: a dialog whose focus starts on Keep, which Escape and the backdrop also run, with the go button after it; while
 // the action runs, both buttons wait and nothing closes it.
 import type { ComponentChildren, VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { ModalFrame } from './modalFrame.js';
 import { showWorking } from '../shell/working.js';
 
@@ -26,7 +27,7 @@ export interface ConfirmProps {
   children?: ComponentChildren;
 }
 
-export function Confirm({ title, titleId, go, action, danger = false, busy = false, error = null, keep = 'Cancel', keepAction, backdrop, onGo, onKeep, children }: ConfirmProps): VNode {
+export function Confirm({ title, titleId, go, action, danger = false, busy = false, error = null, keep = t('common.cancel.label'), keepAction, backdrop, onGo, onKeep, children }: ConfirmProps): VNode {
   const dismiss = busy ? () => {} : onKeep;
 
   return (

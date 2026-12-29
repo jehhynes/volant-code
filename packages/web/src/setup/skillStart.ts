@@ -7,6 +7,7 @@ import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessList } from '@volant/shared/routes/newSessionRoutes';
 import type { SkillSessionChoice } from '@volant/shared/routes/setupRoutes';
 import type { ComponentProps } from 'preact';
+import { t } from '../language/pageTexts.js';
 import type { EnvironmentClient } from '../connection/environments.js';
 import { draftMode, keepPermissionMode, startPermission } from '../conversation/permissionMode.js';
 import { harnessChoice } from '../list/newSession.js';
@@ -34,7 +35,7 @@ export async function readHarnesses(client: SkillClient, refresh: 'stale' | 'all
 
   return 'value' in states && 'value' in list
     ? { read: { list: list.value, states: states.value.harnesses }, failed: null }
-    : { read: null, failed: String(('failed' in list ? list.failed.body['error'] : undefined) ?? 'Volant Code did not list its harnesses.') };
+    : { read: null, failed: String(('failed' in list ? list.failed.body['error'] : undefined) ?? t('app.harnesses.notListed.error')) };
 }
 
 /** The Ready harnesses, which alone such a session starts in. */
@@ -65,7 +66,7 @@ export function runWith(start: SkillStart, disabled: boolean, change: (choice: M
     value: start.choice,
     base: id === '' ? null : { ...(list?.defaults?.[id] ?? {}), harness: id },
     bases: list?.defaults ?? {},
-    ...(start.read === null ? { reading: 'Reading harnesses…' } : {}),
+    ...(start.read === null ? { reading: t('app.harnesses.reading.status') } : {}),
     speeds: true,
     extremeEffort: list?.extremeEffort === true,
     disabled: disabled || start.read === null,

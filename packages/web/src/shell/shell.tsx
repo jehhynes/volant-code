@@ -1,6 +1,7 @@
 // The page's root component: it draws the frame and its hosts. The page's tree fills the regions' hosts
 // through portals (pageTree.tsx); the composer, Settings and the toast draw into hosts of their own (island.ts).
 import type { ComponentChild, VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { mount, unmount } from './island.js';
 
 /** A view's top bar alone in its box, so its sticky position has no room to move (shell.css). */
@@ -68,16 +69,16 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
     <>
       <div id="page-background" hidden></div>
-      <nav class="icon-strip" aria-label="Navigation"></nav>
+      <nav class="icon-strip" aria-label={t('app.frame.navigation.label')}></nav>
       <aside class="side">
         <div class="side-head"></div>
         <div class="conn-banner-host"></div>
         <div id="list"></div>
         {/* The invitation to add Volant Code to the home screen, over the list's bottom (installInvite.tsx). */}
         <div id="install-invite"></div>
-        <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} data-tip="Drag to resize; double-click to reset"></div>
+        <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label={t('app.frame.workItemsWidth.label')} aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} data-tip={t('app.frame.resize.tip')}></div>
       </aside>
-      <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} data-tip="Drag to resize; double-click to reset"></div>
+      <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label={t('app.frame.workItemsWidth.label')} aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} data-tip={t('app.frame.resize.tip')}></div>
       <div class="drawer-backdrop" aria-hidden="true"></div>
       <main class="main">
         <div id="head"></div>
@@ -86,12 +87,12 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div id="note"></div>
         <div id="composer" hidden></div>
       </main>
-      <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label="Conversation width" aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} data-tip="Drag to resize; double-click to reset"></div>
-      <aside id="detail" class="detail" aria-label="Side panel">
+      <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label={t('app.frame.conversationWidth.label')} aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} data-tip={t('app.frame.resize.tip')}></div>
+      <aside id="detail" class="detail" aria-label={t('app.frame.sidePanel.label')}>
         <div class="detail-head"></div>
         <div class="detail-body scroll"></div>
       </aside>
-      <nav class="bottom-bar" aria-label="Navigation"></nav>
+      <nav class="bottom-bar" aria-label={t('app.frame.navigation.label')}></nav>
       {/* The hold-to-talk button in the screen's bottom right corner (holdToTalk.tsx), over the panes, under menus, the drawer and dialogs. */}
       <div id="hold-talk"></div>
       <div id="list-dialog"></div>

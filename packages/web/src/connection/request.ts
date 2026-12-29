@@ -1,6 +1,7 @@
 // The page's requests to its server: every one ends within its timeout, so no lock waits on a hung
 // connection, and every failure reads as one plain sentence.
-
+import type { PlainKey } from '@volant/shared/language/texts';
+import { t } from '../language/pageTexts.js';
 
 /** How long a request may take: a read, a command, and opening a work item; the page's routes declare theirs from the same. */
 export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@volant/shared/routes/route';
@@ -13,15 +14,17 @@ export const RETRY_MS = [500, 1_000, 2_000, 4_000];
  */
 export type Failure = 'network' | 'timeout' | 'unavailable' | 'signedOut' | 'refused' | 'bad';
 
-/** What a failure says when the server gave no reason of its own. */
-export const FAILURE_TEXT: Record<Failure, string> = {
-  network: 'The server is not reachable. Try again.',
-  timeout: 'That took too long. Try again.',
-  unavailable: 'The server is restarting. Try again in a moment.',
-  signedOut: 'This device is signed out.',
-  refused: 'Volant Code did not allow that.',
-  bad: 'Could not complete the action. Try again.',
+const FAILURE_TEXT: Record<Failure, PlainKey> = {
+  network: 'app.request.unreachable.error',
+  timeout: 'app.request.timeout.error',
+  unavailable: 'app.request.restarting.error',
+  signedOut: 'app.request.signedOut.error',
+  refused: 'app.request.refused.error',
+  bad: 'app.request.failed.error',
 };
+
+/** What a failure says when the server gave no reason of its own. */
+export const failureText = (failure: Failure): string => t(FAILURE_TEXT[failure]);
 
 export interface Answer {
   status: number;
@@ -52,7 +55,7 @@ export interface RequestDeps {
 export function timedFetch(deps: RequestDeps, ms: number): typeof fetch {
   return async (input, init = {}) => {
     const abort = new AbortController();
-    const timer = deps.setTimeout(() => abort.abort(new DOMException('That took too long.', 'TimeoutError')), ms);
+    const timer = deps.setTimeout(() => abort.abort(new DOMException(t('app.request.tooLong.error'), 'TimeoutError')), ms); // not UI text: the error's name
     const outer = init.signal;
 
     if (outer != null) {
@@ -145,12 +148,12 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
     const failure: Failure = (error as { name?: string } | null)?.name === 'TimeoutError' ? 'timeout' : 'network';
 
     console.warn(`Volant Code: ${url} failed: ${String(error)}`);
-    return { status: 0, body: { error: FAILURE_TEXT[failure] }, failure };
+    return { status: 0, body: { error: failureText(failure) }, failure };
   }
 
   // Only a test's fake gives no response; it reads as no answer.
   if (response == null) {
-    return { status: 0, body: { error: FAILURE_TEXT.network }, failure: 'network' };
+    return { status: 0, body: { error: failureText('network') }, failure: 'network' };
   }
 
   const failure = failureOf(response.status);
@@ -163,11 +166,11 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
   } catch (error) {
     // A body that stalled is a timeout, and one cut short no answer, so no 2xx answer stands without the body it carries; only 204 has none.
     if ((error as { name?: string } | null)?.name === 'TimeoutError') {
-      return { status: 0, body: { error: FAILURE_TEXT.timeout }, failure: 'timeout' };
+      return { status: 0, body: { error: failureText('timeout') }, failure: 'timeout' };
     }
 
     if (failure === null && response.status !== 204) {
-      return { status: 0, body: { error: FAILURE_TEXT.network }, failure: 'network' };
+      return { status: 0, body: { error: failureText('network') }, failure: 'network' };
     }
 
     body = {};
@@ -179,10 +182,10 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
 
   // The server's own reason stands for a refusal or a bad request; an unreachable or restarting server, or a proxy's empty 502, reads plainly.
   if (failure === 'unavailable' || failure === 'signedOut') {
-    body = { ...body, error: FAILURE_TEXT[failure] };
+    body = { ...body, error: failureText(failure) };
   } else if (failure !== null && typeof body['error'] !== 'string') {
     // With no reason from the server, the status is the only clue left (the operator's decision, 2026-11-25).
-    body = { ...body, error: FAILURE_TEXT[failure].replace(/^([^.]*)\./, `$1 (status ${response.status}).`) };
+    body = { ...body, error: t(failure === 'refused' ? 'app.request.refusedStatus.error' : 'app.request.failedStatus.error', { status: String(response.status) }) };
   }
 
   return { status: response.status, body, failure };
