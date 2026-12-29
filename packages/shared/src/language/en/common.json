@@ -17,7 +17,7 @@
   "common.justNow.label": "just now",
   "common.languageNeedsReload.note": "Reload the page to change its language.",
   "common.loading.status": "Loading…",
-  "common.messageNotSent.error": "Your message was not sent. Try again.",
+  "common.messageNotSent.error": "Could not send your message. Try again.",
   "common.minutesAgo.label_other": "{{count}} min ago",
   "common.moreActions.label": "More actions",
   "common.next.label": "Next",

@@ -86,7 +86,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
     for (const [deviceOff, local, title, text, label] of [
       [true, false, 'Turned off', `${DEVICE_OFF} Turn it on there, then try again.`, 'Try again'],
       [false, false, 'Signed out', 'This device is signed out. Pair it again to continue.', 'Pair again'],
-      [false, true, 'Signed out', 'This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.', undefined],
+      [false, true, 'Signed out', 'This browser is signed out. On this computer, run node ~/.volant/server.js web and open the link that the command prints.', undefined],
     ] as const) {
       const page = rig({ state: 'signedOut', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local, deviceOff }, local);
       const button = page.hosts.connection.querySelector('button');

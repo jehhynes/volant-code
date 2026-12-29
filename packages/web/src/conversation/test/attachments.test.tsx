@@ -191,7 +191,7 @@ describe('attachment uploads', () => {
     await vi.waitFor(() => expect(deadlines).toHaveLength(1));
     deadlines[0]!();
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-    expect(refused).toHaveBeenCalledWith('1', 'shot.png was not attached: the server did not answer (TimeoutError: That took too long.).');
+    expect(refused).toHaveBeenCalledWith('1', 'shot.png was not attached: the server did not answer (TimeoutError: The server took too long to answer.).');
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(files.of('1')).toEqual([]);
   });

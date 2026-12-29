@@ -395,7 +395,7 @@ describe('the page in use', () => {
     expect(posts.some((post) => post.url === '/page/ping')).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
     await rendered();
-    expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(2).fill('Offline. Showing what was here at ' + timeAt(10_000, Date.now()) + '. Trying now…Retry'));
+    expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(2).fill('Offline. Showing the page as it was at ' + timeAt(10_000, Date.now()) + '. Trying now…Retry'));
     expect(root.classList.contains('stale')).toBe(true);
     expect(input.disabled).toBe(true);
     expect(input.placeholder).toBe('Messages cannot be sent while offline.');
@@ -574,7 +574,7 @@ describe('the page in use', () => {
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
     await rendered();
     expect(root.querySelector('.conn-screen h2')?.textContent).toBe('Signed out');
-    expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.');
+    expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. On this computer, run node ~/.volant/server.js web and open the link that the command prints.');
     expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Signed out');
 
     const pings = posts.filter((post) => post.url === '/page/ping').length;

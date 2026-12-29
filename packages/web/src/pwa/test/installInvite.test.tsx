@@ -78,7 +78,7 @@ describe('the invitation to add Volant Code to the home screen (installInvite.ts
     expect(shown.getAttribute('role')).toBe('dialog');
     expect(shown.hasAttribute('aria-modal')).toBe(false);
     expect(document.getElementById(shown.getAttribute('aria-labelledby')!)?.textContent).toBe('Add Volant Code to your home screen');
-    expect(document.getElementById(shown.getAttribute('aria-describedby')!)?.textContent).toBe('Opens full screen, like an app.');
+    expect(document.getElementById(shown.getAttribute('aria-describedby')!)?.textContent).toBe('Volant Code will open full screen, like an app.');
     expect(steps()).toEqual(["1Tap  Share in Safari's bar", '2Tap  Add to Home Screen']);
     expect(host.querySelectorAll('.install-invite-steps svg[aria-hidden="true"]')).toHaveLength(2);
     expect(buttons()).toEqual(['Not now', 'Got it']);

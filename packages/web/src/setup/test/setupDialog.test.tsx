@@ -102,7 +102,7 @@ describe('Connect your process', () => {
 
     for (const way of ways) {
       await way();
-      expect(title()).toBe('Skip this for now?');
+      expect(title()).toBe('Skip setup for now?');
       expect(commands()).toEqual([]);
       await press('setup-back');
       expect(host.querySelector<HTMLInputElement>('input:checked')!.value).toBe('steps');

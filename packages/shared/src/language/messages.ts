@@ -92,7 +92,6 @@ export interface Messages {
   'app.opening.back.label': null;
   'app.opening.failed.label': null;
   'app.opening.opening.status': null;
-  'app.opening.toList.label': null;
   'app.pairing.newer.error': { address: string | number };
   'app.pairing.noAnswer.error': { address: string | number };
   'app.pairing.older.error': { address: string | number };

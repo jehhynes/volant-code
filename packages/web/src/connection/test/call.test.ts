@@ -138,7 +138,7 @@ describe("the typed client's reads", () => {
     const stale = { error: 'The chosen commit is no longer on this branch.', stale: true };
 
     expect(await read(requesting(() => responding(409, stale)).deps, CHANGES, pageKey('pk'), { wt: 'w', from: 'a'.repeat(40), to: 'b'.repeat(40) })).toEqual({ failed: { status: 409, body: stale } });
-    expect(await read(requesting(() => responding(500, null)).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 500, body: { error: 'Volant Code could not load this (status 500). Try again.' } } });
+    expect(await read(requesting(() => responding(500, null)).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 500, body: { error: 'Could not load the data (status 500). Try again.' } } });
   });
 
   it('turns a 200 answer the declaration does not read into a failure, never a value', async () => {
@@ -170,6 +170,6 @@ describe("the typed client's reads", () => {
     const reading = read(deps, TREE, pageKey('pk'), { wt: 'w' });
 
     timers[0]!.run();
-    expect(await reading).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TimeoutError: That took too long.' } } });
+    expect(await reading).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TimeoutError: The server took too long to answer.' } } });
   });
 });

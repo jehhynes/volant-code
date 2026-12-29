@@ -53,7 +53,7 @@ describe("the device's environments (deviceEnvironments.ts)", () => {
     expect(await pairEnvironment(answering(200, { environment: 'id-1', protocol: PROTOCOL }), 'https://laptop.example.ts.net', ' ABCD-EFGH ')).toEqual({ environment: otherEnvironment('https://laptop.example.ts.net', 'id-1') });
     expect([sent[0]!.url, sent[0]!.init.credentials, sent[0]!.init.body]).toEqual(['https://laptop.example.ts.net/v1/page/pair-page', 'include', '{"code":"ABCD-EFGH"}']);
     expect(await pairEnvironment(answering(403, { error: 'That code is wrong or has expired.' }), 'https://laptop.example.ts.net', 'X')).toEqual({ error: 'That code is wrong or has expired.' });
-    expect(await pairEnvironment(answering(200, { environment: 'id-1', protocol: { version: 0, oldest: 0, capabilities: [] } }), 'https://laptop.example.ts.net', 'X')).toEqual({ error: expect.stringMatching(/older Volant Code .* Update Volant Code on that computer\.$/) });
+    expect(await pairEnvironment(answering(200, { environment: 'id-1', protocol: { version: 0, oldest: 0, capabilities: [] } }), 'https://laptop.example.ts.net', 'X')).toEqual({ error: expect.stringMatching(/too old for this page\. Update Volant Code on that computer\.$/) });
     expect(await pairEnvironment({ ...timers, fetch: (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch }, 'https://laptop.example.ts.net', 'X')).toEqual({ error: expect.stringMatching(/^https:\/\/laptop\.example\.ts\.net did not answer\./) });
   });
 });

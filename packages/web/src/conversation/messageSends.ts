@@ -5,6 +5,7 @@ import type { SessionChoice } from '@volant/shared/models';
 import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
+import { t } from '../language/pageTexts.js';
 import { transient } from '../connection/request.js';
 import type { Answer } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
@@ -55,7 +56,7 @@ export function messageSends({ callRetrying, newOp }: Pick<ComposerServer, 'call
     device.writeJson(SEND_OPS, op === null ? all : Object.fromEntries([...Object.entries(all), [String(workItemId), op]].slice(-20)));
   };
   /** Why a message was not sent: the server's reason, or, with no answer, that it may have gone. */
-  const notSent = (answer: Answer): string => (transient(answer.failure) ? `The server did not answer, so your message may have gone. ${String(answer.body['error'])}` : String(answer.body['error'] ?? 'Your message was not sent. Try again.'));
+  const notSent = (answer: Answer): string => (transient(answer.failure) ? `The server did not answer, so your message may have gone. ${String(answer.body['error'])}` : String(answer.body['error'] ?? t('common.messageNotSent.error')));
   /** What makes a send the same operation: the model chip's choice and what its stop ends are part of it, so the same message with another choice is another one. */
   const keyOf = (target: { sessionId: string; launch: string | null }, text: string, command: boolean, choice: SessionChoice | null, consent: Restart): string =>
     JSON.stringify([target.sessionId, target.launch, text, command, choice, consent.endsBackgroundWork === true]);

@@ -2,6 +2,7 @@
 // to menu, the v key or the tree, posted to the server one post at a time per file; another device's ticks from the `viewed` event; and the
 // file collapsing for its tick and expanding when the tick goes. The ticks show in the repository slice and the collapses in the `changes`
 // slice, through their owners' commands.
+import { t } from '../language/pageTexts.js';
 import { tickRange } from './rangeModel.js';
 import type { ChangesSlice } from './changesSlice.js';
 import { UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
@@ -74,7 +75,7 @@ export function viewedTicks(deps: ViewedTicksDeps) {
         const answer = await deps.markViewed({ pageKey: sent.pageKey, scopeGen: sent.scopeGen, wt, path, hash, viewed: sent.viewed, from: range.from, to: range.to });
 
         if ('failed' in answer && sameScope(sent)) {
-          refused(sent.viewed, String(answer.failed.body['error'] ?? `Volant Code could not load this (status ${answer.failed.status}). Try again.`));
+          refused(sent.viewed, String(answer.failed.body['error'] ?? t('app.request.notLoaded.error', { status: String(answer.failed.status) })));
           return;
         }
       }

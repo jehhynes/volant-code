@@ -44,7 +44,7 @@ export interface OpeningActions {
 
 export function renderOpening(opening: Opening, actions: OpeningActions): VNode {
   if (opening.error !== null) {
-    // A work item of a project the page does not show opens on no retry, so Back is its one action.
+    // A work item of a project the page does not show opens on no retry, so Back to work items is its one action.
     const retries = opening.error !== OTHER_PROJECT;
 
     return (
@@ -59,7 +59,7 @@ export function renderOpening(opening: Opening, actions: OpeningActions): VNode 
             </button>
           ) : null}
           <button type="button" class={retries ? 'opening-back' : 'conn-primary'} data-action="open-back" onClick={actions.back}>
-            {t('app.opening.toList.label')}
+            {t('app.opening.back.label')}
           </button>
         </div>
       </div>

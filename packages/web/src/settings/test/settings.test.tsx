@@ -633,7 +633,7 @@ describe('Settings on the web page', () => {
     copyAddress().click();
     await settle();
     Reflect.deleteProperty(navigator, 'clipboard');
-    expect(copyAddress().getAttribute('aria-label')).toBe('Not copied: the browser did not allow the clipboard');
+    expect(copyAddress().getAttribute('aria-label')).toBe('Not copied: the browser did not allow access to the clipboard');
     // New code gives another link in the same dialog, and its copy button says nothing of the code before.
     copyCode().click();
     await settle();

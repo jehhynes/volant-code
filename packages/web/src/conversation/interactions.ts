@@ -1,6 +1,7 @@
 // What a session asks the operator, answered on the page: the question cards of its replies, whose drafts
 // the server keeps for every page, the requests its harness asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
+import { t } from '../language/pageTexts.js';
 import { SEND_CHANGED } from './dictation.js';
 import type { CardDraft as SharedDraft, LedgerCard, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScreenPrompt, WaitingSession } from '@volant/shared/routes/sessionRoutes';
@@ -363,7 +364,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
     // The answer reaches the card it was sent from, whatever the page shows now. Not sent, the card comes back with its draft and why.
     if ('failed' in answer || late !== undefined) {
-      setCard(slot, { sending: false, sent: null, error: late ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.') });
+      setCard(slot, { sending: false, sent: null, error: late ?? ('failed' in answer ? String(answer.failed.body['error'] ?? t('common.messageNotSent.error')) : t('common.messageNotSent.error')) });
     } else {
       postsOf(slot).sentId = id;
       setCard(slot, { sending: false, sent: { ...sent, messageId: id } });

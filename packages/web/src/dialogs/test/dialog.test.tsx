@@ -163,7 +163,7 @@ describe('the dialogs over the page', () => {
       search.value = 'kettle';
       search.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect([texts('.icon-empty'), texts('.icon-count'), cells()]).toEqual([['No icon matches “kettle”.'], [], []]);
+    expect([texts('.icon-empty'), texts('.icon-count'), cells()]).toEqual([['No icon matches "kettle".'], [], []]);
     // Clearing the search brings the common icons back; in the grid a letter goes to the search box, which takes it.
     act(() => {
       search.value = '';
