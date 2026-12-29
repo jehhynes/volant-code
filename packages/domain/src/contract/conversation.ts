@@ -139,8 +139,13 @@ export type ConversationChanged = (sessionId: string, change: ConversationChange
 export interface ConversationSink {
   /** A message in the session, matched by `nativeId`, and to a message the server sent by `clientId`. */
   message(nativeId: string, text: string, at: number, clientId: string | null): void;
-  /** A reply; `aside` when the harness wrote it as progress, such as Codex's commentary, which the view dims. */
-  reply(nativeId: string, text: string, at: number, aside?: boolean): void;
+  /**
+   * A reply; `aside` when the harness wrote it as progress, such as Codex's commentary, which the view dims. `partial`: its text so far, while
+   * the harness writes it, which the whole reply replaces in place.
+   */
+  reply(nativeId: string, text: string, at: number, aside?: boolean, partial?: boolean): void;
+  /** The partial reply will not be finished, as after an interrupt: its text stays as an aside, never an answer, unless the whole reply still comes. */
+  settle(nativeId: string): void;
   /** A note of Volant Code's own, such as a change it found in the session's settings; with `key`, one already written under it is not written again. */
   note(text: string, transcriptUuid?: null, key?: string): void;
 }

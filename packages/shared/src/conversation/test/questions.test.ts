@@ -689,6 +689,7 @@ describe('the [questions] tag', () => {
     expect(withoutTagged('Intro.\n[ques')).toBe('Intro.');
     expect(withoutTagged(`[questions]\n${ask('real-one')}`)).toBe('');
     expect(withoutTagged('No tag [here].')).toBe('No tag [here].');
+    expect(withoutTagged('Decided.\n[withdraw: port — settled]\nGoing on.')).toBe('Decided.\nGoing on.');
   });
 
   it('asks nothing from a copy still being written, whose untagged example may come before its tagged question', () => {

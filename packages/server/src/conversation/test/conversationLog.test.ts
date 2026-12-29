@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { storeOwners } from '../../test/owners.js';
 import { ConversationLog } from '../conversationLog.js';
 import type { ConversationChange } from '@volant/domain/contract/conversation';
-import { parseQuestions } from '@volant/shared/conversation/questions';
+import { parseQuestions, questionLedger } from '@volant/shared/conversation/questions';
 import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {
@@ -163,6 +163,60 @@ describe('ConversationLog native entries', () => {
     expect(changes).toEqual([]);
     expect(store.conversations.conversation('s1', null, 100).items).toEqual([]);
     expect(store.conversations.workItemStates(1)).toEqual([]);
+    store.close();
+  });
+});
+
+describe('a reply the sink hears in parts', () => {
+  const open = () => {
+    const store = migrated.open(); storeOwners(store, [1], { s1: 1 }); let id = 0; const changes: ConversationChange[] = [];
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change) => changes.push(change) });
+    const items = () => store.conversations.conversation('s1', null, 100).items.map((item) => (item.type === 'reply' ? `${item.kind} ${item.source} ${item.opening}` : `message ${item.text}`));
+
+    return { store, log, changes, items };
+  };
+
+  it('grows in place, takes its state and artifacts only from the whole reply, and ignores a part that comes after it', () => {
+    const { store, log, changes, items } = open();
+
+    log.reply('item-1', 'Done', 2, false, true);
+    log.reply('item-1', 'Done.\n[state]\nReady', 2, false, true);
+    expect(items()).toEqual(['reply stream Done.']);
+    expect(store.conversations.workItemStates(1)).toEqual([]);
+    log.reply('item-1', 'Done.\n[artifact: D:/r/report.md]\n[state]\nReady for review', 3);
+    log.reply('item-1', 'Done', 2, false, true);
+    expect(items()).toEqual(['reply transcript Done.']);
+    expect(store.conversations.workItemStates(1).map((state) => state.headline)).toEqual(['Ready for review']);
+    expect(changes.filter((change) => change.type === 'artifacts')).toHaveLength(1);
+    store.close();
+  });
+
+  it('settles a cut-off reply above later messages, with none of its tags in effect, and still takes the whole reply in its place', () => {
+    const { store, log, changes, items } = open();
+    const asked = '1. **Store.** Keep the cache on disk? {#cache-disk}\n   - A) On disk (recommended) — survives a restart.\n   - B) In memory — starts empty.';
+    const openQuestions = () => questionLedger(store.conversations.conversation('s1', null, 100).items).open;
+
+    log.reply('item-1', asked, 1);
+    expect(openQuestions()).toHaveLength(1);
+    log.reply('item-2', 'Stopping here.\n\n[withdraw: cache-disk]\n\n[artifact: D:/r/report.md]\n[state]\nReady', 2, false, true);
+    // Not even while it is written, when closing the card would drop its draft.
+    expect(openQuestions()).toHaveLength(1);
+    changes.splice(0);
+    log.settle('item-2');
+    expect(changes).toMatchObject([{ type: 'reply', reply: { source: 'transcript', kind: 'aside' } }]);
+    log.message('native-1', 'Go on.', 3, null);
+
+    expect(items().map((item) => item.split('\n')[0])).toEqual([expect.stringMatching(/^reply transcript /), 'aside transcript Stopping here.', 'message Go on.']);
+    expect(openQuestions()).toHaveLength(1);
+    expect(store.conversations.workItemStates(1)).toEqual([]);
+    // What a child's result takes: never the cut-off reply.
+    expect(store.conversations.lastReplyAfter('s1', 0)?.opening).toContain('Keep the cache on disk?');
+
+    log.reply('item-2', 'Stopping here, all done.', 4);
+    expect(items().at(1)).toBe('reply transcript Stopping here, all done.');
+    log.settle('item-2');
+    log.settle('unknown');
+    expect(items().at(1)).toBe('reply transcript Stopping here, all done.');
     store.close();
   });
 });

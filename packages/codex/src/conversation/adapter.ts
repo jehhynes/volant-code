@@ -37,6 +37,8 @@ const FALLBACK = new Map<string, readonly string[]>([
 ]);
 /** How often a Deny and stop whose turn's end was missed rereads the thread. */
 const STOP_READ_MS = 5_000;
+/** How long a reply's new text waits before the page shows it, so a burst of deltas is stored once. */
+export const PARTIAL_MS = 250;
 /** The longest note a retry or warning makes. */
 const NOTE_CHARS = 300;
 
@@ -176,6 +178,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #interrupts = new Map<string, () => void>();
   /** Each session's tool calls running now, by item ID, oldest first, under the launch they started in, for the turn row (`activity`). */
   #running = new Map<string, { launch: string | null; calls: Map<string, string> }>();
+  /** Each reply Codex is writing, by item ID, from its `item/started` on this connection; `shown` once the page has a part of it. */
+  readonly #writing = new Map<string, { session: Session; item: Json; text: string; at: number; shown: boolean; timer: NodeJS.Timeout | null }>();
   readonly #unlisten: () => void;
   /** The requests no session shows that were logged, by method and thread, so each is logged once. */
   readonly #unshown = new Set<string>();
@@ -227,7 +231,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? this.restarting(); }
   restarting(): string | null { return this.deps.appServer.restarting ? t('codex.restarting.error') : null; }
-  close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); this.#running.clear(); }
+  close(): void { this.#settleReplies(() => true); this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); this.#running.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   /** The tool calls the session's launch runs now, as the turn row shows them; null for none. */
   activity(session: Session): string | null {
@@ -426,7 +430,43 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
   }
 
+  /** Adds a delta to the reply it belongs to; one whose start this connection did not hear shows once it is whole. */
+  #delta(params: Json): void {
+    const writing = this.#writing.get(String(params['itemId']));
+    if (writing === undefined || typeof params['delta'] !== 'string') return;
+    writing.text += params['delta'];
+    writing.timer ??= setTimeout(() => {
+      writing.timer = null;
+      this.#showPart(writing);
+    }, PARTIAL_MS);
+  }
+
+  /** Shows a reply's text so far, first only once its thread is followed, so it never comes before the history. */
+  #showPart(writing: { session: Session; item: Json; text: string; at: number; shown: boolean }): void {
+    if (writing.text.trim() === '' || (!writing.shown && this.#followed.get(writing.session.id) !== this.#revision(writing.session))) return;
+    this.#log(writing.session).reply(String(writing.item['id']), writing.text, writing.at, writing.item['phase'] === 'commentary', true);
+    writing.shown = true;
+  }
+
+  /** Ends the replies of the sessions `of` names that Codex will not finish here: it sends no `item/completed` for one an interrupt cut off. */
+  #settleReplies(of: (session: Session) => boolean): void {
+    for (const [id, writing] of this.#writing) {
+      if (!of(writing.session)) continue;
+      this.#writing.delete(id);
+      if (writing.timer !== null) {
+        clearTimeout(writing.timer);
+        this.#showPart(writing);
+      }
+      if (writing.shown) this.#log(writing.session).settle(id);
+    }
+  }
+
   #event(event: Json): void {
+    // Read before the session lookup, since Codex sends many a second.
+    if (event['method'] === 'item/agentMessage/delta') {
+      this.#delta(object(event['params']));
+      return;
+    }
     if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/settings/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
@@ -460,6 +500,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
       return;
     }
     if (event['method'] === 'item/started' || event['method'] === 'item/completed') this.#track(session, event['method'], object(params['item']));
+    if (event['method'] === 'item/started' && object(params['item'])['type'] === 'agentMessage') {
+      const item = object(params['item']);
+      this.#writing.set(String(item['id']), { session, item, text: '', at: this.deps.now(), shown: false, timer: null });
+    }
     if (event['method'] === 'item/started' && object(params['item'])['type'] === 'fileChange') {
       const item = object(params['item']);
       this.#fileChanges.set(`${session.id}:${String(item['id'])}`, { sessionId: session.id, launch: session.launchId ?? null, connection: this.deps.appServer.connection, turnId: String(params['turnId']), item });
@@ -469,6 +513,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
       for (const [key, change] of this.#fileChanges) if (change.sessionId === session.id && change.turnId === turnId) this.#fileChanges.delete(key);
       if (this.#running.delete(session.id)) this.deps.viewChanged();
+      this.#settleReplies((one) => one.id === session.id);
       this.#uncertainChecks.delete(session.id);
       this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
       const stop = this.#stopping.get(session.id);
@@ -482,6 +527,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (event['method'] === 'item/completed') {
       const item = object(params['item']);
       this.#fileChanges.delete(`${session.id}:${String(item['id'])}`);
+      clearTimeout(this.#writing.get(String(item['id']))?.timer ?? undefined);
+      this.#writing.delete(String(item['id']));
       // Only the messages, replies and compactions `#item` writes wait for the history, not a file change's diffs.
       if (this.#followed.get(session.id) !== this.#revision(session)) {
         if (item['type'] === 'userMessage' || item['type'] === 'agentMessage' || item['type'] === 'contextCompaction') this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
@@ -589,6 +636,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     // The new connection starts each file change again with its approval; a call running on the lost one is not heard to end.
     this.#fileChanges.clear();
     this.#running.clear();
+    this.#settleReplies(() => true);
     if (!this.#closed) this.deps.viewChanged();
   }
 
@@ -599,6 +647,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
       if (session === null || session.state === 'ended' || (session.launchId ?? null) !== running.launch) this.#running.delete(sessionId);
     }
+    this.#settleReplies((writer) => {
+      const session = active.find(one => one.id === writer.id) ?? this.deps.store.sessions.session(writer.id);
+
+      return session === null || session.state === 'ended' || session.launchId !== writer.launchId;
+    });
     for (const [key, change] of this.#fileChanges) {
       const session = active.find(one => one.id === change.sessionId) ?? this.deps.store.sessions.session(change.sessionId);
 

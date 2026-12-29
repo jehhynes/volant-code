@@ -78,11 +78,26 @@ export class ConversationLog implements ConversationSink, SessionLog {
     this.deps.onChange({ type: 'message', message: this.deps.store.message(this.#lastMessage)! });
   }
 
-  reply(nativeId: string, text: string, at: number, aside = false): void {
+  reply(nativeId: string, text: string, at: number, aside = false, partial = false): void {
     const existing = this.deps.store.replyOfApiMessage(this.sessionId, nativeId);
+    if (partial) {
+      // A reply with lines is whole.
+      if (existing !== null && existing.blocks.length > 0) return;
+      this.publish({ text, at, via: 'stream', replaces: existing?.replyId, answers: this.#lastMessage, transcriptUuid: null, apiMessage: { id: nativeId, blocks: [] }, ...(aside ? { aside: true as const } : {}) });
+      return;
+    }
     if (existing !== null && existing.blocks[0]?.text === text) return;
     const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers: this.#lastMessage, transcriptUuid: nativeId, move: false, ...(aside ? { aside: true as const } : {}) });
     this.deps.store.setApiMessage(id, nativeId, [{ uuid: nativeId, text }]);
+  }
+
+  settle(nativeId: string): void {
+    const id = this.deps.store.replyOfApiMessage(this.sessionId, nativeId)?.replyId;
+    const reply = id === undefined ? null : this.deps.store.reply(id);
+    if (reply?.source !== 'stream') return;
+    // Among the transcript's items it stays above later messages. As an aside it is no child's result and withdraws no question.
+    this.deps.store.updateReply(reply.id, { source: 'transcript', kind: 'aside', primaryResponse: null });
+    this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(reply.id)! });
   }
 
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */

@@ -44,7 +44,7 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
   const switched = vi.fn();
   const viewChanged = vi.fn();
   const ports = {
-    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
+    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), settle: () => {}, note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
     store: { sessions: { session: () => stored }, conversations: { hasTranscriptEntry: (_session: string, id: string) => known.has(id) } },
     screen: async () => null,
     input: { write: async () => ({ rev: 1 }) },

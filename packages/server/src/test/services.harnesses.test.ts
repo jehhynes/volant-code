@@ -251,7 +251,7 @@ describe('Codex app-server resume', () => {
     const noted: string[] = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
-    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: (session) => ({ message: unexpected, reply: unexpected, note: () => void noted.push(session.id) }), sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: unexpected, viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, modelSwitched: unexpected, log: () => {} });
+    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: (session) => ({ message: unexpected, reply: unexpected, settle: unexpected, note: () => void noted.push(session.id) }), sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: unexpected, viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, modelSwitched: unexpected, log: () => {} });
     for (const [listener] of listen.mock.calls) listener({ method: 'warning', params: { threadId: thread.nativeSessionId!, message: 'Disk is slow' } });
 
     expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');

@@ -134,14 +134,15 @@ export function hasTag(markdown: string): boolean {
 }
 
 /**
- * A reply still being written, without what its `[questions]` blocks hold or a last line that starts to spell the tag, so no question shows
+ * A reply still being written, without what its `[questions]` blocks hold, its `[withdraw: …]` lines, which would close a card and drop its draft
+ * though the reply may be cut off, or a last line that starts to spell the tag, so no question shows
  * before the reply is whole. An untagged question stays as text without its `{#slug}`, so it asks nothing yet: it may be an example above the
  * tagged one. The tag lines stay, as the reply has them once whole; empty when nothing else is left.
  */
 export function withoutTagged(markdown: string): string {
   const lines = markdown.replace(/\r/g, '').split('\n');
   const marks = taggedLines(lines);
-  const kept = lines.filter((_, at) => marks[at] !== 'inside');
+  const kept = lines.filter((line, at) => marks[at] !== 'inside' && !WITHDRAW.test(line));
   const last = lines.at(-1)!.trim().toLowerCase();
 
   if (marks.at(-1) === 'text' && last !== '' && '[questions]'.startsWith(last)) {

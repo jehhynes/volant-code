@@ -20,6 +20,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M206. Subagent threads in rollouts, 2026-12-20](#m206-subagent-threads-in-rollouts-2026-12-20)
 - [M210. What a rejoin says of a turn cut off by a restart, 2026-12-26](#m210-what-a-rejoin-says-of-a-turn-cut-off-by-a-restart-2026-12-26)
 - [M211. A daemon that shuts down with a turn running, 2026-12-26](#m211-a-daemon-that-shuts-down-with-a-turn-running-2026-12-26)
+- [M213. A streamed and an interrupted reply, 2026-12-28](#m213-a-streamed-and-an-interrupted-reply-2026-12-28)
 
 ## M42. Codex triage
 
@@ -201,3 +202,11 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **The next daemon:** a `turn/start` for a thread it had not loaded, sent by a restarted server that had not joined it, was refused with "thread not found", unlike M203's; after `thread/resume` it ran.
 - **Not verified:** Windows and macOS; a turn waiting on an approval; how long a service manager waits before it kills the daemon.
 - **Current use:** `CodexRestarting` ([appServer.ts](../../packages/codex/src/app-server/appServer.ts)): the runner reads such a thread's state, and the conversation its history, on the connection that refused the join, and both join it once a new daemon runs.
+
+## M213. A streamed and an interrupted reply, 2026-12-28
+
+- **Versions:** Codex CLI 0.180.0, Windows 11 Pro 10.0.26300, Node.js 26.14.0. Its notification and request methods are those of 0.177.4.
+- **Method:** a scratch `CODEX_HOME` with a temporary copy of the sign-in, deleted after the run, and a private `codex app-server` over stdio. The operator's daemon was not used.
+- **A reply:** `item/started` with an empty `text` and its `phase`, then `item/agentMessage/delta` for each token, then `item/completed` with the whole text. All three and `thread/turns/list` name the same item ID.
+- **An interrupted reply:** no `item/completed` came, only `thread/status/changed` `idle` and then `turn/completed` with `status: "interrupted"`. `thread/turns/list` did not hold the reply, during the turn or after it.
+- **Current use:** `CodexConversationAdapter` shows a reply from its deltas and settles one that gets no `item/completed` ([adapter.ts](../../packages/codex/src/conversation/adapter.ts)).

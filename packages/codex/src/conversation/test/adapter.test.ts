@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session } from '@volant/domain/model';
 import type { ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch } from '@volant/domain/contract/conversation';
@@ -8,7 +8,7 @@ import type { ResolveGuard } from '@volant/domain/contract/conversation';
 import { AppServerError, CodexRestarting } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
-import { CodexConversationAdapter } from '../adapter.js';
+import { CodexConversationAdapter, PARTIAL_MS } from '../adapter.js';
 import { codexToolLabel } from '../tools.js';
 import { threadRecord } from '../../sessions/record.js';
 
@@ -74,7 +74,8 @@ function setup(sessions: Session[] = [thread()]) {
   };
   const sink = (session: Session): ConversationSink => ({
     message: (nativeId, text, _at, clientId) => written.push(`${session.id} message ${nativeId} ${clientId ?? '-'} ${text}`),
-    reply: (nativeId, text, _at, aside) => written.push(`${session.id} ${aside === true ? 'aside' : 'reply'} ${nativeId} ${text}`),
+    reply: (nativeId, text, _at, aside, partial) => written.push(`${session.id} ${partial === true ? 'partial ' : ''}${aside === true ? 'aside' : 'reply'} ${nativeId} ${text}`),
+    settle: (nativeId) => written.push(`${session.id} settled ${nativeId}`),
     note: (text, _line, key) => written.push(`${session.id} note ${text}${key === undefined ? '' : ` [${key}]`}`),
   });
   const adapter = new CodexConversationAdapter({
@@ -109,6 +110,7 @@ function setup(sessions: Session[] = [thread()]) {
   /** The connection is lost, and a new one has the ID `next`. */
   const reconnect = (next: string) => {
     appServer.connection = '';
+    appServer.generation++;
     lose();
     appServer.connection = next;
   };
@@ -764,6 +766,107 @@ describe("Codex's conversation adapter", () => {
 
     expect(restarted).toEqual({ delivery: 'not-sent', error: 'The server restarted before sending the message.' });
     expect(left.delivery).toBe('uncertain');
+  });
+});
+
+describe('a reply Codex is writing', () => {
+  /** A reply recorded whole, and one an interrupt cut off, from Codex CLI 0.180.0's app-server (`fixtures/README.md`). */
+  const streamed = JSON.parse(readFileSync(new URL('../../test/fixtures/streamed-reply.json', import.meta.url), 'utf8')) as { whole: Json[]; interrupted: Json[] };
+  const text = '1. Widgets are small, useful components.\n2. They often display important information.\n3. Some widgets allow quick interactions.\n4. Widgets can simplify everyday tasks.';
+  const [started, ...rest] = streamed.whole;
+  const deltas = rest.slice(0, -1);
+  const completed = rest.at(-1)!;
+  /** The interrupted reply up to its interrupt, and the turn's end. */
+  const cut = streamed.interrupted.slice(0, -1);
+  const turnEnd = streamed.interrupted.at(-1)!;
+
+  /** The adapter with its thread followed. */
+  const followed = async () => {
+    vi.useFakeTimers();
+    const c = setup();
+
+    await c.adapter.poll([thread()]);
+    return c;
+  };
+
+  afterEach(() => vi.useRealTimers());
+
+  it('shows the text so far once per interval, then the whole reply, and nothing after it', async () => {
+    const c = await followed();
+
+    c.emit(started!);
+    deltas.slice(0, 3).forEach(c.emit);
+    expect(c.written).toEqual([]);
+    vi.advanceTimersByTime(PARTIAL_MS);
+    expect(c.written).toEqual(['s1 partial reply reply-1 1. Widgets']);
+    vi.advanceTimersByTime(PARTIAL_MS * 4);
+    expect(c.written).toHaveLength(1);
+
+    deltas.slice(3).forEach(c.emit);
+    c.emit(completed);
+    vi.advanceTimersByTime(PARTIAL_MS * 4);
+    expect(c.written.slice(1)).toEqual([`s1 reply reply-1 ${text}`]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('shows commentary as an aside while Codex writes it', async () => {
+    const c = await followed();
+    const params = started!['params'] as Json;
+
+    c.emit({ ...started, params: { ...params, item: { ...(params['item'] as Json), phase: 'commentary' } } });
+    c.emit(deltas[0]!);
+    vi.advanceTimersByTime(PARTIAL_MS);
+    expect(c.written).toEqual(['s1 partial aside reply-1 1']);
+  });
+
+  it('settles the shown text of a reply an interrupt cut off, with its last deltas', async () => {
+    const c = await followed();
+
+    cut.slice(0, 4).forEach(c.emit);
+    vi.advanceTimersByTime(PARTIAL_MS);
+    cut.slice(4).forEach(c.emit);
+    c.emit(turnEnd);
+    const whole = cut.slice(1).map((one) => String((one['params'] as Json)['delta'])).join('');
+
+    expect(c.written.slice(1)).toEqual([`s1 partial reply reply-2 ${whole}`, 's1 settled reply-2']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('shows no part of a reply whose start it did not hear, or whose thread it does not follow yet', async () => {
+    const c = await followed();
+
+    deltas.forEach(c.emit);
+    vi.advanceTimersByTime(PARTIAL_MS);
+    expect(c.written).toEqual([]);
+    c.emit(completed);
+    expect(c.written).toEqual([`s1 reply reply-1 ${text}`]);
+
+    const early = setup();
+
+    early.emit(started!);
+    deltas.forEach(early.emit);
+    vi.advanceTimersByTime(PARTIAL_MS);
+    expect(early.written).toEqual([]);
+    early.emit(completed);
+    await early.adapter.poll([thread()]);
+    expect(early.written).toEqual([`s1 reply reply-1 ${text}`]);
+  });
+
+  it.each<[string, (c: Awaited<ReturnType<typeof followed>>) => unknown]>([
+    ['the connection is lost', (c) => c.reconnect('c2')],
+    ['the session ends', (c) => (c.stored.set('s1', thread({ state: 'ended' })), c.adapter.poll([]))],
+    ['the session is launched again', (c) => (c.stored.set('s1', thread({ launchId: 'launch-2' })), c.adapter.poll([thread({ launchId: 'launch-2', state: 'starting' })]))],
+    ['the server stops', (c) => c.adapter.close()],
+  ])('settles the shown text and leaves no timer when %s', async (_name, end) => {
+    const c = await followed();
+
+    c.emit(started!);
+    c.emit(deltas[0]!);
+    vi.advanceTimersByTime(PARTIAL_MS);
+    c.emit(deltas[1]!);
+    await end(c);
+    expect(c.written).toEqual(['s1 partial reply reply-1 1', 's1 partial reply reply-1 1.', 's1 settled reply-1']);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
