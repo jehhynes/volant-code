@@ -328,3 +328,14 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **A Codex parent on the same daemon: fail, then pass.** With build `0278dc3ec8d3f66d`, Quick's result was held while the old daemon ran, then sent to the next one before the parent's thread was joined there, refused with "thread not found", and lost to a note. With build `5bde1636f350e0f0`, which joins the thread first, it was ready at 17:12:10, held, and delivered at 17:12:40 once the new daemon ran; Slow's followed at 17:12:44.
 - **Not run:** a message the operator sends meanwhile, a released parent, a daemon update under a running server, and a turn waiting on an approval.
 
+## Codex replies as they are written, and MCP requests, 2026-12-28
+
+- **Setup:** Windows 11, Node.js 26.14.0, Codex CLI 0.180.0 (GPT-6.3 Astra, medium, Auto), headless Chrome through the Playwright CLI at 1280 × 800. An isolated server from `feat/12-codex-live-replies` at 1b9bdc4c5, build `1ad4825f812ccd2b`, in its own home under the temporary folder with a temporary copy of the Codex sign-in, Claude and Antigravity off, a scratch Git repository, an MCP server whose tool asks to open a page, and one whose process exits at once.
+- **A reply as Codex writes it: pass.** One reply grew about every 300 ms and kept its ID to the end.
+- **Interrupted reply: pass.** Stop at about 300 characters kept the text shown, and the next message and its reply came below it in the same open page.
+- **Server restart during a reply: pass.** The reply had 307 characters at the restart. The new server showed it whole, with 2,631 characters, under the same ID.
+- **MCP request: pass.** The card read "widgets asks: Sign in to the widget store." with the address and Open console. After 8 s, with the session at "Waiting for permission", no "An approval Volant Code cannot see" card had joined it.
+- **MCP server that failed to start: pass.** One note named it, also after the restart.
+- **Phone width: pass after a correction.** At 393 px, a 240-character address ran past the card; it now wraps. This was measured in the preview with the card's markup and the page's styles.
+- **Reroute: pass.** A local forwarder named `gpt-5.2` in the `openai-model` header of the answer. The chip went from GPT 6.3 Astra to GPT-5.2 during the turn and back after Stop, and Codex's own warning showed. The build also noted both models, which the branch no longer does.
+- **Not run:** a form request, a child session, and the Console's answer to a request.
