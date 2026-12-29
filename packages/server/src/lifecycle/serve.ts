@@ -87,7 +87,8 @@ export interface RestartOptions {
 
 export interface Served {
   record: ServerRecord;
-  stop(reason: string): Promise<void>;
+  /** `deliberate`, the default: a stop after which the supervisor starts no server. */
+  stop(reason: string, deliberate?: boolean): Promise<void>;
 }
 
 export type ServeResult = { served: Served } | { existing: ServerRecord } | { refused: string };
@@ -341,7 +342,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
 
   restartTimer?.unref();
 
-  /** `deliberate`: a stop the supervisor leaves stopped, which a restart onto a new build is not. */
+  /** `deliberate`: a stop the supervisor leaves stopped, which a restart onto a new build and a macOS logout are not. */
   const stop = (reason: string, deliberate = true): Promise<void> => {
     stopping ??= (async () => {
       log(`server: stopping: ${reason}`, deliberate ? 'info' : 'debug');

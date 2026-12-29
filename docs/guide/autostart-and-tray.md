@@ -34,6 +34,10 @@ Programs that Volant Code opens on the desktop, such as VS Code, may not open wh
 
 macOS says that background items were added. Keep them allowed in System Settings › General › Login Items & Extensions.
 
+When you log out of macOS, Volant Code stops, as on Windows, and your Claude and Antigravity sessions end. It starts again when you log in, and you can then resume those sessions. Locking the screen or switching to another user without logging out stops nothing.
+
+Codex sessions run in Codex's own background process, which macOS keeps running after a logout, but without access to your new login. If Codex sessions then cannot reach GitHub or your saved logins, restart the Mac.
+
 ## The tray icon
 
 On Windows, in the macOS menu bar and in a Linux desktop session, a tray icon shows whether Volant Code runs. On Windows and macOS, a left click opens Volant Code and a right click opens the menu; on macOS, so does a Control-click.

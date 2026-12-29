@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { spawnExec } from '@volant/core/exec';
 import { findProgram, programResolver } from '@volant/core/program';
-import { holderLockAddress } from '@volant/holder';
+import { holderLockAddress, onLogout } from '@volant/holder';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { isProfileFolder, lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
@@ -1002,6 +1002,12 @@ async function main(argv: readonly string[]): Promise<number> {
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => void result.served.stop(`received ${signal}`).then(() => process.exit(0)));
   }
+
+  // Not a deliberate stop: when the next login comes before this server has stopped, that login's supervisor starts a server afterwards.
+  void onLogout(process.platform, () => {
+    log('server: the user logged out of macOS');
+    void result.served.stop('the user logged out of macOS', false).then(() => process.exit(0));
+  }, (line, level) => log(`server: ${line}`, level));
 
   return -1;
 }

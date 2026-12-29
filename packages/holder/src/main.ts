@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createConnection } from 'node:net';
 import { answers } from '@volant/core/folders/answers';
 import { Host } from './host.js';
+import { onLogout } from './logout.js';
 import { loadNodePty } from './nodePty.js';
 import { spawnPipe } from './pipeChild.js';
 import { MemorySampler, processSystem } from './processes.js';
@@ -201,6 +202,8 @@ async function main(): Promise<void> {
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => void exit(`it received ${signal}`));
   }
+
+  void onLogout(process.platform, () => void exit('the user logged out of macOS'), log);
 
   log(`Listening on 127.0.0.1:${port} for ${volantFolder} (protocol ${PROTOCOL}, Node.js ${process.version}).`);
 }
