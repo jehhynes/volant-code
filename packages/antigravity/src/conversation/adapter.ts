@@ -86,7 +86,6 @@ const CUT = 'Interrupted: the reply above was cut off.';
 
 /** The notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */
 const NOTES: Record<keyof TranscriptSigns, string> = {
-  chunked: 'This Antigravity transcript has more than one chunk, which this version cannot read yet; the Console shows the whole conversation.',
   unrecognized: 'Unrecognized Antigravity transcript format: some steps could not be read; the Console shows them.',
   split: 'Another Antigravity window is writing this conversation; its history may be split.',
 };
@@ -417,7 +416,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
       }
     }
 
-    for (const sign of ['chunked', 'unrecognized', 'split'] as const) {
+    for (const sign of ['unrecognized', 'split'] as const) {
       if (read.signs[sign] !== false && read.signs[sign] !== 0 && !read.noted.has(sign)) {
         read.noted.add(sign);
         sink.note(NOTES[sign]);

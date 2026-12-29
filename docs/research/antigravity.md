@@ -211,7 +211,8 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **Version:** `agy` 1.5.30.
 - **Method:** compared each conversation's `logs/transcript_full.jsonl` with `logs/chunks/transcript_full/00000000.jsonl`, and ran one print-mode turn whose command printed 6,000 lines (about 300 KB).
 - **Result:** in every conversation compared (up to 46 KB, including one after `/compact` and a resume) the chunk file was byte-identical to the whole file, and no `00000001.jsonl` existed. The command's output step was 10.6 KB in `transcript_full.jsonl` and 4.4 KB in `transcript.jsonl` with `truncated_fields: ["content"]`, so one step stays small.
-- **Not settled:** the size or step count at which a second chunk starts, and whether the whole file keeps growing after it. Reaching it would take a long conversation.
+- **Long conversations, 2026-12-24 and 2026-12-28, `agy` 1.6.4:** a second chunk starts at 102,400 bytes, and the whole file keeps growing after it. One conversation of 138 steps had 672,308 bytes in `transcript_full.jsonl` and seven chunk files: six of 102,400 bytes and a last one of 57,908. In all ten conversations compared with more than one chunk (up to 1,500,385 bytes in 15 chunks), the chunks joined in order were byte-identical to `transcript_full.jsonl`; `transcript.jsonl` matched its four chunks in the 138-step conversation. Chunks are cut by size in the middle of a line, so one chunk is not valid JSON Lines by itself.
+- **Consequence:** Volant Code reads only `transcript_full.jsonl`, which holds the whole conversation, and ignores the chunks.
 
 ## AG21. Model IDs and efforts, 2026-12-14
 

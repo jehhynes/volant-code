@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import { isStageReport, isVolantCommand, toolLabel } from '@volant/domain/conversation/tools';
 import type { RecordCall } from '@volant/domain/contract/conversation';
@@ -179,17 +178,11 @@ export function carried(steps: readonly Step[]): CarriedEntry[] {
   return entries;
 }
 
-/** What a read of a transcript found besides its steps that this version cannot read whole: a second chunk, steps it cannot parse, a step index written twice. */
+/** What a read of a transcript found besides its steps that this version cannot read whole: steps it cannot parse, a step index written twice. */
 export interface TranscriptSigns {
-  chunked: boolean;
   unrecognized: number;
   /** A step index written again as another type of step: another process writes the conversation (AG4). */
   split: boolean;
-}
-
-/** Whether `agy` started a second chunk of the conversation's transcript, which this version does not read (AG20). */
-export function chunked(transcriptPath: string): boolean {
-  return existsSync(join(dirname(transcriptPath), 'chunks', 'transcript_full', '00000001.jsonl'));
 }
 
 /** Every step of a transcript file, with what the read found; an unreadable file is an error. */
@@ -203,7 +196,7 @@ export function readSteps(transcriptPath: string): { steps: Step[]; signs: Trans
   }
 
   const steps = new Map<number, Step>();
-  const signs: TranscriptSigns = { chunked: chunked(transcriptPath), unrecognized: 0, split: false };
+  const signs: TranscriptSigns = { unrecognized: 0, split: false };
 
   const lines = text.split('\n');
 

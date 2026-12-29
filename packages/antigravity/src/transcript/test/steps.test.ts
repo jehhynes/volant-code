@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,17 +9,12 @@ import { exportAgy } from '../export.js';
 const RECORDED = join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'transcript_full.jsonl');
 const dirs: string[] = [];
 
-function transcript(text: string, extra?: string): string {
+function transcript(text: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'volant-agy-'));
   const path = join(dir, 'transcript_full.jsonl');
 
   dirs.push(dir);
   writeFileSync(path, text);
-
-  if (extra !== undefined) {
-    mkdirSync(join(dir, 'chunks', 'transcript_full'), { recursive: true });
-    writeFileSync(join(dir, 'chunks', 'transcript_full', extra), '');
-  }
 
   return path;
 }
@@ -43,7 +38,7 @@ describe('transcript steps', () => {
     ]);
     expect(items.filter((item) => item.kind === 'message').map((item) => item.text)).toContain('/compact');
     expect(items.filter((item) => item.kind === 'compaction')).toEqual([{ kind: 'compaction' }]);
-    expect(read.signs).toEqual({ chunked: false, unrecognized: 0, split: false });
+    expect(read.signs).toEqual({ unrecognized: 0, split: false });
   });
 
   it('marks a reply an interrupt canceled partway as cut off, and notes an error step', () => {
@@ -137,11 +132,11 @@ describe('transcript steps', () => {
     ]);
   });
 
-  it('notes a second chunk, a line it cannot read, and a step index written again as another type, and passes over a line still being written', () => {
+  it('notes a line it cannot read and a step index written again as another type, and passes over a line still being written', () => {
     const step = (index: number, type: string) => JSON.stringify({ step_index: index, source: 'MODEL', type, status: 'DONE', created_at: '2026-12-15T02:04:48Z' });
-    const read = readSteps(transcript([step(0, 'USER_INPUT'), '{"type":"PLANNER_RESPONSE"}', step(0, 'PLANNER_RESPONSE'), '{"step_index":1,'].join('\n'), '00000001.jsonl'));
+    const read = readSteps(transcript([step(0, 'USER_INPUT'), '{"type":"PLANNER_RESPONSE"}', step(0, 'PLANNER_RESPONSE'), '{"step_index":1,'].join('\n')));
 
-    expect('signs' in read && read.signs).toEqual({ chunked: true, unrecognized: 1, split: true });
+    expect('signs' in read && read.signs).toEqual({ unrecognized: 1, split: true });
     expect(readSteps(join(tmpdir(), 'volant-no-such', 'transcript_full.jsonl'))).toMatchObject({ error: expect.stringContaining('could not be read') });
   });
 

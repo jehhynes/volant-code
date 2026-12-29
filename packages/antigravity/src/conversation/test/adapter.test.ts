@@ -250,16 +250,25 @@ describe('AgyConversationAdapter', () => {
     expect(t.switched).toHaveBeenLastCalledWith('s1', 'L1', neonSwitch, 'gemini-4-neon-high');
   });
 
-  it('notes once what it cannot read whole: a second chunk of the transcript', async () => {
+  it('reads a transcript that agy also cut into several chunks whole, without a note', async () => {
     const t = adapter();
+    const reply = (index: number) => ({ step_index: index, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-15T02:08:00Z', content: `Reply ${index}:${' long text'.repeat(6_000)}` });
+    const long = [21, 22, 23, 24].map(reply);
 
-    mkdirSync(join(t.path, '..', 'chunks', 'transcript_full'), { recursive: true });
-    writeFileSync(join(t.path, '..', 'chunks', 'transcript_full', '00000001.jsonl'), '');
-    await t.subject.poll([session()]);
-    writeFileSync(t.path, readFileSync(t.path, 'utf8') + '\n');
+    appendFileSync(t.path, long.map((step) => `${JSON.stringify(step)}\n`).join(''));
+
+    // As agy 1.6.4 writes them: cut every 102,400 bytes, in the middle of a line (AG20).
+    const whole = readFileSync(t.path);
+    const chunks = join(t.path, '..', 'chunks', 'transcript_full');
+
+    mkdirSync(chunks, { recursive: true });
+    for (let nth = 0; nth * 102_400 < whole.length; nth++) writeFileSync(join(chunks, `${String(nth).padStart(8, '0')}.jsonl`), whole.subarray(nth * 102_400, (nth + 1) * 102_400));
+
     await t.subject.poll([session()]);
 
-    expect(t.notes.filter((note) => !note.includes('compacted'))).toEqual([expect.stringContaining('more than one chunk')]);
+    expect(t.messages[0]?.nativeId).toBe(`${CONVERSATION}:0`);
+    expect(t.replies.slice(-4).map((one) => one.text)).toEqual(long.map((step) => step.content));
+    expect(t.notes).toEqual([COMPACTED]);
   });
 
   it('notes a reply an interrupt cut off and an error step, each under its step’s key', async () => {
