@@ -76,8 +76,8 @@ describe('createServerApp', () => {
     expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', search: expect.stringContaining('Rotate the signing key') }] } });
     expect((await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing' })).status).toBe(400);
     expect((await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing', since: Number.NaN })).status).toBe(400);
-    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' } });
-    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, text, since, limit?}, the search text, the epoch milliseconds to search from and the most rows to answer.', code: 'invalid-input' } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false, through: expect.any(Number) } });
     // The page's New session form makes a session with its first message.
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'p1', folder: temp.home, harness: 'claude', permissionMode: 'auto', prompt: 'From the page' })).toMatchObject({ status: 200 });
     await app.activity.settled();

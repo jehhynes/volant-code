@@ -57,7 +57,7 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
       return doneOr(why);
     }),
     // The list's search further back, in the page's projects; a row whose work item is gone meanwhile is left out.
-    handleRoute(DONE_SEARCH, async ({ text, since }, { key }) => {
+    handleRoute(DONE_SEARCH, async ({ text, since, limit }, { key }) => {
       const shown = deps.projectsOf(key);
       const shows = (workItemId: number): boolean => {
         const item = deps.store.work.workItem(workItemId);
@@ -66,7 +66,7 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
         return ticket !== null && shown.includes(ticket.project);
       };
 
-      return { status: 200, body: deps.doneSearch.search(deps.store, deps.views().snapshot, deps.snapshotInputs(), text, since, deps.windows, shows) };
+      return { status: 200, body: deps.doneSearch.search(deps.store, deps.views().snapshot, deps.snapshotInputs(), text, since, deps.windows, shows, limit) };
     }),
     handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: deps.pageList() } })),
   ];

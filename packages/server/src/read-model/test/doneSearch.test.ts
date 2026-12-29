@@ -83,10 +83,11 @@ describe('DoneSearch', () => {
     expect(all.rows.map((row) => row.title)).toEqual(['Quote expiry banner', 'Quote expiry rounding']);
     expect(all.rows.map((row) => row.band)).toEqual([monthBand(start - DAY), monthBand(start - 60 * DAY)]);
     expect(all.rows[0]).toMatchObject({ workItemId: expect.any(Number) as number, ticket: 'gh 102', search: expect.stringContaining('Done') });
-    expect(all.more).toBe(false);
+    expect([all.more, all.through]).toEqual([false, 0]);
     expect(search.search(store, snapshot, inputs(), 'quote', start - 30 * DAY, 'C:/w').rows.map((row) => row.title)).toEqual(['Quote expiry banner']);
     expect(search.search(store, snapshot, inputs(), 'quote', start, 'C:/w').rows).toEqual([]);
-    expect(search.search(store, snapshot, inputs(), '  ', 0, 'C:/w').rows).toEqual([]);
+    // Without text, every row of the range.
+    expect(search.search(store, snapshot, inputs(), '  ', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Quote expiry banner', 'Quote expiry rounding']);
   });
 
   it('matches every word in the key, linked pull requests, playbook and branch', () => {
@@ -117,16 +118,18 @@ describe('DoneSearch', () => {
     expect(found('archived threads')).toEqual([['Inbox badge', 'Badge counts archived threads']]);
   });
 
-  it('answers at most SEARCH_LIMIT rows and says there are more', () => {
+  it('answers at most SEARCH_LIMIT rows, or the limit asked, and says there are more and how far back it reached', () => {
     for (let index = 0; index <= SEARCH_LIMIT; index++) {
       ticket(String(1000 + index), `Bulk ${index}`, doneSince(T0) - DAY - index);
     }
 
-    const found = new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS).search(store, buildSnapshot(store, inputs(), BUILT_IN_HARNESSES), inputs(), 'bulk', 0, 'C:/w');
+    const search = (limit?: number) => new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS).search(store, buildSnapshot(store, inputs(), BUILT_IN_HARNESSES), inputs(), 'bulk', 0, 'C:/w', undefined, limit);
+    const found = search();
 
     expect(found.rows).toHaveLength(SEARCH_LIMIT);
     expect(found.rows[0]!.title).toBe('Bulk 0');
-    expect(found.more).toBe(true);
+    expect([found.more, found.through]).toEqual([true, doneSince(T0) - DAY - SEARCH_LIMIT + 1]);
+    expect(search(SEARCH_LIMIT + 1)).toMatchObject({ rows: { length: SEARCH_LIMIT + 1 }, more: false, through: 0 });
   });
 
   it('reads the range again for a new snapshot, and not for the same one', () => {

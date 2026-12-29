@@ -13,14 +13,16 @@ import { doneSince } from './rows.js';
 import { workItemViews } from './snapshot.js';
 import type { Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
 
-/** The most rows one search answers; the page says there are more. */
+/** The most rows a search answers when the page names no limit; the page says there are more. */
 export const SEARCH_LIMIT = 100;
 
 export interface DoneSearchResult {
   /** The matching Done rows, newest first, each in a band named by its month, such as `October 2026`. */
   rows: PageRow[];
-  /** Whether more rows matched than `SEARCH_LIMIT`. */
+  /** Whether more rows matched than the limit. */
   more: boolean;
+  /** The epoch milliseconds back to which every matching row is in `rows`. */
+  through: number;
 }
 
 /** The words of a search, in lower case; a row matches when its search text holds every one. */
@@ -47,13 +49,13 @@ export class DoneSearch {
     private readonly actions: WorkActions,
   ) {}
 
-  /** `shows` keeps the work items of the projects the page shows, before the limit counts them. */
-  search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string, shows: (workItemId: number) => boolean = () => true): DoneSearchResult {
+  /** Every row of the range matches an empty `text`. `shows` keeps the work items of the projects the page shows, before the limit counts them. */
+  search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string, shows: (workItemId: number) => boolean = () => true, limit = SEARCH_LIMIT): DoneSearchResult {
     const words = searchWords(text);
     const until = doneSince(inputs.now);
 
-    if (words.length === 0 || since >= until) {
-      return { rows: [], more: false };
+    if (since >= until) {
+      return { rows: [], more: false, through: since };
     }
 
     const matched: number[] = [];
@@ -62,18 +64,24 @@ export class DoneSearch {
       if (words.every((word) => entry.text.includes(word)) && shows(entry.id)) {
         matched.push(entry.id);
 
-        if (matched.length > SEARCH_LIMIT) {
+        if (matched.length > limit) {
           break;
         }
       }
     }
 
-    const { views } = workItemViews(store, inputs, this.harnesses, store.work.workItemsAmong(matched.slice(0, SEARCH_LIMIT)));
+    const { views } = workItemViews(store, inputs, this.harnesses, store.work.workItemsAmong(matched.slice(0, limit)));
     const order = new Map(matched.map((id, index) => [id, index]));
+    const more = matched.length > limit;
+
+    views.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+
+    const oldest = views.at(-1);
 
     return {
-      rows: views.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map((item) => pageRow(snapshot, item, 'done', inputs.now, windows, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
-      more: matched.length > SEARCH_LIMIT,
+      rows: views.map((item) => pageRow(snapshot, item, 'done', inputs.now, windows, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
+      more,
+      through: more && oldest !== undefined ? (oldest.doneAt ?? oldest.createdAt) : since,
     };
   }
 

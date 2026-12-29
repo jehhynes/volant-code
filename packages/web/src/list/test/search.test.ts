@@ -43,10 +43,64 @@ describe("the list's search", () => {
     expect(asked).toEqual([]);
     one.setRange(1);
     await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1]], ['done', [3, 9]]]));
-    expect(asked).toEqual([{ text: 'inbox', since: new Date(2026, 9, 21, 12).getTime() }]);
+    expect(asked).toEqual([{ text: 'inbox', since: new Date(2026, 9, 21, 12).getTime(), limit: 100 }]);
+    // The range applies without text too, to Done alone, until the first range.
     one.clear();
     expect(one.get()).toMatchObject({ query: '', filter: '', range: 1, older: [] });
+    await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3, 9]]]));
+    expect(one.filtered(groups).filtering).toBe(false);
+    expect(asked.at(-1)).toMatchObject({ text: '' });
+    one.setRange(0);
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
+  });
+
+  /** A search whose environments answer with what `answers` holds as they are asked. */
+  const answering = (answers: Array<() => Record<string, unknown>>, listed: PageGroup[] = groups) =>
+    listSearch(new Store(), { get: () => ({ groups: listed, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, async () => ({ status: 200, body: {} }), () => new Date(2026, 10, 21, 12).getTime(), page.signal, () =>
+      answers.map((answer, at) => ({ own: at === 0, address: `http://env-${at}`, id: `env-${at}`, name: `Computer ${at}`, local: at === 0, post: async (_name: string, body: Record<string, unknown>) => (asked.push(body), { status: 200, body: answer() }) })),
+    );
+  const older = (id: number, doneAt: number) => listRow(id, { search: 'inbox', order: [-doneAt] });
+
+  it('leaves out an older row that a group lists, as reopened work', async () => {
+    const one = answering([() => ({ rows: [older(1, 500), older(9, 400)], more: false, through: 0 })]);
+
+    one.setRange(3);
+    await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3, 9]]]));
+  });
+
+  it('asks for more rows on Show more, a wider range and a refresh, keeps the rows shown meanwhile, and starts over for another range', async () => {
+    let answer: Record<string, unknown> = { rows: [older(9, 500)], more: true, through: 500 };
+    const one = answering([() => answer]);
+
+    one.setRange(1);
+    await vi.waitFor(() => expect(one.get()).toMatchObject({ more: true, through: 500, pending: false }));
+    answer = { rows: [older(9, 500), older(8, 400)], more: false, through: 300 };
+    one.showMore();
+    expect(one.get()).toMatchObject({ pending: true, older: [{ workItemId: 9 }] });
+    await vi.waitFor(() => expect(one.get()).toMatchObject({ more: false, through: 300, older: [{ workItemId: 9 }, { workItemId: 8 }] }));
+    one.setRange(2, true);
+    expect(one.get().older).toHaveLength(2);
+    await vi.waitFor(() => expect(one.get().pending).toBe(false));
+    // A deleted row goes, with as many rows asked for as before.
+    answer = { rows: [older(8, 400)], more: false, through: 300 };
+    one.refresh();
+    await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3, 8]]]));
+    one.setRange(3);
+    expect(one.get().older).toEqual([]);
+    expect(asked.map((body) => body['limit'])).toEqual([100, 200, 200, 200, 100]);
+  });
+
+  it('shows the rows of several environments back to where each has answered, and names one of an older build', async () => {
+    let second: Record<string, unknown> = { rows: [older(7, 450), older(6, 100)], more: false, through: 0 };
+    const one = answering([() => ({ rows: [older(9, 500), older(8, 400)], more: true, through: 400 }), () => second]);
+
+    one.setRange(3);
+    // Row 6 waits, as the first environment may have rows between.
+    await vi.waitFor(() => expect(one.get().older.map((row) => row.workItemId)).toEqual([9, 7, 8]));
+    expect(one.get()).toMatchObject({ through: 400, more: true, error: null });
+    second = { rows: [], more: false };
+    one.showMore();
+    await vi.waitFor(() => expect(one.get()).toMatchObject({ through: null, more: true, error: 'Could not load older work from Computer 1. Update Volant Code there.' }));
   });
 
   it('asks again for the rows found further back once the repositories change, dropping an answer asked before', async () => {
@@ -196,14 +250,16 @@ describe("the list's search", () => {
   it("searches further back in every environment of the open project, keeps equal IDs apart and names each row's environment", async () => {
     const answer = (rows: PageRow[]) => async () => ({ status: 200, body: { rows, more: false } });
     const one = listSearch(new Store(), { get: () => ({ groups, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, answer([]), () => new Date(2026, 10, 21, 12).getTime(), page.signal, () => [
-      { own: true, address: 'http://127.0.0.1:47600', id: 'env-a', name: 'This computer', post: answer([listRow(9, { search: 'inbox', order: [-500] })]) },
-      { own: false, address: 'https://laptop.example.ts.net', id: 'env-b', name: 'laptop', post: answer([listRow(9, { search: 'inbox', order: [-900] })]) },
+      { own: true, address: 'http://127.0.0.1:47600', id: 'env-a', name: 'This computer', local: true, post: answer([listRow(9, { search: 'inbox', order: [-500] })]) },
+      { own: false, address: 'https://laptop.example.ts.net', id: 'env-b', name: 'laptop', local: false, post: answer([listRow(9, { search: 'inbox', order: [-900], opens: [{ label: 'VS Code' }] as never })]) },
     ]);
 
     one.type('inbox');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     one.setRange(1);
     await vi.waitFor(() => expect(one.get().older).toHaveLength(2));
+    // VS Code opens only from the environment's own computer.
+    expect(one.get().older.flatMap((row) => row.opens)).toEqual([]);
     expect(one.get().older.map((row) => [rowKey(row), row.environmentName])).toEqual([
       ['item:env-b/9', 'laptop'],
       ['item:9', 'This computer'],

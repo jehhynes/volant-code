@@ -299,14 +299,17 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
       if (bound.get(address) !== sent) {
         bound.set(address, sent);
-        binding.set(
-          address,
-          client.callRoute(PAGE_PROJECTS, { projects }).then((answer) => {
-            if ('value' in answer) return null;
-            if (bound.get(address) === sent) bound.delete(address);
-            return String(answer.failed.body['error'] ?? failureText('bad'));
-          }),
-        );
+
+        const send = async (): Promise<string | null> => {
+          const answer = await client.callRoute(PAGE_PROJECTS, { projects });
+
+          if ('value' in answer) return null;
+          if (bound.get(address) === sent) bound.delete(address);
+          return String(answer.failed.body['error'] ?? failureText('bad'));
+        };
+
+        // One at a time, as the environment keeps the one that arrives last.
+        binding.set(address, binding.get(address)?.then(send) ?? send());
       }
     }
   };
@@ -757,10 +760,16 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     listed.shownEnvironments().flatMap((address) => {
       const client = environments.of(address);
 
-      return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), post: client.post }];
+      return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), local: client.link.local(), post: async (...args) => {
+        // The environment answers with the work of the projects it is bound to, so a change of the checked projects goes first.
+        const unbound = await boundAt(address);
+
+        return unbound === null ? client.post(...args) : { status: 409, body: { error: unbound } };
+      } }];
     }),
     device,
   );
+  listed.readOlder(() => search.get().older);
   // The environment Server and the worktree browser show (dialogEnvironment.tsx), chosen in their picker.
   const dialogs = dialogEnvironment(store, environments);
   /** The commands of the environment the dialogs show. */

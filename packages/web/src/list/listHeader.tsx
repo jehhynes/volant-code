@@ -332,8 +332,9 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
   const refused = toast.refuse;
   const openSettings = (page?: string): void => settings.open(page);
   const sources = header?.sources ?? [];
-  /** Empties the search box and checks every source and project. */
+  /** Empties the search box, checks every source and project and takes the first time range. */
   const clearFilters = (): void => {
+    search.setRange(0);
     search.clear();
     search.showSources();
     for (const one of projectsMenu.choices) if (!projectsMenu.checked.includes(one.key)) projectsMenu.toggle(one.key);

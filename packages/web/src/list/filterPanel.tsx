@@ -1,5 +1,5 @@
 // The list's filter: its button in the list's header, the panel the button opens (a menu under it, or a sheet on a phone) with the search box,
-// the searched range and the projects with their sources, and the line under the header that names what applies.
+// the time range and the projects with their sources, and the line under the header that names what applies.
 import { createPortal } from 'preact';
 import type { ComponentChildren, Ref, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -22,7 +22,7 @@ export interface FilterProps {
   projects: ProjectsMenuProps;
   /** How many work items the filter leaves. */
   shown: number;
-  /** Empties the search box and checks every source and project. */
+  /** Empties the search box, checks every source and project and takes the first time range. */
   clear(): void;
 }
 
@@ -52,12 +52,12 @@ function sourcesText(sources: readonly SourceChoice[], hidden: readonly string[]
 }
 
 /**
- * What applies, as the filter line names it: the search text, then each checked project, with what is checked of its sources while some are
+ * What applies, as the filter line names it: the search text, a time range past the Done list, then each checked project, with what is checked of its sources while some are
  * not, once a project or source is unchecked. With one project, its sources alone.
  */
 export function filterParts({ search, sources, hiddenSources, projects }: Omit<FilterProps, 'shown' | 'clear'>): string[] {
-  const { query, filter } = search.get();
-  const text = filter.trim() === '' ? [] : [t('list.filter.text.label', { text: query.trim() })];
+  const { query, filter, range } = search.get();
+  const text = [...(filter.trim() === '' ? [] : [t('list.filter.text.label', { text: query.trim() })]), ...(range === 0 ? [] : [t(RANGES[range]!)])];
 
   if (projects.choices.length < 2) {
     const only = sourcesText(sources, hiddenSources);
@@ -226,7 +226,7 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
         </CheckList>
       )}
       <div class="filter-foot">
-        <span role="status">{t('list.filter.shown.status', { count: shown })}</span>
+        <span role="status">{searched.more ? t('list.filter.shownMore.status', { shown }) : t('list.filter.shown.status', { count: shown })}</span>
         <button
           type="button"
           class="link"

@@ -480,7 +480,7 @@ describe('the list header', () => {
   });
 
   it('keeps a source unchecked when a refined search finds only its rows', async () => {
-    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', source: 'desk', sourceKind: 'zoho' })], more: false } };
+    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', source: 'desk', sourceKind: 'zoho' })], more: false, through: 0 } };
     const { page, source } = start();
 
     // The list has rows of one source; the other's come from further back.
@@ -492,11 +492,12 @@ describe('the list header', () => {
     act(() => root.querySelectorAll<HTMLElement>('[data-action="source-check"]')[0]!.click());
     await rendered();
     expect(titles()).toEqual([['done', ['Older refund']]]);
-    answers['/page-search'] = { status: 200, body: { rows: [], more: false } };
+    answers['/page-search'] = { status: 200, body: { rows: [], more: false, through: 0 } };
     await input('refund badge');
     await vi.waitFor(() => expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "refund badge" from the selected sources in the last month.'));
     expect(titles()).toEqual([]);
-    expect(root.querySelector('.filter-line-text')?.textContent).toBe('"refund badge" · 0 of 1 sources');
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('"refund badge" · Last month · 0 of 1 sources');
+    expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('0 work items shown');
     // Checking it shows its rows.
     act(() => root.querySelector<HTMLElement>('[data-action="source-check"]')!.click());
     await rendered();
@@ -504,8 +505,8 @@ describe('the list header', () => {
     page.close();
   });
 
-  it('says that a capped search can miss matches of the selected sources', async () => {
-    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', project: 'p', source: 'desk', sourceKind: 'zoho' })], more: true } };
+  it('says how far back the list goes and offers more while only a hidden source has matches, and Clear all takes the first range', async () => {
+    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', project: 'p', source: 'desk', sourceKind: 'zoho' })], more: true, through: new Date(2026, 9, 3).getTime() } };
     const { page, source } = start();
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { search: 'inbox', project: 'p', source: 'gh' }), listRow(2, { search: 'quotes', project: 'p', source: 'desk', sourceKind: 'zoho' })]), listGroup('done', [])], header: header({ project: { key: 'p', name: 'P', managedBy: null } }) });
@@ -517,7 +518,15 @@ describe('the list header', () => {
     await rendered();
     expect(titles()).toEqual([]);
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "refund" from the selected sources in the results returned.');
-    expect(root.querySelector('.search-note')?.textContent).toBe('There are more older matches than the search returned. Add words to the search to narrow it.');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Showing finished work back to October 3, 2026');
+    expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('0+ work items shown');
+    // Show more finds only the hidden source's rows again: the date moves.
+    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { search: 'refund', project: 'p', source: 'desk', sourceKind: 'zoho' })], more: false, through: 0 } };
+    await click('[data-action="list-search-more"]');
+    await vi.waitFor(() => expect(root.querySelector('.search-note')?.textContent).toBe('Showing all finished work'));
+    expect(root.querySelector('[data-action="list-search-more"]')).toBeNull();
+    await click('[data-action="filter-clear"]');
+    expect([range(), root.querySelector('.filter-line'), root.querySelector('.search-end')]).toEqual(['Last 2 weeks', null, null]);
     page.close();
   });
 
@@ -549,17 +558,17 @@ describe('the list header', () => {
     // No "No matches" while the server searches.
     await input('#4');
     expect(root.querySelector('.search-none')).toBeNull();
-    replies.push({ status: 200, body: { rows: [listRow(30, { title: 'Late answer', search: 'gh 30' })], more: false } });
-    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', search: 'Older work · gh 4' })], more: true } });
+    replies.push({ status: 200, body: { rows: [listRow(30, { title: 'Late answer', search: 'gh 30' })], more: false, through: 5 } });
+    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', search: 'Older work · gh 4' })], more: true, through: 5 } });
     releases.shift()!();
     await settle();
     expect(root.textContent).not.toContain('Late answer');
     releases.shift()!();
     await settle();
     expect(titles()).toEqual([['done', ['Older work']]]);
-    expect(root.querySelector('.search-note')?.textContent).toBe('Newest 1 older matches shown.');
+    expect(root.querySelector('.search-note')?.textContent).toBe(`Showing finished work back to ${new Date(5).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`);
     // An older row's key is a key too: it searches at once.
-    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false } });
+    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false, through: 5 } });
     await input('older');
     // The search goes after its pause.
     await vi.waitFor(() => expect(posts.filter((post) => post.url.endsWith('/page-search')).at(-1)?.body['text']).toBe('older'));
@@ -567,12 +576,12 @@ describe('the list header', () => {
     await settle();
     await input('zd 4077');
     expect(posts.filter((post) => post.url.endsWith('/page-search')).at(-1)?.body['text']).toBe('zd 4077');
-    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false } });
+    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false, through: 5 } });
     releases.shift()!();
     await settle();
     expect(titles()).toEqual([['done', ['Older work']]]);
     await input('#4');
-    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', search: 'Older work · gh 4' })], more: true } });
+    replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', search: 'Older work · gh 4' })], more: false, through: 5 } });
     releases.shift()!();
     await settle();
     // Search further back widens the range one step; All time is the last.
@@ -581,9 +590,9 @@ describe('the list header', () => {
     replies.push({ status: 500, body: { error: 'disk full' } });
     releases.shift()!();
     await settle();
-    expect(root.querySelector('.search-note')?.textContent).toBe('Could not search further back: disk full');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Could not load older work: disk full');
     await click('[data-action="list-search-further"]');
-    replies.push({ status: 200, body: { rows: [], more: false } });
+    replies.push({ status: 200, body: { rows: [], more: false, through: 5 } });
     releases.shift()!();
     await settle();
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "4".');
@@ -600,12 +609,16 @@ describe('the list header', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     await pickRange(1);
+    // The requests the range made without text stay unanswered.
+    releases.splice(0);
     await input('#4');
-    replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false } });
+    replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false, through: 5 } });
     releases.shift()!();
     await settle();
     expect(root.textContent).not.toContain('Unreadable row');
-    expect(root.querySelector('.search-note')?.textContent).toBe('Could not search further back: Could not complete the action. Try again.');
+    // Without the answer, nothing says that there are no matches.
+    expect(root.querySelector('.search-none')).toBeNull();
+    expect(root.querySelector('.search-note')?.textContent).toBe('Could not load older work: Could not complete the action. Try again.');
     expect(warn.mock.calls).toEqual([[expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /)]]);
     second.close();
   });

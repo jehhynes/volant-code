@@ -1205,6 +1205,44 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
+  it('asks for older work only once the environment took the checked projects', async () => {
+    localStorage.setItem('volant.searchRange', '3');
+
+    const { page, own } = await start();
+    const searches = () => posts.filter((post) => post.url.endsWith('/page-search') && !post.url.startsWith(LAPTOP)).length;
+    const catalog = ['acme', 'home'].map((key) => ({ key, name: key, managedBy: null, waiting: false }));
+    const take: Array<() => void> = [];
+
+    answer = (url) => (url.endsWith('/page-projects') ? new Promise((done) => take.push(() => done({ status: 200, body: { projects: ['acme', 'home'] } }))) : url.endsWith('/page-search') ? Promise.resolve({ status: 200, body: { rows: [], more: false, through: 0 } }) : undefined);
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('done', [])], header: header('acme'), projects: catalog, scope: null }));
+    await vi.waitFor(() => expect(take).toHaveLength(1));
+    await rendered();
+    expect(searches()).toBe(0);
+    take[0]!();
+    await vi.waitFor(() => expect(searches()).toBeGreaterThan(0));
+
+    const before = searches();
+
+    await click('[data-action="list-search"]');
+    await check('home');
+    await vi.waitFor(() => expect(take).toHaveLength(2));
+    await rendered();
+    expect(searches()).toBe(before);
+    // Another change waits for the one before it, so the environment takes the latest last, and its search waits for it.
+    await check('home');
+    expect(take).toHaveLength(2);
+    take[1]!();
+    await vi.waitFor(() => expect(take).toHaveLength(3));
+    await rendered();
+
+    // The search of the change before may go now; the page drops its answer.
+    const early = searches();
+
+    take[2]!();
+    await vi.waitFor(() => expect(searches()).toBeGreaterThan(early));
+    page.close();
+  });
+
   it('shows the dash and no checked source for a project whose checked source a refined search no longer finds', async () => {
     const { page, own, laptop } = await start();
     let older: unknown[] = [listRow(9, { title: 'acme wiki', search: 'acme home wiki', project: 'acme', source: 'wiki', sourceKind: 'wiki' })];
@@ -1224,15 +1262,16 @@ describe('a page that reaches two environments', () => {
     range.value = '1';
     act(() => void range.dispatchEvent(new Event('change', { bubbles: true })));
     await type('home');
+    await vi.waitFor(() => expect(line()).toMatch(/^"home"/));
     await vi.waitFor(() => expect(checks()).toContain('  wiki true'));
     for (const one of ['acme adhoc', 'acme forum', 'acme github']) await check(one);
-    expect(line()).toBe('"home" · ACME › wiki · Home lab');
+    expect(line()).toBe('"home" · Last month · ACME › wiki · Home lab');
     older = [];
     await type('home git');
-    await vi.waitFor(() => expect(line()).toBe('"home git" · ACME › 0 of 3 sources · Home lab'));
+    await vi.waitFor(() => expect(line()).toBe('"home git" · Last month · ACME › 0 of 3 sources · Home lab'));
     expect(checks().slice(0, 4)).toEqual(['ACME mixed', '  Ad-hoc false', '  forum false', '  github false']);
     await check('acme');
-    expect(line()).toBe('"home git"');
+    expect(line()).toBe('"home git" · Last month');
     page.close();
   });
 

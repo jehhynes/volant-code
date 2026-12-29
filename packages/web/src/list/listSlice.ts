@@ -146,11 +146,11 @@ export interface ListStarts {
 const GROUP_ORDER = ['review', 'blocked', 'progress', 'unstarted', 'snoozed', 'done'];
 
 /**
- * The groups without Open in VS Code, the open with no file, which the server runs with `row-command`, for a page off the environment's
+ * A row without Open in VS Code, the open with no file, which the server runs with `row-command`, for a page off the environment's
  * computer: VS Code starts on the computer that runs the server, where the operator using the device is not, and a phone or tablet cannot run it.
  */
-function withoutVsCode(groups: readonly PageGroup[]): readonly PageGroup[] {
-  return groups.map((group) => ({ ...group, rows: group.rows.map((row) => (row.opens.some((one) => one.file === undefined) ? { ...row, opens: row.opens.filter((one) => one.file !== undefined) } : row)) }));
+export function withoutVsCode<T extends PageRow>(row: T): T {
+  return row.opens.some((one) => one.file === undefined) ? { ...row, opens: row.opens.filter((one) => one.file !== undefined) } : row;
 }
 
 /**
@@ -401,9 +401,9 @@ export function listSlice(
       address: one.environment.address,
       id: one.link.id(),
       icon: one.link.icon?.() ?? 'monitor',
-      groups: (one.link.local() ? one.list.groups : withoutVsCode(one.list.groups)).map((group) => ({
+      groups: one.list.groups.map((group) => ({
         ...group,
-        rows: group.rows.flatMap((row) => {
+        rows: (one.link.local() ? group.rows : group.rows.map(withoutVsCode)).flatMap((row) => {
           const project = projectOfRow(row, one) ?? '';
 
           if (!keys.includes(project)) return [];
@@ -450,6 +450,8 @@ export function listSlice(
     }));
   };
   const rows = (): readonly ListRow[] => slice.get().groups.flatMap((group) => group.rows);
+  /** The older Done rows shown after the list's (search.ts), one of which can be the open work item's. */
+  let older: () => readonly ListRow[] = () => [];
   /** The header of the environment that supplied a row: another environment's by its address, the page's own for its own rows. */
   const headerAt = (address: string | null | undefined): PageHeader | null => {
     const supplier = environments.all().find((one) => (address == null ? one.environment.own : one.environment.address === address));
@@ -459,11 +461,11 @@ export function listSlice(
   const headerOfRow = (row: PageRow): PageHeader | null => headerAt((row as Partial<Pick<ListRow, 'environment'>>).environment);
   /** Whether a row is the shown environment's. */
   const inShown = (row: ListRow): boolean => (row.environment ?? null) === shownAddress();
-  /** The list's row of the selected work item, which carries its actions; null before a select or while the list lacks it. */
+  /** The row of the selected work item, which carries its actions; null before a select or while neither the list nor the older rows have it. */
   const row = (): ListRow | null => {
     const id = session.scope()?.workItemId ?? null;
 
-    return id === null ? null : (rows().find((one) => one.workItemId === id && inShown(one)) ?? null);
+    return id === null ? null : ([...rows(), ...older()].find((one) => one.workItemId === id && inShown(one)) ?? null);
   };
 
   /** Keeps the checked projects on this device, whole, and merges the list again. */
@@ -519,6 +521,10 @@ export function listSlice(
 
       return own === undefined ? t('common.product.label') : t('list.windowTitle.label', { environment: environmentName(own.environment) });
     },
+    /** Takes where the older Done rows are read, once the search that finds them is made. */
+    readOlder: (read: () => readonly ListRow[]): void => {
+      older = read;
+    },
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */
     firstBlocked: (): { workItemId: number; title: string; environment: string | null } | null => {
       const blocked = slice.get().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);
@@ -526,7 +532,7 @@ export function listSlice(
       return blocked === undefined ? null : { workItemId: blocked.workItemId!, title: blocked.title, environment: blocked.environment ?? null };
     },
     /** A work item's title as its row shows it, in the shown environment, or "Work item" while the list lacks it. */
-    titleOf: (workItemId: number): string => rows().find((one) => one.workItemId === workItemId && inShown(one))?.title ?? t('list.workItem.label'),
+    titleOf: (workItemId: number): string => [...rows(), ...older()].find((one) => one.workItemId === workItemId && inShown(one))?.title ?? t('list.workItem.label'),
     /** Whether the selected work item is in Ready for review. */
     review: (): boolean => {
       const selected = row();

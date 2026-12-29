@@ -329,14 +329,16 @@ export interface DoneFound {
   rows: PageRow[];
   /** Whether more rows matched than the answer holds. */
   more: boolean;
+  /** The epoch milliseconds back to which the answer holds every row that matches; left out by an older build, which answers nothing without text. */
+  through?: number | undefined;
 }
 
-/** The list's search further back: the Done rows from `since`, in epoch milliseconds, whose search text holds every word of `text`. */
-export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
+/** The list's search further back: the Done rows from `since`, in epoch milliseconds, whose search text holds every word of `text`, the newest `limit` of them. */
+export const DONE_SEARCH: Route<{ text: string; since: number; limit?: number | undefined }, DoneFound> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-search`,
-  input: expecting('Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema })),
-  response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
+  input: expecting('Expected {pageKey, text, since, limit?}, the search text, the epoch milliseconds to search from and the most rows to answer.', objectOf<{ text: string; since: number; limit?: number | undefined }>({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema, limit: absentOr(numberSchema) })),
+  response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema, through: absentOr(numberSchema) }),
   access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };

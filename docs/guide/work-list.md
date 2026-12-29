@@ -20,12 +20,12 @@ An amber dot on a row's agent mark means a question waits. Press the dot to go s
 Press the filter button above the list, and choose:
 
 - **The search box** finds work by title, ticket number, pull request, playbook or branch.
-- **Search range** chooses how far back a search looks through finished work.
+- **Time range** chooses how far back the list shows finished work. Work that is not finished always shows. The end of the list says how far back it goes; press **Show more** there to load older work.
 - **Projects and sources** chooses which projects to show, and which sources of each, such as GitHub or Ad-hoc. A dash means that only some of a project's sources are shown; press it to show them all. Press a fully checked project to hide it. With one project, the list is named **Sources**, and it appears when your work comes from more than one source.
 
-While a filter applies, a line above the list names it, such as **“refund” · Acme › GitHub · Home lab**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the filter button means that hidden work waits for you.
+While a filter applies, a line above the list names it, such as **“refund” · Last month · Acme › GitHub · Home lab**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the filter button means that hidden work waits for you.
 
-Your sources, projects and search range stay on this device until you change them. The search text stays when you close the filters. It clears when you reload the page, press a group's icon on the icon strip, or press F8 to go to work that the search hides.
+Your sources, projects and time range stay on this device until you change them. The search text stays when you close the filters. It clears when you reload the page, press a group's icon on the icon strip, or press F8 to go to work that the search hides.
 
 ## Set work aside, or keep it at hand
 

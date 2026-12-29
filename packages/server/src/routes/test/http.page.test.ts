@@ -2241,8 +2241,8 @@ describe('the web page routes', () => {
       [SOURCE_SET.path, { Cookie: ada }, { pageKey: 'page-1', name: 'gh', enabled: 'yes' }, 400, { error: 'Expected {pageKey, name, enabled}.', code: 'invalid-input' }],
       [NOTICE_DISMISS.path, { Cookie: ada }, { pageKey: 'page-1' }, 400, { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' }],
       [NOTICE_DISMISS.path, { Cookie: ada }, { pageKey: 'page-1', id: '', all: false }, 400, { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' }],
-      [DONE_SEARCH.path, { Cookie: ada }, { pageKey: 'page-1', text: 'signing' }, 400, { error: 'Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' }],
-      [DONE_SEARCH.path, { Cookie: ada }, { pageKey: 'page-1', text: 'signing', since: null }, 400, { error: 'Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { pageKey: 'page-1', text: 'signing' }, 400, { error: 'Expected {pageKey, text, since, limit?}, the search text, the epoch milliseconds to search from and the most rows to answer.', code: 'invalid-input' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { pageKey: 'page-1', text: 'signing', since: null }, 400, { error: 'Expected {pageKey, text, since, limit?}, the search text, the epoch milliseconds to search from and the most rows to answer.', code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {

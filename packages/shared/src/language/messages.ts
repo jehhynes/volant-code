@@ -2118,6 +2118,7 @@ export interface Messages {
   'list.filter.search.label': null;
   'list.filter.search.placeholder': null;
   'list.filter.shown.status': { count: number };
+  'list.filter.shownMore.status': { shown: string | number };
   'list.filter.someSources.label': { all: string | number; checked: string | number };
   'list.filter.text.label': { text: string | number };
   'list.filter.waiting.tip': null;
@@ -2221,16 +2222,17 @@ export interface Messages {
   'list.scan.page.label': null;
   'list.scan.picture.label': null;
   'list.scan.signingIn.status': { address: string | number };
+  'list.search.all.note': null;
   'list.search.failed.error': { why: string | number };
   'list.search.further.label': null;
-  'list.search.incomplete.note': null;
-  'list.search.more.note': { shown: string | number };
   'list.search.noAnswer.error': null;
   'list.search.none.empty': { text: string | number };
   'list.search.noneInRange.empty': { range: string | number; text: string | number };
   'list.search.noneInSources.empty': { text: string | number };
   'list.search.noneInSourcesRange.empty': { range: string | number; text: string | number };
   'list.search.noneReturned.empty': { text: string | number };
+  'list.search.outdated.error': { environments: string | number };
+  'list.search.through.note': { date: string | number };
   'list.shortcut.badProfile.error': null;
   'list.shortcut.browser.label': null;
   'list.shortcut.chrome.label': null;

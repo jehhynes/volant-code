@@ -113,6 +113,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
   const projectBadges = store.own<'showProjectBadges', boolean>('showProjectBadges', device.read(PROJECT_BADGES_KEY) !== '0');
   const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast, () => isPhone() && layout.listChosen());
+  let acted = false;
+
+  rowAction.subscribe(() => {
+    if (acted && !rowAction.acting()) search.refresh();
+    acted = rowAction.acting();
+  });
+
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const views = mainViews({ settings, held, worktrees, apps });
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
