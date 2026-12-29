@@ -1,14 +1,14 @@
 # Dictation
 
-Speak instead of typing: tap the mic in a message box to dictate, or hold it to dictate and send on release.
+Speak instead of typing: tap the mic in a message box to dictate, or hold the mic to dictate, and release the mic to send.
 
-Dictation stops when another tab or a maximized panel covers the conversation. What you said stays in the message box.
+Dictation stops when another tab or a maximized panel covers the conversation. The words recognized so far stay in the message box.
 
 ## Choose what recognizes speech
 
-Choose it under **Dictation** in Settings › Display:
+Under **Dictation** in Settings › Display, select one of these:
 
-- **Browser dictation**, the default, uses the browser's own speech recognition. Allow the microphone when the browser asks. It works in Chrome, Edge and Safari, and the browser may send the audio to its maker. Firefox has no speech recognition, so it shows no mic.
+- **Browser dictation**, the default, uses the browser's own speech recognition. Allow the microphone when the browser asks. Browser dictation works in Chrome, Edge and Safari, and the browser may send the audio to the company that makes the browser. Firefox has no speech recognition, so Volant shows no mic in Firefox.
 - **[Speech server](../../plugins/speech-server/README.md)** recognizes speech on a computer of your own.
 - **[Gemini dictation](../../plugins/gemini-dictation/README.md)** uses Google's live transcription with your own API key.
 

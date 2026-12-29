@@ -1,27 +1,27 @@
 # Connect GitHub
 
-Have the GitHub issues assigned to you turn into work items, each matched to one of your playbooks, which Claude Code, Codex or Antigravity then works through.
+Volant can create a work item for each GitHub issue assigned to you and match the issue to one of your playbooks. Claude Code, Codex or Antigravity then does the work.
 
-One of your agents can do all of this for you: see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To do it by hand, follow this page.
+One of your agents can do the whole setup for you: see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To set up GitHub by hand, follow this page.
 
 You need:
 
 - the GitHub CLI (`gh`), signed in;
 - a GitHub Projects board with your issues on it;
-- Claude Code or Codex, which match each issue to a playbook. Antigravity cannot do that yet, but it can do the work.
+- Claude Code or Codex, which match each issue to a playbook. Antigravity cannot match issues to playbooks yet, but Antigravity can do the work.
 
 ## Set it up in Settings
 
 First add your project and repository, as in [Getting started](getting-started.md).
 
-1. Add a playbook for each kind of work, such as `dev:fix-bug`. Its **Description** tells triage when to choose it, and its **Prompt** is what the session is told.
-2. Add a triage playbook: under **Advanced**, set **Kind** to Triage. Fill in its **Description**, and its **Classifier instructions**, which say how to choose among your playbooks.
-3. Add a GitHub source with your repository, login and project board, and choose the triage playbook on it.
-4. Select **Save**, then turn the source on with its icon above the list. A new source starts off.
+1. Add a playbook for each kind of work, such as `dev:fix-bug`. The **Description** tells triage when to choose the playbook, and the **Prompt** is what the session is told.
+2. Add a triage playbook: under **Advanced**, set **Kind** to Triage. Fill in the **Description**, and the **Classifier instructions**, which describe how to choose among your playbooks.
+3. Add a GitHub source with your repository, login and project board, and select the triage playbook for the source.
+4. Press **Save**, then turn the source on with its icon above the list. A new source is off until you turn the source on.
 
 ## Or copy a complete example
 
-This adds the same setup to `~/.volant/settings.json`. Merge it with what is already there, and replace the folder, names, login and board with your own. Volant Code picks up the change when you save the file.
+The example adds the same setup to `~/.volant/settings.json`. Merge the example with your existing settings, and replace the folder, names, login and board with your own. Volant applies the change when you save the file.
 
 ```json
 {
@@ -68,11 +68,11 @@ This adds the same setup to `~/.volant/settings.json`. Merge it with what is alr
 }
 ```
 
-What this does:
+After you save the file, turn the source on with its icon above the list.
 
-- A bug starts by itself, in a worktree of its own. `/fix-bug` stands for a skill of yours. Have it commit but not push, then ask for a review that proposes pushing the branch and opening a pull request. That happens when you press Approve.
-- Anything unclear waits for you to press Start.
+What the example does:
 
-Then turn the source on with its icon above the list.
+- Volant starts work on a bug automatically, in a separate worktree. Replace `/fix-bug` with one of your own skills. The skill should commit but not push, and then ask for a review that proposes pushing the branch and opening a pull request. When you press **Approve**, the agent pushes the branch and opens the pull request.
+- When the action is unclear, Volant does not start the work until you press **Start**.
 
-To change how it works, see [Sources](sources.md) and [Playbooks](playbooks.md).
+To change this setup, see [Sources](sources.md) and [Playbooks](playbooks.md).

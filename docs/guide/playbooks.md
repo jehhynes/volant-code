@@ -1,64 +1,64 @@
 # Playbooks
 
-A playbook tells an agent how to do one kind of work, such as fixing a bug or reviewing a pull request. It holds the prompt, the agent and model to use, and how much the agent may do alone.
+A playbook tells an agent how to do one kind of work, such as fixing a bug or reviewing a pull request. A playbook contains the prompt, the agent and model to use, and how much the agent may do alone.
 
-Volant Code comes with none, because the process is yours. For a first set made from the skills you already use, see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To write them by hand, see [Connect GitHub](connect-github.md).
+Volant comes with no playbooks, because the process is yours. For a first set made from the skills you already use, see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To write playbooks by hand, see [Connect GitHub](connect-github.md).
 
 ## Add a playbook
 
-A playbook's name has two parts, such as `dev:fix-bug`. The first is its namespace, which groups playbooks for one kind of ticket. Use lowercase letters, digits and hyphens.
+A playbook's name has two parts, such as `dev:fix-bug`. The first part is the namespace, which groups the playbooks for one kind of ticket. Use lowercase letters, digits and hyphens.
 
-1. In Settings, choose the project, then **New playbook** under Playbooks.
+1. In Settings, select the project, then **New playbook** under Playbooks.
 2. Fill in the namespace and the **Name**.
-3. In **Description**, say in one line when to use it. Triage chooses by this line.
+3. In **Description**, say in one line when to use the playbook. Triage chooses by this line.
 4. In **Prompt**, write what the agent should do. You can start one of your skills, as in `/fix-bug {{ticket.ref}}`.
-5. Select **Create**, then **Save**.
+5. Press **Create**, then **Save**.
 
 ## What the prompt can include
 
-Volant Code fills these in when the session starts:
+Volant fills in these placeholders when the session starts:
 
 | Placeholder | Becomes |
 |---|---|
 | `{{ticket.title}}`, `{{ticket.url}}` | The ticket's title and address |
-| `{{ticket.ref}}`, `{{ticket.number}}` | Its reference, such as `#12`, and its number |
-| `{{ticket.context}}` | Its text and comments |
-| `{{ticket.repo}}` | Its repository |
-| `{{ticket.source}}`, `{{ticket.sourceKey}}` | The source's name, and the ticket's key there |
-| `{{session.id}}`, `{{report}}` | The session's ID, and the command that it reports with |
+| `{{ticket.ref}}`, `{{ticket.number}}` | The ticket's reference, such as `#12`, and the ticket's number |
+| `{{ticket.context}}` | The ticket's text and comments |
+| `{{ticket.repo}}` | The ticket's repository |
+| `{{ticket.source}}`, `{{ticket.sourceKey}}` | The source's name, and the ticket's key in that source |
+| `{{session.id}}`, `{{report}}` | The session's ID, and the command that the session reports with |
 
-You do not have to explain how to report: Volant Code tells each session.
+You do not have to explain how to report: Volant tells each session.
 
-## Decide how much it does alone
+## Decide how much the agent does alone
 
 | Field | settings.json key | What it does |
 |---|---|---|
-| Auto-start | `autoStart` | The work starts by itself. Off, it waits for you to press Start. When the ticket was worked before, the work starts by itself only if something new happened on the ticket. |
-| Needs a worktree | `requiresWorktree` | The work item runs in the ticket's git worktree, away from your files. Off, it runs in the folder of the ticket's repository. |
+| Auto-start | `autoStart` | Volant starts the work automatically. When off, the work item stays in **Not started** until you press **Start**. If the ticket has an earlier work item, Volant starts the work automatically only when the ticket has newer activity. |
+| Needs a worktree | `requiresWorktree` | The session runs in the ticket's git worktree, away from your files. When off, the session runs in the folder of the ticket's repository. |
 | Session concurrency | `concurrency` | The most sessions of this playbook at once. |
 | Permission mode | `permissionMode` | How often the agent asks you: `acceptEdits`, `auto` or `bypassPermissions`. See [Questions and permissions](questions-and-permissions.md#decide-how-often-an-agent-asks). |
-| Model and harness | `harness`, `model`, `effort`, `speed` | The agent and model to use. What you leave out comes from Settings › Models and harnesses. |
+| Model and harness | `harness`, `model`, `effort`, `speed` | The agent and model to use. Anything you leave out comes from Settings › Models and harnesses. |
 
-## Decide how it ends
+## Decide how the work ends
 
-Under **Reports**, choose what the agent may tell Volant Code. In settings.json, the key is `reports`.
+Under **Reports**, select what the agent may tell Volant. In settings.json, the key is `reports`.
 
 | Report | What happens |
 |---|---|
-| Review (`review`) | The work item waits for your review. The agent can propose a next step, which **Approve** runs. |
-| Done (`done`) | The work item closes. If its ticket is still assigned to you, the work item is blocked instead, and you decide: **Mark done** closes it. |
+| Review (`review`) | Volant lists the work item under **Ready for review**. The agent can propose a next step, which **Approve** runs. |
+| Done (`done`) | Volant marks the work item done. If the ticket is still assigned to you, the work item is blocked instead. To close the work item, select **Mark done**. |
 | Worktree (`worktree`) | The ticket is linked to the worktree the agent reported. |
-| Playbook (`playbook`) | The work item changes to another playbook in the namespace. |
+| Playbook (`playbook`) | The agent can change the work item to another playbook in the namespace. |
 
-With neither Review nor Done, the work item waits for your review whenever the agent stops.
+With neither Review nor Done, Volant lists the work item under **Ready for review** whenever the agent stops.
 
 These fields change how a review works. All but the last need Review, and the first needs Done too:
 
 | Field | settings.json key | What it does |
 |---|---|---|
-| Review before done | `reviewBeforeDone` | The agent cannot close the work item before it has asked for a review. |
-| Approve publishes | `approvalSends` | Marks the work item as one where Approve pushes or posts something. It is only a mark: the agent's proposed step decides what happens. |
-| Approve in a new session | `approveInNewSession` | Approve runs the next step in a new session, which remembers nothing of this one. |
+| Review before done | `reviewBeforeDone` | The agent cannot close the work item before the agent has asked for a review. |
+| Approve publishes | `approvalSends` | Marks the work item as one where Approve pushes or posts something. The mark does not change what **Approve** does. The agent does the step that it proposed. |
+| Approve in a new session | `approveInNewSession` | **Approve** runs the next step in a new session. The new session does not have the earlier session's conversation. |
 | Group changes when ready for review | `groupChanges` | Sorts the changes [by purpose](reviewing-work.md#group-a-large-change-by-purpose) before you look. |
 
 ## Advanced fields
@@ -66,22 +66,22 @@ These fields change how a review works. All but the last need Review, and the fi
 | Field | settings.json key | What it does |
 |---|---|---|
 | Kind | `kind` | Task, or Triage for the playbook that [chooses the others](#how-triage-chooses-a-playbook). |
-| Rework of | `returnOf` | The earlier playbooks that this one follows up on, such as `dev:review-pr` for `dev:review-pr-followup`. Earlier work on the ticket under them then counts as rework. |
-| Page to open | `focus` | The page that the work item's Read first link opens: `ticket` or `pr`. |
+| Rework of | `returnOf` | The playbooks whose work this playbook follows up on, such as `dev:review-pr` for `dev:review-pr-followup`. The ticket's earlier work items with those playbooks then count as rework. |
+| Page to open | `focus` | The page that the work item's **Read first** link opens: `ticket` or `pr`. |
 
 ## How triage chooses a playbook
 
-When a ticket arrives, a model reads it and picks a playbook by its description. This is triage. It needs a playbook of its own, with instructions for choosing:
+For each new ticket, a model reads the ticket and chooses a playbook by the playbook's description. This step is called triage. Triage needs its own playbook, with instructions for choosing:
 
 1. Add a playbook. Under **Advanced**, set **Kind** to Triage.
-2. In **Classifier instructions**, say how to choose, and what to do when it is unclear. Volant Code adds the list of your playbooks at the end, or where you write `{{playbooks}}`.
-3. On the [source](sources.md), choose it as the **Triage playbook**.
+2. In **Classifier instructions**, say how to choose, and what to do when the choice is unclear. Volant adds the list of your playbooks at the end, or where you write `{{playbooks}}`.
+3. On the [source](sources.md), select the new playbook as the **Triage playbook**.
 
 Turn on **Rate priority** only if your instructions say how to judge urgency and severity.
 
 Settings › Triage sets the model, how many tickets are triaged at once (2 by default) and the time limit (180 seconds by default). Triage runs in Claude Code or Codex, not in Antigravity.
 
-If triage fails, the work item says why, with **Retry**.
+If triage fails, the work item shows the reason and a **Retry** button.
 
 ## Playbooks in settings.json
 
@@ -125,4 +125,4 @@ Playbooks are entries under `playbooks` in `~/.volant/settings.json`, and schedu
 }
 ```
 
-If you misspell a placeholder here, the work item fails when it starts and says why. Settings catches it when you save.
+If you misspell a placeholder in settings.json, Volant cannot start the work item, and the work item shows the reason. If you edit the playbook in Settings, Settings shows the mistake when you save.

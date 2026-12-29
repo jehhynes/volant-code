@@ -4,7 +4,7 @@ These pages are the user documentation. The website publishes them at each relea
 
 ## Start
 
-- [What Volant Code is](what-volant-is.md)
+- [What Volant is](what-volant-is.md)
 - [Getting started](getting-started.md)
 
 ## Daily work

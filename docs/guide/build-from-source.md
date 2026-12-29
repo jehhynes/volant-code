@@ -1,6 +1,6 @@
 # Build from source
 
-For working on Volant Code itself. To use it, install it on [Windows](install-windows.md), [Linux](install-linux.md) or [macOS](install-macos.md).
+This page is for work on Volant itself. To use Volant, install it on [Windows](install-windows.md), [Linux](install-linux.md) or [macOS](install-macos.md).
 
 ## What you need
 
@@ -39,7 +39,7 @@ npm run verify
 npm run install-local
 ```
 
-`npm run verify` checks builds, types and isolated tests; [testing.md](../testing.md) covers the rest. `npm run install-local` builds Volant Code and installs it into `~/.volant` (`%USERPROFILE%\.volant` on Windows). A running server restarts onto the new build once it is quiet, and the command waits for that. Run it again after each change.
+`npm run verify` checks builds, types and isolated tests; [testing.md](../testing.md) covers the rest. `npm run install-local` builds Volant and installs it into `~/.volant` (`%USERPROFILE%\.volant` on Windows). A running server restarts on the new build when the server finishes its current operations, and the command waits for the restart. Run `npm run install-local` again after each change.
 
 The first time, start the server and open the page. On Linux and macOS:
 
@@ -64,13 +64,13 @@ With the **Follow main** plugin, installing a new `main` on one computer install
 1. On each computer, check out `main`, pull, and run `npm run install-local`.
 2. On each computer's own page, turn on **Follow main** in Settings › Plugins.
 
-From then on, a computer that starts a new build tells the others which commit it runs. Each of them pulls `main` from its own `origin`, builds it and installs it without asking, and restarts once it is quiet. Every computer also checks when it starts and once an hour, in case it missed a message.
+From then on, a computer that starts a new build sends the commit of its build to the other computers. Each of the other computers pulls `main` from its own `origin`, builds and installs `main` without asking, and restarts when its server finishes its current operations. Every computer also checks for a new `main` when Volant starts and once an hour, in case a message was not received.
 
-It leaves your work alone. The bell says why when it skips an update:
+Follow main does not replace your own work. When Follow main skips an update, the bell shows the reason:
 
-- **You are testing a build:** a build made with uncommitted changes or from a branch is not replaced. Install `main` to follow it again.
-- **The checkout is in use:** it has uncommitted changes, is on another branch or has commits you have not pushed.
-- **A step failed:** the installed build stays. It tries again at the next check.
+- **You are testing a build:** a build made with uncommitted changes or from a branch is not replaced. To get updates again, install `main`.
+- **The checkout is in use:** the checkout has uncommitted changes, is on another branch or has commits you have not pushed.
+- **A step failed:** the installed build stays. Follow main tries again at the next check.
 
 A push that changes only documentation installs nothing. A build that installs and starts but has a fault reaches every computer that follows `main`; to go back, push a fix or a revert.
 

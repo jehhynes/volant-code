@@ -1,14 +1,14 @@
 # Installing plugins
 
-A plugin adds something to Volant Code: a place your work comes from, a way to dictate, an app or a gauge on the icon strip. This page covers the plugins that come with Volant Code and installing others. To make your own, see [Writing a plugin](plugins.md).
+A plugin adds something to Volant: a place your work comes from, a way to dictate, an app or a gauge on the icon strip. This page covers the plugins that come with Volant and installing others. To make your own, see [Writing a plugin](plugins.md).
 
-> Install only plugins you trust. Nothing restricts them: a plugin runs with your account's access to this computer, and inside Volant Code's page, with your sign-in, on every device you use.
+> Install only plugins you trust. Nothing restricts them: a plugin runs with your account's access to this computer, and inside Volant's page, with your sign-in, on every device you use.
 
-Install, update, turn on and remove plugins on the page of the computer that runs Volant Code. On a paired device, such as your phone, you can see them and change their own settings.
+Install, update, turn on and remove plugins on the page of the computer that runs Volant. On a paired device, such as your phone, you can see them and change their own settings.
 
 ## Included plugins
 
-These come with Volant Code and update with it.
+These plugins come with Volant and are updated with it.
 
 | Plugin | What it does | By default |
 |---|---|---|
@@ -17,32 +17,32 @@ These come with Volant Code and update with it.
 | [Speech server](../../plugins/speech-server/README.md) | Dictates through a speech server that you run on your network. | Off |
 | [Gemini dictation](../../plugins/gemini-dictation/README.md) | Dictates through Google's Gemini, with your own API key. | Off |
 | Zoho Desk | Brings in tickets from Zoho Desk. See [Sources](sources.md#add-a-zoho-desk-source). | Off |
-| Follow main | Keeps several computers that build Volant Code from source on the same version. See [Build from source](build-from-source.md#keep-several-computers-on-main). | Off |
+| Follow main | Keeps several computers that build Volant from source on the same version. See [Build from source](build-from-source.md#keep-several-computers-on-main). | Off |
 | CLI Proxy API quotas | Shows how much quota is left on a CLI Proxy API on your computer. | Off |
 
-Turn one on or off with the switch on its card in Settings › Plugins. The switch covers that computer only. To set up a plugin that has settings, such as Gemini dictation, select its name.
+Turn a plugin on or off with the switch on the plugin's card in Settings › Plugins. The switch applies only to the computer whose page you have open. To set up a plugin that has settings, such as Gemini dictation, press the plugin's name.
 
-A dictation plugin also has to be chosen: in Settings › Display, under **Dictation**.
+For a dictation plugin, also select the plugin under **Dictation** in Settings › Display.
 
-## Have an agent build one
+## Have an agent build a plugin
 
-If no plugin reads your ticket service, one of your agents can write one that does.
+If no plugin reads your ticket service, one of your agents can write a plugin for the service.
 
 1. In Settings › Plugins, open the **⋯** menu and select **Build a plugin…**.
-2. Name the service, choose the agent and press **Start**. The agent builds the plugin in `~/volant-plugins` on this computer.
-3. When it asks, approve adding the plugin. Then enter the service's key on the plugin's page in Settings, never in the conversation.
-4. Check that the tickets it finds are yours, then turn the source on with its icon above the list.
+2. Name the service, select the agent and press **Start**. The agent builds the plugin in `~/volant-plugins` on this computer.
+3. When the agent asks, approve adding the plugin. Then enter the service's key on the plugin's page in Settings, never in the conversation.
+4. Check that the tickets the agent finds are yours, then turn the source on with its icon above the list.
 
 The plugin only reads tickets, and stays on your computer unless you ask to publish it.
 
 ## Install a listed plugin
 
-The Volant Code plugin index lists plugins that others have made. You need the GitHub CLI (`gh`), signed in.
+The Volant plugin index lists plugins that others have made. You need the GitHub CLI (`gh`), signed in.
 
-1. In Settings › Plugins, select **Browse** and find the plugin.
-2. Select its card to see what it is, who made it and any reports about it.
-3. Select **Install…**. Nothing of the plugin has run yet. Check the owner, what the plugin adds, the result of its automated scan and any open reports.
-4. Select **Install and turn on**.
+1. In Settings › Plugins, open **Browse** and find the plugin.
+2. Press the plugin's card to see what the plugin does, who made it and any reports about it.
+3. Press **Install…**. Nothing of the plugin has run yet. Check the owner, what the plugin adds, the result of the automated scan and any open reports.
+4. Press **Install and turn on**.
 
 A clean scan is not a guarantee: automated scans miss malicious code. A listed plugin with no valid scan cannot be installed.
 
@@ -50,35 +50,35 @@ A clean scan is not a guarantee: automated scans miss malicious code. A listed p
 
 For a plugin in a GitHub repository, such as a private one:
 
-1. In Settings › Plugins, open the ⋯ menu beside the search and choose **Add from GitHub…**.
-2. Type the repository as `owner/name` and select **Add**. Your `gh` must be able to read it, and its latest release must be a [plugin release](plugins.md#release).
-3. Browse now lists it, marked "Added by you". Install it as above. It has not been scanned.
+1. In Settings › Plugins, open the ⋯ menu beside the search and select **Add from GitHub…**.
+2. Type the repository as `owner/name` and press **Add**. Your `gh` must be able to read the repository, and the latest release must be a [plugin release](plugins.md#release).
+3. **Browse** now lists the plugin, marked "Added by you". Install the plugin as above. The plugin has not been scanned.
 
-For a plugin in a folder on this computer, such as one you are writing:
+For a plugin in a folder on this computer, such as a plugin you are writing:
 
-1. In the same menu, choose **Add plugin folder…**.
-2. Type the folder that holds its `volant-plugin.json` and select **Next**.
-3. Check what it adds, select **Add**, then **Save**. Nothing in the folder runs until you save.
+1. In the same menu, select **Add plugin folder…**.
+2. Type the folder that holds the plugin's `volant-plugin.json` and press **Next**.
+3. Check what the plugin adds, press **Add**, then **Save**. Nothing in the folder runs until you save.
 
 ## Update a plugin
 
-Plugins never update by themselves. A plugin with a newer release shows **Update to v1.2.0…** on its card.
+Volant never updates a plugin automatically. When a plugin has a newer release, the plugin's card shows **Update to v1.2.0…**.
 
-1. Select it, and check the changes the same way as for an install.
-2. To update your paired computers too, check **Also update my other environments**. It covers those that run a release of the plugin from the same repository, and the result says what happened on each.
-3. Select **Install and turn on**.
+1. Press **Update to v1.2.0…**, and check the changes the same way as for an install.
+2. To update your paired computers too, check **Also update my other environments**. This option updates each paired computer that runs a release of the plugin from the same repository. The page shows the result for each computer.
+3. Press **Install and turn on**.
 
 ## Turn off or remove a plugin
 
-- **Turn off:** use the card's switch. An included plugin stops at once; for any other, select **Save**. The plugin keeps its settings.
-- **Remove:** choose **Remove…** in the card's ⋯ menu, then select **Save**. Its settings go with it. A plugin added from a folder keeps its folder. An included plugin can only be turned off.
+- **Turn off:** use the card's switch. An included plugin stops at once. For any other plugin, press **Save**. The plugin keeps its settings.
+- **Remove:** select **Remove…** in the card's ⋯ menu, then press **Save**. The plugin's settings are also removed. If you added the plugin from a folder, the folder stays. An included plugin can only be turned off.
 
-Turning off Zoho Desk while a Zoho Desk source is on is refused: turn the source off or remove it first.
+You cannot turn off Zoho Desk while a Zoho Desk source is on. First turn off or remove the source.
 
 ## When a plugin fails
 
-Its card in Settings › Plugins says what went wrong.
+The plugin's card in Settings › Plugins shows the problem.
 
-- **"Update the plugin.":** it does not fit this version of Volant Code.
-- **Its files changed on disk:** it stays off. Choose **Reinstall…** in the card's ⋯ menu.
-- **"Not installed here":** your settings name it, but this computer does not have it. Select **Install here**.
+- **"Update the plugin.":** the plugin does not work with this version of Volant.
+- **The plugin's files changed on disk:** the plugin stays off. Select **Reinstall…** in the card's ⋯ menu.
+- **"Not installed here":** your settings name the plugin, but the plugin is not installed on this computer. Press **Install here**.

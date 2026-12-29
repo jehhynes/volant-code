@@ -1,16 +1,16 @@
 # Update and uninstall
 
-This page is for Volant Code installed with `npx volant-code@latest`. If you built it from its repository, update it [there](build-from-source.md).
+This page is for Volant installed with `npx volant-code@latest`. If you built Volant from its repository, follow [Build from source](build-from-source.md) to update.
 
 ## Update
 
-When there is a new version, the bell shows it, with **Update…**. You can also find it in Settings › This environment › General.
+When there is a new version, the bell shows the version and an **Update…** button. The new version also shows in Settings › This environment › General.
 
-1. Choose **Update…**, then **Update**.
-2. Wait while Volant Code installs it. It restarts onto the new version as soon as it is idle, so that can come a little later. Open sessions keep running.
-3. Each open page then shows **Update ready**. Finish what you are typing, then select **Reload**.
+1. Press **Update…**, then **Update**.
+2. Wait while Volant installs the new version. The server restarts on the new version when the server finishes its current operations, so the restart can come a little later. Open sessions keep running.
+3. Each open page then shows **Update ready**. Finish what you are typing, then press **Reload**.
 
-Or update from a terminal. Your settings and work stay:
+You can also update from a terminal. The update does not remove your settings or your work:
 
 ```bash
 npx volant-code@latest
@@ -18,11 +18,11 @@ npx volant-code@latest
 
 ## Turn off the update check
 
-Volant Code asks npm once a day whether there is a new version. It sends nothing about you or your work, and installs nothing by itself.
+Volant asks npm once a day whether there is a new version. The request contains no information about you or your work, and Volant does not install the version automatically.
 
-To stop it, turn off **Check for updates** in Settings › This environment › General and select **Save**. **Check now** still works.
+To stop the daily check, turn off **Check for updates** in Settings › This environment › General and press **Save**. **Check now** still works.
 
-## Where your data lives
+## Where your data is stored
 
 Everything is on your computer, in `~/.volant` (`%USERPROFILE%\.volant` on Windows):
 
@@ -34,7 +34,7 @@ Everything is on your computer, in `~/.volant` (`%USERPROFILE%\.volant` on Windo
 | `plugins/` | Plugins you installed |
 | `server.log`, `holder.log` | Logs |
 
-If you moved the config folder, `settings.json` and `themes/` are there instead. Settings › Advanced shows where.
+If you moved the config folder, `settings.json` and `themes/` are in that folder instead. Settings › Advanced shows the folder.
 
 ## Uninstall
 
@@ -42,6 +42,6 @@ If you moved the config folder, `settings.json` and `themes/` are there instead.
 npx volant-code@latest uninstall
 ```
 
-This stops Volant Code and removes it, with its autostart and what it added to your agents' settings. Your work items, settings, plugins and logs stay in `~/.volant`. To remove them too, delete that folder, and your config folder if you moved it.
+This command stops Volant and removes it, with its autostart and what it added to your agents' settings. Your work items, settings, plugins and logs stay in `~/.volant`. To remove your data too, delete that folder, and your config folder if you moved it.
 
-It refuses while sessions are open. Stop them first, or add `--yes` to end them. Some sessions, such as Codex's, block it even with `--yes` while they work or wait for an answer; stop those in Volant Code.
+The command does not uninstall Volant while sessions are open. First stop the sessions, or add `--yes` to end the sessions. Some sessions, such as Codex sessions, prevent the uninstall even with `--yes` while they work or wait for an answer. Stop those sessions in Volant.

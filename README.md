@@ -19,7 +19,7 @@
 npx volant-code@latest
 ```
 
-Installs Volant Code, sets it to start with your computer (`--no-autostart` to skip) and opens it. You need [Node.js](https://nodejs.org/) 24 or newer, Git, and Claude Code, Codex or Antigravity, signed in. [Set up your first project](#get-started) · [Windows](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-windows.md) · [Linux](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-linux.md) · [macOS](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-macos.md)
+Installs Volant, sets it to start with your computer (`--no-autostart` to skip) and opens it. You need [Node.js](https://nodejs.org/) 24 or newer, Git, and Claude Code, Codex or Antigravity, signed in. [Set up your first project](#get-started) · [Windows](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-windows.md) · [Linux](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-linux.md) · [macOS](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-macos.md)
 
 Free and open source. Full docs: [volantcode.dev/docs](https://volantcode.dev/docs/).
 
@@ -41,12 +41,12 @@ Come back to a bug after a week and you don't have to hunt for anything. Everyth
 - **Every change:** the diffs and files, even across several worktrees.
 - **Every link:** the issue, the pull request and the rest. With the optional [browser extension](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-browser-extension.md#embedded-browser-tabs), those pages open as tabs inside the work item.
 
-## Work goes the way you decide
+## You decide how the work is done
 
 - **Your process:** Volant comes with no process of its own. Your [playbooks](https://github.com/jehhynes/volant-code/blob/main/docs/guide/playbooks.md) and skills set the steps, and how much agents do alone: check in at every step, or go all the way to merged.
-- **It arrives by itself:** issues assigned to you come in on their own, and each is matched to one of your playbooks.
-- **Agents come to you:** they ask their questions and request your review in one consistent way, and whatever waits on you is listed first.
-- **You can step in at any time:** watch a session work, or send it a message.
+- **Your issues are added for you:** Volant adds the issues assigned to you automatically, and matches each issue to one of your playbooks.
+- **Agents come to you:** they ask their questions and request your review in one consistent way, and the work that needs your answer or review is listed first.
+- **You can step in at any time:** watch a session work, or send the session a message.
 
 ## Decide in seconds
 
@@ -73,7 +73,7 @@ When the work is done, read the changes next to the conversation, quote a line t
 
 Your phone, tablet and computer all get the same Volant. There is no lite mobile version.
 
-**Nothing to install.** Scan a code to open it on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set it up once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/devices.md).
+**Nothing to install.** Scan a code to open Volant on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set up private access once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/devices.md).
 
 **All your computers at once.** Run agents on your laptop, desktop and server, and [work across them as one](https://github.com/jehhynes/volant-code/blob/main/docs/guide/several-computers.md).
 
@@ -85,7 +85,7 @@ Your phone, tablet and computer all get the same Volant. There is no lite mobile
 
 Bring your VS Code theme. Then write a plugin, or have one of your agents write it for you:
 
-- **Your own sources:** bring in work from your issue tracker, help desk or inbox. If Volant cannot read yours yet, [an agent builds the plugin](https://github.com/jehhynes/volant-code/blob/main/docs/guide/installing-plugins.md#have-an-agent-build-one).
+- **Your own sources:** bring in work from your issue tracker, help desk or inbox. If Volant cannot read yours yet, [an agent builds the plugin](https://github.com/jehhynes/volant-code/blob/main/docs/guide/installing-plugins.md#have-an-agent-build-a-plugin).
 - **Your own views:** build a dashboard, a report or a whole tool inside Volant.
 - **Your own dictation:** plug in the speech recognition you prefer.
 
@@ -99,25 +99,25 @@ Bring your VS Code theme. Then write a plugin, or have one of your agents write 
 
 ## Get started
 
-1. **Install:** run `npx volant-code@latest`. It installs Volant and opens it.
-2. **Connect your process:** press **Continue**, and one of your agents connects the tickets, repositories and skills you already work with. Nothing is applied until you approve it.
+1. **Install:** run `npx volant-code@latest`. The command installs Volant and opens the app in your browser.
+2. **Connect your process:** press **Continue**, and one of your agents connects the tickets, repositories and skills you already work with. Nothing is applied until you approve the setup.
 3. **Start:** press **Start** on a ticket, or press **+** above the list and describe a task.
 
 Prefer to set it up yourself? See [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md) and [Connect GitHub](https://github.com/jehhynes/volant-code/blob/main/docs/guide/connect-github.md), which has a complete example to copy. For Zoho Desk, see [Sources](https://github.com/jehhynes/volant-code/blob/main/docs/guide/sources.md#add-a-zoho-desk-source).
 
-To remove Volant Code, see [Update and uninstall](https://github.com/jehhynes/volant-code/blob/main/docs/guide/update-and-uninstall.md).
+To remove Volant, see [Update and uninstall](https://github.com/jehhynes/volant-code/blob/main/docs/guide/update-and-uninstall.md).
 
-## What Volant is not
+## What Volant Code is not
 
 - **Not another agent or harness.** You already have good ones. Volant is where you run them from.
-- **Not a software factory.** You are the engineer, and the process is yours. Volant keeps you on top of it, however much you automate.
+- **Not a software factory.** You are the engineer, and the process is yours. Volant keeps you in control, however much you automate.
 - **Not another issue tracker.** Keep the one you have. Volant reads your tickets and leaves them where they are.
-- **Not a team platform.** It is built around one developer: you. There are no seats, roles or admin screens to set up.
+- **Not a team platform.** Volant is built around one developer: you. There are no seats, roles or admin screens to set up.
 
 ## Learn more
 
 - [The docs](https://volantcode.dev/docs/): how to use everything
-- [Build from source](https://github.com/jehhynes/volant-code/blob/main/docs/guide/build-from-source.md): to change Volant Code itself
+- [Build from source](https://github.com/jehhynes/volant-code/blob/main/docs/guide/build-from-source.md): to change Volant itself
 - For contributors: [product goals and principles](https://github.com/jehhynes/volant-code/blob/main/docs/product.md), [architecture](https://github.com/jehhynes/volant-code/blob/main/docs/architecture.md) and [testing](https://github.com/jehhynes/volant-code/blob/main/docs/testing.md)
 
 [MIT](https://github.com/jehhynes/volant-code/blob/main/LICENSE)

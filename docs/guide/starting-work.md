@@ -1,45 +1,45 @@
 # Starting and scheduling work
 
-Work can start when you press Start, by itself when a ticket arrives, or on a schedule.
+You can start work yourself. Volant can also start work automatically, when a ticket is assigned to you or at a scheduled time.
 
 ## Start something of your own
 
-Press **+** above the list, choose the folder, describe the task and press **Start**, the arrow in the message box.
+Press **+** above the list, select the folder, describe the task and press **Start**, the arrow in the message box.
 
-Volant Code does not keep a to-do list. To save work for later, make a ticket for it in your issue tracker.
+Volant does not keep a to-do list. To save work for later, make a ticket for it in your issue tracker.
 
 ## Start a work item
 
-A work item waits in Not started, with the [playbook](playbooks.md) that triage chose for its ticket.
+A new work item is in **Not started**, with the [playbook](playbooks.md) that triage chose for the ticket.
 
-- Press **Start** in the row to begin at once.
-- To read or edit the prompt first, or to use another playbook, agent or model this once, select the row, then press **Start** there. In a narrow window that opens on the ticket's website, select the **Agent** tab to see the prompt.
+- Press **Start** in the row to start the work at once.
+- To read or edit the prompt first, or to use another playbook, agent or model this time only, select the row, then press **Start** in the message box. In a narrow window that opens on the ticket's website, select the **Agent** tab to see the prompt.
 
-Only so many sessions run at once: 2, unless you change **Session concurrency** in Settings › Sessions. The others wait in line, and each row says what it waits for. While one waits, **Change start…** in its menu changes how it will run.
+Volant runs 2 sessions at the same time, unless you change **Session concurrency** in Settings › Sessions. Other work items stay queued, and each row shows the reason. To change how a queued work item will run, select **Change start…** in the row's menu.
 
-## Let work start by itself
+## Start work automatically
 
-Work starts by itself only when all three of these are on:
+Volant starts work automatically only when all three of these settings are on:
 
 - **Auto-start** in Settings › Sessions, for this computer. On by default.
 - **Auto-start** on the project's General page in Settings, for this computer. On by default. A change applies at once, without **Save**.
 - **Auto-start** on the playbook. Off by default.
 
-To pause it for a while, use the auto-start switch above the list. It turns the project setting off, or on again, for every project that the list shows. New work then waits in Not started; work already in line still runs.
+To pause automatic starts, turn off the **Auto-start** switch above the list. The switch changes the project setting for every project that the list shows. While the setting is off, new work items stay in **Not started**. Volant still starts the work items that are already queued.
 
 ## Schedules
 
-A schedule runs a playbook at set times, such as a weekly cleanup.
+With a schedule, Volant creates a work item with a playbook at set times, such as for a weekly cleanup.
 
-1. In Settings, choose the project, then **New schedule** under Schedules. Give it a name and select **Create**.
-2. Choose its **Playbook** and **Repository**. The playbook cannot be one that needs a worktree.
-3. Under **Runs**, choose Every day, Every week or Every month, and set the day and time. A schedule without a period does not run.
-4. Select **Save**.
+1. In Settings, select the project, then **New schedule** under Schedules. Type a name for the schedule and press **Create**.
+2. Select the **Playbook** and the **Repository**. Select a playbook that does not need a worktree.
+3. Under **Runs**, select Every day, Every week or Every month, and set the day and time. Without a period, Volant creates no work items for the schedule.
+4. Press **Save**.
 
-The run starts by itself if the three switches above are on; otherwise it waits for you in Not started.
+At the set time, Volant creates a work item. If the three switches above are on, Volant also starts the work. Otherwise, the work item stays in **Not started** until you press **Start**.
 
-- If your computer was off at the time, it runs once when Volant Code starts again.
-- If the last run is still open, the next one is skipped.
-- In a month without the chosen day, it runs on the month's last day.
+- If Volant was not running at the set time, it creates one work item after it starts again. It creates none if the period, day or time of the schedule changed, or if an earlier work item for the schedule is still open.
+- If an earlier work item for the schedule is still open, Volant does not create another work item.
+- In a month without the selected day, Volant uses the month's last day.
 
 In settings.json, a schedule is an entry under `schedules`; see the [example](playbooks.md#playbooks-in-settingsjson).
