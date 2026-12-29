@@ -11,6 +11,8 @@ import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
+import type { Route } from '../shell/route.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { listeners } from '../shell/listeners.js';
 import type { Store } from '../shell/store.js';
 import type { Pool } from './linksFeature.js';
@@ -107,8 +109,8 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     const workItemId = session.scope()?.workItemId ?? null;
     const kind = shown();
 
-    // A tab the server does not keep, as Changes, lasts as long as the page shows the work item.
-    if (workItemId === null || kind.saved === undefined) {
+    // A tab the server does not keep, as Changes, lasts as long as the page shows the work item; a tab window keeps none.
+    if (inTabWindow() || workItemId === null || kind.saved === undefined) {
       return;
     }
 
@@ -166,6 +168,13 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     }
   };
   const closeTab = (id: string, focused = false): void => closeTabs([id], null, focused);
+
+  /** The address's part of the tab of the strip shown that `id` names; null for the conversation's, which no tab window shows. */
+  const routeOf = (id: string): Pick<Route, 't' | 'with'> | null => {
+    const tab = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).find((one) => one.id === id);
+
+    return tab === undefined || tab.kind === choice().home ? null : (tab.kind.routeOf?.(tab) ?? tab.kind.route());
+  };
 
   return {
     /** Builds the choice of the page's tab kinds, given in strip order, once they are built; the page reads the choice for its draw. */
@@ -239,6 +248,7 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     saveTab,
     closeTab,
     closeTabs,
+    routeOf,
     /**
      * Closes the selected tab of the strip shown when it has a close mark (`closeTab`), as Ctrl+W in the installed app; does nothing while the page
      * shows no work item's tabs or when the selected tab has no close mark.

@@ -22,6 +22,9 @@ import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import { artifactsKind } from '../tabs/artifactTabs.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
+import { routeWith } from '../shell/route.js';
+import type { Route } from '../shell/route.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { artifactFullPath } from '../files/artifacts.js';
 import type { TabKind } from '../tabs/tabs.js';
 import { artifactsSlice } from './artifactsSlice.js';
@@ -52,6 +55,8 @@ export function validDocuments(set: Readonly<Record<string, unknown>>): boolean 
 /** What the documents reach outside the page's state: the store they add their slices to, the server, this device's and this tab's storage, the clock and the diff viewer. */
 export interface DocumentPorts {
   store: Store;
+  /** Opens a tab of the shown work item in a window of its own. */
+  openTabWindow(tab: Pick<Route, 't' | 'with'>): void;
   /** The stream's events, once the page applied each. */
   moments: Pick<PageMoments, 'event'>;
   /** Posts a page command with the page key (call.ts): an artifact's close or reopen. */
@@ -299,22 +304,25 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     },
   };
 
+  // A link in a tab window opens another, as the window has no strip to come back by.
+  const openFile = (path: string, line: number | null): void => (inTabWindow() ? ports.openTabWindow({ t: 'file', with: routeWith({ p: path, l: line }) }) : openFileTab(path, line));
+
   return {
     artifactsKind: artifactsTab,
     fileKind: file,
     tabs: tabSet,
     /** Opens a file's tab at `line`, or selects the tab it has; not `chosen` for a restore. */
-    openFile: openFileTab,
+    openFile: (path: string, line: number | null = null): void => openFile(path, line),
     /** Opens the file a link to a path names (`linkTarget`) in its tab, at the line it names. */
     openFileLink: (target: string): void => {
       const link = linkTarget(target);
 
       if (link !== null) {
-        openFileTab(link.path, link.line);
+        openFile(link.path, link.line);
       }
     },
     /** Opens an artifact's tab, or selects the tab it has. */
-    openArtifact: (path: string): void => openArtifactTab(path),
+    openArtifact: (path: string): void => (inTabWindow() ? ports.openTabWindow({ t: `artifact:${path}` }) : openArtifactTab(path)),
     /** The work item's artifacts, newest first, and their folder; null when it has none. */
     artifacts: artifacts.list,
     artifactsDir: artifacts.dir,

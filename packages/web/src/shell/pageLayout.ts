@@ -1,6 +1,7 @@
 // The page's layout: the columns as last fitted to the page's width, the list pinned as a column or not, the
 // list the operator chose over the work item on a narrow screen and the column maximized, each with the class the stylesheets read; and, from
 // the operator's choice and the selection's, whether a work item's conversation takes the list's place there. Only this module writes it.
+import { inTabWindow } from './tabWindow.js';
 import { device } from './deviceStorage.js';
 import type { Layout } from './layout.js';
 import type { SelectionSlice } from './selection.js';
@@ -32,7 +33,10 @@ export function pageLayout(store: Store, root: HTMLElement, selection: Pick<Sele
   /** Whether a work item's conversation, or New session's draft, takes the list's place on a narrow screen: one is asked for, and the operator has not chosen the list over it. */
   const workItemOpen = (): boolean => !slice.get().listChosen && (selection.wanted() !== null || covered());
   const wide = (): boolean => slice.get().columns?.wide === true;
-  const maximize = (on: boolean): void => {
+  const maximize = (asked: boolean): void => {
+    // A tab window is its column alone, so the conversation never counts as shown there.
+    const on = asked || inTabWindow();
+
     root.classList.toggle('maximized', on);
 
     if (slice.get().maximized !== on) set({ maximized: on });

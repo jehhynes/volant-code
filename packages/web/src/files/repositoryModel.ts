@@ -163,6 +163,8 @@ export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
 export const UNCOMMITTED: ChangeRange = { from: 'HEAD', to: 'worktree' };
 /** What is not on the branch's upstream: its commits since it parted from the upstream, and the working tree. */
 export const OUTGOING: ChangeRange = { from: 'upstream', to: 'worktree' };
+/** Where a range to the working tree starts, for an address; null for All changes, and for a range that ends elsewhere. */
+export const rangeStart = (range: ChangeRange): string | null => (range.to === 'worktree' && range.from !== ALL_CHANGES.from ? range.from : null);
 /** Whether this device pins the Changes tree beside the diffs, and how wide it keeps it. */
 export const TREE_PIN_KEY = 'volant.changesTreePinned';
 export const TREE_WIDTH_KEY = 'volant.changesTreeWidth';

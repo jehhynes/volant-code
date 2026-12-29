@@ -336,6 +336,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
 
     return row === null ? owners.list.icons() : owners.list.iconsOf(row);
   };
+  const shownAt = (url: string): string => tabs.location(url)?.at ?? url;
   const kind: TabKind = linksKind({
     open: showTab,
     close: closeTab,
@@ -343,6 +344,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     link: () => iframe.selected,
     browser: () => showBrowser(),
     icons: rowIcons,
+    at: shownAt,
     iframe: () => iframe,
     Pane: () => h(BrowserPane, { iframe, links: tabs, row: owners.list.row(), review: owners.list.review(), external, getExtension, icons: rowIcons }),
     openLink: (url) => openLink(url, '', false),
@@ -485,7 +487,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     end: () => {
       if (owners.cover.pool() !== null) owners.cover.end();
     },
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, open: showTab, close: closeTab }),
+    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, at: shownAt, open: showTab, close: closeTab }),
     closeTabs: (closing, keep) => {
       closing.forEach((tab) => iframe.close(tab.subject));
       if (closing.some((tab) => tab.selected)) keep?.choose();

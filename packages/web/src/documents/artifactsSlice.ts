@@ -11,6 +11,7 @@ import type { Answer } from '../connection/request.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import type { SavedTabs } from '../tabs/tabCommands.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { ARTIFACTS_OPENED, ARTIFACTS_SEEN, archivedArtifacts, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../files/artifactState.js';
 import type { ArtifactsOpened, ArtifactsSeen } from '../files/artifactState.js';
 
@@ -91,6 +92,9 @@ export function artifactsSlice(
   const list = (): readonly ArtifactView[] => slice.get().list;
   /** The artifacts whose tabs are closed for the open work item: the server's, with this page's changes since over them. */
   const closed = (): Set<string> => {
+    // A tab window keeps its artifact when the tab closes on the page beside it.
+    if (inTabWindow()) return new Set();
+
     const workItemId = workItem();
     const server = tabs.saved();
     let shut: readonly Closed[] = server != null && server.workItemId === workItemId ? server.closed : [];

@@ -1,5 +1,6 @@
 // The web page's History tab: the ticket's head, the session's state pinned at the head of one timeline, and the
 // ticket's activity with every state a session wrote, from the views the server builds, drawn by the page's own code.
+import { inTabWindow } from '../shell/tabWindow.js';
 import type { VNode } from 'preact';
 import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
@@ -175,7 +176,8 @@ export function historyTarget(link: HistoryLink, local = true): HistoryTarget | 
     return { kind: 'folder' };
   }
 
-  if (open.type === 'open' && Number.isInteger(open['workItemId']) && typeof open['session'] === 'string' && open['session'] !== '') {
+  // A tab window has no conversation to show a session in.
+  if (!inTabWindow() && open.type === 'open' && Number.isInteger(open['workItemId']) && typeof open['session'] === 'string' && open['session'] !== '') {
     return { kind: 'session', workItemId: open['workItemId'] as number, sessionId: open['session'] };
   }
 

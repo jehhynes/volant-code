@@ -16,17 +16,20 @@ const DRIFT_PX = 10;
 export interface TabMenuActions {
   /** Closes the tabs, each with a close mark; where that closes the selected tab, `keep` is chosen, or without it a neighbor shows. */
   close(tabs: readonly TabView[], keep: TabView | null): void;
+  /** What opens the tab in a window of its own; null for a tab that has none. */
+  openWindow(tab: TabView): (() => void) | null;
   /** Opens a web address in a normal browser tab. */
   browse(url: string): void;
 }
 
-/** The rows of `tab`'s menu, among the strip's `tabs` in strip order; a close row that would close nothing is disabled. */
+/** The rows of `tab`'s menu, among the strip's `tabs`, those it shows first; a close row that would close nothing is disabled. */
 function Rows({ tab, tabs, actions, close }: { tab: TabView; tabs: readonly TabView[]; actions: TabMenuActions; close: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const closable = tabs.filter((one) => one.closable);
   const others = closable.filter((one) => one.id !== tab.id);
   const right = tabs.slice(tabs.findIndex((one) => one.id === tab.id) + 1).filter((one) => one.closable);
   const { copy, web } = tab;
+  const openWindow = actions.openWindow(tab);
   const run = (action: () => void) => (): void => {
     close();
     action();
@@ -41,12 +44,9 @@ function Rows({ tab, tabs, actions, close }: { tab: TabView; tabs: readonly TabV
       <MenuRow action="tab-close-others" label={t('tabs.menu.closeOthers.label')} disabled={others.length === 0} onClick={run(() => actions.close(others, tab))} />
       <MenuRow action="tab-close-right" label={t('tabs.menu.closeRight.label')} disabled={right.length === 0} onClick={run(() => actions.close(right, tab))} />
       <MenuRow action="tab-close-all" label={t('tabs.menu.closeAll.label')} disabled={closable.length === 0} onClick={run(() => actions.close(closable, null))} />
-      {web === undefined ? null : (
-        <>
-          <div class="menu-separator" role="separator"></div>
-          <MenuRow action="tab-browse" icon="globe" label={t('tabs.browser.open.label')} onClick={run(() => actions.browse(web))} />
-        </>
-      )}
+      {openWindow === null && web === undefined ? null : <div class="menu-separator" role="separator"></div>}
+      {openWindow === null ? null : <MenuRow action="tab-window" icon="link-external" label={t('files.openWindow.label')} onClick={run(openWindow)} />}
+      {web === undefined ? null : <MenuRow action="tab-browse" icon="globe" label={t('tabs.browser.open.label')} onClick={run(() => actions.browse(web))} />}
       {copy === undefined ? null : (
         <>
           <div class="menu-separator" role="separator"></div>

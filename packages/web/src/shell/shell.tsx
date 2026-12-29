@@ -1,5 +1,6 @@
 // The page's root component: it draws the frame and its hosts. The page's tree fills the regions' hosts
 // through portals (pageTree.tsx); the composer, Settings and the toast draw into hosts of their own (island.ts).
+import { inTabWindow } from './tabWindow.js';
 import type { ComponentChild, VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
 import { mount, unmount } from './island.js';
@@ -90,6 +91,8 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label={t('app.frame.conversationWidth.label')} aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} data-tip={t('app.frame.resize.tip')}></div>
       <aside id="detail" class="detail" aria-label={t('app.frame.sidePanel.label')}>
         <div class="detail-head"></div>
+        {/* A tab window hides the other two (shell.css). */}
+        {inTabWindow() ? <div class="conn-banner-host"></div> : null}
         <div class="detail-body scroll"></div>
       </aside>
       <nav class="bottom-bar" aria-label={t('app.frame.navigation.label')}></nav>

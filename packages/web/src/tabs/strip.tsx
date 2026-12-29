@@ -194,8 +194,9 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
   });
   const all = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
   const rows = all.filter((one) => one.leads !== true);
-  const menu = useTabMenu(tabs, strip, strip.row);
   const { shown: fitted, hidden } = fitTabs(tabs, fit, all.length > 0);
+  // Close to the right follows what the strip shows: the tabs in it, then those in More.
+  const menu = useTabMenu([...fitted, ...hidden], strip, strip.row);
   const owned = new Set(all.flatMap((one) => (one.tab === undefined ? [] : [one.tab])));
   const others: Listed[] = [...hidden.filter((tab) => !owned.has(tab.id)), ...all.filter((one) => one.leads === true)];
 

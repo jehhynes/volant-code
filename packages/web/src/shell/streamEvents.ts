@@ -1,5 +1,6 @@
 // The page's stream: each event it sends, applied to the page's slices in the order the page needs, then
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
+import { inTabWindow } from './tabWindow.js';
 import { t } from '../language/pageTexts.js';
 import { buildText } from '../connection/buildText.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
@@ -97,6 +98,9 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
    * conversation is on screen gets nothing, on any device: its card arriving there is the alert.
    */
   const announceNeeds = (environment: Environment, all: readonly NeedsItem[]): void => {
+    // The page beside a tab window gives the alert.
+    if (inTabWindow()) return;
+
     const shows = list.projectOf(environment.address);
     const alerts = deviceAlerts(device);
     const notify = notifying(alerts);

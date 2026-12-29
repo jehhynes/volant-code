@@ -1,5 +1,6 @@
 // The sashes that set the work items' and the conversation's widths, and the page's columns fitted again to them,
 // to the page's width and to the list's pin.
+import { inTabWindow } from './tabWindow.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth } from './layout.js';
 import { device } from './deviceStorage.js';
 import type { Frame } from './shell.js';
@@ -49,7 +50,7 @@ export function sashes(root: HTMLElement, hosts: Pick<Frame, 'sideSash' | 'drawe
   const relayout = (): void => {
     const phone = isPhone();
 
-    layout.fit(fitLayout(window.innerWidth, sideWidth(sideSash.width(), window.innerWidth), layout.columns(), chatNeed(chatSash.width()), layout.pinned(), phone), phone);
+    layout.fit(inTabWindow() ? { list: false, wide: true } : fitLayout(window.innerWidth, sideWidth(sideSash.width(), window.innerWidth), layout.columns(), chatNeed(chatSash.width()), layout.pinned(), phone), phone);
   };
 
   relayout();

@@ -1740,6 +1740,13 @@ describe('the page in use', () => {
     // link in its place again.
     await fromHost({ type: 'volant-iframe-location', url: 'https://github.com/o/r/pull/99', at: 'https://github.com/o/r/pull/99/files', refused: false });
     expect(root.querySelector('.address-bar .address')?.getAttribute('data-tip')).toBe('github.com/o/r/pull/99/files');
+    // So do its tab's menu's own link actions.
+    act(() => void root.querySelector('[data-id="link:https://github.com/o/r/pull/99"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
+    const windowed = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    act(() => root.querySelector<HTMLElement>('[data-action="tab-window"]')!.click());
+    expect(windowed.mock.calls[0]![0]).toBe('https://github.com/o/r/pull/99/files');
+    windowed.mockRestore();
     await click('[data-action="address-more"]');
     await click('[data-action="address-home"]');
     expect(postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe-go')).toEqual([{ type: 'volant-iframe-go', url: 'https://github.com/o/r/pull/99', to: 'https://github.com/o/r/pull/99' }]);

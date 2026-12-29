@@ -11,6 +11,7 @@ import { CHAT_MAX, SIDE_MAX, SIDE_MIN } from './shell/sashes.js';
 import { selectAnswers } from './shell/selectAnswers.js';
 import { drawShell } from './shell/shell.js';
 import { Store } from './shell/store.js';
+import { inTabWindow } from './shell/tabWindow.js';
 import { streamEvents } from './shell/streamEvents.js';
 
 /**
@@ -20,6 +21,8 @@ import { streamEvents } from './shell/streamEvents.js';
 export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } {
   // The page's frame (shell.tsx): the hosts its regions and islands are drawn into.
   const shell = drawShell(root, { min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX });
+  root.classList.toggle('tab-window', inTabWindow());
+
   // The page's state (store.ts), a slice per owner.
   const store = new Store();
   // The worktree browser's Changes and Files tabs' own store.
@@ -55,7 +58,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       store, link, listed, list, header: page.header, session, selecting, layout, choice, kinds: page.tabKinds, tabFit: page.tabFit, tabs, composer, holdTalk: page.holdTalk,
       stopping: page.stopping, pool: links.pool, cover: page.cover, links, layers: page.layers, consoles: page.consoles, seen: page.seen,
       cards: page.cards, workTabs, browsing, connection, focus, opening: page.opening, sessionOpening: selection.sessionOpening, openingActions: answers.opening,
-      diagrams: page.diagrams, markdownLinks: page.markdownLinks, plugins: page.plugins, subagents: page.subagents,
+      diagrams: page.diagrams, markdownLinks: page.markdownLinks, plugins: page.plugins, subagents: page.subagents, openOwnWindow: page.openOwnWindow, openTabWindow: page.openTabWindow,
     },
     { now: () => deps.now(), fetch: deps.fetch, frame: deps.frame, signal },
   );

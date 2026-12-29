@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { patchLines } from '../../changes/changes.js';
 import { quoteText } from '../fileView.js';
@@ -374,6 +374,31 @@ describe('the repository tree', () => {
     expect(fixture.rows().map(([label]) => label)).not.toContain('const pool = exact();');
     await fixture.openFilesTab();
     expect(fixture.rows().map(([label]) => label)).toContain('const pool = exact();');
+  });
+
+  it('opens Changes and Files from each other in a window of their own in a tab window, which has no strip to come back by', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    const asked = () => new URLSearchParams(new URL(String(opened.mock.calls.at(-1)![0])).hash.slice(1));
+
+    onTestFinished(() => (opened.mockRestore(), history.replaceState(null, '', '/#')));
+    history.replaceState(null, '', '/#w=1');
+    await fixture.start();
+    await fixture.openTab();
+    history.replaceState(null, '', `/page/?tab-window${location.hash}`);
+    fixture.viewer!.onLine!('README.md', 'new', 3);
+    await rendered();
+    expect([asked().get('t'), asked().get('p'), asked().get('l')]).toEqual(['files', 'README.md', '3']);
+    expect(fixture.root.querySelector('[data-id="changes"]')!.getAttribute('aria-selected')).toBe('true');
+    history.replaceState(null, '', `/${location.hash}`);
+    await fixture.openFilesTab();
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    history.replaceState(null, '', `/page/?tab-window${location.hash}`);
+    fixture.root.querySelector<HTMLElement>('.changes-bar [data-action="file-diff"]')!.click();
+    await rendered();
+    expect([asked().get('t'), asked().get('f'), asked().get('r')]).toEqual(['changes', 'README.md', 'HEAD']);
+    expect(fixture.root.querySelector('[data-id="files"]')!.getAttribute('aria-selected')).toBe('true');
   });
 
   it('shows a file\'s diff in the uncommitted changes when the shown range lacks it', async () => {

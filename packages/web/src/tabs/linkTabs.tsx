@@ -49,6 +49,8 @@ export interface LinksStripInput {
   browser(): boolean;
   /** The source kinds' declared logos by kind (list.tsx `sourceIcons`). */
   icons(): Readonly<Record<string, SourceIcon>>;
+  /** The page a link's frame shows now, as its address bar does: the link's own until the frame says otherwise. */
+  at(url: string): string;
   /** A link's tab or More row chosen, and its close mark. */
   open(url: string): void;
   close(url: string): void;
@@ -75,8 +77,8 @@ export function linksStrip(input: LinksStripInput): StripKind {
           closable: true,
           subject: link.url,
           label: link.label,
-          copy: { what: 'link', text: link.url },
-          web: link.url,
+          copy: { what: 'link', text: input.at(link.url) },
+          web: input.at(link.url),
           choose: () => input.open(link.url),
           tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
           row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type={t('tabs.browser.link.label')} title={linkTip(link)} onClick={() => input.open(link.url)} />,

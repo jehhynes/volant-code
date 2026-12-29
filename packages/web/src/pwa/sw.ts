@@ -3,6 +3,8 @@
 // network untouched. A page load answers from the network when the server answers in time, and otherwise from the kept page, whose own screen
 // says when the server cannot be reached; a 502, 503 or 504, as `tailscale serve` answers for a stopped server, counts as no answer.
 
+import { TAB_WINDOW } from '../shell/tabWindow.js';
+
 declare const __SHELL__: string[] | undefined;
 declare const __SHELL_VERSION__: string | undefined;
 
@@ -83,6 +85,7 @@ interface NotificationEvent extends WorkerEvent {
 }
 
 interface WindowClient {
+  readonly url: string;
   focus(): Promise<WindowClient>;
   navigate(url: string): Promise<unknown>;
 }
@@ -174,6 +177,11 @@ export function startWorker(worker: Worker, store: CacheStorage, fetcher: (reque
     const url = typeof event.notification.data?.url === 'string' ? event.notification.data.url : `${worker.location.origin}/page/`;
 
     event.notification.close();
-    event.waitUntil(worker.clients.matchAll({ type: 'window' }).then(async ([open]) => (open === undefined ? worker.clients.openWindow(url) : (await open.focus()).navigate(url))));
+    event.waitUntil(worker.clients.matchAll({ type: 'window' }).then(async (clients) => {
+      // A tab window keeps its tab.
+      const open = clients.find((client) => !new URL(client.url).searchParams.has(TAB_WINDOW));
+
+      return open === undefined ? worker.clients.openWindow(url) : (await open.focus()).navigate(url);
+    }));
   });
 }

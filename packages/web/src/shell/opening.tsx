@@ -5,6 +5,7 @@ import { t } from '../language/pageTexts.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import { HeaderActionsContext } from '../conversation/header.js';
+import { inTabWindow } from './tabWindow.js';
 
 /** The work item being opened, and why it could not be, or null while it opens. */
 export interface Opening {
@@ -56,9 +57,12 @@ export function renderOpening(opening: Opening, actions: OpeningActions): VNode 
               {t('common.tryAgain.label')}
             </button>
           ) : null}
-          <button type="button" class={retries ? 'opening-back' : 'conn-primary'} data-action="open-back" onClick={actions.back}>
-            {t('app.opening.back.label')}
-          </button>
+          {/* A tab window has no list to go back to. */}
+          {inTabWindow() ? null : (
+            <button type="button" class={retries ? 'opening-back' : 'conn-primary'} data-action="open-back" onClick={actions.back}>
+              {t('app.opening.back.label')}
+            </button>
+          )}
         </div>
       </div>
     );

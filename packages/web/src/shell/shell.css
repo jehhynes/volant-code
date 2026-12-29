@@ -257,6 +257,11 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* Maximized (pageLayout.ts), the column covers the page beside the icon strip, the conversation too, which keeps its place under it; the list is
    a drawer meanwhile, whatever its pin, which the strip's group buttons open over the column (list.css). Its strip's last button restores it. */
 :where(html:not(.phone)) #root.wide.maximized > .detail { position: fixed; inset: var(--vc-top) env(safe-area-inset-right) 0 calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-maximized); min-width: 0; border-left: none; }
+/* A tab window (tabWindow.ts) is the column's pane alone, with the connection's banner over it; Quote goes, as its composer is not there. */
+#root.tab-window {
+  & > :not(.detail, #page-background, #dialog, #sheet-dialog, #lightbox, #connection, .live, #toast, #tip), & > .detail > .detail-head, & [data-action$="-quote"] { display: none; }
+  &.wide.maximized > .detail { inset: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+}
 /* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above
    them keeps the chosen tab's top edge off the window's top edge, which the window's frame can cover. */
 :where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--vc-hairline); border-bottom: 1px solid var(--vc-border); }

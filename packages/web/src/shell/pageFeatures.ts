@@ -96,7 +96,9 @@ import { isPhone } from './layout.js';
 import { pageMoments } from './moments.js';
 import type { Opening } from './opening.js';
 import { pageLayout } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, routing as routingSlice, scrollScope } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, routeHash, routing as routingSlice, scrollScope } from './route.js';
+import type { Route } from './route.js';
+import { inTabWindow, openWindow, tabWindowUrl } from './tabWindow.js';
 import { sashes } from './sashes.js';
 import { selectCommands } from './selectCommands.js';
 import { selection as selectionSlice } from './selection.js';
@@ -138,6 +140,8 @@ export interface PageDeps {
   reload?(): void;
   /** Opens a link in a new browser tab; `window.open` without an opener or referrer when left out. */
   openUrl?(url: string): void;
+  /** Opens an address in a window of its own (tabWindow.ts `openWindow`) when left out. */
+  openWindow?(url: string): void;
   /** Whether the page is this computer's, which may pair devices; read from the address's host name when left out. */
   local?: boolean;
   /** Whether the page runs as the installed app, whose links the server opens in the default browser; read from `display-mode` when left out. */
@@ -198,6 +202,10 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const standalone = (): boolean => deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
+  /** Opens an address in a window of its own, through `deps.openWindow` when given. */
+  const openOwnWindow = (url: string): void => (deps.openWindow ?? openWindow)(url);
+  /** Opens a tab of the shown work item in a tab window. */
+  const openTabWindow = (tab: Pick<Route, 't' | 'with'>): void => openOwnWindow(tabWindowUrl(routeHash({ w: selection.wanted(), e: environments.routeId(selection.wantedEnvironment()), ...tab }), session.scope()?.earlier === true ? session.scope()!.sessionId : null));
   // What a link in Markdown output opens (markdownLinks.tsx), wherever the page draws Markdown.
   const markdownLinks: MarkdownLinks = {
     openFile: (target) => documents.openFileLink(target),
@@ -324,7 +332,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', environments.subscribe(bindProjects));
   const settingsShown = webSettings(store);
   // What the operator sees, for unread items (seenMarks.ts): the page's focus and the unread items in view.
-  const seen = seenMarks(session, link, { post, panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
+  const seen = seenMarks(session, link, { post, panes: () => (inTabWindow() ? [detailBody] : [panel, ...(wide() ? [detailBody] : [])]), now: () => deps.now(), signal });
   // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
   const opened = openedSlice(store);
   // The route whose tab shows once its work item has come (route.ts, `applyRoute`).
@@ -501,7 +509,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
     {
-      store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs,
+      store, moments, requests: timers, post, newOp, openTabWindow, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs,
       machine: () => (listed.projectEnvironments().length < 2 ? null : { name: environmentName(shown.environment), icon: link.icon() }),
     },
     { connection: link, session, tabs, composer, away, parts: () => ({ documents }) },
@@ -975,6 +983,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const documents = documentsFeature(
     {
       store,
+      openTabWindow,
       post,
       newOp,
       storage: device,
@@ -1085,7 +1094,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     platform: navigator.platform,
     standalone,
     covered: () => away() || layers.modal(),
-    closeShown: () => tabs.closeShown(),
+    closeShown: () => (inTabWindow() ? window.close() : tabs.closeShown()),
     signal,
   });
 
@@ -1156,6 +1165,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     moments,
     diagrams,
     markdownLinks,
+    openOwnWindow,
+    openTabWindow,
     dropFileIcons,
     dropWorkIcons,
     environments,

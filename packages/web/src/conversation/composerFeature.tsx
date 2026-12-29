@@ -25,6 +25,7 @@ import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { clipboardImages } from '../shell/clipboard.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { clearToast, showToast } from '../shell/toast.js';
 import type { Pool } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
@@ -42,7 +43,7 @@ import type { ComposerServer } from './composerServer.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
 import { Dictation } from './dictation.js';
-import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
+import { draftOf, firstGivenBack, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
 import type { DraftControls, DraftKindSpec, DraftOutcome, OtherKind, OtherTarget } from './kindDrafts.js';
 import { fileDrop } from './fileDrop.js';
@@ -1708,7 +1709,17 @@ export function composerFeature(
       }
 
       if (sends.notSent(message, error, back)) {
-        giveBack(item ?? (message.workItemId === null ? null : keyOf(message.workItemId)), message.text, error, message.origin === 'voice');
+        const owner = item ?? (message.workItemId === null ? null : keyOf(message.workItemId));
+
+        const first = firstGivenBack(message.id);
+        const inBox = !inTabWindow() && (owner === null || (owner === shown() && other() === null));
+
+        // The box shown always takes it, over the draft kept. Another draft takes it from the first of this device's pages, so not twice; a
+        // tab window's box is hidden and as old as the window, so there it goes to the draft kept now.
+        if (inBox) giveBack(owner, message.text, error, message.origin === 'voice');
+        else if (!first) refuse(owner, error);
+        else if (!inTabWindow()) giveBack(owner, message.text, error, message.origin === 'voice');
+        else if (owner !== null) keepDraft(owner, [draftOf(owner).replace(/\n+$/, ''), message.text].filter((one) => one.trim() !== '').join('\n\n'));
       }
     },
     takeUnsent: (messageId: string): string | undefined => sends.takeUnsent(messageId),

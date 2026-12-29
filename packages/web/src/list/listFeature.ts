@@ -1,5 +1,6 @@
 // The list: its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
+import { inTabWindow } from '../shell/tabWindow.js';
 import { t } from '../language/pageTexts.js';
 import { mainViews } from '../shell/mainView.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
@@ -625,7 +626,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       drawer.draw();
     });
     useLayoutEffect(() => {
-      document.title = title;
+      // A tab window is titled by its tab (pageTree.tsx).
+      if (!inTabWindow()) document.title = title;
     }, [title]);
     // The Pinned group heads the list on every layout.
     const pinned = pinnedGroup(shown.groups);

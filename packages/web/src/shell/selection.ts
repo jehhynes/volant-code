@@ -237,8 +237,8 @@ export function selection(store: Store, deps: SelectionDeps) {
     chooseSession: (target: Target): void => update({ choice: slice.get().choice + 1, chosen: { target, shows: { as: 'under-head' } } }),
     settle,
     ask,
-    /** The route's work item at the start, in its environment (null for the page's own), opening under its own head once the stream opens. */
-    start: (workItemId: number, environment: string | null = null): void => update({ chosen: { target: { workItemId, sessionId: null, environment }, shows: { as: 'opening', error: null } } }),
+    /** The route's work item at the start, and the earlier session a tab window shows, in its environment (null for the page's own), opening under its own head once the stream opens. */
+    start: (workItemId: number, environment: string | null = null, sessionId: string | null = null): void => update({ chosen: { target: { workItemId, sessionId, environment }, shows: { as: 'opening', error: null } } }),
     /** Try again: the failed open is asked once more; false with none failed. */
     retry: (): boolean => {
       const chosen = slice.get().chosen;

@@ -49,6 +49,9 @@ import type { Links, Pool } from '../tabs/linksFeature.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from '../tabs/strip.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
+import { stripTabs } from '../tabs/tabs.js';
+import type { Route } from './route.js';
+import { inTabWindow } from './tabWindow.js';
 import type { FittingSlice, TabKind, TabView } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
 import { renderNoWorkItem } from './emptyState.js';
@@ -119,7 +122,7 @@ export interface PageTreeOwners {
   readonly choice: Pick<TabChoice, 'home' | 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
-  readonly tabs: Pick<TabCommands, 'pickNamed' | 'closeTabs'>;
+  readonly tabs: Pick<TabCommands, 'pickNamed' | 'closeTabs' | 'routeOf'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly stopping: SessionStop;
@@ -147,6 +150,9 @@ export interface PageTreeOwners {
   /** The plugins' page modules: an app's view, and the gauge on the icon strip, Server's load line and its picker's notes. */
   readonly plugins: PluginPages;
   /** The shown work item's subagents: the dropdown's lists and the subagent shown in its session's place. */
+  /** Opens an address, or a tab of the shown work item, in a window of its own (tabWindow.ts). */
+  openOwnWindow(url: string): void;
+  openTabWindow(tab: Pick<Route, 't' | 'with'>): void;
   readonly subagents: Pick<Subagents, 'capable' | 'get' | 'shown' | 'readLists' | 'choose' | 'close' | 'back' | 'retry' | 'navigated'>;
 }
 
@@ -367,7 +373,23 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     const switching = pending === null && !covering ? owners.sessionOpening() : null;
 
-    return { view, scope, pool: poolRow, pending, switching, covering, side: view === null && wide() && (covering ? poolRow !== null : scope !== null || pending !== null) };
+    return { view, scope, pool: poolRow, pending, switching, covering, side: view === null && wide() && (inTabWindow() || (covering ? poolRow !== null : scope !== null || pending !== null)) };
+  };
+  /** A link tab's website in a window of its own, as the website shows in a tab only in the extension's page; null for another tab. */
+  const siteWindow = (tab: TabView): (() => void) | null => {
+    const { web } = tab;
+
+    return web === undefined ? null : () => owners.openOwnWindow(web);
+  };
+  const tabWindow = (tab: TabView): (() => void) | null => {
+    const route = tabs.routeOf(tab.id);
+
+    return siteWindow(tab) ?? (route === null ? null : () => owners.openTabWindow(route));
+  };
+  /** Titles a tab window by its tab and work item. */
+  const WindowTitle = ({ title }: { title: string }): null => {
+    useLayoutEffect(() => void (document.title = title), [title]);
+    return null;
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
@@ -434,7 +456,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (ticket !== null) {
       // As a not-started work item: its head, its draft's stage over the note and the composer, and its link tabs in the column, or on a narrow
       // page in one strip after Agent.
-      const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent(), close: pool.closeTabs, browse: owners.links.external };
+      const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent(), close: pool.closeTabs, browse: owners.links.external, openWindow: siteWindow };
       const website = poolRow === null ? null : { id: `pool:${rowKey(ticket)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) };
       const stage = { id: `pool-start:${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: t('common.workItem.notStarted.status') }) };
 
@@ -451,6 +473,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new-session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null);
     }
 
+    // A tab window says in its one pane that no work item shows, or why it did not open.
+    if (inTabWindow() && (pending === null ? scope === null : pending.error !== null)) {
+      return [panesTree(null, pending === null ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected(), null, () => undefined) } : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) })];
+    }
+
     if (scope === null || pending !== null) {
       return tree(
         pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
@@ -462,7 +489,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       );
     }
 
-    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed, close: (closing: readonly TabView[], keep: TabView | null) => tabs.closeTabs(closing.map((one) => one.id), keep), browse: owners.links.external };
+    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed, close: (closing: readonly TabView[], keep: TabView | null) => tabs.closeTabs(closing.map((one) => one.id), keep), browse: owners.links.external, openWindow: tabWindow };
 
     // A session of the work item opening: the head names it at once, and the placeholder takes the conversation's place alone.
     const { earlier: _shown, ...current } = scope;
@@ -471,8 +498,10 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         ? { scope, session: session.session() }
         : { scope: switching.sessionId === null ? { ...current, sessionId: scope.workItem?.sessionId ?? null } : { ...current, sessionId: switching.sessionId, earlier: true as const }, session: null };
     const main = choice.main();
+    const tab = inTabWindow() ? stripTabs({ shown: choice.side().id, layout: 'wide', pick: tabs.pickNamed }, kinds).find((one) => one.selected) : undefined;
 
     return [
+      tab === undefined ? null : h(WindowTitle, { title: `${tab.label} · ${scope.title}` }),
       ...tree(
         [headControls(barFrame(renderHeader({ ...headed, header: listed.shownHeader(), row: listed.row(), dot, subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(main.id, strip)],
         renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
@@ -621,7 +650,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
   // its session stops its keys first (console.ts), so its Escape stays the session's.
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !event.defaultPrevented && layout.maximized() && event.target instanceof Node && root.contains(event.target)) {
+    if (event.key === 'Escape' && !event.defaultPrevented && layout.maximized() && !inTabWindow() && event.target instanceof Node && root.contains(event.target)) {
       event.preventDefault();
       maximizePanel(false);
     }

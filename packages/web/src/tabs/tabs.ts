@@ -33,7 +33,7 @@ export interface TabView {
   readonly label: string;
   /** What its menu copies: its file's full path or its link; none for a tab with neither. */
   readonly copy?: { readonly what: 'path' | 'link'; readonly text: string } | undefined;
-  /** The web address it shows, which its menu opens in a browser tab; only a link's tab has one. */
+  /** The web address it shows now, which its menu opens in a browser tab; only a link's tab has one. */
   readonly web?: string;
   /** Chooses it, as its press does. */
   choose(): void;
@@ -100,6 +100,8 @@ export interface TabKind extends StripKind {
   open(route: Route): boolean;
   /** Its part of the address while its pane shows: `t` and what the tab shows (`with`). */
   route(): Pick<Route, 't' | 'with'>;
+  /** The same for one of its tabs, shown or not; only a kind of several tabs has one. */
+  routeOf?(tab: TabView): Pick<Route, 't' | 'with'>;
   /**
    * Whether it is one choice in both layouts, the column's and the conversation's, so a page that crosses the wide breakpoint keeps it; another
    * tab chosen in one layout leaves it in the other. Only such a kind has one.

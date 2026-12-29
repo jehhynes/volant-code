@@ -156,6 +156,7 @@ export function pluginTabs(store: Store, input: PluginTabsInput): PluginTabs {
       return true;
     },
     route: () => ({ t: `${PREFIX}${slice.get() ?? ''}` }),
+    routeOf: (tab) => ({ t: `${PREFIX}${tab.subject}` }),
     everyLayout: true,
     lapsed: () => lapsed,
     saved: {

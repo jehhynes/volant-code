@@ -1,6 +1,7 @@
 // The address and the browser's history: the address follows what the page shows and this
 // device keeps it; the page shows what an address names at the start and on the browser's back and forward; and a phone's Back button
 // goes back to the list, or out of the worktree browser's worktree.
+import { inTabWindow, tabWindowSession } from './tabWindow.js';
 import type { HeldSessions } from '../console/heldSessions.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Settings } from '../settings/settings.js';
@@ -177,8 +178,8 @@ export function browserHistory(hosts: Pick<Frame, 'list'>, owners: BrowserHistor
       history.replaceState(history.state, '', hash);
     }
 
-    // Refused: kept in the address only.
-    device.write(ROUTE_KEY, hash);
+    // Refused: kept in the address only, as a tab window's is, whose tab is not where the page starts.
+    if (!inTabWindow()) device.write(ROUTE_KEY, hash);
   };
   const keepRoute = (): void => keep(routeNow());
   /** Whether an address names a work item or the worktree browser, which the phone's list replaces. */
@@ -450,7 +451,7 @@ export function browserHistory(hosts: Pick<Frame, 'list'>, owners: BrowserHistor
     routing.wait(route);
 
     if (cause === 'start') {
-      selection.start(route.w, address);
+      selection.start(route.w, address, tabWindowSession());
     } else if (route.w === wanted() && address === selection.wantedEnvironment() && session.scope()?.workItemId === route.w && opened.place() === placeOf({ w: route.w, e: wantedId() }) && owners.opening() === null) {
       owners.routeTab();
       keepRoute();

@@ -48,6 +48,7 @@ describe('the documents (documents.ts)', () => {
     const store = new Store();
     const ports: DocumentPorts = {
       store,
+      openTabWindow: () => undefined,
       moments,
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? ok),
       newOp: () => `op${posts.length + 1}`,

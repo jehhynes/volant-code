@@ -19,13 +19,16 @@ import type { Documents } from '../documents/documents.js';
 import { filesKind, filesSlice } from './files.js';
 import { shownPath } from './localLinks.js';
 import { repository } from './repository.js';
-import { ALL_CHANGES } from './repositoryModel.js';
+import { ALL_CHANGES, rangeStart } from './repositoryModel.js';
 import { ITEM_ROUTES } from './repoTarget.js';
 import { worktrees, WORKTREES_POLL_MS } from './worktrees.js';
 import type { PanePorts } from './repositoryPane.js';
 import type { Machine } from '../connection/machineIcon.js';
 import type { PageMoments } from '../shell/moments.js';
+import { routeWith } from '../shell/route.js';
+import type { Route } from '../shell/route.js';
 import type { Store } from '../shell/store.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { showToast } from '../shell/toast.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { TabKind } from '../tabs/tabs.js';
@@ -43,6 +46,8 @@ export interface RepositoryPorts {
   /** Posts a page command with the page key. */
   post: Post<Answer>;
   newOp(): string;
+  /** Opens a tab of the shown work item in a window of its own (tabWindow.ts). */
+  openTabWindow(tab: Pick<Route, 't' | 'with'>): void;
   /** Loads the diff viewer's modules; resolves null when they cannot load. */
   loadDiff(): Promise<DiffModule | null>;
   /** Ends the tabs' listeners and their poll with the page. */
@@ -166,7 +171,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       fallback = false;
       owners.tabs.show(changesTab);
     },
-    openDiskFile: (path, line) => files.openDiskFile(path, line),
+    // A tab window shows its one tab, so the other opens in a window of its own.
+    openDiskFile: (path, line) => (inTabWindow() ? ports.openTabWindow({ t: 'files', with: routeWith({ p: path, l: line }) }) : files.openDiskFile(path, line)),
     // The work item's server keeps the view's base for every device, which the other pages read again on its event.
     setBase: (base) => {
       const scope = session.scope();
@@ -213,6 +219,11 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     show: () => owners.tabs.show(filesTab),
     inView: () => document.visibilityState === 'visible' && owners.tabs.showing() === filesTab,
     openDiff: (path, range) => {
+      if (inTabWindow()) {
+        ports.openTabWindow({ t: 'changes', with: routeWith({ f: path, r: rangeStart(range) }) });
+        return;
+      }
+
       changes.setRange(range);
       changes.openChanges(path);
     },
@@ -426,7 +437,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       followItem();
     },
     /** Shows a worktree file on disk in the Files tab, at its line, as a link in a Markdown file's preview does. */
-    openDiskFile: (path: string, line: number | null): void => files.openDiskFile(path, line),
+    openDiskFile: (path: string, line: number | null): void => (inTabWindow() ? ports.openTabWindow({ t: 'files', with: routeWith({ p: path, l: line }) }) : files.openDiskFile(path, line)),
     /**
      * Opens a folder a link named, by its real path, in the Files tab's explorer: a folder of the worktree only, which the explorer lists; any
      * other says so in the toast.

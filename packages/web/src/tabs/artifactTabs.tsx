@@ -157,6 +157,7 @@ export function artifactsKind(input: ArtifactsTabInput): TabKind {
       return true;
     },
     route: () => ({ t: `artifact:${input.open() ?? ''}` }),
+    routeOf: (tab) => ({ t: `artifact:${tab.subject}` }),
     show: (tab) => input.choose(tab.subject),
     close: (tab) => input.close(tab.subject),
     // Kept for the work item, and shown again while the work item has it and it is not closed.

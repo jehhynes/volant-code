@@ -93,6 +93,19 @@ const write = (all: Record<string, unknown>, key: string, owner: KeptOwner): voi
   device.writeJson(COMPOSER_DRAFTS, all);
 };
 
+/** The messages last given back to this device's drafts, by ID. */
+const GIVEN_BACK = 'volant.givenBack';
+
+/** Records that a message's text went back to a draft on this device; false when another of its pages had put it there. */
+export function firstGivenBack(messageId: string): boolean {
+  const kept = device.readJson(GIVEN_BACK);
+  const ids = Array.isArray(kept) ? kept : [];
+
+  if (ids.includes(messageId)) return false;
+  device.writeJson(GIVEN_BACK, [...ids, messageId].slice(-20));
+  return true;
+}
+
 /** The owner the list header's New session draft is kept by, one per device. */
 export const NEW_WORK_OWNER = 'new';
 

@@ -1,5 +1,7 @@
 // Which columns the web page shows at its width, from what each column needs rather than fixed widths.
 
+import { inTabWindow } from './tabWindow.js';
+
 /** Under this width the list and the conversation are separate views, whatever the device (shell.css). */
 export const TABLET_MIN = 768;
 /**
@@ -51,11 +53,11 @@ export function phoneLayout(width: number, screenShort: number): boolean {
   return width < TABLET_MIN || (screenShort > 0 && screenShort < PHONE_SHORT_MAX);
 }
 
-/** `phoneLayout` for this window and its screen. */
+/** `phoneLayout` for this window and its screen; a tab window (tabWindow.ts) has the one layout at every width. */
 export function isPhone(): boolean {
   const short = typeof screen === 'object' && screen !== null ? Math.min(screen.width, screen.height) : 0;
 
-  return phoneLayout(window.innerWidth, Number.isFinite(short) ? short : 0);
+  return !inTabWindow() && phoneLayout(window.innerWidth, Number.isFinite(short) ? short : 0);
 }
 
 /**

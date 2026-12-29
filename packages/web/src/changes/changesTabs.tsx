@@ -10,7 +10,10 @@ import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
 import { MenuRow } from '../shell/menu.js';
+import { rangeStart } from '../files/repositoryModel.js';
 import { routeWith } from '../shell/route.js';
+import type { Route } from '../shell/route.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { ownerOfKey } from '../files/repoTarget.js';
 
 /** Changes: drawn by changes.tsx from its view, with the unread dot while a changed file is not ticked viewed. */
@@ -46,6 +49,9 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
 export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: () => void, openAsFallback: () => void, ports: PanePorts, intents?: IntentsSlice): TabKind {
   const strip = changesStrip(() => changes.tabView(), () => changes.openChanges(null));
   const hasWorktree = (): boolean => changes.repository.get().wt !== null;
+
+  /** The tab's address; a tab window's names where its range to the working tree starts too (`r`), but for All changes. */
+  const address = (ranged: boolean): Pick<Route, 't' | 'with'> => ({ t: 'changes', with: routeWith({ f: changes.get().focusPath, r: ranged ? rangeStart(changes.repository.get().range) : null }) });
 
   return {
     tabs: (context) => (hasWorktree() ? strip.tabs(context) : []),
@@ -84,9 +90,14 @@ export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: (
     open: (route) => {
       if (route.t !== 'changes') return false;
       follow();
+
+      const from = route.with?.['r'];
+
+      if (from !== undefined) changes.setRange({ from, to: 'worktree' });
       changes.openChanges(route.with?.['f'] ?? null);
       return true;
     },
-    route: () => ({ t: 'changes', with: routeWith({ f: changes.get().focusPath }) }),
+    route: () => address(inTabWindow()),
+    routeOf: () => address(true),
   };
 }

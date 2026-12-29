@@ -87,6 +87,11 @@ export function fileKind(input: FileTabInput): TabKind {
 
       return shown === null ? { t: null } : { t: 'file', with: routeWith({ p: shown.target, l: shown.line }) };
     },
+    routeOf: (tab) => {
+      const file = files.view.tabs.find((one) => filePath(one) === tab.subject);
+
+      return { t: 'file', with: routeWith({ p: file?.target ?? tab.subject, l: file?.line }) };
+    },
     show: (tab) => {
       const file = files.view.tabs.find((one) => filePath(one) === tab.subject);
 

@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { mount, unmount } from '../../shell/island.js';
 import { MenuRow } from '../../shell/menu.js';
 import { renderSideSwitch, TabButton } from '../strip.js';
-import type { StripKind, TabView } from '../tabs.js';
+import type { StripKind, TabFit, TabView } from '../tabs.js';
 
 describe("a tab's menu", () => {
   let root: HTMLElement;
@@ -28,10 +28,10 @@ describe("a tab's menu", () => {
     row: () => <MenuRow label={id} />,
     ...rules,
   });
-  const draw = (tabs: TabView[]): void => {
+  const draw = (tabs: TabView[], fit?: TabFit): void => {
     const kinds: StripKind[] = [{ tabs: () => tabs }];
 
-    act(() => mount(root, renderSideSwitch('', { row: 'item:1', kinds, pick: () => undefined, close: (closing, keep) => calls.push(['close', closing.map((one) => one.id), keep?.id ?? null]), browse: (url) => calls.push(['browse', url]) })));
+    act(() => mount(root, renderSideSwitch('', { ...(fit === undefined ? {} : { fit }), row: 'item:1', kinds, pick: () => undefined, close: (closing, keep) => calls.push(['close', closing.map((one) => one.id), keep?.id ?? null]), browse: (url) => calls.push(['browse', url]), openWindow: (tab) => (tab.id === 'agent' ? null : () => calls.push(['window', tab.id])) })));
   };
   const strip = [view('files', { closable: false }), view('plan', { copy: { what: 'path', text: '/work/plan.md' } }), view('pr', { web: 'https://x/1', copy: { what: 'link', text: 'https://x/1' } })];
   const tab = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
@@ -46,13 +46,13 @@ describe("a tab's menu", () => {
   it('offers what applies to the tab, a close row with nothing to close disabled, in place of the browser menu', () => {
     draw(strip);
     expect(rightClick('files').defaultPrevented).toBe(true);
-    expect(rows()).toEqual(['Close others', 'Close to the right', 'Close all']);
+    expect(rows()).toEqual(['Close others', 'Close to the right', 'Close all', 'Open in new window']);
     rightClick('plan');
-    expect(rows()).toEqual(['Close', 'Close others', 'Close to the right', 'Close all', 'Copy path']);
+    expect(rows()).toEqual(['Close', 'Close others', 'Close to the right', 'Close all', 'Open in new window', 'Copy path']);
     rightClick('pr');
-    expect(rows()).toEqual(['Close', 'Close others', 'Close to the right (disabled)', 'Close all', 'Open in browser', 'Copy link']);
-    draw([strip[0]!]);
-    rightClick('files');
+    expect(rows()).toEqual(['Close', 'Close others', 'Close to the right (disabled)', 'Close all', 'Open in new window', 'Open in browser', 'Copy link']);
+    draw([view('agent', { closable: false })]);
+    rightClick('agent');
     expect(rows()).toEqual(['Close others (disabled)', 'Close to the right (disabled)', 'Close all (disabled)']);
   });
 
@@ -66,6 +66,21 @@ describe("a tab's menu", () => {
     }
 
     expect(calls).toEqual([['close', ['plan'], null], ['close', ['pr'], 'plan'], ['close', ['plan', 'pr'], 'files'], ['close', ['plan', 'pr'], null]]);
+  });
+
+  it('counts the tabs in More as to the right of those the strip shows', () => {
+    draw([view('a'), view('b'), view('c', { selected: true })], { width: 150, more: 50, plain: 100, closable: 100, measured: {} });
+    expect(root.querySelectorAll('[data-id]')).toHaveLength(1);
+    rightClick('c');
+    choose('tab-close-right');
+    expect(calls).toEqual([['close', ['a', 'b'], 'c']]);
+  });
+
+  it('opens a tab in a window of its own', () => {
+    draw(strip);
+    rightClick('files');
+    choose('tab-window');
+    expect(calls).toEqual([['window', 'files']]);
   });
 
   it('opens a link in the browser and copies a full path', () => {
@@ -87,7 +102,7 @@ describe("a tab's menu", () => {
     for (const init of [{ key: 'ContextMenu' }, { key: 'F10', shiftKey: true }]) {
       tab('plan').focus();
       send('plan', new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
-      expect(rows()).toHaveLength(5);
+      expect(rows()).toHaveLength(6);
       act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })));
       expect(rows()).toEqual([]);
       expect(document.activeElement).toBe(tab('plan'));
@@ -122,11 +137,11 @@ describe("a tab's menu", () => {
     expect(rows()).toEqual([]);
     finger('pointerdown');
     wait();
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(6);
     finger('pointerup');
     expect(finger('mousedown').defaultPrevented).toBe(true);
     act(() => tab('plan').click());
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(6);
     expect(calls).toEqual([]);
     act(() => tab('plan').click());
     expect(calls).toEqual([['choose', 'plan']]);

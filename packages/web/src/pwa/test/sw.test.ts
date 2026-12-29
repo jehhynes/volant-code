@@ -140,7 +140,7 @@ describe('the service worker', () => {
   it("brings the open page forward at a needs-you notification's address on its click, or opens one", async () => {
     const listeners = new Map<string, (event: never) => void>();
     const navigated: string[] = [];
-    const client = { focus: vi.fn(async () => client), navigate: vi.fn(async (url: string) => void navigated.push(url)) };
+    const client = { url: `${ORIGIN}/page/#w=1`, focus: vi.fn(async () => client), navigate: vi.fn(async (url: string) => void navigated.push(url)) };
     let open: (typeof client)[] = [client];
     const worker = { location: { origin: ORIGIN }, clients: { claim: async () => {}, matchAll: async () => open, openWindow: vi.fn(async () => null) }, addEventListener: (type: string, listener: (event: never) => void) => void listeners.set(type, listener) };
     const click = async (data: unknown) => {
@@ -156,7 +156,8 @@ describe('the service worker', () => {
     await click({ url: `${ORIGIN}/page/#w=4` });
     expect(client.focus).toHaveBeenCalled();
     expect(navigated).toEqual([`${ORIGIN}/page/#w=4`]);
-    open = [];
+    // A tab window is left as it is.
+    open = [{ ...client, url: `${ORIGIN}/page/?tab-window#w=1` }];
     await click(null);
     expect(worker.clients.openWindow).toHaveBeenCalledWith(`${ORIGIN}/page/`);
   });

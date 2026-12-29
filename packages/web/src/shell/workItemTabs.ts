@@ -1,5 +1,6 @@
 // Each work item's tabs as it opens and as the operator leaves them: its opening tabs, then the
 // tabs this device kept for it, then the tab its route names, and its tabs kept again once its own are drawn.
+import { inTabWindow } from './tabWindow.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
@@ -48,7 +49,7 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
     const w = session.scope()?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    return w == null || restoring || owners.opening() !== null || opened.item() !== w || selection.wanted() !== w || owners.pool.shown() !== null ? null : w;
+    return w == null || inTabWindow() || restoring || owners.opening() !== null || opened.item() !== w || selection.wanted() !== w || owners.pool.shown() !== null ? null : w;
   };
   const remember = (): void => {
     const w = keeping();
@@ -59,6 +60,10 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item) => {
     tabs.openTabs();
+
+    // A tab window's address alone names its tab.
+    if (inTabWindow()) return;
+
     restoring = true;
 
     try {
