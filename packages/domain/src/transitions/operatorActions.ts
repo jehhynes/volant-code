@@ -102,7 +102,7 @@ function text(value: string | null | undefined): string | null {
 }
 
 function unknownTicket(ticketId: number): { refused: string } {
-  return { refused: t('work.unknownTicket.error', { id: String(ticketId) }) };
+  return { refused: t('work.unknownTicket.error') };
 }
 
 /** local only; a snoozed ticket gets no automatic triage or start until `until` passes, or until restored when `until` is null. */

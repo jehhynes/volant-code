@@ -68,7 +68,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const line = () => root.querySelector('.hidden-work');
     const entry = () => root.querySelector<HTMLElement>('.notice-panel .notice[data-id="unreached"]');
-    const dismissible = { id: 'orphans:1', class: 'action', text: '1 open session without a work item.', at: 9_000, dismissible: true, action: { kind: 'held', label: 'Review' } };
+    const dismissible = { id: 'orphans:1', class: 'action', text: '1 open session has no work item.', at: 9_000, dismissible: true, action: { kind: 'held', label: 'Review' } };
 
     await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }], address: 'https://pc.example.ts.net', header: { ...GITHUB_HEADER, notices: [dismissible] } });
     expect(line()?.textContent).toBe('Work items from liberty are not shown. Why?');
@@ -193,12 +193,12 @@ describe('the page in use', () => {
     await flush();
     expect(posts).toEqual([]);
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Delete gh 1?');
-    answers['/row-action'] = { status: 409, body: { error: 'This work item can no longer do that.' } };
+    answers['/row-action'] = { status: 409, body: { error: 'This action is no longer available for the work item.' } };
     await click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'delete', workItemId: 1 });
     // A refusal shows in the toast, in the warning colors, rather than over the composer.
-    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('This work item can no longer do that.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('This action is no longer available for the work item.');
     expect(root.querySelector('.toast.toast-danger')!.getAttribute('role')).toBe('alert');
     expect(root.querySelector('#composer .toast, #composer [role="alert"]')).toBeNull();
     expect(root.querySelector('.dialog')).toBeNull();
@@ -358,7 +358,7 @@ describe('the page in use', () => {
     const blocked = root.querySelector<HTMLElement>('#list .group[data-group="blocked"]');
 
     // A sixth pin is refused with why, in the toast: a refusal that says only "not now" is a plain card, not a failure.
-    answers['/row-action'] = { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } };
+    answers['/row-action'] = { status: 409, body: { error: 'At most 5 work items can be pinned. First unpin a work item.', code: 'not-now' } };
     act(() => void blocked!.querySelectorAll('.row')[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
     await rendered();
     await click('#list .row-menu [data-id="pin"]');
@@ -369,7 +369,7 @@ describe('the page in use', () => {
     await flush();
     await rendered();
     expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 2, id: 'pin' });
-    expect(root.querySelector('.toast.toast-default .toast-text')!.textContent).toBe('Up to 5 work items can be pinned. Unpin one first.');
+    expect(root.querySelector('.toast.toast-default .toast-text')!.textContent).toBe('At most 5 work items can be pinned. First unpin a work item.');
 
     page.close();
   });
@@ -552,11 +552,11 @@ describe('the page in use', () => {
     await click('[data-action="start-replace-keep"]');
 
     // A refusal keeps the draft, with why; the head's Start sends the same draft.
-    answers['/pool-action'] = { status: 409, body: { error: 'The ticket is no longer in the pool.' } };
+    answers['/pool-action'] = { status: 409, body: { error: 'This ticket is no longer in the pool.' } };
     await click('#composer .send');
     await settled();
     expect(picks()).toEqual([expect.objectContaining({ ticketId: 9, id: 'start', prompt: 'Build #9 on staging.', choice: 'dev:build', opId: expect.any(String) })]);
-    expect(root.querySelector('#note .start-note')?.textContent).toBe('The ticket is no longer in the pool.');
+    expect(root.querySelector('#note .start-note')?.textContent).toBe('This ticket is no longer in the pool.');
     answers['/pool-action'] = { status: 200, body: { done: true } };
     await click('.pool-head .row-main');
     await settled();

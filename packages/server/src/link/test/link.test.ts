@@ -597,9 +597,9 @@ describe('the bell', () => {
     const report = { manager: M_ID, machine: 'desk', project: 'acme', paired: true, waiting: 2, waitingSince: now - 10 * 60_000, lastError: 'desk.example.ts.net could not be reached' };
 
     expect(linkNotices({ link: [{ ...report, paired: false, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([
-      { id: `link:unpaired:${M_ID}`, class: 'action', text: 'Not paired with desk: work started here is not reported to it.', title: `Environment ${M_ID}.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: 'project:acme' } },
+      { id: `link:unpaired:${M_ID}`, class: 'action', text: 'Not paired with desk: work started here will not be reported to that environment.', title: `Environment ${M_ID}.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: 'project:acme' } },
     ]);
-    expect(linkNotices({ link: [{ ...report, machine: null, paired: false }] }, now)[0]?.text).toBe(`Not paired with environment ${M_ID}: work started here is not reported to it.`);
+    expect(linkNotices({ link: [{ ...report, machine: null, paired: false }] }, now)[0]?.text).toBe(`Not paired with environment ${M_ID}: work started here will not be reported to that environment.`);
     expect(linkNotices({ link: [report] }, now)).toEqual([expect.objectContaining({ id: `link:waiting:${M_ID}`, class: 'transient', text: '2 notices of work started here have waited 10 minutes for desk: desk.example.ts.net could not be reached' })]);
     expect(linkNotices({ link: [{ ...report, waitingSince: now - 10 * 60_000 + 1 }] }, now)).toEqual([]);
     expect(linkNotices({ link: [{ ...report, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([]);

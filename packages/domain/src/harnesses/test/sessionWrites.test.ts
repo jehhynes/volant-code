@@ -36,7 +36,7 @@ async function staged(options: { stall?: number; typedAfter?: number; changedAft
       if (options.refusedAfter === written.length) refused = true;
       return { rev };
     },
-    check: () => (refused ? 'The page shows another conversation now.' : null),
+    check: () => (refused ? 'The page now shows another conversation.' : null),
     now: () => now,
     sleep: async (ms) => {
       now += ms;

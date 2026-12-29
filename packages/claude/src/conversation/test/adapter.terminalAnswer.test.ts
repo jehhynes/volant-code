@@ -74,7 +74,7 @@ function answering(options: { stall?: boolean; prompt?: string; refuseAfter?: nu
     () => {},
   );
   // The server's check, which refuses once the page moved after `refuseAfter` writes.
-  const guard: ResolveGuard = { check: () => (options.refuseAfter !== undefined && written.length >= options.refuseAfter ? 'The page shows another conversation now.' : null), reserve: async () => ({ current: () => true, release: () => {} }) };
+  const guard: ResolveGuard = { check: () => (options.refuseAfter !== undefined && written.length >= options.refuseAfter ? 'The page now shows another conversation.' : null), reserve: async () => ({ current: () => true, release: () => {} }) };
 
   return { adapter, tracker, written, wrote, guard };
 }

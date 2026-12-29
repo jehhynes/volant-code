@@ -55,7 +55,7 @@ describe('Customize', () => {
     h.poll(issue('1'));
     h.act({ type: 'customize', workItemId: 1, name: 'Mine' });
 
-    expect(h.send({ type: 'customize', workItemId: 1, name: 'x'.repeat(121) }).refused).toBe('Keep the name to 120 characters.');
+    expect(h.send({ type: 'customize', workItemId: 1, name: 'x'.repeat(121) }).refused).toBe('The name can have at most 120 characters.');
     expect(h.send({ type: 'customize', workItemId: 1, name: 'One\nTwo' }).refused).toBe('Write the name on one line.');
     expect(h.send({ type: 'customize', workItemId: 9, name: 'Mine' }).refused).toBe('Unknown work item 9.');
     expect(h.item(1).name).toBe('Mine');
@@ -153,7 +153,7 @@ describe('Customize', () => {
     }
 
     expect(h.store.work.pinnedWorkItems()).toEqual([3, 1, 5, 2, 4]);
-    expect(h.send({ type: 'customize', workItemId: 6, letter: '6', pinned: true }).refused).toBe('Up to 5 work items can be pinned. Unpin one first.');
+    expect(h.send({ type: 'customize', workItemId: 6, letter: '6', pinned: true }).refused).toBe('At most 5 work items can be pinned. First unpin a work item.');
     expect(h.item(6).pinnedAt).toBeNull();
 
     h.act({ type: 'customize', workItemId: 1, pinned: false });

@@ -923,7 +923,7 @@
               "shortId": null,
               "links": [],
               "tone": "error",
-              "refused": "The work item is done.",
+              "refused": "The work item is already done.",
               "stateChange": false,
               "stateId": null,
               "stage": false

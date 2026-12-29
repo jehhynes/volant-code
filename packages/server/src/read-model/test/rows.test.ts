@@ -172,7 +172,7 @@ describe('the built-in work item actions', () => {
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:other', text: '', model: { harness: 'codex' }, mode: null })).toBe(t('row.chooseStartMode.error'));
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop', text: '', model: {}, mode: null })).toEqual({ type: 'change-start', workItemId: 7, playbook: 'dev:develop', guidance: '', choice: {}, mode: null });
     // A request that leaves a choice out is from a page with no draft.
-    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop' })).toBe('Change start… runs from the composer. Reload the page to use it.');
+    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop' })).toBe('"Change start…" runs from the composer. Reload the page to use the composer.');
   });
 
   it("makes Start an ad-hoc work item's main control, with no Start with prompt…", () => {
@@ -190,20 +190,20 @@ describe('the built-in work item actions', () => {
       icon: 'comment',
       group: 'notes',
       main: false,
-      form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'text', text: null }] },
+      form: { question: 'Add comment', subtitle: null, detail: 'The comment shows on the work item only and is not sent to the ticket.', action: 'Add', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'text', text: null }] },
     });
   });
 
   it('asks before Delete, naming the session it stops, and offers no Delete while a session starts', () => {
     const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.form ?? null;
-    const kept = 'Deletes the work item, its sessions and history; the ticket, worktree and session files stay.';
+    const kept = 'Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.';
     const returns = 'Volant Code will make a new work item only if the ticket is assigned to you again.';
 
-    expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, clear: null, fields: [] });
+    expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `The work item's running session will stop. ${kept} ${returns}`, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(confirm(item(7, { sessions: [session({ state: 'idle', released: true })] }))?.detail).toBe(`${kept} ${returns}`);
     // A session a reply in an earlier one replaced may still run beside it, and Delete stops both.
-    expect(confirm(item(7, { sessions: [session({ id: 'old' }), session()] }))?.detail).toBe(`Its 2 running sessions are stopped. ${kept} ${returns}`);
-    expect(confirm(item(7, { sessions: [session({ id: 'old' }), session({ state: 'ended', released: true })] }))?.detail).toBe(`Its running session is stopped. ${kept} ${returns}`);
+    expect(confirm(item(7, { sessions: [session({ id: 'old' }), session()] }))?.detail).toBe(`The work item's 2 running sessions will stop. ${kept} ${returns}`);
+    expect(confirm(item(7, { sessions: [session({ id: 'old' }), session({ state: 'ended', released: true })] }))?.detail).toBe(`The work item's running session will stop. ${kept} ${returns}`);
     expect(confirm(item(7, { status: 'done', sessions: [session({ state: 'ended' })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'schedule' } }))?.detail).toBe(kept);
@@ -215,7 +215,7 @@ describe('the built-in work item actions', () => {
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer it on the page or in its Console tab." }]);
+    expect(startPromptText(waiting)).toEqual([{ text: 'Waits in its terminal for your answer before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer on the page or in the Console tab." }]);
     expect(startPromptText(item(7, { sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
     expect(mainOf(item(7, { status: 'in-review', sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
@@ -225,7 +225,7 @@ describe('the built-in work item actions', () => {
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(startPromptText(waiting)).toEqual([{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt.' }]);
+    expect(startPromptText(waiting)).toEqual([{ text: 'Waits in its terminal for your permission', title: 'Claude asks to approve a tool call. Answer on the page or in the Console tab. Stopping the session drops the prompt.' }]);
     // A released session has no terminal to answer the prompt in.
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
@@ -273,7 +273,7 @@ describe('Code Mode sessions', () => {
     const remove = offered(starting, 'delete');
 
     expect(sends(rowOf(starting), 'delete')).toEqual({ type: 'delete', workItemId: 7 });
-    expect(remove?.form?.detail).toMatch(/^Its running session is stopped\. /);
+    expect(remove?.form?.detail).toMatch(/^The work item's running session will stop\. /);
     expect(labels(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).not.toContain('Delete');
   });
 
@@ -291,8 +291,8 @@ describe('Code Mode sessions', () => {
   });
 
   it('names the Code Mode session in the start and permission prompt tooltips', () => {
-    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: START_PROMPT })] }))[0]?.title).toBe('Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab.');
-    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] }))[0]?.title).toBe('Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt.');
+    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: START_PROMPT })] }))[0]?.title).toBe('Claude asks before the Code Mode session starts, such as to trust the folder. Answer on the page or in the Console tab.');
+    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] }))[0]?.title).toBe('Claude asks to approve a tool call in the Code Mode session. Answer on the page or in the Console tab. Stopping the session drops the prompt.');
   });
 });
 
@@ -486,11 +486,11 @@ describe('waitTexts', () => {
         }),
       ),
     ).toEqual([
-      { text: 'Waits to start · 2 of 2 sessions running', title: 'A start waits while 2 sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.' },
-      { text: 'Waits to start · 1 of 1 dev:review-pr sessions running', title: 'A dev:review-pr start waits while 1 of its sessions are running (Settings › Playbooks); this one starts when fewer are. An approved work item continues without waiting.' },
-      { text: 'Waits for its session to finish its turn', title: 'Session s2 of this work item is running or waiting on a question. This starts when its turn ends.' },
+      { text: 'Waits to start · 2 of 2 sessions running', title: 'No work starts while 2 sessions are running (Settings › Sessions). This work item will start when fewer are. An approved work item continues without waiting.' },
+      { text: 'Waits to start · 1 of 1 dev:review-pr sessions running', title: 'No dev:review-pr work starts while 1 dev:review-pr sessions are running (Settings › Playbooks). This work item will start when fewer are. An approved work item continues without waiting.' },
+      { text: 'Waits for its running session to finish the turn', title: 'Session s2 of this work item is running or waiting on a question. This work item will start when that session\'s turn ends.' },
       { text: 'Starts after the snooze ends', title: 'The ticket is snoozed.' },
-      { text: 'Starts when #12 closes', title: 'Open issues that block this one:\n#12 Migrate the schema' },
+      { text: 'Starts when #12 closes', title: 'Open issues that block this ticket:\n#12 Migrate the schema' },
     ]);
   });
 });
@@ -531,10 +531,10 @@ describe('errorNotices and setupNotices', () => {
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'forum', project: 'p', kind: 'forum', label: 'Forum', enabled: true }] }))).toEqual([]);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], playbooks: [] })).map(({ id, text, action }) => ({ id, text, action }))).toEqual([
       { id: 'setup:sources', text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } },
-      { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add them under playbooks in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
+      { id: 'setup:playbooks', text: 'No playbooks are loaded. Add playbooks under "playbooks" in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
     ]);
-    expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is configured. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);
-    expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is configured. Add one in /home/me/.claude/volant/settings.json.']);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is set up. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is set up. Add one in /home/me/.claude/volant/settings.json.']);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], playbooks: [] })).every((one) => one.dismiss === null)).toBe(true);
   });
 });
@@ -547,7 +547,7 @@ describe('limitTexts', () => {
   it("shows the reset Claude Code waits for itself, with Volant Code's own attempt in the tooltip", () => {
     const [text] = limitTexts(item(1, { status: 'running', sessions: [session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
 
-    expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset; Volant Code continues it at ${time(RESET + 180_000)} if it has not.` });
+    expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset. If the session has not continued by ${time(RESET + 180_000)}, Volant Code will continue the session.` });
   });
 
   it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
@@ -619,7 +619,7 @@ describe('limitTexts', () => {
   it('tells the operator to retry a setup blocked at a limit after the reset', () => {
     const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', harness: 'codex', state: 'ended', released: true, rateLimit: limit })] });
 
-    expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry worktree setup after the reset.` }]);
+    expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry the worktree setup after the reset.` }]);
   });
 
   it('shows a setup blocked at a limit as a wait on the operator, in Blocked on you with a warning stripe, and offers Retry as its main control', () => {

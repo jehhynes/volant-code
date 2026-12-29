@@ -160,7 +160,7 @@ describe('readModel', () => {
     expect(permission).toMatchObject({
       mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' },
       stripe: 'warning',
-      details: [{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt.', tone: null }],
+      details: [{ text: 'Waits in its terminal for your permission', title: 'Claude asks to approve a tool call. Answer on the page or in the Console tab. Stopping the session drops the prompt.', tone: null }],
     });
     expect(permission.main).toBeNull();
   });
@@ -255,19 +255,19 @@ describe('readModel', () => {
     const blocked = (blockers: typeof one) => ({ ...item(1).ticket, blockers });
 
     expect(row(item(1, { status: 'unstarted', ticket: blocked(one) })).details).toEqual([
-      { text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' },
+      { text: 'Blocker: #12', title: 'Open issues that block this ticket:\n#12 Migrate the schema\nWork will not start until the blocking issue closes.', tone: 'warning' },
     ]);
     expect(row(item(1, { ticket: blocked(three), sessions: [session()], state: workState('planning', NOW - 60_000) })).details).toEqual([
-      { text: 'Blockers: #12, #15 and o/docs#7', title: 'Open issues that block this one:\n#12 Migrate the schema\n#15 Add the API\no/docs#7 Docs\nA start waits until they close.', tone: 'warning' },
+      { text: 'Blockers: #12, #15 and o/docs#7', title: 'Open issues that block this ticket:\n#12 Migrate the schema\n#15 Add the API\no/docs#7 Docs\nWork will not start until the blocking issues close.', tone: 'warning' },
       { text: 'planning · 1m', title: null, tone: null },
     ]);
     expect(row(item(1, { status: 'queued', ticket: blocked(three.slice(0, 2)), waits: [{ kind: 'blockers', blockers: three.slice(0, 2) }] })).details).toEqual([
-      { text: 'Starts when #12 and #15 close', title: 'Open issues that block this one:\n#12 Migrate the schema\n#15 Add the API', tone: null },
+      { text: 'Starts when #12 and #15 close', title: 'Open issues that block this ticket:\n#12 Migrate the schema\n#15 Add the API', tone: null },
     ]);
     expect(row(item(1, { status: 'done', doneAt: NOW, ticket: blocked(one) })).details).toEqual([{ text: 'Finished by the session', title: null, tone: null }]);
 
     const pooled = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows);
-    expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
+    expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this ticket:\n#12 Migrate the schema\nWork will not start until the blocking issue closes.', tone: 'warning' }]]);
   });
 
   it('shows the state with its age, in review too, colored when stale', () => {
@@ -276,10 +276,10 @@ describe('readModel', () => {
     expect(row(item(1, { state: workState('fixing tests', NOW - 5 * 60_000), sessions: [session()] })).details).toEqual([{ text: 'fixing tests · 5m', title: null, tone: null }]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 29 * 60_000), runStartedAt: NOW - 40 * 60_000, sessions: [session({ stateAt: NOW - 40 * 60_000 })] })).details).toEqual([{ text: 'fixing tests · 29m', title: null, tone: null }]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 30 * 60_000), runStartedAt: NOW - 40 * 60_000, sessions: [session({ stateAt: NOW - 40 * 60_000 })] })).details).toEqual([
-      { text: 'fixing tests · 30m', title: 'No state for 30m', tone: 'warning' },
+      { text: 'fixing tests · 30m', title: 'No state reported for 30m', tone: 'warning' },
     ]);
     expect(row(item(1, { runStartedAt: NOW - 40 * 60_000, sessions: [session({ stateAt: NOW - 40 * 60_000 })] })).details).toEqual([
-      { text: 'No state · 40m', title: 'No state for 40m', tone: 'warning' },
+      { text: 'No state · 40m', title: 'No state reported for 40m', tone: 'warning' },
     ]);
     expect(row(item(1, { status: 'queued', waits: [{ kind: 'snoozed' }] })).details).toEqual([{ text: 'Starts after the snooze ends', title: 'The ticket is snoozed.', tone: null }]);
   });
@@ -322,7 +322,7 @@ describe('readModel', () => {
         label: 'Add comment…',
         icon: 'comment',
         group: 'notes',
-        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', text: null }] },
+        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('is not sent to the ticket.') as string, action: 'Add', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', text: null }] },
       },
       {
         id: 'delete',
@@ -636,8 +636,8 @@ describe('readModel held sessions', () => {
     const notice = (held: HeldSession[]) => readModel(snapshot([], { held }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices.find((one) => one.id.startsWith('orphans:'));
 
     expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true });
-    expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 open session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
-    expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 open sessions without a work item.');
+    expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 open session has no work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
+    expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 open sessions have no work item.');
     // The same orphans in another order keep the ID, so a dismissal holds; a new orphan gives a new one, so it shows again.
     expect(notice([{ ...orphan, session: 'o2' }, orphan])?.id).toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);
     expect(notice([orphan, { ...orphan, session: 'o3' }])?.id).not.toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);

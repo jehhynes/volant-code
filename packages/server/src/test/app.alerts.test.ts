@@ -84,9 +84,9 @@ describe('createServerApp', () => {
     // An unconfigured Volant Code folder: no source and no playbook, each an error the bell counts, which × cannot dismiss.
     expect(hello.header.notices.map((one) => one['id'])).toEqual(['setup:sources', 'setup:playbooks']);
     expect(hello.header.notices[0]).toMatchObject({ class: 'action', dismissible: false, at: expect.any(Number) });
-    expect(await dismiss({ pageKey: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice clears once its cause is fixed, so it cannot be dismissed.' } });
-    expect(await dismiss({ pageKey: key, id: 'holder-older:x' })).toEqual({ status: 409, body: { error: 'That notice is gone.' } });
-    expect(await dismiss({ pageKey: key, all: true })).toEqual({ status: 409, body: { error: 'No notice can be dismissed.' } });
+    expect(await dismiss({ pageKey: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice goes away once its cause is fixed, so the notice cannot be dismissed.' } });
+    expect(await dismiss({ pageKey: key, id: 'holder-older:x' })).toEqual({ status: 409, body: { error: 'This notice is no longer shown.' } });
+    expect(await dismiss({ pageKey: key, all: true })).toEqual({ status: 409, body: { error: 'There is no notice to dismiss.' } });
     expect(await dismiss({ pageKey: key })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' } });
     expect(await dismiss({ pageKey: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' } });
   });
@@ -139,7 +139,7 @@ describe('createServerApp', () => {
     // The holder's build b is not the installed one, so a restart starts; it ends the holder, whose installed build is incomplete here.
     expect(await postToServer({ ...record, token: 'wrong' }, '/holder/restart', {}, 5000)).toMatchObject({ status: 401 });
     // A confirmation the view no longer asks is refused, so no session is interrupted unnamed.
-    expect(await postToServer(record, '/holder/restart', { detail: 'Restarting stops the open session.' }, 5000)).toMatchObject({ status: 409, error: 'The open sessions changed since you were asked. Press Restart and resume again to see them.' });
+    expect(await postToServer(record, '/holder/restart', { detail: 'Restarting stops the open session.' }, 5000)).toMatchObject({ status: 409, error: 'The open sessions changed since you were asked. Press "Restart and resume" again to see the sessions.' });
     expect(lock).toBe(true);
     expect(await postToServer(record, '/holder/restart', { detail: 'No open session is running.' }, 5000)).toEqual({ status: 200, error: null, body: { started: true } });
     expect(await postToServer(record, '/holder/restart', { detail: 'No open session is running.' }, 5000)).toMatchObject({ status: 409 });
@@ -189,7 +189,7 @@ describe('createServerApp', () => {
     expect(kills).toEqual(['orphan-1']);
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
     // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
-    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the open session.' })).toEqual({ status: 409, body: { error: 'The open sessions changed since you were asked. Press Restart and resume again to see them.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the open session.' })).toEqual({ status: 409, body: { error: 'The open sessions changed since you were asked. Press "Restart and resume" again to see the sessions.' } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No open session is running.' })).toEqual({ status: 200, body: { started: true } });

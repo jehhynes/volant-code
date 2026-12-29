@@ -145,10 +145,10 @@ describe('HeldResume resume', () => {
     const failing = ports(session());
 
     failing.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => {
-      failing.holderIs({ error: 'The terminal host holds its lock but does not answer.' });
+      failing.holderIs({ error: 'The terminal host runs but does not answer.' });
       return { launchId: launchId!, unconfirmed: 'The connection closed.' };
     });
-    expect(await new HeldResume(failing.ports).resume('s1')).toBe('The terminal host holds its lock but does not answer.');
+    expect(await new HeldResume(failing.ports).resume('s1')).toBe('The terminal host runs but does not answer.');
     // It is held under its new launch for the next roster read to decide, as any unconfirmed spawn.
     expect(failing.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2', confirmed: false }]);
 
@@ -172,8 +172,8 @@ describe('HeldResume resume', () => {
 
     const holder = ports(session());
 
-    holder.holderIs({ error: 'The terminal host holds its lock but does not answer.' });
-    expect(await new HeldResume(holder.ports).resume('s1')).toEqual('The terminal host holds its lock but does not answer.');
+    holder.holderIs({ error: 'The terminal host runs but does not answer.' });
+    expect(await new HeldResume(holder.ports).resume('s1')).toEqual('The terminal host runs but does not answer.');
     holder.holderIs({ gone: true });
     expect(await new HeldResume(holder.ports).resume('s1')).toEqual('The terminal host did not start.');
     holder.holderIs({ holder: { list: async () => Promise.reject(new Error('The list failed.')), kill: async () => 0 } });

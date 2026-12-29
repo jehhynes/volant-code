@@ -87,7 +87,7 @@ describe('setupRoutes', () => {
     expect(await start({ harness: 'two', permissionMode: undefined })).toEqual({ status: 409, body: { error: 'Two is signed out.' } });
     expect(await start({ permissionMode: undefined })).toMatchObject({ status: 400 });
     expect(await start({}, 'gone')).not.toMatchObject({ status: 200 });
-    expect(await none.start({})).toMatchObject({ status: 409, body: { error: expect.stringContaining('Install it again') } });
+    expect(await none.start({})).toMatchObject({ status: 409, body: { error: expect.stringContaining('Install Volant Code again') } });
     expect(await refused.start({})).toEqual({ status: 409, body: { error: 'No room.' } });
     expect([started.length, none.started.length, ended(), none.ended(), refused.ended()]).toEqual([0, 0, 0, 0, 0]);
   });

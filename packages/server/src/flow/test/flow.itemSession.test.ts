@@ -56,7 +56,7 @@ describe("New session in this work item… in a work item", () => {
     const { task } = developed(h);
 
     h.playbooks.set('dev:develop', { ...h.playbooks.get('dev:develop')!, project: 'q' });
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Again' }).refused).toBe('Playbook dev:develop has moved to another project. Move it back in Settings to start a session in this work item.');
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Again' }).refused).toBe('Playbook dev:develop has moved to another project. To start a session in this work item, move the playbook back in Settings.');
     expect(h.store.sessions.sessionsFor(1).at(-1)!.id).toBe(task);
     expect(h.item(1).status).toBe('blocked');
   });
@@ -224,7 +224,7 @@ describe("New session in this work item… in a work item", () => {
     const [triage] = h.poll(issue('7'));
 
     h.triaged(triage, 'dev:develop');
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' })).toEqual({ actions: [], refused: 'This playbook requires a worktree. Start the work item to set one up.' });
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' })).toEqual({ actions: [], refused: 'This playbook requires a worktree. Start the work item to set up a worktree.' });
     expect(h.item(1).status).toBe('unstarted');
   });
 

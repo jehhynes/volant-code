@@ -287,7 +287,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       const stopped = t.stop();
 
-      expect(await t.stop()).toBe('A Stop is already on its way.');
+      expect(await t.stop()).toBe('A stop is already in progress.');
       await t.message('op-3', 'Later');
       t.state.asks = false;
       t.service.sessionsChanged();
@@ -727,8 +727,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { service, held, open, body, view, store } = setupSend();
     const { key } = open(2);
 
-    expect(await sendVia(service, body(key, { opId: 'op-c0', text: '/compact\nnow', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with /name.' } });
-    expect(await sendVia(service, body(key, { opId: 'op-c1', text: 'compact now', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with /name.' } });
+    expect(await sendVia(service, body(key, { opId: 'op-c0', text: '/compact\nnow', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with "/" and the command\'s name.' } });
+    expect(await sendVia(service, body(key, { opId: 'op-c1', text: 'compact now', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with "/" and the command\'s name.' } });
     expect(await sendVia(service, body(key, { opId: 'op-c2', text: '/compact', command: 'yes' }))).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?, choice?, endsBackgroundWork?}.', code: 'invalid-input' } });
     expect(held.writes).toEqual([]);
 
@@ -782,7 +782,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     held.menu = false;
     await settled(() => expect(store.conversations.message('m-2')).toBeNull());
     expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-2', delivery: 'not-sent', text: 'Fix the build' } });
-    expect(logs).toContain('session s2: message m-2 not-sent: Another session became the work item\'s session; the message was not sent.');
+    expect(logs).toContain('session s2: message m-2 not-sent: The message was not sent: another session became the work item\'s session.');
     expect(held.writes).toEqual([]);
   });
 
@@ -942,7 +942,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.box).toBe('');
     expect(held.reservations.at(-1)).toEqual({ sessionId: 's2', launch: 'launch-1' });
     expect(given(frames)).toMatchObject([
-      { id: 'm-untyped', delivery: 'not-sent', error: 'The server restarted before typing the message. Send it again.', giveBack: true },
+      { id: 'm-untyped', delivery: 'not-sent', error: 'The server restarted before typing the message. Send the message again.', giveBack: true },
       { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Volant Code cleared it from the input box. Send it again.', giveBack: true },
     ]);
     expect(logs).toContain('session s2: message m-held left open by a stopped server is settled from the transcript and the screen');
@@ -960,7 +960,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.box).toBe('other launch');
     expect(held.writes).toEqual(['\u0015']);
     expect(given(later).map((one) => [one.id, one.error]).sort()).toEqual([
-      ['m-old', 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.'],
+      ['m-old', 'The server restarted while typing the message and could not read the input box. Check the terminal before you send the message again.'],
       ['m-resumed', 'The session restarted while you typed. Send the message again.'],
     ]);
 

@@ -522,7 +522,7 @@ describe('setup', () => {
     const actions = h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'idle', detail: null }] });
 
     expect(only(actions, 'start-session')).toMatchObject({ kind: 'task', cwd: 'D:/wt/1' });
-    expect(request.refused).toBe('This playbook requires a worktree. Retry to start setup.');
+    expect(request.refused).toBe('This playbook requires a worktree. Select "Retry" to start setup.');
   });
 
   it('leaves a work item that failed for another cause failed when its setup session resumes', () => {

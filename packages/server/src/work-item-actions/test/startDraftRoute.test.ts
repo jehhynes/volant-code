@@ -39,13 +39,13 @@ describe('start-draft', () => {
     const draft = poolStartDraft(deps(h), 1, null);
 
     expect(draft).toMatchObject({ playbook: 'dev:question', own: null, mode: null, guidance: null, prompt: expect.stringContaining('Answer Issue 1.') });
-    expect(poolStartDraft(deps(h), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this ticket can run.' });
+    expect(poolStartDraft(deps(h), 1, 'other:thing')).toEqual({ refused: 'This ticket cannot run the playbook other:thing.' });
 
     const start = h.act({ type: 'pick', ticketId: 1 }).find((action) => action.type === 'start-session');
 
     expect('prompt' in draft && draft.prompt).toBe(start?.prompt);
     h.poll({ ...pooled, pool: false });
-    expect(poolStartDraft(deps(h), 1, null)).toEqual({ refused: 'The ticket is not in the pool.' });
+    expect(poolStartDraft(deps(h), 1, null)).toEqual({ refused: 'The ticket is no longer in the pool.' });
   });
 
   it("gives triage's result with the links of the ticket's text, for a start in another environment, and none without a triage", () => {
@@ -72,10 +72,10 @@ describe('start-draft', () => {
 
     const t = new Rig();
     t.triaged(t.poll(issue('1'))[0], 'dev:question');
-    expect(startDraft(deps(t), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this ticket can run.' });
+    expect(startDraft(deps(t), 1, 'other:thing')).toEqual({ refused: 'This ticket cannot run the playbook other:thing.' });
     t.act({ type: 'start', workItemId: 1 });
     expect(startDraft(deps(t), 1, null)).toMatchObject({ playbook: 'dev:question', playbooks: expect.arrayContaining([{ name: 'dev:question', runAs: { harness: 'claude', model: { id: 'opus' } } }]), own: null });
-    expect(startDraft(deps(t), 9, null)).toEqual({ refused: 'The work item is gone.' });
+    expect(startDraft(deps(t), 9, null)).toEqual({ refused: 'The work item no longer exists.' });
   });
 
   it("answers a queued work item with its pending choices, for Change start…", () => {

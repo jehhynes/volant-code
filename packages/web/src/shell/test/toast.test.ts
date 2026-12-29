@@ -27,7 +27,7 @@ describe("the page's toast (toast.tsx)", () => {
   it('shows a failure as danger by default and anything else as default, up to three cards, the newest last', () => {
     const box = toast(host);
 
-    box.show('This work item can no longer do that.');
+    box.show('This action is no longer available for the work item.');
     expect([card().className, card().getAttribute('role')]).toEqual(['toast toast-danger', 'alert']);
     expect(card().querySelector('.codicon')!.className).toBe('codicon codicon-warning toast-icon');
     expect(card().querySelector('.codicon')!.getAttribute('aria-hidden')).toBe('true');

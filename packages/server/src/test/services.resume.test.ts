@@ -137,7 +137,7 @@ describe('Code Mode sessions', () => {
       mkdirSync(join(home, '.volant'), { recursive: true });
       writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
-      expect(await resumeOf({ services, store }, 's1')).toEqual('The terminal host holds its lock but does not answer.');
+      expect(await resumeOf({ services, store }, 's1')).toEqual('The terminal host runs but does not answer.');
       services.stop();
     });
 

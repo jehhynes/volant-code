@@ -293,8 +293,8 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The session could not start: The holder record is unreadable.' });
-    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'The session could not start: The holder record is unreadable.' });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Could not start the session: The holder record is unreadable.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Could not start the session: The holder record is unreadable.' });
     expect(busyWith(activity)).toEqual([]);
   });
 
@@ -348,7 +348,7 @@ describe('Services', () => {
       const codeMode = fakeRunner();
       const start = codeMode.start;
       const { store, source, services, activity } = setup(config(), () => T0, { codeMode }, undefined, {}, { deadlines: { start: 5 } });
-      const why = 'The start did not finish within 0.005 seconds; Volant Code checks it again at each roster read.';
+      const why = 'The start did not finish within 0.005 seconds. Volant Code will check the session again.';
 
       codeMode.start = async (action) => {
         await started.promise;

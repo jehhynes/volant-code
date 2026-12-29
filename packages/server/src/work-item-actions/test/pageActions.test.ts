@@ -63,7 +63,7 @@ describe('pageActions', () => {
   it("builds the action from the row's own offer, adds only Snooze's wake time to an action that takes no draft, and refuses one the row does not offer", () => {
     const workItem = item(1, { status: 'unstarted' });
 
-    const none = { refused: 'This work item can no longer do that.', code: 'not-offered' };
+    const none = { refused: 'This action is no longer available for the work item.', code: 'not-offered' };
 
     expect(sendsOn(workItem, 'start', { until: 5 })).toEqual({ event: { type: 'start', workItemId: 1 } });
     expect(sendsOn(workItem, 'snooze', { until: 5 })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: 5 } });
@@ -247,7 +247,7 @@ describe('pageActions', () => {
     expect(sendsOn(pinned, 'unpin', {})).toEqual({ event: { type: 'customize', workItemId: 2, pinned: false } });
     // Unpin takes nothing else.
     expect(sendsOn(pinned, 'unpin', { icon: null, letter: null, color: null })).toEqual({ event: { type: 'customize', workItemId: 2, pinned: false } });
-    expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
+    expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This action is no longer available for the work item.', code: 'not-offered' });
   });
 
   it("offers Mark done and no Retry on a done report's blocked check, whether its session is open or ended", () => {
@@ -272,7 +272,7 @@ describe('pageActions', () => {
     expect(row.actions.find((one) => one.id === 'retry-in')!.form).toEqual({
       question: 'Retry worktree setup in another harness',
       subtitle: null,
-      detail: "Worktree setup starts now in the harness you choose. The task session that follows runs in the playbook's harness.",
+      detail: "Worktree setup will start now in the harness you choose. The task session after the setup runs in the playbook's harness.",
       action: 'Retry',
       danger: false,
       clear: null,

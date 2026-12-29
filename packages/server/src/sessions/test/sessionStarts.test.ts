@@ -128,15 +128,15 @@ describe('SessionStarts.start', () => {
 
     expect(sent).toEqual([
       { type: 'session-start-failed', sessionId: 's1', message: `No clone of acme/widgets at ${root}.` },
-      { type: 'session-start-failed', sessionId: 's1', message: 'The session could not start: gone is not a harness.' },
-      { type: 'session-start-failed', sessionId: 's1', message: 'The session could not start: The holder record is unreadable.' },
+      { type: 'session-start-failed', sessionId: 's1', message: 'Could not start the session: gone is not a harness.' },
+      { type: 'session-start-failed', sessionId: 's1', message: 'Could not start the session: The holder record is unreadable.' },
       { type: 'session-start-failed', sessionId: 's2', message: 'No such model.' },
     ]);
     // Each failure is a server.log line naming the session, which the log labels with its work item.
     expect(logs).toEqual([
       `session s1 did not start: No clone of acme/widgets at ${root}.`,
-      'session s1 did not start: The session could not start: gone is not a harness.',
-      'session s1 did not start: The session could not start: The holder record is unreadable.',
+      'session s1 did not start: Could not start the session: gone is not a harness.',
+      'session s1 did not start: Could not start the session: The holder record is unreadable.',
       'session s2 did not start: No such model.',
     ]);
     expect(errorLines).toEqual(logs);
@@ -193,7 +193,7 @@ describe('SessionStarts.start', () => {
     await subject.start(action({ cwd: 'D:/long' }));
 
     expect(acme.kind.start).not.toHaveBeenCalled();
-    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: "The session's folder could not be read (ENAMETOOLONG)." }]);
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: "Could not read the session's folder (ENAMETOOLONG)." }]);
   });
 
   it('starts nothing for a session Delete removed first, and ends one Delete removed during its start by the target read before it', async () => {
@@ -247,7 +247,7 @@ describe('SessionStarts.start', () => {
     let finish: (result: StartResult) => void = () => {};
     const acme = harness({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
     const { subject, sent, unconfirmed, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
-    const why = 'The start did not finish within 0.005 seconds; Volant Code checks it again at each roster read.';
+    const why = 'The start did not finish within 0.005 seconds. Volant Code will check the session again.';
 
     await subject.start(action());
     expect(subject.unsettled('s1')).toBe(true);

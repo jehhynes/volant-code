@@ -87,7 +87,7 @@ describe('the list header', () => {
     expect(root.querySelector('.notice-bell')?.getAttribute('aria-expanded')).toBe('true');
     expect([...root.querySelectorAll('.notice-panel .notice')].map((one) => [one.getAttribute('data-id'), one.querySelector('.notice-text')?.textContent, one.querySelector('time')?.textContent, one.querySelector('[data-action="list-notice-action"]')?.textContent ?? null, one.querySelector('[data-action="list-notice-dismiss"]') !== null])).toEqual([
       ['settings', 'Settings: bad JSON', '8 min ago', 'Open Settings', false],
-      ['orphans:1', '1 open session without a work item.', '8 min ago', 'Review', true],
+      ['orphans:1', '1 open session has no work item.', '8 min ago', 'Review', true],
       ['holder-restarting', 'Restarting…', '2 h ago', null, false],
     ]);
     expect(root.querySelector('.notice-panel [data-action="list-notice-dismiss-all"]')?.textContent).toBe('Dismiss all');
@@ -117,7 +117,7 @@ describe('the list header', () => {
     await click('.notice-bell');
     await click('[data-action="list-notice-dismiss"][data-id="orphans:1"]');
     await flush();
-    answers['/page-notice-dismiss'] = { status: 409, body: { error: 'That notice is gone.' } };
+    answers['/page-notice-dismiss'] = { status: 409, body: { error: 'This notice is no longer shown.' } };
     await click('[data-action="list-notice-dismiss-all"]');
     await flush();
     await flush();
@@ -126,7 +126,7 @@ describe('the list header', () => {
     expect(sent).toEqual([expect.objectContaining({ pageKey: 'pk', id: 'orphans:1' }), expect.objectContaining({ pageKey: 'pk', all: true })]);
     expect(sent[0]).not.toHaveProperty('all');
     expect(sent[1]).not.toHaveProperty('id');
-    expect(root.querySelector('.toast')?.textContent).toContain('That notice is gone.');
+    expect(root.querySelector('.toast')?.textContent).toContain('This notice is no longer shown.');
     // The page hides nothing itself: the notice goes with the server's next list.
     expect(root.querySelector('.notice-bell')?.getAttribute('aria-label')).toBe('Notices: 2');
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings')] }) });
@@ -1137,7 +1137,7 @@ describe('the list header', () => {
 
   it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet", async () => {
     const { page, source } = start();
-    const confirm = { question: 'Restart open sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
+    const confirm = { question: 'Restart open sessions on the installed build?', detail: 'This session is not idle, so the restart will interrupt its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
     const older = notice('holder-older:b1', { text: 'The terminal host that runs open sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
     const restart = async () => {
       await click('.notice-bell');

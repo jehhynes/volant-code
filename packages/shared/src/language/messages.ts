@@ -1203,7 +1203,6 @@ export interface Messages {
   'history.typesHidden.tip': { count: number };
   'history.unassigned.event': null;
   'history.unassignedWhileActive.event': null;
-  'history.unknownTicket.error': { ticket: string | number };
   'history.unnamedSession.label': null;
   'history.url.label': null;
   'history.waited.status': { duration: string | number };
@@ -2886,7 +2885,7 @@ export interface Messages {
   'work.triageRunning.error': null;
   'work.turnNotStopped.error': { why: string | number };
   'work.unknown.error': { id: string | number };
-  'work.unknownTicket.error': { id: string | number };
+  'work.unknownTicket.error': null;
   'work.wait.blockers.error': null;
   'work.wait.harness.error': null;
   'work.wait.limit.error': null;

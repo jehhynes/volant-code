@@ -475,7 +475,7 @@ describe('sessions', () => {
     h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
 
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator' });
-    expect(h.send({ type: 'mark-done', workItemId: item }).refused).toBe('The work item is done.');
+    expect(h.send({ type: 'mark-done', workItemId: item }).refused).toBe('The work item is already done.');
 
     expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, harness: 'claude', shortId: 'abc12345', reason: 'operator' }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });

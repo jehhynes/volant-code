@@ -228,7 +228,6 @@
   "history.typesHidden.tip_other": "{{count}} types of entry hidden",
   "history.unassigned.event": "No longer assigned to you",
   "history.unassignedWhileActive.event": "No longer assigned to you, while a session was active",
-  "history.unknownTicket.error": "Unknown ticket {{ticket}}.",
   "history.unnamedSession.label": "the session",
   "history.url.label": "URL",
   "history.waited.status": "Waited on you {{duration}}",

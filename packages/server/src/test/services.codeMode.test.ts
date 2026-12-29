@@ -82,7 +82,7 @@ describe('Code Mode sessions', () => {
     await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'gemini', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'terminal' });
 
     expect(codeMode.starts).toEqual([]);
-    expect(JSON.stringify(store.sessions.session('s9'))).toContain('The session could not start: gemini is not a harness.');
+    expect(JSON.stringify(store.sessions.session('s9'))).toContain('Could not start the session: gemini is not a harness.');
     services.stop();
   });
 
@@ -887,7 +887,7 @@ describe('Code Mode sessions', () => {
     services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
     await activity.settled();
 
-    const why = 'The start did not finish within 0.005 seconds; Volant Code checks it again at each roster read.';
+    const why = 'The start did not finish within 0.005 seconds. Volant Code will check the session again.';
 
     expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
     expect(store.work.workItem(1)!.error).toBe(why);

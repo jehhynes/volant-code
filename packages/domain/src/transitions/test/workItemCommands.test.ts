@@ -54,8 +54,8 @@ describe('Start', () => {
 
   it('refuses a playbook it cannot choose, a work item that is not unstarted, a done one and an unknown one', () => {
     expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, playbook: 'dev:triage' })).toHaveProperty('refused');
-    expect(start({ item: { ...unstarted, status: 'queued' }, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is not waiting for Start.' });
-    expect(start({ item: { ...unstarted, status: 'done' }, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is done.' });
+    expect(start({ item: { ...unstarted, status: 'queued' }, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is not waiting for "Start".' });
+    expect(start({ item: { ...unstarted, status: 'done' }, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is already done.' });
     expect(start({ item: null, ticket: null, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'Unknown work item 4.' });
   });
 });
@@ -132,7 +132,7 @@ describe('Retry and Mark done', () => {
   it('refuses a work item that has not failed, has an active session, is done or is unknown', () => {
     expect(retry({ item: { ...failed, status: 'running' }, ...none }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
     expect(retry({ item: failed, ...none, latest: { ...ended, state: 'idle' } }, RETRY)).toEqual({ refused: 'The work item has an active session.' });
-    expect(retry({ item: { ...failed, status: 'done' }, ...none }, RETRY)).toEqual({ refused: 'The work item is done.' });
+    expect(retry({ item: { ...failed, status: 'done' }, ...none }, RETRY)).toEqual({ refused: 'The work item is already done.' });
     expect(retry({ item: null, ...none }, RETRY)).toEqual({ refused: 'Unknown work item 4.' });
   });
 
@@ -140,7 +140,7 @@ describe('Retry and Mark done', () => {
     const MARK = { type: 'mark-done', workItemId: 4 } as const;
 
     expect(markedDone({ id: 4, status: 'blocked' }, MARK)).toEqual({ changes: { done: 4 } });
-    expect(markedDone({ id: 4, status: 'done' }, MARK)).toEqual({ refused: 'The work item is done.' });
+    expect(markedDone({ id: 4, status: 'done' }, MARK)).toEqual({ refused: 'The work item is already done.' });
     expect(markedDone(null, MARK)).toEqual({ refused: 'Unknown work item 4.' });
   });
 });

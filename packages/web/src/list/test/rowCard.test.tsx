@@ -89,7 +89,7 @@ describe("a list row's card", () => {
     expect(detailLines({ text: 'Writing the coupon…  · 2m', title: 'Writing the coupon rounding test', tone: null })).toEqual(['Writing the coupon rounding test  · 2m', null]);
     expect(detailLines({ text: 'fixing tests · 1m', title: 'Last state: fixing tests', tone: 'dim' })).toEqual(['Last state: fixing tests · 1m', null]);
     // A tooltip that says the age already, a summary with an ellipsis of its own, and an error cut across its lines.
-    expect(detailLines({ text: 'No state · 40m', title: 'No state for 40m', tone: 'warning' })).toEqual(['No state for 40m', null]);
+    expect(detailLines({ text: 'No state · 40m', title: 'No state reported for 40m', tone: 'warning' })).toEqual(['No state reported for 40m', null]);
     expect(detailLines({ text: 'Checking… waiting · 2h', title: 'Checking… waiting\nLast state: drafting', tone: null })).toEqual(['Checking… waiting · 2h', 'Last state: drafting']);
     expect(detailLines({ text: 'Setup failed\nnpm ci exited…', title: 'Setup failed\nnpm ci exited with code 1', tone: null })).toEqual(['Setup failed\nnpm ci exited with code 1', null]);
     // A tooltip that explains rather than repeats follows whole.
@@ -117,7 +117,7 @@ describe("a list row's card", () => {
   });
 
   it('shows the comments with their times, Rework, where the work runs and why only there, and an unstarted prompt', () => {
-    const row: ListRow = { ...listRow(1, { comment: { glyph: '\u{ea6b}', title: 'Mon, Dec 14, 9:00 AM\nNote 1\n\nMon, Dec 14, 10:00 AM\nNote 2' }, returned: 2, workedIn: 'env-b', onlyHere: 'It is snoozed', adhocPrompt: 'Explain why the nightly import skips archived customers' }), environmentName: 'laptop', shownProject: { key: 'acme', name: 'ACME Storefront' } };
+    const row: ListRow = { ...listRow(1, { comment: { glyph: '\u{ea6b}', title: 'Mon, Dec 14, 9:00 AM\nNote 1\n\nMon, Dec 14, 10:00 AM\nNote 2' }, returned: 2, workedIn: 'env-b', onlyHere: 'The ticket is snoozed', adhocPrompt: 'Explain why the nightly import skips archived customers' }), environmentName: 'laptop', shownProject: { key: 'acme', name: 'ACME Storefront' } };
     const host = card(row);
 
     expect([...host.querySelectorAll('.rc-note')].map((one) => one.textContent)).toEqual([
@@ -125,7 +125,7 @@ describe("a list row's card", () => {
       '\u{eae2}Rework: 2 earlier work items for this ticket started a session with this playbook or a playbook in "Rework of"',
     ]);
     // The environment it was last worked in is named only where the page knows it.
-    expect(facts(host).slice(-3)).toEqual([['Environment', ' laptop'], ['Project', 'AS ACME Storefront'], ['Starts only here', 'It is snoozed']]);
+    expect(facts(host).slice(-3)).toEqual([['Environment', ' laptop'], ['Project', 'AS ACME Storefront'], ['Starts only here', 'The ticket is snoozed']]);
     expect(host.querySelector('.rc-prompt')!.textContent).toBe('Explain why the nightly import skips archived customers');
   });
 

@@ -270,7 +270,7 @@ describe('ChildResults', () => {
     results.opened('c1', 's1', 'm1');
     clock.now += 1_000;
     new ChildResults(deps).check();
-    expect(sent).toEqual([['c1', 's1', '[from child Codex session c1] failed: The server restarted before it typed the message, so Volant Code did not send it.']]);
+    expect(sent).toEqual([['c1', 's1', '[from child Codex session c1] failed: The server restarted before typing the message, so the message was not sent.']]);
 
     results.opened('c1', 's1', 'gone');
     expect(store.results.allOpen()).toEqual([]);

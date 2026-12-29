@@ -66,7 +66,7 @@ describe('Handoffs', () => {
     const said = [{ role: 'user' as const, text: 'Hi' }];
 
     expect(await handoffs(sessions, { b1: { error: 'gone' }, a1: said }).preview(4)).toMatchObject({ messages: 1, targets: [{ id: 'beta beta-1' }] });
-    expect(await handoffs(sessions, { b1: said, a1: { error: 'Claude Code has no transcript.' } }).preview(4)).toEqual({ refused: 'The messages of the Acme session could not be read: Claude Code has no transcript.' });
+    expect(await handoffs(sessions, { b1: said, a1: { error: 'Claude Code has no transcript.' } }).preview(4)).toEqual({ refused: 'Could not read the messages of the Acme session: Claude Code has no transcript.' });
     expect(await handoffs([session('s3', 'acme', null)], {}).preview(4)).toEqual({ refused: 'The work item has no session to continue from.' });
   });
 

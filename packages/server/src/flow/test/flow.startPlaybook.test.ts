@@ -136,7 +136,7 @@ describe('a playbook settings moved to another project', () => {
 
     h.settings = settings({ sessions: { concurrency: 1 } });
     expect(h.act({ type: 'tick' })).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook dev:question has moved to another project. Move it back in Settings and Retry, or mark the work item done.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook dev:question has moved to another project. Move the playbook back in Settings and select "Retry", or mark the work item done.' });
   });
 });
 

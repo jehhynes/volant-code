@@ -852,8 +852,8 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().heldActivity('vc-2')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
     lookup = { gone: true };
     expect(await runner().heldActivity('vc-1')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
-    lookup = { error: 'The terminal host holds its lock but does not answer.' };
-    expect(await runner().heldActivity('vc-1')).toEqual({ error: 'The terminal host holds its lock but does not answer.' });
+    lookup = { error: 'The terminal host runs but does not answer.' };
+    expect(await runner().heldActivity('vc-1')).toEqual({ error: 'The terminal host runs but does not answer.' });
   });
 
   it('reads markers of its sessions\' own launches only', () => {

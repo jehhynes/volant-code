@@ -63,7 +63,7 @@ describe('a snapshot of a project several environments run', () => {
     }
 
     // A never-started one that cannot start elsewhere says why; one that can, or a running one, says nothing.
-    expect([view(snoozed.id).onlyHere, view(keyless.id).onlyHere, view(waiting.id).onlyHere, view(running.id).onlyHere]).toEqual(['It is snoozed', 'The ticket\'s source cannot start the ticket in another environment', undefined, undefined]);
+    expect([view(snoozed.id).onlyHere, view(keyless.id).onlyHere, view(waiting.id).onlyHere, view(running.id).onlyHere]).toEqual(['The ticket is snoozed', 'The ticket\'s source cannot start the ticket in another environment', undefined, undefined]);
 
     // Last worked here, it names no other environment; a source without a lookup starts nowhere else.
     store.link.setTicketWork(worked.id, DESK, T0 + 1);

@@ -388,7 +388,7 @@ describe('the page console keys', () => {
 
     current = t.pageConsole;
     t.failWrite('Session s1 has ended.');
-    expect(await consoleInputVia(t.pageConsole, keys)).toEqual({ status: 409, body: { error: 'The keys were not typed: Session s1 has ended.' } });
+    expect(await consoleInputVia(t.pageConsole, keys)).toEqual({ status: 409, body: { error: 'Could not type the keys: Session s1 has ended.' } });
     expect(t.calls).toEqual(['reserve s1 L1', 'release s1']);
   });
 });

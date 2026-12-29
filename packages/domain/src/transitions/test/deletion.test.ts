@@ -39,7 +39,7 @@ describe('delete', () => {
   });
 
   it('refuses while a session starts that its harness cannot stop yet, and refuses an unknown work item', () => {
-    expect(deleteWorkItem(records({ sessions: [{ session: { id: 's1', state: 'starting' }, stop: null }] }), DELETE)).toEqual({ refused: 'The session is starting. Delete the work item once it has started.' });
+    expect(deleteWorkItem(records({ sessions: [{ session: { id: 's1', state: 'starting' }, stop: null }] }), DELETE)).toEqual({ refused: 'The session is starting. Delete the work item once the session has started.' });
     expect(deleteWorkItem({ item: null, sessions: [], ticket: null }, DELETE)).toEqual({ refused: 'Unknown work item 4.' });
   });
 

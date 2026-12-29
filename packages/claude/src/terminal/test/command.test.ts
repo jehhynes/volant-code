@@ -95,7 +95,7 @@ describe('typeCommands', () => {
       [commandTerminal({ keyAt: T0 - 500 }), {}, 'A key was just typed in the terminal. Try again in a moment.'],
       [commandTerminal(), { refused: 'The session ended.' }, 'The session ended.'],
       [commandTerminal(), { lost: true }, SUPERSEDED],
-      [commandTerminal(), { check: () => 'The page shows another conversation now.' }, 'The page shows another conversation now.'],
+      [commandTerminal(), { check: () => 'The page now shows another conversation.' }, 'The page now shows another conversation.'],
     ];
 
     for (const [terminal, options, why] of cases) {

@@ -88,7 +88,7 @@ describe('a switch of a session mode in the flow', () => {
   it('refuses a step whose launch or record moved on, as one that recovery or a later operation replaced, changing nothing', () => {
     const { h, sessionId, launch, record: first } = running();
 
-    expect(h.send({ type: 'mode-switch', sessionId, step: { step: 'begun', to: 'terminal', expectedLaunch: 'other', previousRecord: first, harnessRecord: record('ending') } }).refused).toBe('The session runs under another launch now.');
+    expect(h.send({ type: 'mode-switch', sessionId, step: { step: 'begun', to: 'terminal', expectedLaunch: 'other', previousRecord: first, harnessRecord: record('ending') } }).refused).toBe('The session was relaunched meanwhile.');
     expect(h.send({ type: 'mode-switch', sessionId, step: { step: 'ended-old', to: 'terminal', expectedLaunch: launch, previousRecord: record('ending'), harnessRecord: record('starting') } }).refused).toBe('The session changed during the switch.');
     expect(h.store.sessions.session(sessionId)!.harnessRecord).toEqual(first);
   });

@@ -194,8 +194,8 @@ describe('pick', () => {
     const h = new Rig({ playbooks: MANUAL });
     pollZoho(h, zoho('501', 'neither'));
 
-    expect(h.send({ type: 'pick', ticketId: 1 }).refused).toBe('The ticket is not in the pool.');
-    expect(h.send({ type: 'pick', ticketId: 99 }).refused).toBe('The ticket is not in the pool.');
+    expect(h.send({ type: 'pick', ticketId: 1 }).refused).toBe('The ticket is no longer in the pool.');
+    expect(h.send({ type: 'pick', ticketId: 99 }).refused).toBe('The ticket is no longer in the pool.');
 
     const running = only(pollZoho(h, zoho('501', 'neither'), zoho('502', 'pool')), 'triage');
     const ticketId = h.store.work.findTicket('zoho', '502')!.id;

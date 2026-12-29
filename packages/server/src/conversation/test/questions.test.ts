@@ -481,13 +481,13 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(await sendVia(service, body(mine.key, { text: undefined, answers: [card({ slug: 'no-such-question' })] }))).toEqual({ status: 409, body: { error: 'That question is no longer in the conversation.' } });
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card()] }))).status).toBe(200);
       // A second Send of the same question, from another window or page.
-      expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] }))).toEqual({ status: 409, body: { error: 'Already answered.' } });
+      expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] }))).toEqual({ status: 409, body: { error: 'That question is already answered.' } });
 
       ask(store, 'q2', 'Settled.\n[withdraw: keep-route — not needed]');
       expect(await sendVia(service, body(mine.key, { opId: 'op-3', text: undefined, answers: [card({ slug: 'keep-route', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was withdrawn.' } });
       ask(store, 'q3', '1. Which port now? {#port-choice}\n   - A) 1\n   - B) 2');
       ask(store, 'q4', '1. Which port again? {#port-choice}\n   - A) 1\n   - B) 2');
-      expect(await sendVia(service, body(mine.key, { opId: 'op-4', text: undefined, answers: [card({ card: 'reply:q3', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was replaced; answer the new one.' } });
+      expect(await sendVia(service, body(mine.key, { opId: 'op-4', text: undefined, answers: [card({ card: 'reply:q3', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was replaced. Answer the new question.' } });
     });
 
     it('resolves a typed message once, when it is stored, and never again after a later reply', async () => {

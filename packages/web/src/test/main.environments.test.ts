@@ -501,12 +501,12 @@ describe('a page that reaches two environments', () => {
       expect([root.querySelector('#composer .draft-chips [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector<HTMLElement>('#composer .send')?.dataset['tip']]).toEqual(['laptop', 'Start', 'Start in laptop (Enter)']);
 
       // Snoozed meanwhile, the ticket starts only here: the draft keeps laptop, says why, and Start stays off.
-      act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'The ticket is snoozed' }])] }));
       await rendered();
 
       const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
 
-      expect([send().getAttribute('aria-label'), send().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['Start', true, expect.stringContaining('laptop cannot take this ticket now: It is snoozed. Choose another environment.')]);
+      expect([send().getAttribute('aria-label'), send().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['Start', true, expect.stringContaining('laptop cannot take this ticket now: The ticket is snoozed. Choose another environment.')]);
       await click('#composer [data-action="row-action"], .row-main');
       expect(posts.filter((one) => one.url.endsWith('/row-action') || one.url.endsWith('/start-ticket'))).toEqual([]);
       const lists = () => posts.filter((one) => one.url.endsWith('/harnesses') && !one.url.startsWith(LAPTOP)).length;
@@ -537,14 +537,14 @@ describe('a page that reaches two environments', () => {
       // A snoozed ticket starts only in its managing environment: the Environment chip still lists the laptop, disabled with why.
       const { startElsewhere: _gone, ...snoozed } = waiting;
 
-      act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'The ticket is snoozed' }])] }));
       await rendered();
 
       expect([root.querySelector('#composer [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.getAttribute('aria-label')]).toEqual(['This computer', 'Start']);
       await click('#composer [data-action="start-environment"]');
       expect([...root.querySelectorAll<HTMLButtonElement>('.start-choice-menu .menu-row')].map((one) => [one.getAttribute('data-value'), one.disabled, one.textContent])).toEqual([
         ['env-a', false, expect.stringContaining('This computer')],
-        ['env-b', true, expect.stringContaining('It is snoozed')],
+        ['env-b', true, expect.stringContaining('The ticket is snoozed')],
       ]);
       page.close();
     });
@@ -614,7 +614,7 @@ describe('a page that reaches two environments', () => {
 
   it("opens Sessions on a notice's environment alone from its Review", async () => {
     const { page, own, laptop } = await start();
-    const orphans = { id: 'orphans:1', class: 'action' as const, text: '1 open session without a work item.', at: 9_000, dismissible: true, action: { kind: 'held' as const, label: 'Review' } };
+    const orphans = { id: 'orphans:1', class: 'action' as const, text: '1 open session has no work item.', at: 9_000, dismissible: true, action: { kind: 'held' as const, label: 'Review' } };
 
     await hellos(own, laptop);
     act(() => laptop.emit('list', { header: { ...header('acme'), notices: [orphans] } }));

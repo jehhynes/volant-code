@@ -423,15 +423,15 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o1', workItemId: 1, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 200, body: { opened: true } });
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
-    expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
+    expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer has this link.' } });
     expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
     // Ready for review is no longer ordered by hand, so the server has no route that moves a row.
     expect(app.routes!.map((one) => one.route.path).filter((path) => path.startsWith('/v1/conversation/row-')).sort()).toEqual(['/v1/conversation/row-action', '/v1/conversation/row-command', '/v1/conversation/row-open']);
-    expect(await routeOf(app, POOL_ACTION.path)({ pageKey: page, opId: 'o4', ticketId: 99, id: 'start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.', code: 'not-offered' } });
+    expect(await routeOf(app, POOL_ACTION.path)({ pageKey: page, opId: 'o4', ticketId: 99, id: 'start' })).toEqual({ status: 409, body: { error: 'This ticket is no longer in the pool.', code: 'not-offered' } });
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen: 1, opId: 'o6', workItemId: 1 })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen: 1, opId: 'o6', workItemId: 1 })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.' } });
     expect(opened).toHaveLength(1);
   });
 
@@ -526,12 +526,12 @@ describe('createServerApp', () => {
 
     // A VS Code that does not start says why.
     fail = 'Code.exe was not found beside code on PATH.';
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c3', workItemId: 1 })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c3', workItemId: 1 })).toEqual({ status: 409, body: { error: 'Could not start VS Code: Code.exe was not found beside code on PATH.' } });
 
     // Nor does one that is found but fails once it has been started, which answers 409 with the reason, not 200.
     fail = null;
     late = 'spawn C:\\VS Code\\Code.exe EACCES';
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c4', workItemId: 1 })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c4', workItemId: 1 })).toEqual({ status: 409, body: { error: 'Could not start VS Code: spawn C:\\VS Code\\Code.exe EACCES' } });
 
     // A repeat of an opId while VS Code is still starting waits for the same answer and starts it once, whether it starts or fails.
     late = null;
@@ -544,7 +544,7 @@ describe('createServerApp', () => {
       await until(() => (opened.length > before ? true : null));
       settle(outcome === null ? null : new Error(outcome));
       const answers = await Promise.all([first, second]);
-      expect(answers[0]).toEqual(outcome === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: `VS Code did not start: ${outcome}` } });
+      expect(answers[0]).toEqual(outcome === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: `Could not start VS Code: ${outcome}` } });
       expect(answers[1]).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
       // Once answered, the opId keeps its answer and starts nothing.
@@ -635,12 +635,12 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
     // An unstarted work item offers Mark done but not Approve.
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'approve' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.', code: 'not-offered' } });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect(status(1)).toBe('done');
     // Done now, it no longer offers Mark done.
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.', code: 'not-offered' } });
     // A value that is not an action ID, and a body that names no action, do not parse.
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'Reopen' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
@@ -650,7 +650,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a6', workItemId: 2, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect(status(2)).toBe('done');
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.', code: 'not-offered' } });
 
     // Done long ago, the selected work item leaves the list the server builds, so no control of its row is offered.
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
@@ -681,7 +681,7 @@ describe('createServerApp', () => {
     await app.activity.settled();
     expect(await listed(other)).toMatchObject({ title: 'Badge', sourceTitle: 'Fix the inbox badge', tile: { color: 'green' }, pinnedAt: expect.any(Number) as unknown });
     expect((await listed(other)).tile?.icon?.length).toBeGreaterThan(0);
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'customize', text: 'x'.repeat(121) })).toMatchObject({ status: 409, body: { error: 'Keep the name to 120 characters.' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'customize', text: 'x'.repeat(121) })).toMatchObject({ status: 409, body: { error: 'The name can have at most 120 characters.' } });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'customize', icon: 'no-such-icon' })).toMatchObject({ status: 409, body: { error: 'There is no icon named no-such-icon.' } });
     // A letter in place of the icon.
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1, id: 'customize', icon: null, letter: 'b' })).toEqual({ status: 200, body: { done: true } });
@@ -702,7 +702,7 @@ describe('createServerApp', () => {
       const scopeGen = ((await routeOf(app, SELECT.path)({ pageKey: page, opId: `s${id}`, workItemId: id })).body as { scopeGen: number }).scopeGen;
       const pinned = await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `p${id}`, workItemId: id, id: 'pin', letter: String(id) });
 
-      expect(pinned).toEqual(id < 6 ? { status: 200, body: { done: true } } : { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } });
+      expect(pinned).toEqual(id < 6 ? { status: 200, body: { done: true } } : { status: 409, body: { error: 'At most 5 work items can be pinned. First unpin a work item.', code: 'not-now' } });
       await app.activity.settled();
     }
 
@@ -755,7 +755,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect((await listed()).actions.map((action) => action.id)).not.toContain('acme-archive');
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'acme-archive', text: 'Again' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'acme-archive', text: 'Again' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.', code: 'not-offered' } });
     expect(ran).toHaveLength(1);
   });
 

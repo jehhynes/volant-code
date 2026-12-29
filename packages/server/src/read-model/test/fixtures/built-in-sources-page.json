@@ -45,7 +45,7 @@
           "details": [
             {
               "text": "No state · 27h",
-              "title": "No state for 27h",
+              "title": "No state reported for 27h",
               "tone": "warning"
             }
           ],
@@ -59,7 +59,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -185,7 +185,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -206,7 +206,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "The work item's running session will stop. Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -285,7 +285,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -411,7 +411,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -432,7 +432,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "The work item's running session will stop. Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -512,7 +512,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -638,7 +638,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -659,7 +659,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "The work item's running session will stop. Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -855,7 +855,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -876,7 +876,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -932,7 +932,7 @@
           "details": [
             {
               "text": "Waits to start · 3 of 2 sessions running",
-              "title": "A start waits while 2 sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.",
+              "title": "No work starts while 2 sessions are running (Settings › Sessions). This work item will start when fewer are. An approved work item continues without waiting.",
               "tone": null
             }
           ],
@@ -1064,7 +1064,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1085,7 +1085,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1264,7 +1264,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1285,7 +1285,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1342,7 +1342,7 @@
           "details": [
             {
               "text": "Waits to start · 3 of 2 sessions running",
-              "title": "A start waits while 2 sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.",
+              "title": "No work starts while 2 sessions are running (Settings › Sessions). This work item will start when fewer are. An approved work item continues without waiting.",
               "tone": null
             }
           ],
@@ -1474,7 +1474,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1495,7 +1495,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1574,7 +1574,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1672,7 +1672,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1693,7 +1693,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "The work item's running session will stop. Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],

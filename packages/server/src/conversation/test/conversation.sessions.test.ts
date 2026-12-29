@@ -270,7 +270,7 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     const { service } = make();
 
     service.start();
-    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-1', delivery: 'not-sent', error: 'The server restarted before typing it.' }]);
+    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-1', delivery: 'not-sent', error: 'The server restarted before typing the prompt.' }]);
     expect(store.conversations.message('m-approve-2-1')).toBeNull();
     expect(store.conversations.message('m-approve-2-2')?.delivery).toBe('open');
     await service.stop();

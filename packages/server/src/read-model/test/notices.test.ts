@@ -106,11 +106,11 @@ describe('Notices dismiss', () => {
   it('refuses an error, which clears only when fixed, a notice that is gone or already dismissed, and Dismiss all with nothing to dismiss', () => {
     const { notices, saved } = server();
 
-    expect(notices.dismiss([error, older], 'settings')).toBe('This notice clears once its cause is fixed, so it cannot be dismissed.');
-    expect(notices.dismiss([error, older], 'holder-older:other')).toBe('That notice is gone.');
+    expect(notices.dismiss([error, older], 'settings')).toBe('This notice goes away once its cause is fixed, so the notice cannot be dismissed.');
+    expect(notices.dismiss([error, older], 'holder-older:other')).toBe('This notice is no longer shown.');
     expect(notices.dismiss([error, older], 'holder-older:b1')).toBeNull();
-    expect(notices.dismiss([error, older], 'holder-older:b1')).toBe('That notice is gone.');
-    expect(notices.dismiss([error, restarting, older], null)).toBe('No notice can be dismissed.');
+    expect(notices.dismiss([error, older], 'holder-older:b1')).toBe('This notice is no longer shown.');
+    expect(notices.dismiss([error, restarting, older], null)).toBe('There is no notice to dismiss.');
     expect(notices.header([error, older]).map((one) => one.id)).toEqual(['settings']);
     expect(saved).toEqual([['holder-older:b1']]);
   });

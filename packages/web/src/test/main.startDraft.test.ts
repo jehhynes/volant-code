@@ -196,7 +196,7 @@ describe("a not-started work item's start draft", () => {
     await click('.mp-sheet .mp-row[data-model="opus-9"]');
     await click('.mp-sheet .dialog-close');
     await click('#composer .send');
-    rowAnswers.shift()!({ status: 409, body: { error: 'The work item is not waiting for Start.' } });
+    rowAnswers.shift()!({ status: 409, body: { error: 'The work item is not waiting for "Start".' } });
     await flush();
 
     const [first] = starts();
@@ -205,7 +205,7 @@ describe("a not-started work item's start draft", () => {
     expect(first).not.toHaveProperty('text');
     // Only the model picked goes, so a later Change start… to another playbook takes that playbook's effort.
     expect(Object.keys((first as { model: object }).model).sort()).toEqual(['harness', 'model']);
-    expect(root.querySelector('#note .start-note')?.textContent).toBe('The work item is not waiting for Start.');
+    expect(root.querySelector('#note .start-note')?.textContent).toBe('The work item is not waiting for "Start".');
 
     await enter();
     rowAnswers.shift()!({ status: 200, body: { done: true } });
@@ -820,9 +820,9 @@ describe("a not-started work item's start draft", () => {
     await click('#composer .send');
     expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'change-start', choice: 'dev:fix', text: '', model: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null }]);
     // The scheduler started it first: the draft stays with why.
-    act(() => rowAnswers!.shift()!({ status: 409, body: { error: 'It started before your change; its session runs as it was.' } }));
+    act(() => rowAnswers!.shift()!({ status: 409, body: { error: 'The work started before your change, so its session runs as it was.' } }));
     await flush();
-    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out. It started before your change; its session runs as it was.');
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out. The work started before your change, so its session runs as it was.');
     await click('#composer [data-action="draft-cancel"]');
     expect([root.querySelector('#note .start-note'), button().textContent]).toEqual([null, expect.not.stringContaining('Save')]);
     page.close();

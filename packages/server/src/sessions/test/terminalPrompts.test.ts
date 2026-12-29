@@ -115,7 +115,7 @@ describe('PagePrompts', () => {
     expect((await ask({ scopeGen: 0 })).status).toBe(409);
 
     // A key for a prompt the screen no longer shows, a choice it lacks, or right after a terminal key is never written.
-    expect((await press('1', 'k1', 'stale')).body).toEqual({ error: 'The terminal shows something else now. Answer there, or try again here.' });
+    expect((await press('1', 'k1', 'stale')).body).toEqual({ error: 'The terminal now shows something else. Answer in the terminal, or try again here.' });
     expect((await press('7', 'k2', shown.id)).body).toEqual({ error: 'The prompt has no such choice.' });
     expect((await press('next', 'k3', shown.id)).status).toBe(409);
     held.keyAt = NOW - 500;
@@ -189,7 +189,7 @@ describe('PagePrompts', () => {
 
       // The program redraws after the server read the screen and before it types: the key is not written.
       afterRead = () => emit('\u001b[2K');
-      expect((await press('k1', shown.id)).body).toEqual({ error: 'The key was not sent: The terminal changed since its screen was read.' });
+      expect((await press('k1', shown.id)).body).toEqual({ error: 'Could not send the key: The terminal changed since its screen was read.' });
       expect(typed).toEqual([]);
 
       afterRead = () => undefined;
@@ -237,13 +237,13 @@ describe('PagePrompts', () => {
     // Another prompt, or a key typed in a terminal, after the arrows gets no Enter.
     held.shown = trust;
     onArrow = () => (held.shown = ['─'.repeat(20), ' New MCP server found in this project: acme', ' ❯ Use this server', '   Continue without it', ' Enter to confirm · Esc to cancel']);
-    expect((await press('2', 'k3', shown.id)).body).toEqual({ error: 'The terminal shows something else now. Answer there, or try again here.' });
+    expect((await press('2', 'k3', shown.id)).body).toEqual({ error: 'The terminal now shows something else. Answer in the terminal, or try again here.' });
     held.shown = trust;
     onArrow = () => {
       held.shown = moved;
       held.keyAt = NOW;
     };
-    expect((await press('2', 'k4', shown.id)).body).toEqual({ error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' });
+    expect((await press('2', 'k4', shown.id)).body).toEqual({ error: 'A key was typed in the terminal while the page answered. Answer in the terminal, or try again here.' });
     expect(held.writes).toEqual(['\u001b[B', '\r', '\u001b[B', '\u001b[B']);
     expect(held.reservations.length).toBe(held.released);
 
@@ -260,7 +260,7 @@ describe('PagePrompts', () => {
     held.writes.length = 0;
     checked.length = 0;
     onArrow = () => (held.shown = other);
-    expect((await press('3', 'k5', third.id)).body).toEqual({ error: 'The terminal shows something else now. Answer there, or try again here.' });
+    expect((await press('3', 'k5', third.id)).body).toEqual({ error: 'The terminal now shows something else. Answer in the terminal, or try again here.' });
     expect(held.writes).toEqual(['\u001b[B']);
     expect(checked).toEqual([held.rev - 1]);
   });

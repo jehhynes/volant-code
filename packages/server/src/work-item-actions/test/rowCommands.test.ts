@@ -31,7 +31,7 @@ describe("the web page's row commands in the window scope rule", () => {
     const routes = workItemActionRoutes(new RowCommands({
       rowAction: (workItemId, name, snooze) => {
         actions.push([workItemId, name, snooze]);
-        return 'id' in name && (name.id === 'approve' || snooze.prompt?.startsWith('Refuse') === true) ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;
+        return 'id' in name && (name.id === 'approve' || snooze.prompt?.startsWith('Refuse') === true) ? { error: 'This action is no longer available for the work item.', code: 'not-offered' } : null;
       },
       now: () => Date.UTC(2026, 11, 20, 9, 30),
       get uploadDir() {
@@ -39,14 +39,14 @@ describe("the web page's row commands in the window scope rule", () => {
       },
       rowCommand: async (workItemId) => {
         commands.push(workItemId);
-        return commands.length > 1 ? 'VS Code did not start: Code.exe was not found beside code on PATH.' : null;
+        return commands.length > 1 ? 'Could not start VS Code: Code.exe was not found beside code on PATH.' : null;
       },
       poolAction: (ticketId, name, extra) => {
         pools.push([ticketId, name, extra]);
         // The pick makes work item 7.
         if (extra.promptFor !== undefined) picked.push(extra.promptFor(7));
-        if (extra.prompt?.startsWith('Refuse') === true) return 'The ticket is not in the pool.';
-        return 'id' in name && name.id === 'start' ? null : 'The ticket no longer offers this.';
+        if (extra.prompt?.startsWith('Refuse') === true) return 'The ticket is no longer in the pool.';
+        return 'id' in name && name.id === 'start' ? null : 'This action is no longer available for the ticket.';
       },
       rowOpen: (target, url) => {
         opens.push([target, url]);
@@ -85,7 +85,7 @@ describe("the web page's row commands in the window scope rule", () => {
     expect(actions).toEqual([]);
 
     expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });
-    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the work item.', code: 'not-offered' } });
     expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null })).status).toBe(200);
     expect(actions).toEqual([
       [3, { id: 'snooze' }, { until: 5 }],
@@ -127,8 +127,8 @@ describe("the web page's row commands in the window scope rule", () => {
     expect(saved()).toHaveLength(1);
 
     // Files go only with Start, and only with a prompt.
-    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'd', workItemId: 3, id: 'snooze', until: 5, files: [shot] })).toEqual({ status: 400, body: { error: 'Only Start takes files.' } });
-    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'e', workItemId: 3, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files go with a prompt.' } });
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'd', workItemId: 3, id: 'snooze', until: 5, files: [shot] })).toEqual({ status: 400, body: { error: 'Files can be sent only with "Start".' } });
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'e', workItemId: 3, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files can be sent only with a prompt.' } });
     expect(actions.splice(0).map(([, name, extra]) => [name.id, extra.prompt])).toEqual([['start', expect.stringMatching(/^Refuse it @/)]]);
     expect(saved()).toHaveLength(1);
   });
@@ -146,7 +146,7 @@ describe("the web page's row commands in the window scope rule", () => {
 
     expect((await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start', prompt: 'Refuse it', files: [shot] })).status).toBe(409);
     expect(saved()).toHaveLength(1);
-    expect(await rows.poolAction(page.key, { opId: 'c', ticketId: 9, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files go with a prompt.' } });
+    expect(await rows.poolAction(page.key, { opId: 'c', ticketId: 9, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files can be sent only with a prompt.' } });
   });
 
   it("runs Open in VS Code only on the page's selected work item, for its scope generation, once per opId", async () => {
@@ -162,7 +162,7 @@ describe("the web page's row commands in the window scope rule", () => {
     expect(commands).toEqual([]);
     expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3 })).toEqual({ status: 200, body: { done: true } });
     expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3 })).toEqual({ status: 200, body: { done: true } });
-    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'b', workItemId: 3 })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
+    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'b', workItemId: 3 })).toEqual({ status: 409, body: { error: 'Could not start VS Code: Code.exe was not found beside code on PATH.' } });
     expect(commands).toEqual([3, 3]);
   });
 
@@ -185,7 +185,7 @@ describe("the web page's row commands in the window scope rule", () => {
 
     expect(await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
     expect(await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
-    expect(await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'triage-again' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
+    expect(await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'triage-again' })).toEqual({ status: 409, body: { error: 'This action is no longer available for the ticket.' } });
     expect(pools).toEqual([
       [9, { id: 'start' }, {}],
       [9, { id: 'triage-again' }, {}],

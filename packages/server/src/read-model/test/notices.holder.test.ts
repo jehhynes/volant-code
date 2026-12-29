@@ -40,7 +40,7 @@ describe('readModel holder notice', () => {
         label: 'Restart and resume',
         confirm: {
           question: 'Restart open sessions on the installed build?',
-          detail: 'Restarting stops the 3 open sessions and resumes them on the installed build. These sessions are not idle, so the restart interrupts their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other open sessions end and are not resumed.',
+          detail: 'The restart will stop the 3 open sessions and resume them on the installed build. These sessions are not idle, so the restart will interrupt their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other open sessions will end and not resume.',
           action: 'Restart and resume',
         },
       },
@@ -51,13 +51,13 @@ describe('readModel holder notice', () => {
     const one = readModel(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(one)?.text).toBe('Open sessions run an older build.');
-    expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the open session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
+    expect(confirmOf(holderOf(one))?.detail).toBe('The restart will stop the open session and resume it on the installed build. This session is not idle, so the restart will interrupt its turn: Issue <8> (gh 108).');
 
     const none = readModel(snapshot([], { holder: older }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(none)?.text).toBe('Open sessions run an older build.');
     expect(confirmOf(holderOf(none))?.detail).toBe('No open session is running.');
-    expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 open session ends and is not resumed.');
+    expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 open session will end and not resume.');
     expect(holderOf(readModel(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS, WORK_ACTIONS))?.id).toBe('holder-older:cccccccccccccccc');
   });
 
@@ -66,12 +66,12 @@ describe('readModel holder notice', () => {
     const view = readModel(snapshot(items, { holder: older, held: [held('s1'), held('s2/console', { session: 's2', role: 'console', workItemId: 8, key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(view)?.text).toBe('Open sessions run an older build.');
-    expect(confirmOf(holderOf(view))?.detail).toBe('Restarting stops the open session and resumes it on the installed build. 1 Console terminal ends; its session keeps running.');
+    expect(confirmOf(holderOf(view))?.detail).toBe('The restart will stop the open session and resume it on the installed build. 1 Console terminal will end; its session keeps running.');
 
     const consoles = readModel(snapshot([items[1]!], { holder: older, held: [held('s2/console', { session: 's2', role: 'console', workItemId: 8 }), held('s3/console', { session: 's3', role: 'console', workItemId: 9 })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(consoles)?.text).toBe('Open sessions run an older build.');
-    expect(confirmOf(holderOf(consoles))?.detail).toBe('2 Console terminals end; their sessions keep running.');
+    expect(confirmOf(holderOf(consoles))?.detail).toBe('2 Console terminals will end; their sessions keep running.');
   });
 
   it('offers no restart while one runs, sends a restart that went well once as a toast, and keeps a failed one until dismissed', () => {

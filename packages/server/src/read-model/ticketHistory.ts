@@ -40,7 +40,7 @@ export function ticketHistoryRoute(deps: TicketHistoryDeps): RouteHandler {
     const stored = deps.history(ticketId);
 
     if (stored === null) {
-      return { status: 409, body: { error: t('history.unknownTicket.error', { ticket: String(ticketId) }) } };
+      return { status: 409, body: { error: t('work.unknownTicket.error') } };
     }
 
     const history = { ...stored, worktrees: stored.worktrees.filter((worktree) => live(worktree.path)) };

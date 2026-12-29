@@ -23,13 +23,13 @@ describe('snooze and restore', () => {
 
   it('refuses a wake time that has passed before an unknown ticket, and an unknown ticket', () => {
     expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: NOW }, NOW)).toEqual({ refused: 'The snooze time has passed.' });
-    expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: null }, NOW)).toEqual({ refused: 'Unknown ticket 9.' });
+    expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: null }, NOW)).toEqual({ refused: 'This ticket is not known here.' });
   });
 
   it('restores a ticket by clearing its snooze, and refuses an unknown ticket', () => {
     expect(restore({ ticket: { id: 7 } }, { type: 'restore', ticketId: 7 })).toEqual({ changes: { ticket: { id: 7, patch: UNSNOOZED } }, fact: { type: 'unsnoozed' } });
     expect(UNSNOOZED).toEqual({ snoozed: false, snoozedUntil: null });
-    expect(restore({ ticket: null }, { type: 'restore', ticketId: 9 })).toEqual({ refused: 'Unknown ticket 9.' });
+    expect(restore({ ticket: null }, { type: 'restore', ticketId: 9 })).toEqual({ refused: 'This ticket is not known here.' });
   });
 });
 
@@ -90,7 +90,7 @@ describe('customize', () => {
 
   it('takes 120 characters and refuses 121, a name of several lines, and an unknown work item', () => {
     expect(customize(records(), event({ name: 'x'.repeat(120) }), NOW)).toMatchObject({ changes: { workItem: { patch: { name: 'x'.repeat(120) } } } });
-    expect(customize(records(), event({ name: 'x'.repeat(121) }), NOW)).toEqual({ refused: 'Keep the name to 120 characters.' });
+    expect(customize(records(), event({ name: 'x'.repeat(121) }), NOW)).toEqual({ refused: 'The name can have at most 120 characters.' });
     expect(customize(records(), event({ name: 'One\r\nTwo' }), NOW)).toEqual({ refused: 'Write the name on one line.' });
     expect(customize({ ...records(), item: null, ticket: null }, { type: 'customize', workItemId: 9, name: 'Mine' }, NOW)).toEqual({ refused: 'Unknown work item 9.' });
   });
@@ -119,7 +119,7 @@ describe('customize', () => {
   it('pins at the time it pins, unpins, and refuses a pin past five, while a pinned work item keeps its pin', () => {
     expect(customize(records({ icon: 'bug' }, 4), event({ pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { pinnedAt: NOW } } }, fact: { type: 'customized', pinned: true } });
     expect(customize(records({ pinnedAt: NOW - HOUR }), event({ pinned: false }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { pinnedAt: null } } }, fact: { type: 'customized', pinned: false } });
-    expect(customize(records({}, 5), event({ pinned: true }), NOW)).toEqual({ refused: 'Up to 5 work items can be pinned. Unpin one first.' });
+    expect(customize(records({}, 5), event({ pinned: true }), NOW)).toEqual({ refused: 'At most 5 work items can be pinned. First unpin a work item.' });
     expect(customize(records({ letter: 'R', pinnedAt: NOW - HOUR }, 5), event({ name: 'Mine', pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { name: 'Mine' } } }, fact: { type: 'customized', name: 'Mine' } });
   });
 

@@ -485,7 +485,7 @@ describe('a held setup that stopped at a limit without a worktree', () => {
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'operator', shortId: `${setup}-short` });
     expect(actionIds(h, 1)).toContain('retry');
-    expect(newSession()).toBe('This playbook requires a worktree. Retry to start setup.');
+    expect(newSession()).toBe('This playbook requires a worktree. Select "Retry" to start setup.');
   });
 
   it("retries setup at once in another harness, in that harness's own model, and starts the task that follows in the playbook's", () => {
@@ -521,7 +521,7 @@ describe('a held setup that stopped at a limit without a worktree', () => {
 
     stopped(snoozed);
     snoozed.act({ type: 'snooze', ticketId: 1, until: null });
-    expect(snoozed.send({ type: 'retry', workItemId: 1, harness: 'codex' }).refused).toBe('The ticket is snoozed. Retry to queue setup.');
+    expect(snoozed.send({ type: 'retry', workItemId: 1, harness: 'codex' }).refused).toBe('The ticket is snoozed. Select "Retry" to queue setup.');
     expect(snoozed.act({ type: 'retry', workItemId: 1 })).toEqual([]);
     expect(snoozed.status(1)).toBe('queued');
 
@@ -533,7 +533,7 @@ describe('a held setup that stopped at a limit without a worktree', () => {
 
     full.triaged(triage, 'dev:question');
     held(full, full.act({ type: 'start', workItemId: 2 })[0]);
-    expect(full.send({ type: 'retry', workItemId: 1, harness: 'codex' }).refused).toBe('All session slots are in use. Retry to queue setup.');
+    expect(full.send({ type: 'retry', workItemId: 1, harness: 'codex' }).refused).toBe('All session slots are in use. Select "Retry" to queue setup.');
     expect(full.status(1)).toBe('blocked');
   });
 });

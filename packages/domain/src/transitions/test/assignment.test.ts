@@ -270,8 +270,8 @@ describe('pick', () => {
   it('refuses an unknown ticket, one not in the pool, one with a work item, and one without a triage result, in that order', () => {
     const event = { type: 'pick', ticketId: 4 } as const;
 
-    expect(pick(pool({ ticket: null, open: true }), event, NOW)).toEqual({ refused: 'The ticket is not in the pool.' });
-    expect(pick(pool({ ticket: { id: 4, source: 'acme', project: 'acme', pool: false }, open: true }), event, NOW)).toEqual({ refused: 'The ticket is not in the pool.' });
+    expect(pick(pool({ ticket: null, open: true }), event, NOW)).toEqual({ refused: 'The ticket is no longer in the pool.' });
+    expect(pick(pool({ ticket: { id: 4, source: 'acme', project: 'acme', pool: false }, open: true }), event, NOW)).toEqual({ refused: 'The ticket is no longer in the pool.' });
     expect(pick(pool({ open: true, triages: [] }), event, NOW)).toEqual({ refused: 'The ticket already has a work item.' });
     expect(pick(pool({ triages: [{ id: 20, playbook: null, endedAt: null }] }), event, NOW)).toEqual({ refused: 'The ticket has no triage result yet.' });
     expect(retriagePool(pool({ open: true }))).toEqual({ refused: 'The ticket already has a work item.' });

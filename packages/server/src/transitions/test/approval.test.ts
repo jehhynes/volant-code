@@ -39,7 +39,7 @@ describe('the approval transitions, from their records alone', () => {
     });
     expect(approvalLine({ type: 'approved' })).toEqual({ category: 'you', icon: 'check', text: 'You approved the session\'s work', tone: 'accent' });
     expect(approve({ ...records, item: null, approval: null }, { type: 'approve', workItemId: 9 }, 1000)).toEqual({ refused: 'Unknown work item 9.' });
-    expect(approve({ ...records, item: { ...item, status: 'done' } }, event, 1000)).toEqual({ refused: 'The work item is done.' });
+    expect(approve({ ...records, item: { ...item, status: 'done' } }, event, 1000)).toEqual({ refused: 'The work item is already done.' });
     expect(approve({ ...records, item: { ...item, status: 'running' }, approval: { ...approval, state: 'pending' } }, event, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ ...records, item: { ...item, status: 'queued' } }, event, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ ...records, approval: null }, event, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
@@ -54,7 +54,7 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ item: { ...item, playbook: null }, approval, playbooks: newSession, session }, event, 1000)).toEqual(sent);
     expect(approve({ item, approval, playbooks: inSession, session: null }, event, 1000)).toEqual({ refused: t('work.approve.sessionGone.error') });
     expect(approve({ item, approval, playbooks: inSession, session: { ...session, refusesMessages: "Session ended; it can't be resumed." } }, event, 1000)).toEqual({
-      refused: "The session that reported this review takes no message now: Session ended; it can't be resumed. Send the prompt in a reply, or Mark done.",
+      refused: "The session that reported this review takes no message now: Session ended; it can't be resumed. Send the prompt in a reply, or select \"Mark done\".",
     });
     expect([approvesInNewSession(item, newSession), approvesInNewSession(item, inSession), approvesInNewSession({ playbook: null }, newSession)]).toEqual([true, false, false]);
   });
@@ -62,7 +62,7 @@ describe('the approval transitions, from their records alone', () => {
   it('refuse Approve of a review without a prompt, which the operator answers in the session, and offer it only with one', () => {
     const unprompted = { ...approval, prompt: null };
 
-    expect(approve({ item, approval: unprompted, playbooks: inSession, session }, event, 1000)).toEqual({ refused: 'This review has no prompt to approve; reply in the session.' });
+    expect(approve({ item, approval: unprompted, playbooks: inSession, session }, event, 1000)).toEqual({ refused: 'This review has no prompt to approve. Reply in the session.' });
     expect([approvable(item, approval), approvable(item, unprompted), approvable({ status: 'running' }, approval), approvable(item, null)]).toEqual([true, false, false, false]);
   });
 
@@ -493,7 +493,7 @@ describe('Approve in the session that reported the review', () => {
     const reason = 'Codex is signed out, so this session takes no messages here.';
 
     h.noMessages.set(session, reason);
-    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: `The session that reported this review takes no message now: ${reason} Send the prompt in a reply, or Mark done.`, actions: [] });
+    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: `The session that reported this review takes no message now: ${reason} Send the prompt in a reply, or select "Mark done".`, actions: [] });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'approve', refused: expect.stringContaining(reason) });
     expect(h.item(item)).toMatchObject({ status: 'in-review' });
     expect(h.approval(item)).toMatchObject({ sending: null });
@@ -555,7 +555,7 @@ describe('a resumed session after a review report', () => {
     expect(h.approval(item)).toEqual({ workItemId: item, prompt: null, caption: null, summary: 'Answer drafted.', draft: null, state: 'none', approved: false, sessionId: session, sending: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'in-review' });
-    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('This review has no prompt to approve; reply in the session.');
+    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('This review has no prompt to approve. Reply in the session.');
     expect(h.item(item)).toMatchObject({ status: 'in-review' });
 
     // The operator's reply starts a turn in the same session, which holds the review.
@@ -794,8 +794,8 @@ describe('Snoozed', () => {
 
   it('holds a snoozed pool ticket from triage until restored', () => {
     const h = new Rig();
-    expect(h.send({ type: 'snooze', ticketId: 1, until: null }).refused).toBe('Unknown ticket 1.');
-    expect(h.send({ type: 'restore', ticketId: 1 }).refused).toBe('Unknown ticket 1.');
+    expect(h.send({ type: 'snooze', ticketId: 1, until: null }).refused).toBe('This ticket is not known here.');
+    expect(h.send({ type: 'restore', ticketId: 1 }).refused).toBe('This ticket is not known here.');
     expect(h.act({ type: 'poll', source: 'zoho', tickets: [pool('500')] })).toHaveLength(1);
 
     const h2 = new Rig();

@@ -105,7 +105,7 @@ describe('PermissionAnswers', () => {
       t.move();
       throw new Error(guard.check() ?? 'unchecked');
     });
-    expect(await t.answers.answer(t.scope, input())).toEqual({ status: 409, body: { error: 'The page shows another conversation now.' } });
+    expect(await t.answers.answer(t.scope, input())).toEqual({ status: 409, body: { error: 'The page now shows another conversation.' } });
   });
 });
 
@@ -609,7 +609,7 @@ describe('messages held while a permission request is open', () => {
     held.clock += 60_001;
     next.service.sessionsChanged();
     await settled(() => expect(store.conversations.message('m-1')).toBeNull());
-    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'Volant Code could not reconnect to the session after the server restarted. Send the message again.', giveBack: true });
+    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'Could not reconnect to the session after the server restarted. Send the message again.', giveBack: true });
     expect(held.writes).toEqual([]);
     expect(logs.some((line) => line.includes('m-1 not-sent'))).toBe(true);
     next.service.stop();
@@ -688,7 +688,7 @@ describe('messages held while a permission request is open', () => {
 
     await settled(() => expect(store.conversations.message('m-3')?.delivery).toBe('sent'));
     expect(store.conversations.message('m-1')).toBeNull();
-    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'The server restarted before sending the message; its choice may already apply. Send it again.', giveBack: true });
+    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'The server restarted before sending the message, and the changed model or mode may already apply. Send the message again.', giveBack: true });
     expect(shown(frames).get('m-2')).toBeUndefined();
     expect(held.writes).toEqual(['\u001b[200~And the tests\u001b[201~', '\r']);
     next.service.stop();

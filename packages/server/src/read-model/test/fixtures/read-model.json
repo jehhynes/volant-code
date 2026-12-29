@@ -163,7 +163,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -184,7 +184,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -365,7 +365,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -386,7 +386,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -581,7 +581,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -602,7 +602,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -672,7 +672,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -798,7 +798,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -819,7 +819,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "The work item's running session will stop. Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -928,7 +928,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
+                "detail": "The session's process will stop. The work item will then wait for you: as \"Stopped by you\", or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1054,7 +1054,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1075,7 +1075,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "The work item's running session will stop. Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1273,7 +1273,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1294,7 +1294,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1570,7 +1570,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1591,7 +1591,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1784,7 +1784,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1805,7 +1805,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1993,7 +1993,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -2014,7 +2014,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -2192,7 +2192,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -2213,7 +2213,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -2496,7 +2496,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -2517,7 +2517,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -2752,7 +2752,7 @@
               "group": "notes",
               "form": {
                 "subtitle": null,
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "detail": "The comment shows on the work item only and is not sent to the ticket.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -2773,7 +2773,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -2883,7 +2883,7 @@
     {
       "id": "orphans:8xnr0d",
       "class": "action",
-      "text": "1 open session without a work item.",
+      "text": "1 open session has no work item.",
       "dismiss": "kept",
       "action": {
         "kind": "held",
@@ -3190,7 +3190,7 @@
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "detail": "The comment shows on the work item only and is not sent to the ticket.",
               "danger": false,
               "clear": null,
               "fields": [
@@ -3211,7 +3211,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+              "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
               "danger": true,
               "clear": null,
               "fields": [],
@@ -3381,7 +3381,7 @@
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "detail": "The comment shows on the work item only and is not sent to the ticket.",
               "danger": false,
               "clear": null,
               "fields": [
@@ -3402,7 +3402,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
+              "detail": "Deletes the work item with its sessions and history. The ticket, the worktree and the session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
               "danger": true,
               "clear": null,
               "fields": [],

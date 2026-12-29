@@ -57,13 +57,13 @@ it("dispatches Start for a listed pool ticket whose triage chose a playbook", ()
 
 it('sends a refusal that says only "not now" or that nothing changed with its code, and any other without one', () => {
   const current = snapshot([item(7)]);
-  const refusals = ['Up to 5 work items can be pinned. Unpin one first.', 'Nothing to change.', 'The work item is done.'];
+  const refusals = ['At most 5 work items can be pinned. First unpin a work item.', 'Nothing to change.', 'The work item is already done.'];
   const rows = rowCommands(() => current, { send: () => refusals.shift()! });
   const pin = (opId: string) => rows.rowAction('page', { scopeGen: 1, opId, workItemId: 7, id: 'pin' });
 
   expect([pin('a'), pin('b'), pin('c')]).toEqual([
-    { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } },
+    { status: 409, body: { error: 'At most 5 work items can be pinned. First unpin a work item.', code: 'not-now' } },
     { status: 409, body: { error: 'Nothing to change.', code: 'not-now' } },
-    { status: 409, body: { error: 'The work item is done.' } },
+    { status: 409, body: { error: 'The work item is already done.' } },
   ]);
 });

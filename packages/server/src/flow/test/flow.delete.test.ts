@@ -44,7 +44,7 @@ describe('delete', () => {
     h.triaged(triage, 'dev:question');
     h.legacy((h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string }).sessionId);
 
-    expect(h.send({ type: 'delete', workItemId: 1 }).refused).toBe('The session is starting. Delete the work item once it has started.');
+    expect(h.send({ type: 'delete', workItemId: 1 }).refused).toBe('The session is starting. Delete the work item once the session has started.');
     expect(h.status(1)).toBe('running');
   });
 
@@ -162,6 +162,6 @@ describe('delete', () => {
     h.legacy((h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string }).sessionId);
     h.send({ type: 'delete', workItemId: 1 });
 
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'delete', refused: 'The session is starting. Delete the work item once it has started.' });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'delete', refused: 'The session is starting. Delete the work item once the session has started.' });
   });
 });

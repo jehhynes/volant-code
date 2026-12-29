@@ -550,7 +550,7 @@ describe('conversation-tool-calls', () => {
     });
 
     fail = true;
-    expect(await toolCallsVia(p.service, p.body('chapter:u1'))).toEqual({ status: 409, body: { error: 'The tool call list could not be read: the daemon is not reachable' } });
+    expect(await toolCallsVia(p.service, p.body('chapter:u1'))).toEqual({ status: 409, body: { error: 'Could not read the tool calls: the daemon is not reachable' } });
     fail = false;
     expect(await toolCallsVia(p.service, p.body('chapter:u1'))).toMatchObject({ status: 200, body: { more: 230 } });
   });

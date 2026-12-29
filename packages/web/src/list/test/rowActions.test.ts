@@ -115,14 +115,14 @@ describe("a row's controls (rowActions.ts)", () => {
   it('shows a refusal that says only "not now" as a plain card, and any other as a failure', async () => {
     const { actions, calls, shown, tones } = setup();
 
-    for (const body of [{ error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' }, { error: 'It is done already.' }]) {
+    for (const body of [{ error: 'At most 5 work items can be pinned. First unpin a work item.', code: 'not-now' }, { error: 'It is done already.' }]) {
       actions.choose('item:1', 'done');
       calls.at(-1)!.answer({ failed: { status: 409, body } });
       await Promise.resolve();
       await Promise.resolve();
     }
 
-    expect([shown, tones]).toEqual([['Up to 5 work items can be pinned. Unpin one first.', 'It is done already.'], ['default', 'danger']]);
+    expect([shown, tones]).toEqual([['At most 5 work items can be pinned. First unpin a work item.', 'It is done already.'], ['default', 'danger']]);
   });
 
   it("sends the form's entries with its control and closes it once the server answers", async () => {

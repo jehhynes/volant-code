@@ -457,12 +457,12 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation’s folders.');
     expect(root.querySelector('#detail .artifact-tab')).toBeNull();
 
-    answers['/row-command'] = { status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } };
+    answers['/row-command'] = { status: 409, body: { error: 'Could not start VS Code: Code.exe was not found beside code on PATH.' } };
     await click('button.actions');
     await click('.actions-menu [data-action="row-command"]');
     await flush();
     await flush();
-    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('VS Code did not start: Code.exe was not found beside code on PATH.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Could not start VS Code: Code.exe was not found beside code on PATH.');
 
     // A draft stored as a file path, whose file was gone at the server's start, opens in a file tab, which says the server's refusal.
     answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };

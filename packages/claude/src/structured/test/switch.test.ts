@@ -577,7 +577,7 @@ describe('a switch refused before it ends anything (§10.1)', () => {
 
     const refused = await setup();
 
-    expect(await refused.switches.switchMode(ACTION, async () => 'The session runs under another launch now.', refused.operation)).toEqual({ error: 'The session runs under another launch now.' });
+    expect(await refused.switches.switchMode(ACTION, async () => 'The session was relaunched meanwhile.', refused.operation)).toEqual({ error: 'The session was relaunched meanwhile.' });
     expect(refused.host.killed).toEqual([]);
   });
 });

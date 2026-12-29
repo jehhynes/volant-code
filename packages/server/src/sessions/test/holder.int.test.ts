@@ -223,7 +223,7 @@ describe('HolderLink', () => {
 
       recorded(volantFolder);
       expect(await holder.find(false)).toMatchObject({ holder: old });
-      expect(await holder.find(true)).toEqual({ error: 'The terminal host is from another version of Volant Code; it is replaced once its 2 sessions end.' });
+      expect(await holder.find(true)).toEqual({ error: 'The terminal host is from another version of Volant Code and will be replaced once its 2 sessions end.' });
       expect(old.shutdowns).toBe(0);
       expect(launched).toEqual([]);
     });
@@ -586,6 +586,6 @@ describe('HolderLink', () => {
     const volantFolder = newVolantFolder();
     const { link: holder } = link(volantFolder, { lockHeld: async () => true });
 
-    expect(await holder.find(false)).toEqual({ error: 'The terminal host holds its lock but does not answer.' });
+    expect(await holder.find(false)).toEqual({ error: 'The terminal host runs but does not answer.' });
   });
 });

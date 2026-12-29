@@ -125,8 +125,8 @@
     "rows": {
       "startPrompt": [
         {
-          "text": "Waits for you in its terminal before starting",
-          "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab."
+          "text": "Waits in its terminal for your answer before starting",
+          "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer on the page or in the Console tab."
         }
       ],
       "limit": []
@@ -198,8 +198,8 @@
     "rows": {
       "startPrompt": [
         {
-          "text": "Waits for your permission in its terminal",
-          "title": "Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt."
+          "text": "Waits in its terminal for your permission",
+          "title": "Claude asks to approve a tool call. Answer on the page or in the Console tab. Stopping the session drops the prompt."
         }
       ],
       "limit": []
@@ -271,8 +271,8 @@
     "rows": {
       "startPrompt": [
         {
-          "text": "Waits for your permission in its terminal",
-          "title": "Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt."
+          "text": "Waits in its terminal for your permission",
+          "title": "Claude asks to approve a tool call in the Code Mode session. Answer on the page or in the Console tab. Stopping the session drops the prompt."
         }
       ],
       "limit": []
@@ -482,7 +482,7 @@
       "limit": [
         {
           "text": "Usage limit · resumes 8:00 AM",
-          "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Volant Code continues it at 8:00 AM if it has not."
+          "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset. If the session has not continued by 8:00 AM, Volant Code will continue the session."
         }
       ]
     },
@@ -1083,7 +1083,7 @@
       "limit": [
         {
           "text": "Usage limit · resumes 8:00 AM",
-          "title": "The session stopped at a usage limit.\nVolant Code continues it at Thu, Nov 19, 8:00 AM."
+          "title": "The session stopped at a usage limit.\nVolant Code will continue the session at Thu, Nov 19, 8:00 AM."
         }
       ]
     },

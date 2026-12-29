@@ -35,7 +35,6 @@ import type { StagedOutcome } from '@volant/domain/harnesses/sessionWrites';
 import { answerRefusal, reasonRefusal } from '@volant/domain/conversation/permissions';
 
 const SCREEN_AFTER_MS = 5_000;
-const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
 const TURN_END_POLL_MS = 50;
 const TURN_END_TRIES = 40;
@@ -486,7 +485,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
     const session = this.deps.store.sessions.session(message.sessionId);
     if (session !== null && this.deps.structured !== undefined && isStructured(session) && message.launch === session.launchId) { this.deps.structured.input.resolve(message, done); return; }
-    if (session === null || message.pastedAt === null || message.launch == null) { done({delivery:'not-sent',error:message.pastedAt === null ? RESTARTED_UNTYPED : t('session.restarted.error')}); return; }
+    if (session === null || message.pastedAt === null || message.launch == null) { done({delivery:'not-sent',error:message.pastedAt === null ? t('session.restartedUntyped.error') : t('session.restarted.error')}); return; }
     void this.#input(session).resolve(text, message.pastedAt, done, t('session.restarted.error'), guard);
   }
   async commands(session: Session): Promise<SlashCommand[]> {
