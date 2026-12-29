@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { PIPELESS } from './pipeless.js';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +28,6 @@ import { PageScopes } from '../access/pageScopes.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
-import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';
@@ -761,7 +761,7 @@ describe('Code Mode sessions', () => {
       const codeMode = resumer({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), observe: idlePastLimit });
       const context = await holding(codeMode);
 
-      expect(await context.services.held.reserve('s1', 'launch-0', 'send')).toEqual({ refused: SESSION_RELAUNCHED });
+      expect(await context.services.held.reserve('s1', 'launch-0', 'send')).toEqual({ refused: t('session.restartedWhileTyping.error') });
 
       const reservation = await context.services.held.reserve('s1', 'launch-1', 'send');
 

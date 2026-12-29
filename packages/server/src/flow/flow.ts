@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { AssignmentEvent, PickEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
 import { applyOwnIssue, applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
 import type { StartKind } from '@volant/domain/harnesses/detection';
@@ -11,15 +12,14 @@ import { Refusal } from '@volant/domain/transitions/domain';
 import type { Applied, Made } from '@volant/domain/transitions/domain';
 import type { ApproveEvent, PromptUnsentEvent } from '@volant/domain/transitions/approval';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
-import { HOLDER_STOPPED, LIMIT_TIMED_OUT, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
+import { HOLDER_STOPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
 import type { FlowView, ObservationEvent } from '@volant/domain/transitions/observation';
 import { isStartEvent } from '@volant/domain/transitions/sessionStart';
 import { applyDoneChecked, applyLimitsDue, applyModeSwitch, applyModelSwitched, applyObservation, applyStart, applyStop, applyStopResult, settleAfterChildren } from '../transitions/observationStore.js';
 import type { ObservationContext } from '../transitions/observationStore.js';
-import { SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_REVIEW } from '../transitions/statusStore.js';
+import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import type { StopEvent, StopResultEvent, StopSession } from '@volant/domain/transitions/sessionStop';
-import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
 import { applyApprove, applyPromptUnsent } from '../transitions/approvalStore.js';
 import type { OperatorActionEvent } from '@volant/domain/transitions/operatorActions';
@@ -37,7 +37,7 @@ import type { ConversationTitleEvent, NewSessionEvent } from '@volant/domain/tra
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
 import type { Store } from '../db/store.js';
 import { autoStartOf, manages, soleProject, sourceProject } from '@volant/domain/settings/settings';
-import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triage';
+import { NOTHING_NEW } from '@volant/domain/transitions/triage';
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
 import { redactCredentials } from '@volant/domain/reports/credential';
@@ -50,15 +50,25 @@ export const MESSAGES = {
   stopped: STOPPED,
   setupWithoutWorktree: SETUP_WITHOUT_WORKTREE,
   setupAtLimit: SETUP_AT_LIMIT,
-  limitSkipped: LIMIT_SKIPPED,
-  limitTimedOut: LIMIT_TIMED_OUT,
+  get limitSkipped() {
+    return t('session.limit.skipped.note');
+  },
+  get limitTimedOut() {
+    return t('session.limit.timedOut.error');
+  },
   sessionEnded: SESSION_ENDED_MESSAGE,
-  sessionEndedWithoutReview: SESSION_ENDED_WITHOUT_REVIEW,
-  noTaskPlaybooks: NO_TASK_PLAYBOOKS,
-  doneStillAssigned: DONE_STILL_ASSIGNED,
+  get sessionEndedWithoutReview() {
+    return t('work.endedWithoutReview.error');
+  },
+  get noTaskPlaybooks() {
+    return t('work.triage.noTaskPlaybooks.error');
+  },
+  get doneStillAssigned() {
+    return t('work.done.stillAssigned.error');
+  },
   nothingNew: NOTHING_NEW,
   holderStopped: HOLDER_STOPPED,
-} as const;
+};
 
 /** A report tool's input with its kind, as the server parsed and checked it (reports.ts). */
 export type ReportInput = { kind: string } & Record<string, unknown>;

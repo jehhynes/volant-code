@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
 import type { ReadModel } from '../read-model/readModel.js';
 import { HOLDER_LIST, HOLDER_RESTART_CONTROL, HOLDER_STOP } from '@volant/shared/routes/controlRoutes';
@@ -26,7 +27,7 @@ export function heldRoutes({ held, buildNow, current, stopRefusal }: HeldRoutesD
    */
   const restartHolder = (detail: string): ReplyTo<typeof HOLDER_RESTART> => {
     const asked = current().model.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
-    const refused = detail !== asked ? 'The open sessions changed since you were asked. Press Restart and resume again to see them.' : held.restart();
+    const refused = detail !== asked ? t('session.held.changed.error') : held.restart();
 
     return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
   };

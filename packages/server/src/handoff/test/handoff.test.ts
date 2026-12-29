@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +11,7 @@ import type { HarnessModel, HarnessModels } from '@volant/shared/models';
 import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
 import type { Config } from '../../settings/config.js';
 import { installedHarnesses } from '../../new-session/harnessList.js';
-import { CHANGED, Handoffs, UNSHOWN } from '../handoff.js';
+import { Handoffs } from '../handoff.js';
 import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import { backgroundDetail } from '@volant/domain/list/group';
 
@@ -134,7 +135,7 @@ describe('Handoffs', () => {
       now: () => T0,
     });
 
-    expect(await shown(changing).then((revision) => changing.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: CHANGED });
+    expect(await shown(changing).then((revision) => changing.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: t('session.handoff.changed.error') });
     expect(prompts).toHaveLength(2);
   });
 
@@ -154,16 +155,16 @@ describe('Handoffs', () => {
 
     // A message stored since the preview: the page shows the handoff again.
     revisions['s1'] = 1;
-    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, preview.revision)).toEqual({ refused: CHANGED });
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, preview.revision)).toEqual({ refused: t('session.handoff.changed.error') });
 
     const fresh = (await subject.preview(4)) as HandoffPreview;
 
     // A turn that started, or a session whose turn runs, is not stopped by a handoff.
     sessions[0] = { ...sessions[0]!, state: 'running' };
     expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, (await subject.preview(4) as HandoffPreview).revision)).toEqual({ refused: TURN_LOCK });
-    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, fresh.revision)).toEqual({ refused: CHANGED });
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, fresh.revision)).toEqual({ refused: t('session.handoff.changed.error') });
     // A handoff sent before its preview answered names no revision, and stops nothing.
-    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: UNSHOWN });
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: t('session.handoff.unshown.error') });
     // One whose background work alone runs may stop, as disclosed.
     sessions[0] = { ...sessions[0]!, state: 'running', stateDetail: backgroundDetail({ agents: 0, shells: 1, other: 0 }) };
 

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,13 +80,13 @@ function ownFolder(dir: string, shown: string, uid: number | undefined): string 
   const folder = lstatSync(dir);
 
   if (folder.isSymbolicLink() || !folder.isDirectory()) {
-    return `${shown} was not saved: ${dir} is not a plain folder.`;
+    return t('session.upload.folderBad.error', { file: shown, folder: dir });
   }
 
   // Outside Windows, only this user may own or read the folder: another user could have made it first in a shared temporary folder.
   if (uid !== undefined) {
     if (folder.uid !== uid) {
-      return `${shown} was not saved: ${dir} belongs to another user.`;
+      return t('session.upload.folderOthers.error', { file: shown, folder: dir });
     }
 
     if ((folder.mode & 0o077) !== 0) {
@@ -119,21 +120,21 @@ function deleteOld(dir: string, now: number): void {
  * that are older than a week, and only those, and a work item's folder left empty.
  */
 export function writeUpload(name: string, bytes: Uint8Array, now: number, workItemId: number, dir = UPLOAD_DIR, uid: number | undefined = sharedTempOwner()): { path: string; image: boolean } | { error: string } {
-  const shown = name.trim() === '' ? 'The file' : name;
+  const shown = name.trim() === '' ? t('session.upload.theFile.label') : name;
 
   if (bytes.length === 0) {
-    return { error: `${shown} is empty.` };
+    return { error: t('session.upload.empty.error', { file: shown }) };
   }
 
   if (bytes.length > MAX_UPLOAD_BYTES) {
-    return { error: `${shown} is larger than 10 MB.` };
+    return { error: t('session.upload.large.error', { file: shown }) };
   }
 
   const image = imageType(bytes);
 
   // The name written, since a trailing dot or an invisible character can hide a picture's extension in the name given.
   if (image === null && IMAGE_EXTENSION.test(safeName(name))) {
-    return { error: `${shown} is not a PNG, JPEG, GIF or WebP image.` };
+    return { error: t('session.upload.notImage.error', { file: shown }) };
   }
 
   const refused = ownFolder(dir, shown, uid);
@@ -206,7 +207,7 @@ export function pageUpload(deps: PageUploadDeps, scope: SessionScope, name: stri
 
     return 'error' in written ? { status: 400, body: written } : { status: 200, body: written };
   } catch (error) {
-    return { status: 500, body: { error: `${name === '' ? 'The file' : name} was not saved: ${(error as Error).message}` } };
+    return { status: 500, body: { error: t('session.upload.notSaved.error', { file: name === '' ? t('session.upload.theFile.label') : name, why: (error as Error).message }) } };
   }
 }
 

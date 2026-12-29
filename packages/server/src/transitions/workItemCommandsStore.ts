@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { WorkQueries } from '../db/work.js';
 import { turnFailed } from '@volant/domain/sentence';
 import type { QueueWait, Ticket, WorkItem, Harness } from '@volant/domain/model';
@@ -75,22 +76,22 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, h
   const queued = queuedItem(store, item, harness);
 
   if (queued.ticket.claimKey != null) {
-    return "Another environment claims the ticket's assignment. Retry to queue setup.";
+    return t('work.retry.claimed.error');
   }
 
   // The chosen harness was checked as a manual start's (harnessRefusal), which a Signed out or Checking harness passes.
   const wait = queueWaits(queueRecords(store, context.settings.sessions.concurrency, context.playbooks, {}), queued, context.now)[0];
   const why: Record<QueueWait['kind'], string> = {
-    slot: 'All session slots are in use.',
-    playbook: "All of its playbook's session slots are in use.",
-    session: 'A session of this work item is in a turn.',
-    snoozed: 'The ticket is snoozed.',
-    blockers: 'The ticket has open blockers.',
-    limit: 'That harness is at a usage limit.',
-    harness: 'That harness is not ready.',
+    slot: t('work.wait.slot.error'),
+    playbook: t('work.wait.playbook.error'),
+    session: t('work.wait.session.error'),
+    snoozed: t('row.startsAfterSnooze.tip'),
+    blockers: t('work.wait.blockers.error'),
+    limit: t('work.wait.limit.error'),
+    harness: t('work.wait.harness.error'),
   };
 
-  return wait === undefined ? null : `${why[wait.kind]} Retry to queue setup.`;
+  return wait === undefined ? null : t('work.wait.retry.error', { why: why[wait.kind] });
 }
 
 /**
@@ -263,7 +264,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
       const why = context.stop({ type: 'stop', workItemId: session.workItemId, sessionId: session.id });
 
       if (why !== null) {
-        return { refused: `${event.carried === undefined ? 'The session in a turn' : 'The session'} cannot be stopped, so no new session started: ${why}` };
+        return { refused: t(event.carried === undefined ? 'work.turnNotStopped.error' : 'work.sessionNotStopped.error', { why }) };
       }
     }
 

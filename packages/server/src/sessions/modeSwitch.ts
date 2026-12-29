@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
@@ -10,9 +11,6 @@ import type { RouteHandler } from '../routes/routeHandler.js';
 import type { SessionLanes } from './lanes.js';
 import { Repeats } from '../routes/repeats.js';
 import type { RepeatPorts } from '../routes/repeats.js';
-
-/** Why a session cannot restart: its harness does not switch modes. */
-export const NO_SWITCH = 'This session does not switch modes.';
 
 export interface ModeSwitchDeps {
   session(id: string): Session | null;
@@ -60,13 +58,13 @@ export class ModeSwitch {
         const again = this.#refusal(sessionId);
 
         if (again !== null || session === null) {
-          return { error: again ?? 'The session is gone.' };
+          return { error: again ?? t('session.gone.error') };
         }
 
         const moved = recheck();
 
         if (moved !== null || session.launchId !== admitted) {
-          return { error: moved ?? 'The session was relaunched meanwhile; check it and switch again.' };
+          return { error: moved ?? t('session.switch.relaunched.error') };
         }
 
         const view = this.deps.harnessView(session).modes;
@@ -90,11 +88,11 @@ export class ModeSwitch {
       (deadlineMs) => {
         late.late = true;
         this.deps.log(`session ${sessionId}: the restart did not finish within ${deadlineMs / 1000} seconds`, 'warn');
-        return { error: `The switch did not finish within ${deadlineMs / 1000} seconds; the session may still be switching. Check it in a moment.` };
+        return { error: t('session.switch.slow.error', { seconds: String(deadlineMs / 1000) }) };
       },
       () => {
         late.late = true;
-        return { error: 'The session was stopped while it switched.' };
+        return { error: t('session.switch.stopped.error') };
       },
     );
   }
@@ -104,18 +102,18 @@ export class ModeSwitch {
     const session = this.deps.session(sessionId);
 
     if (session === null) {
-      return 'The session is gone.';
+      return t('session.gone.error');
     }
 
     const view = this.deps.harnessView(session);
 
     // A harness of one mode restarts in it; one whose sessions run both modes at once has no process to restart alone.
     if (view.modes.run === 'together' || this.deps.harness(session)?.switchMode === undefined) {
-      return NO_SWITCH;
+      return t('session.switch.none.error');
     }
 
     // A restart ends the running process before it starts the new one, so it needs a harness that may start one.
-    return (view.modes.run === 'switch' ? view.modes.switchRefusal : null) ?? (session.launchId == null ? 'The session has no process to switch.' : null) ?? this.deps.harnessRefusal(session.harness);
+    return (view.modes.run === 'switch' ? view.modes.switchRefusal : null) ?? (session.launchId == null ? t('session.switch.noProcess.error') : null) ?? this.deps.harnessRefusal(session.harness);
   }
 }
 

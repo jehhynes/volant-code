@@ -1,3 +1,4 @@
+import { t as text } from '@volant/shared/language/serverTexts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
@@ -7,7 +8,6 @@ import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@volant/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
-import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { checkScope, NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
@@ -317,7 +317,7 @@ describe('the page console keys', () => {
     await tick();
     t.sessions.set('s1', held({ launchId: 'L2' }));
     relaunch();
-    expect(await relaunched).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
+    expect(await relaunched).toEqual({ status: 409, body: { error: text('session.restartedWhileTyping.error') } });
     expect(t.calls.filter((call) => call.startsWith('write') || call.startsWith('size'))).toEqual([]);
   });
 
@@ -374,7 +374,7 @@ describe('the page console keys', () => {
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', pageKey: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: text('session.restartedWhileTyping.error') } });
     t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null }));
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'e' })).status).toBe(409);
     t.sessions.set('s1', held());

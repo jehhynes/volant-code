@@ -1,7 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { backgroundDetail } from '../../list/group.js';
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { CARRIED_SESSION_STATUS, changeStart, editedPrompt, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start, START_CHANGE_LATE } from '../workItemCommands.js';
+import { changeStart, editedPrompt, itemSession, markedDone, pickSession, reopen, retry, start } from '../workItemCommands.js';
 import type { PickSessionRecords } from '../workItemCommands.js';
 import { commandLine } from '../commandHistory.js';
 import type { ReopenRecords } from '../workItemCommands.js';
@@ -79,8 +80,8 @@ describe('Change start…', () => {
   });
 
   it('refuses once the work item left the queue or had a session, and a playbook it cannot run', () => {
-    expect(changeStart({ ...records, item: { ...queued, status: 'running' } }, CHANGE)).toEqual({ refused: START_CHANGE_LATE });
-    expect(changeStart({ ...records, sessions: 1 }, CHANGE)).toEqual({ refused: START_CHANGE_LATE });
+    expect(changeStart({ ...records, item: { ...queued, status: 'running' } }, CHANGE)).toEqual({ refused: t('work.startChangeLate.error') });
+    expect(changeStart({ ...records, sessions: 1 }, CHANGE)).toEqual({ refused: t('work.startChangeLate.error') });
     expect(changeStart(records, { ...CHANGE, playbook: 'dev:triage' })).toHaveProperty('refused');
     expect(changeStart({ ...records, item: null, ticket: null }, CHANGE)).toEqual({ refused: 'Unknown work item 4.' });
   });
@@ -123,9 +124,9 @@ describe('Retry and Mark done', () => {
 
     expect(retry({ item: blocked, ...none, latest: ended }, { ...RETRY, harness: 'codex' })).toEqual({ changes: { next: 'setup', harness: 'codex' } });
     expect(retry({ item: failed, ...none, latest: ended }, { ...RETRY, harness: 'codex' })).toEqual({ changes: { next: 'setup', harness: 'codex' } });
-    expect(retry({ item: blocked, ...none, latest: ended, worktree: true }, { ...RETRY, harness: 'codex' })).toEqual({ refused: SETUP_ONLY });
-    expect(retry({ item: failed, ...none, latest: { ...ended, kind: 'task' } }, { ...RETRY, harness: 'codex' })).toEqual({ refused: SETUP_ONLY });
-    expect(retry({ item: failed, ...none, latest: ended, triage: { error: 'x' } }, { ...RETRY, harness: 'codex' })).toEqual({ refused: SETUP_ONLY });
+    expect(retry({ item: blocked, ...none, latest: ended, worktree: true }, { ...RETRY, harness: 'codex' })).toEqual({ refused: t('work.setupOnly.error') });
+    expect(retry({ item: failed, ...none, latest: { ...ended, kind: 'task' } }, { ...RETRY, harness: 'codex' })).toEqual({ refused: t('work.setupOnly.error') });
+    expect(retry({ item: failed, ...none, latest: ended, triage: { error: 'x' } }, { ...RETRY, harness: 'codex' })).toEqual({ refused: t('work.setupOnly.error') });
   });
 
   it('refuses a work item that has not failed, has an active session, is done or is unknown', () => {
@@ -249,7 +250,7 @@ describe('New session in this work item…', () => {
     ];
 
     expect(itemSession(records({ itemSessions }), ASK)).toMatchObject({ changes: { stop: [{ id: 'asks', workItemId: 4 }, { id: 'new', workItemId: 4 }] } });
-    expect(itemSession(records({ itemSessions }), { ...ASK, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
+    expect(itemSession(records({ itemSessions }), { ...ASK, afterStop: true })).toEqual({ refused: t('work.inTurnAgain.error') });
     expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
@@ -273,9 +274,9 @@ describe('New session in this work item…', () => {
     ];
 
     expect(itemSession(records({ itemSessions }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }, { id: 'failed', workItemId: 4 }] } });
-    expect(itemSession(records({ itemSessions }), { ...carried, afterStop: true })).toEqual({ refused: RUNS_AGAIN });
+    expect(itemSession(records({ itemSessions }), { ...carried, afterStop: true })).toEqual({ refused: t('work.runsAgain.error') });
     expect(itemSession(records({ itemSessions: [{ id: 'old', workItemId: 2, kind: 'task' as const, reports: [], state: 'running' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
-    expect(itemSession(records({ itemSessions: [{ id: 'own', workItemId: 4, kind: 'task' as const, reports: [], state: 'running' }] }), { ...carried, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
+    expect(itemSession(records({ itemSessions: [{ id: 'own', workItemId: 4, kind: 'task' as const, reports: [], state: 'running' }] }), { ...carried, afterStop: true })).toEqual({ refused: t('work.inTurnAgain.error') });
     expect(itemSession(records({ itemSessions: [itemSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
@@ -291,7 +292,7 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' }, itemSessions: [] }), carried)).toMatchObject({ changes: { approval: null } });
 
     for (const status of ['triaging', 'queued', 'setup'] as const) {
-      expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status } }), carried)).toEqual({ refused: CARRIED_SESSION_STATUS });
+      expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status } }), carried)).toEqual({ refused: t('work.cannotContinue.error') });
     }
   });
 
@@ -335,7 +336,7 @@ describe('New session in this work item…', () => {
     expect(itemSession(records(), { ...ASK, prompt: ' ' })).toEqual({ refused: 'Write the first message of the new conversation.' });
 
     for (const status of ['triaging', 'queued', 'setup'] as const) {
-      expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status } }), ASK)).toEqual({ refused: ITEM_SESSION_STATUS });
+      expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status } }), ASK)).toEqual({ refused: t('work.sessionTooEarly.error') });
     }
 
     expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'done' }, ticketItems: [{ id: 4, status: 'done' }, { id: 7, status: 'running' }] }), ASK)).toEqual({ refused: 'Only the latest work item of a ticket with no open work item can be reopened.' });
@@ -379,10 +380,10 @@ describe('a reply in an earlier session (pick-session)', () => {
 
   it('refuses while triaging, queued or setting up, for a setup session, a session that takes no message, and one not of the work item', () => {
     for (const status of ['triaging', 'queued', 'setup'] as const) {
-      expect(pickSession(records({ item: { id: 4, status } }), PICK, 100)).toEqual({ refused: PICK_SESSION_STATUS });
+      expect(pickSession(records({ item: { id: 4, status } }), PICK, 100)).toEqual({ refused: t('work.pickTooEarly.error') });
     }
 
-    expect(pickSession(records({ sessions: [{ ...old, kind: 'setup' }, current] }), PICK, 100)).toEqual({ refused: SETUP_READ_ONLY });
+    expect(pickSession(records({ sessions: [{ ...old, kind: 'setup' }, current] }), PICK, 100)).toEqual({ refused: t('work.setupReadOnly.error') });
     expect(pickSession(records({ refusesMessages: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.' }), PICK, 100)).toEqual({ refused: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.' });
     expect(pickSession(records({ sessions: [current] }), PICK, 100)).toEqual({ refused: 'Session old is not a session of the work item.' });
     expect(pickSession(records({ item: null }), PICK, 100)).toEqual({ refused: 'Unknown work item 4.' });

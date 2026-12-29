@@ -42,6 +42,7 @@
   "console.sessions.load.label": "Load",
   "console.sessions.log.label": "Server log",
   "console.sessions.memory.label": "Memory",
+  "console.sessions.noItem.label": "No work item",
   "console.sessions.none.empty": "No open sessions.",
   "console.sessions.notCopied.error": "Could not copy \"{{name}}\".",
   "console.sessions.page.label": "Sessions",

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { ConversationAdapter, HeldInput } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
@@ -6,7 +7,6 @@ import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes'
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { Repeats } from '../routes/repeats.js';
 import type { RepeatPorts } from '../routes/repeats.js';
 
@@ -43,15 +43,15 @@ export class PermissionAnswers {
     const permissions = session === null ? undefined : this.deps.adapter(session)?.permissions;
 
     if (session === null || session.state === 'ended') {
-      return refuse('This session has ended.');
+      return refuse(t('session.ended.error'));
     }
 
     if ((session.launchId ?? null) !== launch) {
-      return refuse(SESSION_RELAUNCHED);
+      return refuse(t('session.restartedWhileTyping.error'));
     }
 
     if (permissions === undefined) {
-      return refuse('This session has no permission prompts.');
+      return refuse(t('session.noPermissionPrompts.error'));
     }
 
     const reservation = await this.deps.input.reserve(session.id, launch, 'answer');
@@ -72,7 +72,7 @@ export class PermissionAnswers {
       const check = (): string | null => {
         const now = this.deps.session(session.id);
 
-        return !reservation.current() ? SUPERSEDED : scope.recheck() !== null ? 'The page shows another conversation now.' : now === null || now.state === 'ended' ? 'This session has ended.' : (now.launchId ?? null) !== launch ? SESSION_RELAUNCHED : null;
+        return !reservation.current() ? SUPERSEDED : scope.recheck() !== null ? t('session.pageMoved.error') : now === null || now.state === 'ended' ? t('session.ended.error') : (now.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : null;
       };
       try {
         await permissions.answer(session, requestId, { decision, ...(reason === undefined || reason.trim() === '' ? {} : { reason }) }, this.deps.device(scope.key), { check });

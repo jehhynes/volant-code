@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import type { Ticket } from '../../model.js';
 import { parsePlaybooks } from '../../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
 import { STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
-import { AUTO_START_OFF, lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCanceled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
+import { AUTO_START_OFF, lastActedOn, NOTHING_NEW, startTriage, triageCanceled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
 // The transitions run on records built here without a store.
@@ -159,7 +160,7 @@ describe('start', () => {
     const triageOnly = new Map([['support:triage', PLAYBOOKS.get('support:triage')!]]);
 
     expect(startTriage(start({ namespace: 'billing' }), NOW)).toMatchObject({ failed: 'No task playbooks in the billing namespace.' });
-    expect(startTriage(start({ namespace: '', playbooks: triageOnly }), NOW)).toMatchObject({ failed: NO_TASK_PLAYBOOKS });
+    expect(startTriage(start({ namespace: '', playbooks: triageOnly }), NOW)).toMatchObject({ failed: t('work.triage.noTaskPlaybooks.error') });
   });
 });
 

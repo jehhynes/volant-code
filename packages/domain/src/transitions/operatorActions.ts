@@ -1,4 +1,4 @@
-import { NOTHING_TO_CHANGE, PIN_LIMIT, UNSNOOZED } from './domain.js';
+import { pinLimit, UNSNOOZED } from './domain.js';
 import type { Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, WorkItem } from '../model.js';
@@ -102,13 +102,13 @@ function text(value: string | null | undefined): string | null {
 }
 
 function unknownTicket(ticketId: number): { refused: string } {
-  return { refused: `Unknown ticket ${ticketId}.` };
+  return { refused: t('work.unknownTicket.error', { id: String(ticketId) }) };
 }
 
 /** local only; a snoozed ticket gets no automatic triage or start until `until` passes, or until restored when `until` is null. */
 export function snooze({ ticket }: TicketRecords, event: SnoozeEvent, now: number): Outcome<TicketChanges, OperatorActionFact> {
   if (event.until !== null && event.until <= now) {
-    return { refused: 'The snooze time has passed.' };
+    return { refused: t('work.snoozePassed.error') };
   }
 
   if (ticket === null) {
@@ -125,16 +125,13 @@ export function restore({ ticket }: TicketRecords, event: RestoreEvent): Outcome
 /** local only; any work item, open or done, takes a comment. */
 export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: CommentEvent, now: number): Outcome<{ comment: Omit<Comment, 'id'> }, OperatorActionFact> {
   if (item === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   const body = text(event.text);
 
-  return body === null ? { refused: 'The comment is empty.' } : { changes: { comment: { workItemId: item.id, at: now, text: body } }, fact: { type: 'commented', text: body } };
+  return body === null ? { refused: t('work.commentEmpty.error') } : { changes: { comment: { workItemId: item.id, at: now, text: body } }, fact: { type: 'commented', text: body } };
 }
-
-/** Why Customize refuses a pinned work item with neither icon nor letter. */
-export const PIN_NEEDS_TILE = 'Choose an icon or a letter to pin a work item.';
 
 /** What Customize changes on a work item. */
 export type Look = Pick<WorkItem, 'name' | 'icon' | 'letter' | 'color' | 'pinnedAt'>;
@@ -156,11 +153,11 @@ function nameOf(typed: string | null, title: string): { name: string | null } | 
   const name = typed?.trim() ?? '';
 
   if (/[\r\n]/.test(name)) {
-    return { refused: 'Write the name on one line.' };
+    return { refused: t('work.name.oneLine.error') };
   }
 
   if (name.length > MAX_NAME_CHARS) {
-    return { refused: `Keep the name to ${MAX_NAME_CHARS} characters.` };
+    return { refused: t('work.name.long.error', { max: MAX_NAME_CHARS }) };
   }
 
   return { name: name === '' || name === title ? null : name };
@@ -173,7 +170,7 @@ function nameOf(typed: string | null, title: string): { name: string | null } | 
  */
 export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRecords, event: CustomizeEvent, now: number): Outcome<{ workItem: { id: number; patch: Partial<Look> } }, OperatorActionFact> {
   if (item === null || ticket === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   const patch: Partial<Look> = {};
@@ -196,7 +193,7 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
   if (event.icon !== undefined) {
     if (event.icon !== null && event.icon !== icon && !isIcon(event.icon)) {
-      return { refused: `There is no icon named ${event.icon}.` };
+      return { refused: t('work.icon.unknown.error', { icon: event.icon }) };
     }
 
     icon = event.icon;
@@ -207,7 +204,7 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
     const typed = event.letter === null ? null : tileLetter(event.letter) || null;
 
     if (typed !== null && event.icon != null) {
-      return { refused: 'Choose an icon or a letter, not both.' };
+      return { refused: t('work.icon.both.error') };
     }
 
     letter = typed;
@@ -224,7 +221,7 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
   if (event.color !== undefined && event.color !== (item.color ?? null)) {
     if (event.color !== null && !isTileColor(event.color)) {
-      return { refused: 'Choose one of the offered colors.' };
+      return { refused: t('work.color.unknown.error') };
     }
 
     patch.color = fact.color = event.color;
@@ -232,7 +229,7 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
   if (event.pinned !== undefined && event.pinned !== (item.pinnedAt != null)) {
     if (event.pinned && pinnedElsewhere >= MAX_PINNED) {
-      return { refused: PIN_LIMIT };
+      return { refused: pinLimit() };
     }
 
     patch.pinnedAt = event.pinned ? now : null;
@@ -241,8 +238,8 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
   // The icon strip shows a pinned work item by its tile alone.
   if ((event.pinned ?? item.pinnedAt != null) && icon === null && letter === null) {
-    return { refused: PIN_NEEDS_TILE };
+    return { refused: t('work.pinNeedsTile.error') };
   }
 
-  return Object.keys(patch).length === 0 ? { refused: NOTHING_TO_CHANGE } : { changes: { workItem: { id: item.id, patch } }, fact };
+  return Object.keys(patch).length === 0 ? { refused: t('work.nothingToChange.error') } : { changes: { workItem: { id: item.id, patch } }, fact };
 }

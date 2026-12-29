@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageQueued, MessageSender } from '@volant/domain/conversation/conversation';
@@ -38,7 +39,6 @@ import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessi
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
-import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { inTurn, switchTarget, TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { HarnessModels, SessionChoice, SwitchFields } from '@volant/shared/models';
 import { ignorePaused, Paused } from '../activity.js';
@@ -56,7 +56,6 @@ import { SessionTitles } from './sessionTitles.js';
 import { APPROVED_PROMPT } from '@volant/domain/transitions/approval';
 import type { PromptUnsentDelivery, PromptUnsentEvent } from '@volant/domain/transitions/approval';
 
-
 /** What a conversation poll is, as a restart onto a new build or a stopping server names it while it waits. */
 const CONVERSATION_READ = 'conversations are being read';
 
@@ -69,8 +68,6 @@ export const PAGE_ITEMS = 100;
 export const TURN_CHAPTERS_MS = 250;
 /** The least time between two reads of a running session's tool calls. */
 export const LIVE_CALLS_MS = 1_000;
-/** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
-export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 /** A session view's field that a page of protocol 4 built before 2026-12-24 requires, for its context meter. */
 const OLDER_PAGE_VIEW = { context: null };
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
@@ -122,11 +119,6 @@ export function stateView(state: ConversationState, session: Session | null, lat
   };
 }
 
-/** Why an ended session whose start never gave it an ID takes no message. */
-const NEVER_STARTED = 'The session never started.';
-/** Why a model switch asked under an earlier launch of the session is refused. */
-export const SWITCH_RELAUNCHED = 'The session was relaunched meanwhile; check its model and switch again.';
-
 /** A choice Send applies to a session (`#planChoice`): its model switch and permission mode, each null where it stays, and whether one restart carries it. */
 interface PlannedChoice {
   switch: ModelSwitch | null;
@@ -136,7 +128,7 @@ interface PlannedChoice {
 }
 
 function sessionType(kind: Session['kind'], standalone: boolean): string {
-  return kind === 'setup' ? 'Worktree setup session' : kind === 'child' ? 'Child session' : standalone ? 'Interactive session' : 'Task session';
+  return kind === 'setup' ? t('session.kind.setup.label') : kind === 'child' ? t('session.kind.child.label') : standalone ? t('session.kind.interactive.label') : t('session.kind.task.label');
 }
 
 /** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it; its limit's next attempt only where the server `continues` it. */
@@ -144,7 +136,7 @@ export function sessionView(session: Session, shown: HarnessSessionView, current
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session resumes it first, unless its start never gave it an ID or its harness cannot resume it (`messageResumes`).
-  const reason = shown.noMessages ?? (session.state !== 'ended' ? null : session.nativeSessionId === null ? NEVER_STARTED : shown.messageResumes ? null : CANNOT_RESUME);
+  const reason = shown.noMessages ?? (session.state !== 'ended' ? null : session.nativeSessionId === null ? t('session.neverStarted.error') : shown.messageResumes ? null : CANNOT_RESUME);
   const conversation = reason === null ? 'full' : 'none';
 
   return {
@@ -285,24 +277,14 @@ export interface WorkItemEntry {
 /** The scope a window is sent, with its work item's entry; null with no work item selected or one that is gone. */
 export type ScopeView = PageScope & { workItem: WorkItemEntry | null };
 
-/** Why a message waiting to be typed is no longer typed into its session. */
-export const NEWER_SESSION = 'Another session became the work item\'s session; the message was not sent.';
-const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
-const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
-const RESTARTED_UNTYPED_PROMPT = 'The server restarted before typing it.';
-const RESTARTED_CHOICE = 'The server restarted before sending the message; its choice may already apply. Send it again.';
-const UNCHECKED = 'Volant Code could not check this message after the server restarted.';
 /** The `opId` prefix of the usage-limit continue, Volant Code's own text, which never goes back to a composer. */
 const LIMIT_OP = 'limit-';
-/** Why a message still waiting when its session's turn was stopped was not sent. */
-const STOPPED_UNSENT = 'The session was stopped before this message was sent.';
 /** Whether a message not sent goes back to a composer: the operator's, not another session's, an approved prompt, which its Approve offers again, or Volant Code's own, as the usage-limit continue. */
 const toComposer = (message: ConversationMessage): boolean => !fromAnotherSession(message) && message.opId?.startsWith(LIMIT_OP) !== true && message.opId?.startsWith(APPROVED_PROMPT) !== true;
 /** Why a message a stopped server left waiting waits until its harness knows the session's requests again. */
 const RECONNECTING = 'Volant Code is reconnecting to the session';
 /** How long a restored message waits for its harness to know the session's requests before it is given back. */
 const RECONNECT_MS = 60_000;
-const RECONNECT_FAILED = 'Volant Code could not reconnect to the session after the server restarted. Send the message again.';
 
 /** A card's answer message, with the answers it gives and the dismissals it tells. */
 export interface AnswerText {
@@ -467,7 +449,7 @@ export class ConversationService {
 
       if (rest.length === 0) this.#leftOpen.delete(sessionId);
       else this.#leftOpen.set(sessionId, rest);
-      for (const message of unpasted) this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_UNTYPED_PROMPT });
+      for (const message of unpasted) this.#delivered(message.id, { delivery: 'not-sent', error: t('session.restartedUntypedPrompt.error') });
     }
 
     // Each session's queue is whole before any of it goes, so the operator's messages still go before other sessions'.
@@ -498,7 +480,7 @@ export class ConversationService {
 
       if (message.queued?.choice === true) continue;
       if (message.queued?.guard === true) {
-        this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_UNTYPED });
+        this.#delivered(message.id, { delivery: 'not-sent', error: t('session.restartedUntyped.error') });
       } else if (session === null) {
         this.#restored.add(message.id);
         this.#delivered(message.id, { delivery: 'not-sent', error: SESSION_ENDED });
@@ -526,12 +508,12 @@ export class ConversationService {
 
     this.deps.log(`session ${message.sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} left open by a stopped server ${messages.length === 1 ? 'is' : 'are'} settled from the transcript and the screen`);
 
-    if (session === null) { giveBack({delivery:'not-sent',error:RESTARTED_UNTYPED}); return; }
+    if (session === null) { giveBack({delivery:'not-sent',error:t('session.restartedUntyped.error')}); return; }
     // The input box holds the message as it was typed, with its tags; messages typed as one, joined.
     const adapter = this.#adapter(session);
 
     if (adapter === undefined) {
-      giveBack({ delivery: 'uncertain', error: UNCHECKED });
+      giveBack({ delivery: 'uncertain', error: t('session.messageUnchecked.error') });
       return;
     }
 
@@ -776,9 +758,9 @@ export class ConversationService {
     const refusal = session.state === 'ended'
       ? sessionView(session, view, true).reason
       : session.state === 'starting'
-      ? 'Switch permissions once the session runs.'
+      ? t('session.switchOnceRuns.error')
       : view.waitsOn === 'permission' || (adapter?.permissions?.open(session).length ?? 0) > 0
-        ? 'Answer the permission prompt first.'
+        ? t('session.answerPermissionFirst.error')
         : view.noMessages ?? ((restart || restarts.length > 0) && view.modes.run === 'switch' ? view.modes.switchRefusal : null);
     return { current: (session.state === 'ended' ? null : settings.current?.(session)) ?? session.permissionMode ?? null, choices, restart, ...(restarts.length === 0 ? {} : { restarts }), refusal };
   }
@@ -850,7 +832,7 @@ export class ConversationService {
     if (Object.keys(ask).length > 0) {
       const view = this.#modelView(session);
 
-      if (view === null) return { error: 'This session switches no model here.' };
+      if (view === null) return { error: t('session.noModelSwitch.error') };
 
       const fields = view.switches;
 
@@ -869,7 +851,7 @@ export class ConversationService {
     if (permissionMode !== undefined) {
       const view = this.#permissionView(session);
 
-      if (view === undefined || !view.choices.includes(permissionMode)) return { error: 'This session does not offer that permission mode.' };
+      if (view === undefined || !view.choices.includes(permissionMode)) return { error: t('session.modeNotOffered.error') };
 
       if (view.current !== permissionMode || session.permissionMode !== permissionMode) {
         if (view.refusal !== null) return { error: view.refusal };
@@ -879,7 +861,7 @@ export class ConversationService {
     }
 
     if (Object.keys(target).length === 0 && mode === null) return null;
-    if (restarts && this.deps.restart === undefined) return { error: 'This session cannot restart here.' };
+    if (restarts && this.deps.restart === undefined) return { error: t('session.cannotRestart.error') };
 
     return { switch: Object.keys(target).length === 0 ? null : target, mode, restarts, consent };
   }
@@ -893,7 +875,7 @@ export class ConversationService {
   async #applyChoice(sessionId: string, launch: string | null, planned: PlannedChoice, check: () => string | null): Promise<{ launch: string | null; carry: ModelSwitch | null } | { error: string }> {
     const recheck = (): string | null => check() ?? this.#turnRefusal(sessionId);
     const session = this.deps.sessions.session(sessionId);
-    const refused = session === null ? SESSION_ENDED : (session.launchId ?? null) !== launch ? SESSION_RELAUNCHED : recheck();
+    const refused = session === null ? SESSION_ENDED : (session.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : recheck();
 
     if (refused !== null) return { error: refused };
 
@@ -910,7 +892,7 @@ export class ConversationService {
 
       if (session!.state === 'ended') {
         // A resume under way has read the record it starts on already.
-        if (this.deps.resuming?.(sessionId) === true) return { error: 'The session is resuming; send again once it runs.' };
+        if (this.deps.resuming?.(sessionId) === true) return { error: t('session.resuming.error') };
         if (planned.mode !== null) this.deps.recordPermissionMode?.(sessionId, planned.mode);
         if (planned.switch !== null && carry === null) this.deps.record?.(sessionId, launch, planned.switch);
         return { launch, carry };
@@ -950,7 +932,7 @@ export class ConversationService {
       const target = this.deps.sessions.session(sessionId)!;
 
       await this.#adapters.get(target.harness)!.permissionsConfig!.switch(target, mode, guarded);
-      if (this.deps.sessions.session(sessionId)?.launchId !== launch) return SWITCH_RELAUNCHED;
+      if (this.deps.sessions.session(sessionId)?.launchId !== launch) return t('session.switch.modelRelaunched.error');
       this.deps.recordPermissionMode?.(sessionId, mode);
       return null;
     } finally {
@@ -980,9 +962,9 @@ export class ConversationService {
     const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
-    if (session === null || session.state === 'ended' || adapter?.answer === undefined || !runsIn(this.deps.harnessView(session), 'structured')) return { status: 409, body: { error: 'This session has no pending request.' } };
+    if (session === null || session.state === 'ended' || adapter?.answer === undefined || !runsIn(this.deps.harnessView(session), 'structured')) return { status: 409, body: { error: t('session.noPendingRequest.error') } };
     // A page of an older build answers a permission prompt as a request; this build answers it only through its card.
-    if (adapter.permissions?.open(session).some((one) => one.id === requestId) === true) return { status: 409, body: { error: RELOAD_TO_ANSWER } };
+    if (adapter.permissions?.open(session).some((one) => one.id === requestId) === true) return { status: 409, body: { error: t('session.reloadToAnswer.error') } };
     // The answer takes the session's lane, after a Stop or resume admitted before it, and under the launch the page answered.
     const reservation = await this.deps.input.reserve(sessionId, session.launchId ?? null, 'answer');
     if ('refused' in reservation) return { status: 409, body: { error: reservation.refused } };
@@ -1009,10 +991,10 @@ export class ConversationService {
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
 
-    if (session === null || adapter?.interrupt === undefined) return 'This session has no turn to interrupt.';
-    if (session.state !== 'running' && session.state !== 'waiting') return 'No turn runs.';
+    if (session === null || adapter?.interrupt === undefined) return t('session.noTurnToInterrupt.error');
+    if (session.state !== 'running' && session.state !== 'waiting') return t('session.noTurnRuns.error');
 
-    if (this.#stopping.has(sessionId)) return 'A Stop is already on its way.';
+    if (this.#stopping.has(sessionId)) return t('session.stopOnItsWay.error');
 
     const launch = session.launchId ?? null;
     const returns = (id: string): boolean => {
@@ -1025,7 +1007,7 @@ export class ConversationService {
     this.#stopping.add(sessionId);
 
     try {
-      const why = await adapter.interrupt(session, { check: () => scope.recheck() === null ? this.#check(sessionId, launch) : 'The page shows another conversation now.', reserve: () => this.deps.input.reserve(sessionId, launch, 'answer'), returns });
+      const why = await adapter.interrupt(session, { check: () => scope.recheck() === null ? this.#check(sessionId, launch) : t('session.pageMoved.error'), reserve: () => this.deps.input.reserve(sessionId, launch, 'answer'), returns });
 
       if (why === null) {
         for (const id of unwritten) {
@@ -1033,7 +1015,7 @@ export class ConversationService {
 
           if (waiting.includes(id)) {
             this.#waiting.set(sessionId, waiting.filter((one) => one !== id));
-            this.#delivered(id, { delivery: 'not-sent', error: STOPPED_UNSENT }, true);
+            this.#delivered(id, { delivery: 'not-sent', error: t('session.stoppedUnsent.error') }, true);
           } else if (this.#starts.has(id)) {
             // Its harness has it and may still give it back unwritten.
             this.#stopped.add(id);
@@ -1206,8 +1188,6 @@ export class ConversationService {
     return scope === null ? null : { ...scope, workItem: this.entry(scope.workItemId) };
   }
 
-
-
   /** The session's terminal prompts, read through its adapter; none for a session not in terminal mode or whose adapter does not read the prompts it shows. */
   prompts(session: Session): TerminalPrompts | undefined {
     return runsIn(this.deps.harnessView(session), 'terminal') ? this.#adapter(session)?.prompts : undefined;
@@ -1275,7 +1255,7 @@ export class ConversationService {
     for (const tag of tags) {
       const named = taggedFile(tag.path, session.cwd || null, this.deps.volantFolder);
       // The artifact route serves a file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is no artifact.
-      const found = 'why' in named || ARTIFACT_SEGMENT.test(basename(named.real)) ? named : { why: 'its file name cannot name an artifact' };
+      const found = 'why' in named || ARTIFACT_SEGMENT.test(basename(named.real)) ? named : { why: t('session.artifact.badName.error') };
 
       if ('why' in found) {
         this.deps.log(`session ${sessionId}: artifact tag ${JSON.stringify(tag.path)} ignored: ${found.why}`, 'debug');
@@ -1285,7 +1265,7 @@ export class ConversationService {
         const path = target === null ? null : join(realPathSync(dirname(target)) ?? dirname(target), basename(target));
 
         if (!this.deps.conversations.artifacts(workItemId).some((entry) => entry.path === path && entry.announcedAt >= at)) {
-          this.#noteLog(session).note(`Artifact not shown: ${tag.path} (${found.why}).`, null, `artifact:${replyId}:${tag.path}`);
+          this.#noteLog(session).note(t('session.artifact.notShown.error', { file: tag.path, why: found.why }), null, `artifact:${replyId}:${tag.path}`);
         }
 
         continue;
@@ -1334,7 +1314,7 @@ export class ConversationService {
 
     // The artifact route serves an artifact's file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is none.
     if (!ARTIFACT_SEGMENT.test(basename(found.real))) {
-      return { why: 'its file name cannot name an artifact' };
+      return { why: t('session.artifact.badName.error') };
     }
 
     const kept = () => this.deps.conversations.artifacts(workItemId).find((entry) => entry.path === found.real);
@@ -1352,7 +1332,7 @@ export class ConversationService {
 
     const entry = kept();
 
-    return entry === undefined ? { why: 'its work item is gone' } : { name: artifactName(entry) };
+    return entry === undefined ? { why: t('session.artifact.itemGone.error') } : { name: artifactName(entry) };
   }
 
   /** Sends each page its selected work item's entry when it changes without changing the selection. */
@@ -1395,7 +1375,7 @@ export class ConversationService {
 
       // Settled with the window's composer to take the text back, before the session's later messages go.
       for (const message of choices) {
-        if (this.deps.conversations.message(message.id)?.delivery === 'open') this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_CHOICE }, true);
+        if (this.deps.conversations.message(message.id)?.delivery === 'open') this.#delivered(message.id, { delivery: 'not-sent', error: t('session.restartedChoice.error') }, true);
       }
 
       this.#pump(showing);
@@ -1475,7 +1455,6 @@ export class ConversationService {
       artifacts: this.deps.pageScopes.isPage(key) ? (artifacts?.list() ?? []) : [],
     };
   }
-
 
   /** The artifacts of a window's work item, followed while a page that shows the work item has a stream, `key` included, which may be opening. */
   #artifactsOf(scope: PageScope, key?: string): AnnouncedArtifacts | null {
@@ -1624,7 +1603,7 @@ export class ConversationService {
     }
 
     if (session.kind === 'setup' || view.conversation !== 'full') {
-      const reason = session.kind === 'setup' ? 'A setup session takes no reply.' : view.reason;
+      const reason = session.kind === 'setup' ? t('session.setupNoReply.error') : view.reason;
 
       return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], serverRequests: [], newWorkRequests: [], earlier: 'read-only' };
     }
@@ -1710,7 +1689,7 @@ export class ConversationService {
     }
 
     if (command === true && !SLASH_COMMAND.test(text.trim())) {
-      return { status: 400, body: { error: 'A slash command is one line that starts with /name.' } };
+      return { status: 400, body: { error: t('session.commandShape.error') } };
     }
 
     // The router found the session in the store.
@@ -1722,7 +1701,7 @@ export class ConversationService {
     }
 
     if ((session.launchId ?? null) !== launch) {
-      return { status: 409, body: { error: SESSION_RELAUNCHED } };
+      return { status: 409, body: { error: t('session.restartedWhileTyping.error') } };
     }
 
     // A resume follows an ended app-server thread again, which clears an error left from before it ended.
@@ -1838,7 +1817,7 @@ export class ConversationService {
     const session = this.deps.sessions.session(to);
 
     if (session === null) {
-      return { refused: `Unknown session ${to}.` };
+      return { refused: t('session.unknown.error', { id: String(to) }) };
     }
 
     const refused = this.refusesTyped(session);
@@ -2050,7 +2029,7 @@ export class ConversationService {
     } catch (error) {
       // What cannot be read might be an open request, so the messages wait and are tried again.
       this.deps.log(`session ${sessionId}: its permission requests could not be read: ${plainError(error)}`, 'warn');
-      return { on: 'session', reason: 'its permission requests cannot be read' };
+      return { on: 'session', reason: t('session.permissionsUnread.error') };
     }
 
     return blocker === null ? null : { on: 'permission', requestId: blocker.requestId };
@@ -2130,7 +2109,7 @@ export class ConversationService {
       const expired = ids.filter((id) => this.#restored.has(id));
 
       this.#waiting.set(sessionId, ids.filter((id) => !expired.includes(id)));
-      for (const id of expired) this.#delivered(id, { delivery: 'not-sent', error: RECONNECT_FAILED });
+      for (const id of expired) this.#delivered(id, { delivery: 'not-sent', error: t('session.reconnectFailed.error') });
       this.#pump(sessionId);
       return;
     }
@@ -2243,7 +2222,7 @@ export class ConversationService {
     const from = message.fromSession === undefined ? null : this.deps.sessions.session(message.fromSession);
     // The page's sender: a session here, with its work item; a paired environment's session or Volant Code, which open nothing here.
     const { sender: other, ...stored } = message;
-    const shownSender = from !== null ? { name: this.#shownName(from), workItemId: from.workItemId } : other === undefined ? null : { name: 'peer' in other ? other.peer.label : 'Volant Code' };
+    const shownSender = from !== null ? { name: this.#shownName(from), workItemId: from.workItemId } : other === undefined ? null : { name: 'peer' in other ? other.peer.label : t('common.product.label') };
 
     return { ...itemView({ type: 'message', ...stored }), ...(hold === undefined ? {} : { hold }), ...(shownSender === null ? {} : { sender: shownSender }) };
   }
@@ -2264,11 +2243,11 @@ export class ConversationService {
     }
 
     if ((session.launchId ?? null) !== launch) {
-      return SESSION_RELAUNCHED;
+      return t('session.restartedWhileTyping.error');
     }
 
     // A child session is never current, and takes messages beside its parent.
-    return session.kind === 'child' || this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
+    return session.kind === 'child' || this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : t('session.newerSession.error');
   }
 
   /**
@@ -2284,7 +2263,7 @@ export class ConversationService {
 
     // Given back after the Stop it was sent before.
     if (this.#stopped.delete(id) && outcome.delivery === 'held') {
-      outcome = { delivery: 'not-sent', error: STOPPED_UNSENT };
+      outcome = { delivery: 'not-sent', error: t('session.stoppedUnsent.error') };
       giveBack = true;
     }
 
@@ -2357,8 +2336,8 @@ export class ConversationService {
         this.sessionNote(
           message.sessionId,
           'peer' in message.sender
-            ? `The message from the ${message.sender.peer.label} did not reach this session: ${outcome.error}`
-            : `${message.text.startsWith(VOLANT_LINE) ? message.text.slice(VOLANT_LINE.length).trim() : message.text} Volant Code could not tell the session: ${outcome.error}`,
+            ? t('session.messageFromNotReached.error', { session: message.sender.peer.label, why: outcome.error })
+            : t('session.notToldSession.error', { note: message.text.startsWith(VOLANT_LINE) ? message.text.slice(VOLANT_LINE.length).trim() : message.text, why: outcome.error }),
         );
       }
 
@@ -2431,7 +2410,7 @@ export class ConversationService {
     }
 
     const now = this.deps.now();
-    const session = `session ${message.sessionId}`;
+    const session = t('session.numbered.label', { id: String(message.sessionId) });
     const delivery = message.delivery === 'sent' ? 'sent' : outcome.delivery;
 
     if (delivery === 'sent') {
@@ -2659,7 +2638,7 @@ export class ConversationService {
     try {
       calls = await read.call(this.#adapters.get(session.harness), session);
     } catch (error) {
-      return { status: 409, body: { error: `The tool call list could not be read: ${plainError(error)}` } };
+      return { status: 409, body: { error: t('session.toolCallsUnread.error', { why: plainError(error) }) } };
     }
 
     const turn = this.#turns(sessionId).find((one) => one.chapters.some((chapter) => chapter.id === chapterId && chapter.count > 0));
@@ -2733,7 +2712,7 @@ export function taggedFile(path: string, cwd: string | null, volantFolder: strin
   const wanted = localTarget(path, cwd);
 
   if (wanted === null) {
-    return { why: 'not a local path' };
+    return { why: t('session.artifact.notLocal.error') };
   }
 
   const real = realPathSync(wanted);
@@ -2746,19 +2725,19 @@ export function taggedFile(path: string, cwd: string | null, volantFolder: strin
   }
 
   if (real === null || file === null) {
-    return { why: 'no such file' };
+    return { why: t('session.artifact.noFile.error') };
   }
 
   if (!file) {
-    return { why: 'not a file' };
+    return { why: t('session.artifact.notFile.error') };
   }
 
   if (inGit(real)) {
-    return { why: 'in a .git folder' };
+    return { why: t('session.artifact.inGit.error') };
   }
 
   // A folder that does not exist holds nothing.
   const top = volantFolder === undefined ? null : realPathSync(volantFolder);
 
-  return top !== null && inVolantFolder(top, real) ? { why: 'in the Volant Code folder' } : { real };
+  return top !== null && inVolantFolder(top, real) ? { why: t('session.artifact.inVolant.error') } : { real };
 }

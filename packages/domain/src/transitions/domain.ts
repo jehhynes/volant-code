@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Ticket, Triage, WorkItem, WorkItemStatus } from '../model.js';
 import { MAX_PINNED } from '@volant/shared/list/workLook';
 
@@ -37,11 +38,8 @@ export type Applied<Fact> = { refused: string } | { made: Made | null; fact: Fac
  * A sixth pin, a delete while a session starts, Triage again while triage runs and a Customize that changes nothing: refusals that say only
  * "not now" or that nothing changed, not that anything failed.
  */
-export const PIN_LIMIT = `Up to ${MAX_PINNED} work items can be pinned. Unpin one first.`;
-export const DELETE_WHILE_STARTING = 'The session is starting. Delete the work item once it has started.';
-export const TRIAGE_RUNNING = 'Triage is already running.';
-export const NOTHING_TO_CHANGE = 'Nothing to change.';
-export const NOT_NOW: ReadonlySet<string> = new Set([PIN_LIMIT, DELETE_WHILE_STARTING, TRIAGE_RUNNING, NOTHING_TO_CHANGE]);
+export const pinLimit = (): string => t('work.pinLimit.error', { max: MAX_PINNED });
+export const isNotNow = (refusal: string): boolean => [pinLimit(), t('work.deleteWhileStarting.error'), t('work.triageRunning.error'), t('work.nothingToChange.error')].includes(refusal);
 
 /** Ends a snooze, so the ticket leaves the Snoozed group. */
 export const UNSNOOZED = { snoozed: false, snoozedUntil: null } as const;

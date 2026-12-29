@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { backgroundCounts, failedAtTriage, ownPrompt, retries, openReview } from '../list/group.js';
 import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Harness } from '../model.js';
 import { isSession } from '../sources/builtInSources.js';
@@ -62,7 +63,7 @@ export function editedPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'> | n
 
 /** Why a command that needs an open work item is refused: it does not exist, or it is done; null when it is open. */
 export function openRefusal(item: Pick<WorkItem, 'status'> | null, workItemId: number): string | null {
-  return item === null ? `Unknown work item ${workItemId}.` : item.status === 'done' ? 'The work item is done.' : null;
+  return item === null ? t('work.unknown.error', { id: String(workItemId) }) : item.status === 'done' ? t('work.isDone.error') : null;
 }
 
 /**
@@ -71,21 +72,21 @@ export function openRefusal(item: Pick<WorkItem, 'status'> | null, workItemId: n
  */
 export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[], ticket: Pick<Ticket, 'claimKey'>): string | null {
   if (item.status !== 'done') {
-    return 'The work item is not done.';
+    return t('work.notDone.error');
   }
 
   if (ticketItems.some((other) => other.id > item.id || other.status !== 'done')) {
-    return 'Only the latest work item of a ticket with no open work item can be reopened.';
+    return t('work.reopen.notLatest.error');
   }
 
-  return ticket.claimKey == null ? null : "Another environment claims the ticket's assignment.";
+  return ticket.claimKey == null ? null : t('work.claimed.error');
 }
 
 /** Mark done: an open work item becomes done as the operator's, through the status area's done write. */
 export function markedDone(item: Pick<WorkItem, 'id' | 'status'> | null, event: Extract<WorkItemCommandEvent, { type: 'mark-done' }>): Outcome<{ done: number }> {
   const refused = openRefusal(item, event.workItemId);
 
-  return refused !== null || item === null ? { refused: refused ?? `Unknown work item ${event.workItemId}.` } : { changes: { done: item.id } };
+  return refused !== null || item === null ? { refused: refused ?? t('work.unknown.error', { id: String(event.workItemId) }) } : { changes: { done: item.id } };
 }
 
 export interface StartRecords {
@@ -110,11 +111,11 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
   const refused = openRefusal(item, event.workItemId);
 
   if (refused !== null || item === null || ticket === null) {
-    return { refused: refused ?? `Unknown work item ${event.workItemId}.` };
+    return { refused: refused ?? t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   if (item.status !== 'unstarted') {
-    return { refused: 'The work item is not waiting for Start.' };
+    return { refused: t('work.notWaitingForStart.error') };
   }
 
   const prompt = editedPrompt(item, event.prompt);
@@ -141,9 +142,6 @@ export interface ChangeStartRecords {
   sessions: number;
 }
 
-/** Why Change start… is refused once the work item left the queue or had a session, as when the scheduler started it first. */
-export const START_CHANGE_LATE = 'It started before your change; its session runs as it was.';
-
 /** What Change start… writes, and the choices it changed for History, each left out when it stayed; null for nothing changed. */
 export interface ChangeStartChanges {
   patch: Pick<NewWorkItem, 'playbook' | 'guidance' | 'startChoice' | 'mode'> & Partial<Pick<NewWorkItem, 'startPrompt'>>;
@@ -159,11 +157,11 @@ const same = (one: unknown, other: unknown): boolean => JSON.stringify(one ?? nu
  */
 export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRecords, event: Extract<WorkItemCommandEvent, { type: 'change-start' }>): Outcome<ChangeStartChanges> {
   if (item === null || ticket === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   if (item.status !== 'queued' || sessions > 0) {
-    return { refused: START_CHANGE_LATE };
+    return { refused: t('work.startChangeLate.error') };
   }
 
   const refused = playbookRefusal(item.playbook, ticket.source, event.playbook, ticket.project, playbooks);
@@ -204,9 +202,6 @@ export interface RetryRecords {
 /** What Retry does next: start a standalone session, triage again, queue, or start setup in the harness the operator chose. */
 export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; harness: Harness };
 
-/** Why Retry in another harness is refused: only setup, whose session takes none of its playbook's launch options, runs in another harness. */
-export const SETUP_ONLY = 'Only worktree setup retries in another harness.';
-
 /**
  * a work item that failed at triage triages again; any other failure, or a blocked setup, queues it, so its next start runs setup, the
  * approved prompt or the task session, as before it failed; a standalone session starts again at once. A setup retried in another harness
@@ -216,19 +211,19 @@ export function retry({ item, latest, worktree, triage }: RetryRecords, event: E
   const refused = openRefusal(item, event.workItemId);
 
   if (refused !== null || item === null) {
-    return { refused: refused ?? `Unknown work item ${event.workItemId}.` };
+    return { refused: refused ?? t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   if (!retries({ ...item, sessions: latest === null ? [] : [latest] })) {
-    return { refused: 'The work item has not failed.' };
+    return { refused: t('work.notFailed.error') };
   }
 
   if (latest !== null && latest.state !== 'ended') {
-    return { refused: 'The work item has an active session.' };
+    return { refused: t('work.hasActiveSession.error') };
   }
 
   if (event.harness !== undefined) {
-    return latest?.kind !== 'setup' || worktree || failedAtTriage({ ...item, triage }) ? { refused: SETUP_ONLY } : { changes: { next: 'setup', harness: event.harness } };
+    return latest?.kind !== 'setup' || worktree || failedAtTriage({ ...item, triage }) ? { refused: t('work.setupOnly.error') } : { changes: { next: 'setup', harness: event.harness } };
   }
 
   if (item.session) {
@@ -269,7 +264,7 @@ export interface ReopenChanges {
  */
 export function reopen({ item, ticketItems, ticket, latest, task, approval, playbooks }: ReopenRecords, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): Outcome<ReopenChanges> {
   if (item === null || ticket === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   const refused = reopenRefusal(item, ticketItems, ticket);
@@ -334,14 +329,6 @@ export interface ItemSessionChanges {
  */
 export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
 
-export const ITEM_SESSION_STATUS = 'Wait until the work item has started.';
-
-export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another harness while it is triaging, queued or setting up a worktree.';
-
-export const IN_TURN_AGAIN = 'A session of this work item is in a turn again since it was stopped, so no new session started.';
-
-export const RUNS_AGAIN = 'A session of this work item runs again since it was stopped, so no new session started.';
-
 /**
  * New session in this work item…: another session of the work item, started at once with the operator's first message as its prompt, in the
  * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, and a reply in one makes it current again. A session of the work item in a
@@ -353,17 +340,17 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  */
 export function itemSession({ item, ticketItems, ticket, approval, harness, itemSessions, playbooks }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   const prompt = event.prompt.trim();
 
   if (prompt === '') {
-    return { refused: 'Write the first message of the new conversation.' };
+    return { refused: t('work.writeFirstMessage.error') };
   }
 
   if (NO_ITEM_SESSION.has(item.status)) {
-    return { refused: event.carried === undefined ? ITEM_SESSION_STATUS : CARRIED_SESSION_STATUS };
+    return { refused: event.carried === undefined ? t('work.sessionTooEarly.error') : t('work.cannotContinue.error') };
   }
 
   if (item.status === 'done') {
@@ -373,7 +360,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
       return { refused };
     }
   } else if (item.status === 'unstarted' && ticket.claimKey != null) {
-    return { refused: "Another environment claims the ticket's assignment." };
+    return { refused: t('work.claimed.error') };
   }
 
   // A handoff to another harness ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
@@ -383,7 +370,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
   const stop = sessions.filter((one) => runs(one) || (event.carried !== undefined && one.state !== 'ended')).map(({ id, workItemId }) => ({ id, workItemId }));
 
   if (stop.length > 0 && event.afterStop === true) {
-    return { refused: sessions.some(runs) ? IN_TURN_AGAIN : RUNS_AGAIN };
+    return { refused: sessions.some(runs) ? t('work.inTurnAgain.error') : t('work.runsAgain.error') };
   }
 
   // A stopped run that held the approval returns the work item to it, and the new session holds it again.
@@ -411,10 +398,6 @@ export interface PickSessionRecords {
  */
 export type PickSessionChanges = { session: { id: string; currentAt: number }; picked: string; previous: string; run: { approval: 'pending' | null } | null; settle: boolean } | null;
 
-export const PICK_SESSION_STATUS = 'A reply cannot go to an earlier session while the work item is triaging, queued or setting up a worktree.';
-
-export const SETUP_READ_ONLY = 'An earlier setup session is read-only.';
-
 /**
  * A reply in an earlier session makes it the work item's session: it becomes the latest by `currentAt`, so every rule that reads the work
  * item's latest session follows it. Refused while the work item is triaging, queued or setting up a worktree, for a setup session, and for a
@@ -423,13 +406,13 @@ export const SETUP_READ_ONLY = 'An earlier setup session is read-only.';
  */
 export function pickSession({ item, sessions, approval, refusesMessages }: PickSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>, now: number): Outcome<PickSessionChanges> {
   if (item === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   const session = sessions.find((one) => one.id === event.sessionId);
 
   if (session === undefined) {
-    return { refused: `Session ${event.sessionId} is not a session of the work item.` };
+    return { refused: t('work.notItsSession.error', { id: String(event.sessionId) }) };
   }
 
   const current = sessions.at(-1)!;
@@ -440,11 +423,11 @@ export function pickSession({ item, sessions, approval, refusesMessages }: PickS
   }
 
   if (NO_ITEM_SESSION.has(item.status)) {
-    return { refused: PICK_SESSION_STATUS };
+    return { refused: t('work.pickTooEarly.error') };
   }
 
   if (session.kind === 'setup') {
-    return { refused: SETUP_READ_ONLY };
+    return { refused: t('work.setupReadOnly.error') };
   }
 
   if (refusesMessages !== null) {

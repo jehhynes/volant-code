@@ -1,5 +1,6 @@
 // A handoff to another harness: reads the work item's sessions through their harnesses' exporters, sizes the conversation against each
 // harness and model it may continue on, and continues it: writes the file, then stops the session and starts the new one through the flow.
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
@@ -46,15 +47,10 @@ interface Conversation {
 /** A target with the window its model takes, before it is worded. */
 type Sized = Omit<HandoffTarget, 'fits' | 'text' | 'readTokens'> & { window: number | null };
 
-const NOTHING = 'The work item has no session to continue from.';
-
 /** The operator's note in tokens, which the new session reads first with the file. */
 const noteTokens = (note: string | null): number => (note === null || note.trim() === '' ? 0 : tokensOf(note.trim()));
 /** The file's part read first for a window, less what the note takes of it. */
 const budgetFor = (window: number, note: number): number => Math.max(0, readBudget(window) - note);
-/** Why a handoff sent without the preview it stops by is refused. */
-export const UNSHOWN = 'Show what this handoff stops first, then send again.';
-export const CHANGED = 'The conversation or its sessions changed since this handoff was shown. Check them, then send again.';
 
 /**
  * Why the work item's sessions cannot be handed off now: a session in a turn, whose work the handoff would end (`inTurn`); an ended session, an
@@ -115,7 +111,7 @@ export class Handoffs {
     const current = [...sessions].reverse().find((one) => one.nativeSessionId !== null);
 
     if (latest === undefined || current === undefined) {
-      return { refused: NOTHING };
+      return { refused: t('session.handoff.nothing.error') };
     }
 
     const carried: CarriedSession[] = [];
@@ -123,10 +119,10 @@ export class Handoffs {
     // Oldest first by start, as the file reads, whichever session is current.
     for (const session of [...sessions].sort((a, b) => a.startedAt - b.startedAt)) {
       const kind = this.deps.harnesses.get(session.harness);
-      const read = kind === undefined ? { error: `${session.harness} is not a registered harness.` } : await kind.exportConversation(session);
+      const read = kind === undefined ? { error: t('session.harnessUnknown.error', { harness: session.harness }) } : await kind.exportConversation(session);
 
       if (session === current && !Array.isArray(read)) {
-        return { refused: `The messages of the ${kind?.label ?? session.harness} session could not be read: ${read.error}` };
+        return { refused: t('session.handoff.unread.error', { harness: kind?.label ?? session.harness, why: read.error }) };
       }
 
       carried.push({ harness: kind?.label ?? session.harness, startedAt: session.startedAt, carried: read });
@@ -193,11 +189,11 @@ export class Handoffs {
   async continue(workItemId: number, harness: string, model: string, note: string | null, made: (sessionId: string) => void, levels: HandoffLevels = {}, revision?: string): Promise<{ sessionId: string } | { refused: string }> {
     // A handoff stops only what its preview showed: with none read, nothing was shown.
     if (revision === undefined) {
-      return { refused: UNSHOWN };
+      return { refused: t('session.handoff.unshown.error') };
     }
 
     const shown = revision;
-    const refused = (this.#revision(workItemId) !== shown ? CHANGED : null) ?? busy(this.deps.sessionsFor(workItemId));
+    const refused = (this.#revision(workItemId) !== shown ? t('session.handoff.changed.error') : null) ?? busy(this.deps.sessionsFor(workItemId));
 
     if (refused !== null) {
       return { refused };
@@ -213,7 +209,7 @@ export class Handoffs {
     const target = (await this.#targets(conversation.latest)).find((one) => one.harness === harness && one.model === model);
 
     if (target === undefined) {
-      return { refused: 'Choose a model and harness this work item may continue on.' };
+      return { refused: t('session.handoff.chooseModel.error') };
     }
 
     // The note is read first too, so it takes from the file's part read first and counts in the final fit check.
@@ -239,13 +235,13 @@ export class Handoffs {
         path = join(folder, fileName(this.deps.now(), copy));
       }
     } catch (error) {
-      return { refused: `The conversation could not be written to ${path}: ${(error as Error).message}` };
+      return { refused: t('session.handoff.notWritten.error', { file: path, why: (error as Error).message }) };
     }
 
     // A session started, a turn run or a message stored while the sessions were read would be stopped without being carried. Checked with no
     // wait before the flow stops the sessions; one that starts during that stop refuses the new session.
     if (this.#revision(workItemId) !== shown) {
-      return { refused: CHANGED };
+      return { refused: t('session.handoff.changed.error') };
     }
 
     return this.deps.start(workItemId, handoffPrompt(path, file.readThrough, note), harness, model, made, { label: target.harnessLabel, messages: conversation.messages, tokens: conversation.tokens }, levels);

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { SessionEntry } from '@volant/holder';
 
@@ -25,7 +26,7 @@ export function idleText(ms: number): string {
 /** A held session's columns as `server.js holder list` and the page's Held sessions show them. */
 export function heldTexts(one: HeldSession, now: number): { item: string; nativeSessionId: string; idle: string; memory: string } {
   return {
-    item: one.orphan && one.workItemId === null ? 'No work item' : (one.key ?? 'No work item'),
+    item: one.orphan && one.workItemId === null ? t('console.sessions.noItem.label') : (one.key ?? t('console.sessions.noItem.label')),
     nativeSessionId: one.nativeSessionId ?? '-',
     idle: one.exitedAt === null ? idleText(now - one.idleSince) : '-',
     memory: one.memoryBytes === null ? '-' : `${Math.round(one.memoryBytes / (1024 * 1024))} MB`,

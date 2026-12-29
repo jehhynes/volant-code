@@ -73,8 +73,6 @@ export interface ApproveChanges {
   message: { sessionId: string; text: string } | null;
 }
 
-export const REVIEW_SESSION_GONE = 'The session that reported this review is gone; send the prompt in a reply, or Mark done.';
-
 /**
  * Approve uses a review once: it sends the review's prompt as the operator's next message to the session that reported it, and the work item is In
  * progress, also between turns, until a report, a failure or a question. The approval stays, so a later `done` is accepted. Where the playbook sets
@@ -83,19 +81,19 @@ export const REVIEW_SESSION_GONE = 'The session that reported this review is gon
  */
 export function approve({ item, approval, playbooks, session }: ApproveRecords, event: ApproveEvent, now: number): Outcome<ApproveChanges, ApprovalFact> {
   if (item === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   if (item.status === 'done') {
-    return { refused: 'The work item is done.' };
+    return { refused: t('work.isDone.error') };
   }
 
   if (item.status !== 'in-review' || approval === null) {
-    return { refused: 'The work item is not awaiting approval.' };
+    return { refused: t('work.approve.notAwaiting.error') };
   }
 
   if (approval.prompt === null) {
-    return { refused: 'This review has no prompt to approve; reply in the session.' };
+    return { refused: t('work.approve.noPrompt.error') };
   }
 
   if (approvesInNewSession(item, playbooks)) {
@@ -106,11 +104,11 @@ export function approve({ item, approval, playbooks, session }: ApproveRecords, 
   }
 
   if (session === null) {
-    return { refused: REVIEW_SESSION_GONE };
+    return { refused: t('work.approve.sessionGone.error') };
   }
 
   if (session.refusesMessages !== null) {
-    return { refused: `The session that reported this review takes no message now: ${session.refusesMessages} Send the prompt in a reply, or Mark done.` };
+    return { refused: t('work.approve.sessionRefuses.error', { why: session.refusesMessages }) };
   }
 
   return {

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Session } from '@volant/domain/model';
 import { RESUME, SESSION_STOP } from '@volant/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
@@ -23,7 +24,7 @@ export async function pageResume(deps: PageResumeDeps, { sessionId }: SessionSco
   const session = deps.session(sessionId)!;
 
   if (session.state !== 'ended') {
-    return { status: 409, body: { error: 'The session has not ended.' } };
+    return { status: 409, body: { error: t('session.notEnded.error') } };
   }
 
   const why = await deps.resume(sessionId);

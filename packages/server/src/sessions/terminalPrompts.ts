@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HeldInput, PromptKey, PromptScreen, TerminalPrompts } from '@volant/domain/contract/conversation';
@@ -9,8 +10,6 @@ import { PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import { SESSION_RELAUNCHED } from './heldSessions.js';
-import { RELOAD_TO_ANSWER } from '../conversation/conversation.js';
 
 export interface PagePromptsDeps {
   session(id: string): Session | null;
@@ -49,11 +48,11 @@ export class PagePrompts {
     const prompts = session === null ? undefined : this.deps.prompts(session);
 
     if (session === null || prompts === undefined) {
-      return { refused: { status: 409, body: { error: "This session's prompts are not shown on the page." } } };
+      return { refused: { status: 409, body: { error: t('session.prompt.notShown.error') } } };
     }
 
     if (!this.deps.harnessView(session).pending.some((one) => one.shape === 'terminal-prompt')) {
-      return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
+      return { refused: { status: 409, body: { error: t('session.prompt.none.error') } } };
     }
 
     const screen = await prompts.read(session);
@@ -65,7 +64,7 @@ export class PagePrompts {
     }
 
     if (screen === null) {
-      return { refused: { status: 409, body: { error: 'The terminal host did not show the screen. Answer in the terminal.' } } };
+      return { refused: { status: 409, body: { error: t('session.prompt.noScreen.error') } } };
     }
 
     return { session, prompts, ...screen };
@@ -119,7 +118,7 @@ export class PagePrompts {
     const { sessionId } = scope;
 
     if ((this.deps.session(sessionId)?.launchId ?? null) !== launch) {
-      return { status: 409, body: { error: SESSION_RELAUNCHED } };
+      return { status: 409, body: { error: t('session.restartedWhileTyping.error') } };
     }
 
     const reservation = await this.deps.input.reserve(sessionId, launch, 'answer');
@@ -145,22 +144,22 @@ export class PagePrompts {
       }
 
       if (found.prompt === null || found.prompt.id !== id) {
-        return { status: 409, body: { error: 'The terminal shows something else now. Answer there, or try again here.' } };
+        return { status: 409, body: { error: t('session.prompt.changed.error') } };
       }
 
       // A page of an older build presses keys on a permission prompt, which this build answers only through its card.
       if (found.prompts.isPermission?.(found.session, found.prompt) === true) {
-        return { status: 409, body: { error: RELOAD_TO_ANSWER } };
+        return { status: 409, body: { error: t('session.reloadToAnswer.error') } };
       }
 
       const allowed = key === 'escape' || (key === 'next' ? found.prompt.next : found.prompt.options.some((option) => option.key === key));
 
       if (!allowed) {
-        return { status: 409, body: { error: 'The prompt has no such choice.' } };
+        return { status: 409, body: { error: t('session.prompt.noChoice.error') } };
       }
 
       if (found.keyAt !== null && this.deps.now() - found.keyAt < TYPING_PAUSE_MS) {
-        return { status: 409, body: { error: 'A key was just typed in the terminal. Try again in a moment.' } };
+        return { status: 409, body: { error: t('session.prompt.keyTyped.error') } };
       }
 
       const input = found.prompts.keys(found.rows, key);
@@ -190,7 +189,7 @@ export class PagePrompts {
       this.deps.log(`session ${sessionId}: the page answered its prompt with ${key}`);
       return { status: 200, body: { done: true } };
     } catch (error) {
-      return { status: 409, body: { error: `The key was not sent: ${(error as Error).message}` } };
+      return { status: 409, body: { error: t('session.prompt.keyNotSent.error', { why: (error as Error).message }) } };
     } finally {
       reservation.release();
     }
@@ -205,10 +204,10 @@ export class PagePrompts {
     }
 
     if (found.keyAt !== null && found.keyAt >= movedAt) {
-      return { refused: { status: 409, body: { error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' } } };
+      return { refused: { status: 409, body: { error: t('session.prompt.typedMeanwhile.error') } } };
     }
 
-    return found.prompt === null || !found.prompts.same(found.prompt, shown) ? { refused: { status: 409, body: { error: 'The terminal shows something else now. Answer there, or try again here.' } } } : { rev: found.rev };
+    return found.prompt === null || !found.prompts.same(found.prompt, shown) ? { refused: { status: 409, body: { error: t('session.prompt.changed.error') } } } : { rev: found.rev };
   }
 
   /**
@@ -228,11 +227,11 @@ export class PagePrompts {
       }
 
       if (found.keyAt !== null && found.keyAt >= movedAt) {
-        return { refused: { status: 409, body: { error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' } } };
+        return { refused: { status: 409, body: { error: t('session.prompt.typedMeanwhile.error') } } };
       }
 
       if (found.prompt === null || !found.prompts.same(found.prompt, shown)) {
-        return { refused: { status: 409, body: { error: 'The terminal shows something else now. Answer there, or try again here.' } } };
+        return { refused: { status: 409, body: { error: t('session.prompt.changed.error') } } };
       }
 
       if (found.prompt.options.find((option) => option.selected)?.key === key) {
@@ -240,7 +239,7 @@ export class PagePrompts {
       }
     }
 
-    return { refused: { status: 409, body: { error: 'The cursor did not reach the option. Answer in the terminal.' } } };
+    return { refused: { status: 409, body: { error: t('session.prompt.cursor.error') } } };
   }
 }
 

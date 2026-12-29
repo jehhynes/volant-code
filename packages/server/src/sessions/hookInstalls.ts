@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec, HarnessKind, HookFolders, Launch } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
@@ -115,10 +116,10 @@ export class HookInstalls {
     this.nodeError =
       missing.length > 0
         ? /[\\/]/.test(nodePath)
-          ? `Node.js was not found at the path set in Settings › Advanced, so Volant Code's hooks and session reports in ${missing.join(' and ')} cannot run. Correct the path.`
-          : `Node.js was not found on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Volant Code's hooks and session reports there cannot run. Install it, or set its path in Settings › Advanced.`
+          ? t('session.node.badPath.error', { harnesses: missing.join(' and ') })
+          : t('session.node.notOnPath.error', { count: missing.length, harnesses: missing.join(' and ') })
         : failed !== undefined
-          ? `Node.js did not answer --version (${failed.result.timedOut ? 'it did not finish' : `exit code ${String(failed.result.code)}`}), so Volant Code's hooks and session reports may not run.`
+          ? t('session.node.noVersion.error', { why: failed.result.timedOut ? t('session.node.notFinished.error') : t('session.node.exitCode.error', { code: String(failed.result.code) }) })
           : null;
     this.deps.changed();
   }

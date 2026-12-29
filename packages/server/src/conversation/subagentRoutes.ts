@@ -1,5 +1,6 @@
 // The page's reads of a session's harness-native subagents: its harness reads its CLI's own files past what it already read, and nothing is
 // stored.
+import { t } from '@volant/shared/language/serverTexts';
 import { boundSubagent, clip, SUBAGENT_ERROR_CHARS } from '@volant/domain/conversation/subagents';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
@@ -15,7 +16,6 @@ export interface SubagentRouteDeps {
 }
 
 const refused = (error: string) => ({ status: 409 as const, body: { error: clip(error, SUBAGENT_ERROR_CHARS) } });
-const NOT_HERE = 'This work item has no such session.';
 
 /** The subagent routes: each answers only for a session of the page's shown work item, which the router checked. */
 export function subagentRoutes(deps: SubagentRouteDeps): RouteHandler[] {
@@ -24,7 +24,7 @@ export function subagentRoutes(deps: SubagentRouteDeps): RouteHandler[] {
     const session = deps.sessionsFor(workItemId).find((one) => one.id === of);
     const harness = session === undefined ? undefined : deps.harness(session.harness);
 
-    return session === undefined ? { error: NOT_HERE } : harness === undefined ? { error: `${session.harness} is not a registered harness.` } : { session, harness };
+    return session === undefined ? { error: t('session.notOfItem.error') } : harness === undefined ? { error: t('session.harnessUnknown.error', { harness: session.harness }) } : { session, harness };
   };
 
   return [

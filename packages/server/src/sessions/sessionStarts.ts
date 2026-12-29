@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { startAllowed } from '@volant/domain/harnesses/detection';
@@ -40,8 +41,6 @@ const SETTLE_MS = 15_000;
 /** Whether `folder` is a git checkout's top folder, holding `.git` as a folder or, for a linked worktree, a file. */
 export const hasCheckout = (folder: string): boolean => existsSync(join(folder, '.git'));
 
-export const FOLDER_MISSING = "The session's folder does not exist.";
-
 /**
  * Why a session cannot run in `path`: it does not exist, is not a folder, or reading it failed; null for a folder. The words name no path, since
  * a start's or resume's error reaches paired devices too.
@@ -50,11 +49,11 @@ export function folderRefusal(path: string, stat: (path: string) => Stats | unde
   try {
     const found = stat(path);
 
-    return found === undefined ? FOLDER_MISSING : found.isDirectory() ? null : "The session's folder is a file, not a folder.";
+    return found === undefined ? t('session.folder.missing.error') : found.isDirectory() ? null : t('session.folder.isFile.error');
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code;
 
-    return `The session's folder could not be read${typeof code === 'string' ? ` (${code})` : ''}.`;
+    return typeof code === 'string' ? t('session.folder.itsUnreadCode.error', { code }) : t('session.folder.itsUnread.error');
   }
 }
 
@@ -157,14 +156,14 @@ export class SessionStarts {
 
     // Volant Code never clones: a listed repository's folder must already hold its checkout.
     if (action.clone !== undefined && !(this.deps.hasCheckout ?? hasCheckout)(action.cwd)) {
-      return failed(`No clone of ${action.clone} at ${action.cwd}.`);
+      return failed(t('session.start.noClone.error', { repository: action.clone, folder: action.cwd }));
     }
 
     const harness = this.deps.harnesses.get(action.harness);
 
     // A work item stored with a harness no longer registered, as by another build, fails its start by name rather than in another harness.
     if (harness === undefined) {
-      return failed(`The session could not start: ${action.harness} is not a harness.`);
+      return failed(t('session.start.notHarness.error', { harness: action.harness }));
     }
 
     return this.deps.lanes.run(action.sessionId, 'start', (operation) => this.#start(action, harness, operation), (deadlineMs) => this.#late(action, deadlineMs));
@@ -198,7 +197,7 @@ export class SessionStarts {
     const status = this.deps.detection.status(action.harness);
 
     if (status === 'checking' || !startAllowed(status, action.unattended === undefined ? 'manual' : 'unattended')) {
-      return this.#failed(action.sessionId, this.deps.detection.reason(action.harness) ?? 'The session could not start.');
+      return this.#failed(action.sessionId, this.deps.detection.reason(action.harness) ?? t('session.start.failed.error'));
     }
 
     // Read while the row exists, since Delete during the start removes it.
@@ -209,7 +208,7 @@ export class SessionStarts {
     try {
       result = await harness.start(action);
     } catch (error) {
-      result = { error: `The session could not start: ${error instanceof Error ? error.message : String(error)}` };
+      result = { error: t('session.start.failedWhy.error', { why: error instanceof Error ? error.message : String(error) }) };
     }
 
     const now = this.deps.sessions.session(action.sessionId);
@@ -289,7 +288,7 @@ export class SessionStarts {
 
   /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its harness about. */
   #late(action: StartSession, deadlineMs: number): void {
-    const why = `The start did not finish within ${deadlineMs / 1000} seconds; Volant Code checks it again at each roster read.`;
+    const why = t('session.start.slow.error', { seconds: String(deadlineMs / 1000) });
 
     this.deps.log(`session ${action.sessionId}: ${why}`, 'warn');
 

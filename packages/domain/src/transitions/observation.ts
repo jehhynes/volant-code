@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { reviewError } from './approval.js';
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard, openReview, usedReview } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
@@ -63,14 +64,14 @@ export function ofLaunch(session: Pick<Session, 'launchId'>, launchId: string | 
  */
 export function switchStale(session: Session | null, step: SwitchStep): string | null {
   if (session === null) {
-    return 'The session is gone.';
+    return t('session.gone.error');
   }
 
   if ((session.launchId ?? null) !== step.expectedLaunch) {
-    return 'The session runs under another launch now.';
+    return t('session.relaunched.error');
   }
 
-  return JSON.stringify(session.harnessRecord ?? null) === JSON.stringify(step.previousRecord) ? null : 'The session changed during the switch.';
+  return JSON.stringify(session.harnessRecord ?? null) === JSON.stringify(step.previousRecord) ? null : t('session.changedInSwitch.error');
 }
 
 /**
@@ -116,8 +117,6 @@ export function namingSession<S extends Pick<Session, 'id' | 'kind' | 'startedAt
     .filter((one) => one.kind === 'task' && !(startFailed(one) && !replied(one.id)))
     .reduce<S | undefined>((first, one) => (first === undefined || added(one) < added(first) ? one : first), undefined);
 }
-export const LIMIT_SKIPPED = 'You typed in the session during its usage-limit wait, so Volant Code did not continue it.';
-export const LIMIT_TIMED_OUT = 'The usage-limit wait timed out: attempts to continue the session did not start a turn.';
 
 /** A step of the work item a session observation settles, which the flow's status writes apply. */
 export type WorkStep =
@@ -564,7 +563,7 @@ export function stopWaiting(session: Session, item: WorkItem | null, approval: P
  */
 export function limitTimeout(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null, records: { worktree: boolean; held: boolean }): SessionStep[] {
   const ends = session.kind === 'setup' && item?.status === 'setup' && !records.worktree && records.held;
-  const steps = stopWaiting(session, item, approval, LIMIT_TIMED_OUT);
+  const steps = stopWaiting(session, item, approval, t('session.limit.timedOut.error'));
 
   return ends ? [...steps, { type: 'release', session: { ...session, rateLimit: null }, now: true }] : steps;
 }

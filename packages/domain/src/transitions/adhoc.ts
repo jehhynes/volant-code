@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { Ticket, WorkItem, Harness, SessionMode } from '../model.js';
 import { adhocIdentity, isSession } from '../sources/builtInSources.js';
@@ -113,7 +114,7 @@ export interface AdhocChanges {
 export function modelRefusal(model: ModelRef | null | undefined): string | null {
   const name = model == null ? null : 'id' in model ? model.id : model.follow;
 
-  return name !== null && (name.trim() === '' || name.length > 200) ? 'Choose a model name under 200 characters.' : null;
+  return name !== null && (name.trim() === '' || name.length > 200) ? t('work.new.modelLong.error') : null;
 }
 
 /** A reference with its name trimmed. */
@@ -128,8 +129,8 @@ function modelSet({ model, effort, speed, mode }: Pick<NewSessionEvent, 'model' 
  * The caller starts its session.
  */
 export function newSession({ key, project, harnessRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {
-  const refused = harnessRefusal ?? (event.repoRoot === '' ? 'Choose a folder for the session.' : null) ?? modelRefusal(event.model)
-    ?? (event.permissionMode !== undefined && event.harness === undefined ? 'Choose a harness for the permission mode.' : null);
+  const refused = harnessRefusal ?? (event.repoRoot === '' ? t('work.new.noFolder.error') : null) ?? modelRefusal(event.model)
+    ?? (event.permissionMode !== undefined && event.harness === undefined ? t('work.new.harnessForMode.error') : null);
 
   if (refused !== null) {
     return { refused };

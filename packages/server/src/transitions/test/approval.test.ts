@@ -1,9 +1,9 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
-import { REVIEW_SESSION_GONE, approvable, approvalLine, approve, approvesInNewSession, keptWhenDone, promptUnsent, promptUnsentText, reviewError } from '../../../../domain/src/transitions/approval.js';
+import { approvable, approvalLine, approve, approvesInNewSession, keptWhenDone, promptUnsent, promptUnsentText, reviewError } from '../../../../domain/src/transitions/approval.js';
 import type { FlowAction } from '../../flow/flow.js';
 import type { WorkItemStatus } from '../../../../domain/src/model.js';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
-import { LIMIT_TIMED_OUT } from '../../../../domain/src/transitions/observation.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../startsStore.js';
 import { HOUR, Rig, T0, issue, playbooks } from '../../flow/test/flowRig.js';
@@ -52,7 +52,7 @@ describe('the approval transitions, from their records alone', () => {
 
     expect(approve({ item, approval, playbooks: inSession, session }, event, 1000)).toEqual(sent);
     expect(approve({ item: { ...item, playbook: null }, approval, playbooks: newSession, session }, event, 1000)).toEqual(sent);
-    expect(approve({ item, approval, playbooks: inSession, session: null }, event, 1000)).toEqual({ refused: REVIEW_SESSION_GONE });
+    expect(approve({ item, approval, playbooks: inSession, session: null }, event, 1000)).toEqual({ refused: t('work.approve.sessionGone.error') });
     expect(approve({ item, approval, playbooks: inSession, session: { ...session, refusesMessages: "Session ended; it can't be resumed." } }, event, 1000)).toEqual({
       refused: "The session that reported this review takes no message now: Session ended; it can't be resumed. Send the prompt in a reply, or Mark done.",
     });
@@ -392,7 +392,7 @@ describe('Approve in the session that reported the review', () => {
       expect(h.item(item)).toMatchObject({ status: 'running' });
       h.now += 30 * 24 * HOUR;
       h.act({ type: 'tick' });
-      expect(h.item(item)).toMatchObject({ status: used ? 'blocked' : 'in-review', error: LIMIT_TIMED_OUT });
+      expect(h.item(item)).toMatchObject({ status: used ? 'blocked' : 'in-review', error: t('session.limit.timedOut.error') });
     }
   });
 
@@ -501,7 +501,7 @@ describe('Approve in the session that reported the review', () => {
     h.noMessages.delete(session);
 
     h.store.work.setApproval({ ...h.approval(item)!, sessionId: null });
-    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe(REVIEW_SESSION_GONE);
+    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe(t('work.approve.sessionGone.error'));
     expect(h.approval(item)).toMatchObject({ approved: false, state: 'none' });
 
     // The operator can still Mark done.

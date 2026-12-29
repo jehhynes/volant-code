@@ -1,5 +1,6 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
-import { NOT_MANAGED, heldElsewhere } from '../../../../domain/src/transitions/triage.js';
+import { heldElsewhere } from '../../../../domain/src/transitions/triage.js';
 import type { ModelPreference } from '@volant/shared/models';
 import { Rig, issue, settings } from './flowRig.js';
 
@@ -67,7 +68,7 @@ describe('an environment that does not manage the project (multi-environment.md 
     const triage = triaging(h);
 
     expect(h.triaged(triage, 'support:defect')).toEqual([]);
-    expect(h.store.work.workItem(1)).toMatchObject({ status: 'unstarted', error: NOT_MANAGED });
+    expect(h.store.work.workItem(1)).toMatchObject({ status: 'unstarted', error: t('work.triage.notManaged.note') });
   });
 });
 

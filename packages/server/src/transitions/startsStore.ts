@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Session, SessionKind, SessionMode, Ticket, WorkItem, Worktree, PermissionMode, Harness } from '@volant/domain/model';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import { inProject } from '@volant/domain/settings/playbook';
@@ -14,7 +15,6 @@ import { itemHarness, nextStart, playbookHarness } from '@volant/domain/transiti
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
 import { startFailed } from '@volant/domain/transitions/observation';
 import { retryOffered } from '@volant/domain/list/group';
-import { SETUP_ONLY } from '@volant/domain/transitions/workItemCommands';
 import { contractTerms } from '@volant/domain/transitions/approval';
 import { Refusal } from '@volant/domain/transitions/domain';
 import { launchOptions, modelLayers, preference, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
@@ -111,10 +111,10 @@ export interface StartStore extends StatusStore {
 /** Why New session in this work item… cannot start a task session where its playbook needs a worktree and none is linked. */
 function setupRefusal(store: Pick<StartStore, 'sessions'>, item: WorkItem): string {
   if (item.status === 'unstarted') {
-    return 'This playbook requires a worktree. Start the work item to set one up.';
+    return t('work.worktree.startFirst.error');
   }
 
-  return retryOffered({ ...item, sessions: store.sessions.sessionsFor(item.id) }) ? 'This playbook requires a worktree. Retry to start setup.' : 'This playbook requires a worktree, and none is linked.';
+  return retryOffered({ ...item, sessions: store.sessions.sessionsFor(item.id) }) ? t('work.worktree.retry.error') : t('work.worktree.none.error');
 }
 
 /**
@@ -129,8 +129,8 @@ export function liveWorktree(work: Pick<WorkQueries, 'worktreesFor'>, isFolder: 
 export function permissionStartRefusal(context: StartConfig, harness: Harness, permissionMode: string | undefined): string | null {
   if (permissionMode === undefined) return null;
   const settings = context.harnessSettings(harness);
-  if (settings === undefined) return 'This harness does not offer permission modes.';
-  return settings.permissionModes.includes(permissionMode) ? null : `This harness does not offer permission mode ${permissionMode}.`;
+  if (settings === undefined) return t('work.mode.none.error');
+  return settings.permissionModes.includes(permissionMode) ? null : t('work.mode.notOffered.error', { mode: permissionMode });
 }
 
 /**
@@ -141,7 +141,7 @@ export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, conte
   const playbook = item.playbook === null ? null : (context.playbooks.get(item.playbook) ?? null);
 
   if (playbook !== null && !inProject(playbook, store.work.ticket(item.ticketId)!.project)) {
-    return `Playbook ${playbook.name} has moved to another project. Move it back in Settings to start a session in this work item.`;
+    return t('work.playbookMoved.error', { playbook: playbook.name });
   }
 
   if (playbook?.kind === 'task' && playbook.requiresWorktree && liveWorktree(store.work, context.isFolder, item.ticketId) === null) return setupRefusal(store, item);
@@ -165,17 +165,17 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const playbook = item.playbook === null ? null : (context.playbooks.get(item.playbook) ?? null);
 
   if (item.playbook !== null && playbook === null) {
-    fail(store, now, item.id, `Playbook ${item.playbook} is not loaded.`);
+    fail(store, now, item.id, t('work.schedule.notLoaded.error', { playbook: item.playbook }));
     return null;
   }
 
   if (playbook !== null && playbook.kind !== 'task') {
-    fail(store, now, item.id, `${playbook.name} is not a task playbook.`);
+    fail(store, now, item.id, t('work.schedule.notTask.error', { playbook: playbook.name }));
     return null;
   }
 
   if (playbook !== null && !inProject(playbook, ticket.project)) {
-    fail(store, now, item.id, `Playbook ${playbook.name} has moved to another project. Move it back in Settings and Retry, or mark the work item done.`);
+    fail(store, now, item.id, t('work.playbookMovedRetry.error', { playbook: playbook.name }));
     return null;
   }
 
@@ -192,7 +192,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   }
 
   if (kind === 'task' && setupIn !== null) {
-    throw new Refusal(SETUP_ONLY);
+    throw new Refusal(t('work.setupOnly.error'));
   }
 
   const cwd = worktree?.path ?? repoRoot;
@@ -214,14 +214,14 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     const template = source?.setupPrompt ?? '';
 
     if (template === '') {
-      fail(store, now, item.id, `sources.${ticket.source}.setupPrompt is not set.`);
+      fail(store, now, item.id, t('work.setup.noPrompt.error', { source: ticket.source }));
       return null;
     }
 
     const rendered = renderTaskPrompt(template, values);
 
     if ('error' in rendered) {
-      fail(store, now, item.id, `sources.${ticket.source}.setupPrompt: ${rendered.error}`);
+      fail(store, now, item.id, t('work.setup.promptFailed.error', { source: ticket.source, why: rendered.error }));
       return null;
     }
 
@@ -240,7 +240,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     const rendered = renderTaskPrompt(playbook.template, values);
 
     if ('error' in rendered) {
-      fail(store, now, item.id, `Playbook ${playbook.name}: ${rendered.error}`);
+      fail(store, now, item.id, t('row.start.playbookError.error', { playbook: playbook.name, why: rendered.error }));
       return null;
     }
 
@@ -290,7 +290,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const override = fresh === null ? permission?.mode : fresh.permissionMode;
   const permissionRefusal = permissionStartRefusal(context, harness, override);
   if (permissionRefusal !== null) {
-    fail(store, now, item.id, permission ? permissionRefusal + ' Use Change start to choose another mode.' : permissionRefusal);
+    fail(store, now, item.id, permission ? `${permissionRefusal} ${t('work.mode.changeStart.error')}` : permissionRefusal);
     return null;
   }
   const permissionMode = override ?? launchOptions(settings, launchPlaybook, kind, harness, declared).permissionMode;
@@ -384,7 +384,7 @@ export function sessionNewPlace(store: Pick<StartStore, 'work' | 'sessions'>, co
   const item = caller === null ? null : store.work.workItem(caller.workItemId);
 
   if (caller === null || item === null) {
-    return { refused: `Unknown session ${by}.` };
+    return { refused: t('session.unknown.error', { id: String(by) }) };
   }
 
   const sessions = store.sessions.sessionsFor(item.id);

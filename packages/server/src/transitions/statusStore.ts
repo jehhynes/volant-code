@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { activeChild, awaitsRecheck, usedReview } from '@volant/domain/list/group';
 import type { Approval, ApprovalState, Session, WorkItem } from '@volant/domain/model';
 import type { StopReason, StopTarget } from '@volant/domain/contract/harness';
@@ -35,7 +36,6 @@ export interface StatusContext {
 }
 
 export const SESSION_ENDED_MESSAGE = 'The session ended without reporting done.';
-export const SESSION_ENDED_WITHOUT_REVIEW = 'The session ended without reporting review.';
 
 /**
  * The status changes the areas share come here, so statusAt, runStartedAt and readyAt stay true. A change of status sets whether a run holds the work
@@ -107,7 +107,7 @@ export function endRun(store: StatusWork, now: number, id: number, session: Sess
   if (session.reports.includes('done')) {
     block(store, now, id, turn ? null : SESSION_ENDED_MESSAGE);
   } else if (session.reports.includes('review')) {
-    block(store, now, id, turn ? null : SESSION_ENDED_WITHOUT_REVIEW);
+    block(store, now, id, turn ? null : t('work.endedWithoutReview.error'));
   } else {
     setStatus(store, now, id, { status: 'finished', error: null });
   }

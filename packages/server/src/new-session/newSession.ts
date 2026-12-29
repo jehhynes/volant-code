@@ -1,5 +1,6 @@
 // The routes that make new sessions or read folders for them: the New session form's folders, its new session or task, and New
 // session in this work item….
+import { t } from '@volant/shared/language/serverTexts';
 import { AttachmentError, firstMessageFiles } from './firstMessageFiles.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import type { NewSessionMade, SessionFile } from '@volant/shared/routes/newSessionRoutes';
@@ -58,17 +59,14 @@ export interface NewSessionDeps {
 export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newItemSession'> {
   return {
     newItemSession: (workItemId, prompt, harness, model, made, mode, levels) => flow.startItemSession(workItemId, prompt, harness, model, made, undefined, mode, levels),
-    newStandalone: (project, folder, harness, model, prompt, made, mode, levels, attachPrompt, title) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels, ...(attachPrompt === undefined ? {} : { attachPrompt }), ...(title === undefined ? {} : { title }) }, 'The session was not made.', made),
+    newStandalone: (project, folder, harness, model, prompt, made, mode, levels, attachPrompt, title) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels, ...(attachPrompt === undefined ? {} : { attachPrompt }), ...(title === undefined ? {} : { title }) }, t('work.new.notMade.error'), made),
   };
 }
 
 /** The refusal of a harness that is not registered, which names the registered ones, as "Choose Claude or Codex.". */
 export function harnessChoiceError(labels: readonly string[]): string {
-  return labels.length === 0 ? 'No harness is registered.' : `Choose ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`}.`;
+  return labels.length === 0 ? t('session.harness.none.error') : labels.length === 1 ? t('session.harness.chooseOne.error', { harness: labels[0]! }) : t('session.harness.choose.error', { harnesses: labels.slice(0, -1).join(', '), last: labels.at(-1)! });
 }
-
-/** Why a mode is refused for `harness`: one whose modes do not switch takes none. */
-export const NO_MODE_CHOICE = "This harness's sessions run in one mode, so no mode can be chosen.";
 
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
   // New session in this work item… while it waits for the sessions it stopped, by sign-in and `opId`, so a page's retry waits for the same start.
@@ -98,11 +96,11 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       }
 
       if (mode !== undefined && harnesses.find((one) => one.id === harness)?.switches !== true) {
-        return { status: 400, body: { error: NO_MODE_CHOICE } };
+        return { status: 400, body: { error: t('work.new.noModeChoice.error') } };
       }
 
       if (modeMissing(harnesses, harness, permissionMode)) {
-        return { status: 400, body: { error: CHOOSE_PERMISSION_MODE } };
+        return { status: 400, body: { error: t('work.new.chooseMode.error') } };
       }
 
       const message = prompt?.trim() ?? '';
@@ -163,7 +161,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         const actor = deps.actor(key)!;
 
         if (text.trim() === '' && !files?.length) {
-          return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
+          return { status: 400, body: { error: t('work.writeFirstMessage.error') } };
         }
 
         const chosen = chosenRef(model, modelRef);
@@ -224,16 +222,16 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
           // A mode belongs to the harness it was chosen for, which must switch modes.
           if (mode !== undefined && (harness === undefined || harnesses.find((one) => one.id === harness)?.switches !== true)) {
-            return { status: 400, body: { error: harness === undefined ? 'Choose a harness for the mode.' : NO_MODE_CHOICE } };
+            return { status: 400, body: { error: harness === undefined ? t('work.new.harnessForMode2.error') : t('work.new.noModeChoice.error') } };
           }
 
           if (modeMissing(harnesses, harness, permissionMode)) {
-            return { status: 400, body: { error: CHOOSE_PERMISSION_MODE } };
+            return { status: 400, body: { error: t('work.new.chooseMode.error') } };
           }
 
           // A model belongs to the harness it was chosen for, which the latest session's may not be.
           if ((model != null || modelRef !== undefined || permissionMode !== undefined) && harness === undefined) {
-            return { status: 400, body: { error: 'Choose a harness for the model.' } };
+            return { status: 400, body: { error: t('work.new.harnessForModel.error') } };
           }
 
           const actor = deps.actor(key);
@@ -268,8 +266,6 @@ function refKey(modelRef: ModelRef | undefined): string[] {
 }
 
 /** The chosen effort and speed, trimmed, without the ones left out. */
-/** Why a start from the page's picker without a permission mode is refused: the picker always shows one, so the start never falls back. */
-export const CHOOSE_PERMISSION_MODE = 'Choose a permission mode for the new session.';
 
 /** Whether a start the page's picker sent names no permission mode where its harness offers some. */
 export function modeMissing(harnesses: ReturnType<NewSessionDeps['harnesses']>, harness: string | undefined, permissionMode: string | undefined): boolean {

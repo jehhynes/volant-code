@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { ModelPreference } from '@volant/shared/models';
 import type { TicketTriage } from '@volant/shared/routes/startTicketRoutes';
 import type { PolledTicket } from '../contract/source.js';
@@ -15,8 +16,6 @@ import type { NewTicket, NewTriage, NewWorkItem, Outcome } from './domain.js';
  * triaged again (operator decision 2026-12-27). The caller stores the prompt, whose file mentions need the work item's ID.
  */
 export type StartTicketEvent = { type: 'start-ticket'; project: string; source: string; ticket: PolledTicket; playbook: string; triage: TicketTriage | null; shown: string | null; choice?: ModelPreference | null };
-
-export const ALREADY_HERE = 'The ticket already has an open work item in this environment.';
 
 export interface StartTicketRecords {
   /** The stored ticket of the source and key, or null. */
@@ -40,7 +39,7 @@ export interface StartTicketChanges {
 /** Decides the whole start before anything is written: a refusal leaves no ticket, work item or notice. */
 export function startTicket(records: StartTicketRecords, event: StartTicketEvent, now: number): Outcome<StartTicketChanges, AssignmentFact> {
   if (records.ticket?.claimKey != null) {
-    return { refused: "Another environment claims the ticket's assignment." };
+    return { refused: t('work.claimed.error') };
   }
 
   const chosen = event.playbook;
@@ -48,14 +47,14 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
   // A choice replaces the playbook the managing environment's row showed, as Start with guidance… does there.
   // Here the playbook of that name must be of the ticket's project too, as it may be another's on this machine.
   if (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, event.project, records.playbooks) !== null) {
-    return { refused: `${chosen} is not a task playbook this environment can use for the ticket.` };
+    return { refused: t('work.playbookNotHere.error', { playbook: chosen }) };
   }
 
   const open = records.open;
 
   // Only work that never started is taken over: waiting for Start, triaging, or failed at triage.
   if (open.some((item) => item.sessions.length > 0 || !(item.status === 'unstarted' || item.status === 'triaging' || failedAtTriage(item)))) {
-    return { refused: ALREADY_HERE };
+    return { refused: t('work.alreadyHere.error') };
   }
 
   const { ticket: entry } = event;

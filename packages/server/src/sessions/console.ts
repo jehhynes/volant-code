@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
@@ -8,7 +9,6 @@ import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConsoleInput } from '@volant/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import { SESSION_RELAUNCHED } from './heldSessions.js';
 import type { HeldViewHandlers } from './heldSessions.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 
@@ -58,7 +58,7 @@ export class PageConsole {
     const { key, sessionId } = scope;
     const session = this.deps.session(sessionId);
     const view = session === null ? null : this.deps.harnessView(session);
-    const why = view === null ? 'The session is gone.' : noConsoleOf(view);
+    const why = view === null ? t('session.gone.error') : noConsoleOf(view);
     let viewer: { close(): void } | null = null;
     let closed = false;
     const entry = {
@@ -195,13 +195,13 @@ export class PageConsole {
    */
   #refused(sessionId: string, launch: string | null): Refusal | null {
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : noConsoleOf(this.deps.harnessView(session));
+    const why = session === null ? t('session.gone.error') : noConsoleOf(this.deps.harnessView(session));
 
     if (why !== null) {
       return { status: 409, body: { error: why } };
     }
 
-    return (session!.launchId ?? null) !== launch ? { status: 409, body: { error: SESSION_RELAUNCHED } } : null;
+    return (session!.launchId ?? null) !== launch ? { status: 409, body: { error: t('session.restartedWhileTyping.error') } } : null;
   }
 
   async #type(scope: WorkItemScope, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
@@ -244,7 +244,7 @@ export class PageConsole {
 
       return { status: 200, body: { done: true } };
     } catch (error) {
-      return { status: 409, body: { error: `The keys were not typed: ${(error as Error).message}` } };
+      return { status: 409, body: { error: t('session.keysNotTyped.error', { why: (error as Error).message }) } };
     } finally {
       reservation.release();
     }

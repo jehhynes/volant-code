@@ -1,4 +1,5 @@
 // Each session's questions: its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
+import { t } from '@volant/shared/language/serverTexts';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { ConversationMessage, ConversationReply, MessageAnswer } from '@volant/domain/conversation/conversation';
@@ -129,9 +130,6 @@ export function questionIndex(store: IndexStore): QuestionIndex {
 
 /** How long the server gathers a session's changes before it sends its pages the questions again. */
 export const QUESTIONS_SETTLE_MS = 40;
-
-/** Why a card command was refused: its card is no longer in the conversation. */
-const CARD_GONE = 'That card is no longer in the conversation.';
 
 export interface QuestionsDeps {
   index: Pick<QuestionIndex, 'ledger'>;
@@ -365,7 +363,7 @@ export class Questions implements HelloPart, ConversationQuestions {
    */
   cardDraft({ sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
     if (!this.ledger(sessionId).cards.has(card)) {
-      return { status: 409, body: { error: CARD_GONE } };
+      return { status: 409, body: { error: t('session.question.cardGone.error') } };
     }
 
     this.#draftsOf(sessionId).set(card, draft);
@@ -404,13 +402,13 @@ export class Questions implements HelloPart, ConversationQuestions {
     const asked = ledger.cards.get(card);
 
     if (asked === undefined) {
-      return { status: 409, body: { error: CARD_GONE } };
+      return { status: 409, body: { error: t('session.question.cardGone.error') } };
     }
 
     const one = ledger.questions.get(questionKey(asked.replyId, slug));
 
     if (one === undefined || one.card !== card) {
-      return { status: 409, body: { error: 'That question is not on this card.' } };
+      return { status: 409, body: { error: t('session.question.notOnCard.error') } };
     }
 
     if (one.state !== 'open') {
@@ -450,7 +448,7 @@ export class Questions implements HelloPart, ConversationQuestions {
       const asked = ledger.questions.get(`${one.card}#${one.slug}`);
 
       if (asked === undefined) {
-        return { refused: 'That question is no longer in the conversation.' };
+        return { refused: t('session.question.gone.error') };
       }
 
       // A skipped question takes a later answer, not another skip.
@@ -463,7 +461,7 @@ export class Questions implements HelloPart, ConversationQuestions {
       const other = one.other.replace(/\s+/g, ' ').trim();
 
       if (one.letters.length > 0 && kept.length === 0) {
-        return { refused: 'That question does not offer the option picked.' };
+        return { refused: t('session.question.noOption.error') };
       }
 
       const skipped = kept.length === 0 && other === '' ? { dismissed: true } : {};
@@ -491,7 +489,7 @@ export class Questions implements HelloPart, ConversationQuestions {
     const text = answerMessage(entries);
 
     if (text.length > MAX_MESSAGE_CHARS) {
-      return { refused: `The answers are longer than ${MAX_MESSAGE_CHARS.toLocaleString('en-US')} characters.` };
+      return { refused: t('session.question.tooLong.error', { max: MAX_MESSAGE_CHARS.toLocaleString('en-US') }) };
     }
 
     return { text, answers, dismissals: dismissals.map(({ one }) => ({ replyId: one.replyId, slug: one.slug })) };
@@ -527,13 +525,13 @@ export class Questions implements HelloPart, ConversationQuestions {
 function closedReason(state: string): string {
   switch (state) {
     case 'withdrawn':
-      return 'That question was withdrawn.';
+      return t('session.question.withdrawn.error');
     case 'replaced':
-      return 'That question was replaced; answer the new one.';
+      return t('session.question.replaced.error');
     case 'dismissed':
-      return 'That question was dismissed.';
+      return t('session.question.dismissed.error');
     default:
-      return 'Already answered.';
+      return t('session.question.answered.error');
   }
 }
 

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec, Launch, HarnessDeclaration, HarnessKind, HarnessContributions, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { ConversationAdapter } from '@volant/domain/contract/conversation';
 import type { FlowEvent } from '../flow/flow.js';
@@ -164,10 +165,10 @@ export function registerHarnesses(harnesses: Harnesses, contributions: HarnessCo
 export function harnessModesRefusal(harnesses: readonly (readonly [string, HarnessKind])[], adapterOf: (harness: string) => ConversationAdapter | undefined): string | null {
   for (const [id, kind] of harnesses) {
     const adapter = adapterOf(id);
-    const why = adapter === undefined ? `${kind.label} has no conversation adapter.` : checkModes(kind, adapter);
+    const why = adapter === undefined ? t('session.harness.noAdapter.error', { harness: kind.label }) : checkModes(kind, adapter);
 
     if (why !== null) {
-      return `The harness ${id} cannot start: ${why}`;
+      return t('session.harness.cannotStart.error', { harness: id, why });
     }
   }
 

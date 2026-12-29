@@ -27,7 +27,6 @@ import { PageEvents } from '../page/pageEvents.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
-import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { triageText } from '../triage/triageRunner.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';

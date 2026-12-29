@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { realpathSync, statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -101,7 +102,7 @@ export function allowedFolder(path: string, roots: readonly string[] | null): { 
     // gets one text for both, so it cannot tell what exists outside its roots.
     const refused = roots === null && typed !== '' && isAbsolute(typed) ? folderRefusal(typed) : null;
 
-    return { error: refused ?? `${typed === '' ? 'The folder' : typed} is not a folder a session can run in.` };
+    return { error: refused ?? t('session.folder.cannotRun.error', { folder: typed === '' ? t('session.folder.the.label') : typed }) };
   }
 
   if (roots !== null && !roots.some((root) => {
@@ -110,7 +111,7 @@ export function allowedFolder(path: string, roots: readonly string[] | null): { 
     // By the real paths' names, never `sessionFolderKey`, which folds case and backslashes and so can name another macOS or Linux folder.
     return real !== null && under(real, folder);
   })) {
-    return { error: `${typed} is not in a recent folder, a listed repository or a worktree. Choose it on the computer that runs Volant Code first.` };
+    return { error: t('session.folder.notListed.error', { folder: typed }) };
   }
 
   return { folder };
@@ -162,7 +163,7 @@ export async function listFolder(path: string, roots: readonly string[] | null):
   try {
     entries = await readdir(folder, { withFileTypes: true });
   } catch {
-    return { error: `${folder} cannot be read.` };
+    return { error: t('session.folder.unread.error', { folder }) };
   }
 
   const names = entries

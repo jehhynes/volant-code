@@ -1,4 +1,5 @@
 // The New session form's harness choice: the harnesses a manual start may use as detection found them, and each one's models.
+import { t } from '@volant/shared/language/serverTexts';
 import { EFFORT_KEY, harnessDescriptor, harnessValues, SPEED_KEY, startMode } from '@volant/domain/harnesses/harness';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Registry } from '@volant/shared/registry';
@@ -22,23 +23,23 @@ export function noneOffered(harnesses: readonly { label: string; reason: string 
   const labels = harnesses.map(({ label }) => label);
 
   if (harnesses.length === 0) {
-    return 'No harness is registered.';
+    return t('session.harness.none.error');
   }
 
-  if (harnesses.some(({ label, reason }) => reason !== `${label} is not installed.`)) {
+  if (harnesses.some(({ label, reason }) => reason !== t('session.harness.notInstalled.error', { harness: label }))) {
     return harnesses.map(({ reason }) => reason).join(' ');
   }
 
   if (labels.length === 1) {
-    return `${labels[0]} is not installed.`;
+    return t('session.harness.notInstalled.error', { harness: labels[0]! });
   }
 
-  return labels.length === 2 ? `Neither ${labels[0]} nor ${labels[1]} is installed.` : `None of ${labels.slice(0, -1).join(', ')} or ${labels.at(-1)} is installed.`;
+  return labels.length === 2 ? t('session.harness.neither.error', { first: labels[0]!, second: labels[1]! }) : t('session.harness.noneOf.error', { harnesses: labels.slice(0, -1).join(', '), last: labels.at(-1)! });
 }
 
 /** The warning a Signed out harness is offered with, naming its sign-in command. */
 export function signInWarning(kind: Pick<HarnessKind, 'label' | 'program'>): string {
-  return `${kind.label} is signed out.${kind.program.signIn === undefined ? '' : ` Sign in with ${kind.program.signIn.join(' ')}.`}`;
+  return kind.program.signIn === undefined ? t('session.harness.signedOut.note', { harness: kind.label }) : t('session.harness.signIn.note', { harness: kind.label, command: kind.program.signIn.join(' ') });
 }
 
 /**

@@ -1,4 +1,4 @@
-import { CHOOSE_PERMISSION_MODE } from '../new-session/newSession.js';
+import { t } from '@volant/shared/language/serverTexts';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -143,7 +143,7 @@ describe('createServerApp', () => {
     // A harness the server has not registered is refused by name, never started as Claude.
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'unknown', folder: temp.home, harness: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     // The page's picker always names a permission mode, so a start without one never falls back to a playbook's or Settings' mode.
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'no-mode', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: CHOOSE_PERMISSION_MODE } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'no-mode', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: t('work.new.chooseMode.error') } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
       expect(app.routes.find((one) => one.route.path === path)).toBeUndefined();
     }
@@ -273,7 +273,7 @@ describe('createServerApp', () => {
 
     const scopeGen = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
     expect(await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', harness: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
-    expect(await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'm', text: 'Start over', harness: 'codex' })).toEqual({ status: 400, body: { error: CHOOSE_PERMISSION_MODE } });
+    expect(await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'm', text: 'Start over', harness: 'codex' })).toEqual({ status: 400, body: { error: t('work.new.chooseMode.error') } });
     const made = await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', harness: 'codex', permissionMode: 'auto' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });

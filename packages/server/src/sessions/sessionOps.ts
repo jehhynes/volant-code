@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { CANNOT_RESUME, sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { HarnessDeclarations, HarnessKind, SessionOps } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
@@ -64,5 +65,5 @@ export function sessionResumes(
 
 /** Why the page cannot resume a session its harness has no resume for: the reason its view gives for taking no messages. */
 function cannotResume(harnesses: HarnessDeclarations, session: Session): string {
-  return sessionViewOf(harnesses, session).noMessages ?? 'Volant Code cannot resume this session from the page.';
+  return sessionViewOf(harnesses, session).noMessages ?? t('session.cannotResume.error');
 }

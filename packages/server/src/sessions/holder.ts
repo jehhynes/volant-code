@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { rotateLog } from '@volant/core/log';
 import { answers } from '@volant/core/folders/answers';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -139,7 +140,7 @@ export class HolderLink {
     } catch (error) {
       const message = (error as Error).message;
 
-      return message === `No session ${session} is held.` ? null : { error: message };
+      return message === t('session.held.notHeld.error', { id: String(session) }) ? null : { error: message };
     }
   }
 
@@ -181,7 +182,7 @@ export class HolderLink {
 
       const found = await held;
 
-      return 'holder' in found ? found : { error: 'error' in found ? found.error : 'The terminal host did not start.' };
+      return 'holder' in found ? found : { error: 'error' in found ? found.error : t('session.host.didNotStart.error') };
     });
   }
 
@@ -228,7 +229,7 @@ export class HolderLink {
       }
 
       if (this.deps.now() >= until) {
-        return { error: `The terminal host did not exit: ${refusal.message}` };
+        return { error: t('session.host.didNotExit.error', { why: refusal.message }) };
       }
 
       await this.deps.sleep(POLL_MS);
@@ -254,11 +255,11 @@ export class HolderLink {
     const failed = await this.#killTree(old.welcome.pid);
 
     if (failed !== null) {
-      return { error: `The terminal host (pid ${old.welcome.pid}) did not exit and could not be ended: ${failed.error}` };
+      return { error: t('session.host.notEnded.error', { pid: String(old.welcome.pid), why: failed.error }) };
     }
 
     if (!(await this.#exited())) {
-      return { error: `The terminal host (pid ${old.welcome.pid}) did not exit within ${HOLDER_START_MS / 1000} seconds of its process tree being ended.` };
+      return { error: t('session.host.notExitedIn.error', { pid: String(old.welcome.pid), seconds: String(HOLDER_START_MS / 1000) }) };
     }
 
     this.deps.log(`terminal host ${old.welcome.build} did not exit, so its process tree was ended to start the installed build`, 'warn');
@@ -362,7 +363,7 @@ export class HolderLink {
     }
 
     if (await this.#lockHeld()) {
-      return { error: 'The terminal host holds its lock but does not answer.' };
+      return { error: t('session.host.noAnswer.error') };
     }
 
     if (notify) {
@@ -395,20 +396,20 @@ export class HolderLink {
     }
 
     if (live > 0) {
-      return { error: `The terminal host is from another version of Volant Code; it is replaced once its ${live} session${live === 1 ? '' : 's'} end.` };
+      return { error: t('session.host.otherVersion.error', { count: live }) };
     }
 
     try {
       await old.shutdown();
     } catch (error) {
-      return { error: `The terminal host of protocol ${old.welcome.protocol} did not exit: ${(error as Error).message}` };
+      return { error: t('session.host.protocolNotExited.error', { protocol: String(old.welcome.protocol), why: (error as Error).message }) };
     }
 
     this.close();
 
     for (const until = this.deps.now() + HOLDER_START_MS; await this.#lockHeld(); ) {
       if (this.deps.now() >= until) {
-        return { error: `The terminal host of protocol ${old.welcome.protocol} did not exit within ${HOLDER_START_MS / 1000} seconds.` };
+        return { error: t('session.host.protocolNotExitedIn.error', { protocol: String(old.welcome.protocol), seconds: String(HOLDER_START_MS / 1000) }) };
       }
 
       await this.deps.sleep(POLL_MS);
@@ -423,13 +424,13 @@ export class HolderLink {
     const build = currentHolderBuild(this.deps.volantFolder);
 
     if (build === null || !(await reserveHolderBuild(this.deps.volantFolder, build))) {
-      return { error: `The terminal host is not installed in ${join(this.deps.volantFolder, 'holder')}; run npx volant-code@latest, or npm run install-local in the repository, to install it.` };
+      return { error: t('session.host.notInstalled.error', { folder: join(this.deps.volantFolder, 'holder') }) };
     }
 
     try {
       (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.volantFolder, 'holder', build, 'holder.js'), `--volant-folder=${this.deps.volantFolder}`, `--build=${build}`], this.logPath);
     } catch (error) {
-      return { error: `The terminal host could not start: ${(error as Error).message} Log: ${this.logPath}` };
+      return { error: t('session.host.startFailed.error', { why: (error as Error).message, log: this.logPath }) };
     }
 
     this.deps.log(`started the terminal host ${build}`);
@@ -444,6 +445,6 @@ export class HolderLink {
       }
     }
 
-    return { error: `The terminal host did not start within ${HOLDER_START_MS / 1000} seconds. Log: ${this.logPath}` };
+    return { error: t('session.host.startSlow.error', { seconds: String(HOLDER_START_MS / 1000), log: this.logPath }) };
   }
 }

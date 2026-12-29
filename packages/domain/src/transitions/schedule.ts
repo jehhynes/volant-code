@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { NewTicket, NewWorkItem, ScheduleState } from './domain.js';
 import type { ServerFact } from './serverHistory.js';
 import type { Ticket, WorkItemStatus } from '../model.js';
@@ -97,7 +98,7 @@ export interface RunChanges {
  * unstarted, with the reason when only auto-start held it; failed without a task playbook.
  */
 function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, autoStart: boolean, now: number): RunChanges {
-  const failed = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
+  const failed = playbook === null ? t('work.schedule.notLoaded.error', { playbook: schedule.playbook }) : playbook.kind !== 'task' ? t('work.schedule.notTask.error', { playbook: schedule.playbook }) : null;
   const automatic = playbook?.kind === 'task' && playbook.autoStart;
   const held = automatic && !autoStart;
   const status: WorkItemStatus = failed !== null ? 'failed' : automatic && !held ? 'queued' : 'unstarted';

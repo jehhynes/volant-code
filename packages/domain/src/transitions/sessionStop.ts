@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { openReview } from '../list/group.js';
 import type { Session, WorkItem } from '../model.js';
 import type { StopAction, StopReason, StopTarget } from '../contract/harness.js';
@@ -61,7 +62,7 @@ export interface StopRecords {
  */
 export function stop({ item, latest, named }: StopRecords, event: StopEvent): Outcome<{ stop: StopSession }> {
   if (item === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   const live = (candidate: StopCandidate): boolean => candidate.session.state !== 'ended' || candidate.resuming === true;
@@ -69,7 +70,7 @@ export function stop({ item, latest, named }: StopRecords, event: StopEvent): Ou
 
   if (event.sessionId !== undefined && event.sessionId !== active?.session.id) {
     if (named === null || named.session.workItemId !== item.id || !live(named) || (named.target === null && named.resuming !== true)) {
-      return { refused: `Session ${event.sessionId} is not a running open session of the work item.` };
+      return { refused: t('session.notRunningHere.error', { id: String(event.sessionId) }) };
     }
 
     return { changes: { stop: stopSession(named, 'operator') } };
@@ -83,7 +84,7 @@ export function stop({ item, latest, named }: StopRecords, event: StopEvent): Ou
     return { changes: { stop: { ...stopSession(latest, 'operator'), leftovers: true } } };
   }
 
-  return { refused: 'The work item has no active session.' };
+  return { refused: t('work.noActiveSession.error') };
 }
 
 /** A stop result for a copy that a new ID retired after the stop was sent. */
@@ -98,7 +99,7 @@ function retiredStop(session: Pick<Session, 'shortId'>, shortId: string | null |
  */
 export function stopSucceeded({ session, item, approval }: EndRecords, event: Extract<StopResultEvent, { type: 'stop-succeeded' }>, now: number): Outcome<SessionStep[]> {
   if (session === null) {
-    return { refused: `Unknown session ${event.sessionId}.` };
+    return { refused: t('session.unknown.error', { id: String(event.sessionId) }) };
   }
 
   if (event.leftovers === true) {
@@ -145,7 +146,7 @@ export function stopSucceeded({ session, item, approval }: EndRecords, event: Ex
 /** The session stays as it was, so the operator can stop it again; a held session whose release failed is still held, so a later turn end or the idle limit can end it. */
 export function stopFailed({ session, item }: Pick<EndRecords, 'session' | 'item'>, event: Extract<StopResultEvent, { type: 'stop-failed' }>): Outcome<SessionStep[]> {
   if (session === null) {
-    return { refused: `Unknown session ${event.sessionId}.` };
+    return { refused: t('session.unknown.error', { id: String(event.sessionId) }) };
   }
 
   // A late failure of a second end of a held session that has ended says nothing about it.

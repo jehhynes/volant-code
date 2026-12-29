@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { AssignmentStore } from './assignmentStore.js';
 import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import type { AssignmentFact } from '@volant/domain/transitions/assignmentHistory';
@@ -43,14 +44,14 @@ export function applyEnvironmentClaim(store: ClaimStore, event: EnvironmentClaim
       return answered({ answer: 'applied' });
     }
 
-    return answered({ answer: 'refused', reason: "Another claim holds this ticket's assignment." });
+    return answered({ answer: 'refused', reason: t('work.claim.held.error') });
   }
 
   const items = ticket === null ? [] : store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
 
   if (ticket !== null && items.some((item) => STARTING.has(item.status) || store.sessions.sessionsFor(item.id).length > 0)) {
     store.link.setTicketWork(ticket.id, event.environment, now);
-    return answered({ answer: 'refused', reason: 'Work on this ticket has started in the managing environment.' });
+    return answered({ answer: 'refused', reason: t('work.claim.started.error') });
   }
 
   ticket ??= store.work.insertTicket({ project, source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });

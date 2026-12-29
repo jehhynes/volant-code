@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,6 @@ import { recordRefusal } from '../../flow/eventLog.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { harnessValues } from '@volant/domain/harnesses/harness';
 import { reportTools } from '@volant/domain/reports/reports';
-import { START_CHANGE_LATE } from '@volant/domain/transitions/workItemCommands';
 import type { Change } from '../../db/changes.js';
 import type { FlowEvent, FlowResult } from '../../flow/flow.js';
 import type { HistoryEvent, TicketHistory } from '../../db/store.js';
@@ -199,7 +199,7 @@ describe('History model', () => {
     legacyPrompt(run.store.work, { prompt: 'Fix the cache', repoRoot: 'D:/git/widgets' }, run.now);
     run.send({ type: 'start', workItemId: 2 });
     expect(run.store.work.workItem(2)?.status).toBe('running');
-    expect(run.send({ type: 'change-start', workItemId: 2, playbook: null, guidance: 'Be brief.', choice: null, mode: null })).toMatchObject({ refused: START_CHANGE_LATE });
+    expect(run.send({ type: 'change-start', workItemId: 2, playbook: null, guidance: 'Be brief.', choice: null, mode: null })).toMatchObject({ refused: t('work.startChangeLate.error') });
     expect(run.store.work.workItem(2)?.guidance).toBeNull();
   });
 

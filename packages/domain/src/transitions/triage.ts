@@ -14,17 +14,13 @@ import { t } from '@volant/shared/language/serverTexts';
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted. Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction.
  */
 
-export const NO_TASK_PLAYBOOKS = 'No task playbooks to choose from.';
 export const NOTHING_NEW = 'Nothing new since the earlier work item';
 /** Why work that would have queued by itself waits in Not started: its project's auto-start (`autoStartOf`) was off. */
 export const AUTO_START_OFF = 'Auto-start was off, so the work item waits for "Start".';
 
-/** Why triage's automatic start waits in an environment that does not manage the project, which starts nothing by itself. */
-export const NOT_MANAGED = 'This environment does not manage the project, so the work item waits for "Start".';
-
 /** Why the managing environment holds an automatic start: the ticket was last worked in another environment (multi-environment.md § Where a work item runs). */
 export function heldElsewhere(environment: string): string {
-  return `The ticket was last worked on in ${environment}, so the work item waits for "Start".`;
+  return t('work.triage.lastWorked.note', { environment });
 }
 
 export type TriageSucceededEvent = {
@@ -112,7 +108,6 @@ export interface EarlierWork extends Pick<WorkItem, 'id' | 'playbook' | 'doneAt'
   taskStarts: readonly number[];
 }
 
-
 /**
  * the latest earlier work item of the ticket and when it took in the ticket's activity: the start of its first task session that the
  * runner started, or when the operator marked it done without one. A work item with neither, such as one unassigned during setup, did not act
@@ -165,7 +160,7 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
   const fail = (error: string): StartChanges => ({ triage: { ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: now, endedAt: now, error }, failed: error });
 
   if (playbook === undefined || playbook.kind !== 'triage') {
-    return fail(name === '' ? `sources.${ticket.source}.triagePlaybook is not set.` : `Triage playbook ${name} is not loaded.`);
+    return fail(name === '' ? t('work.triage.noPlaybookSet.error', { source: ticket.source }) : t('work.triage.playbookNotLoaded.error', { playbook: name }));
   }
 
   const choices = [...playbooks.values()].flatMap((candidate) =>
@@ -173,13 +168,13 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
   );
 
   if (choices.length === 0) {
-    return fail(prefix === '' ? NO_TASK_PLAYBOOKS : `No task playbooks in the ${namespace} namespace.`);
+    return fail(prefix === '' ? t('work.triage.noTaskPlaybooks.error') : t('work.triage.noneInNamespace.error', { namespace }));
   }
 
   const systemPrompt = triagePrompt(playbook.template, choices);
 
   if ('error' in systemPrompt) {
-    return fail(`Triage playbook ${name}: ${systemPrompt.error}`);
+    return fail(t('work.triage.playbookFailed.error', { playbook: name, why: systemPrompt.error }));
   }
 
   return {
@@ -286,13 +281,13 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   const { playbook } = records;
 
   if (playbook === null) {
-    const failed = triageFailed(records, { type: 'triage-failed', triageId: event.triageId, error: `Triage chose an unknown playbook: ${event.playbook}.`, context: event.context }, now);
+    const failed = triageFailed(records, { type: 'triage-failed', triageId: event.triageId, error: t('work.triage.unknownPlaybook.error', { playbook: event.playbook }), context: event.context }, now);
 
     return 'dropped' in failed ? failed : { ...failed, fact };
   }
 
   const attempt = records.attempt!;
-  const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : `${records.repo} is outside the default repository ${records.defaultRepository}, so the work item waits for "Start".`;
+  const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : t('work.triage.outside.note', { repository: records.repo, default: records.defaultRepository });
   // The row says why the work item waits; Start clears it.
   const status = (): TriagedStatus => {
     if (!playbook.autoStart || event.stale || outside !== null) {
@@ -304,7 +299,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
     }
 
     if (!records.manages) {
-      return { status: 'unstarted', error: NOT_MANAGED };
+      return { status: 'unstarted', error: t('work.triage.notManaged.note') };
     }
 
     return records.heldFor === null ? { status: 'queued' } : { status: 'unstarted', error: heldElsewhere(records.heldFor) };

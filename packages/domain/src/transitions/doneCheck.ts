@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { awaitsRecheck } from '../list/group.js';
 import type { DoneCheck, Session, WorkItem } from '../model.js';
 import { block } from './observation.js';
@@ -10,11 +11,9 @@ import type { SessionStep } from './observation.js';
  */
 export type DoneCheckedEvent = { type: 'done-checked'; sessionId: string; attempt: number } & ({ assigned: boolean } | { failed: string });
 
-export const DONE_STILL_ASSIGNED = 'The session reported done, but the ticket is still assigned to you.';
-
 /** Why a done report blocks when its lookup failed, with the lookup's `cause`, a sentence; the next poll or Mark done settles it. */
 export function doneUnchecked(cause: string): string {
-  return `The session reported done, but Volant Code could not check whether the ticket is still assigned to you. ${cause}`;
+  return t('work.done.unchecked.error', { why: cause });
 }
 
 export interface DoneCheckedRecords {
@@ -33,7 +32,7 @@ export function doneChecked({ session, item, check }: DoneCheckedRecords, event:
     return [];
   }
 
-  const settled = 'failed' in event ? block(item, doneUnchecked(event.failed)) : event.assigned ? block(item, DONE_STILL_ASSIGNED) : ({ type: 'work', item, step: { type: 'reported-done' } } as const);
+  const settled = 'failed' in event ? block(item, doneUnchecked(event.failed)) : event.assigned ? block(item, t('work.done.stillAssigned.error')) : ({ type: 'work', item, step: { type: 'reported-done' } } as const);
 
   return [{ type: 'end-done-check', sessionId: session.id }, settled];
 }

@@ -31,7 +31,6 @@ import { repoKeysOf } from '../read-model/snapshot.js';
 import { historyView } from '../read-model/history.js';
 import { HISTORY_HARNESSES } from './viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
-import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';

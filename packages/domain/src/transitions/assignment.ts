@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { awaitsRecheck } from '../list/group.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { DoneCheck, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
-import { TRIAGE_RUNNING, UNSNOOZED } from './domain.js';
+import { UNSNOOZED } from './domain.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from '../contract/source.js';
 import type { ModelPreference } from '@volant/shared/models';
@@ -258,10 +259,10 @@ export function droppedPoolTriages(change: 'left' | 'entered', triages: readonly
 
 function poolRefusal({ ticket, open }: PoolRecords): string | null {
   if (ticket === null || !ticket.pool) {
-    return 'The ticket is not in the pool.';
+    return t('row.start.notInPool.error');
   }
 
-  return open ? 'The ticket already has a work item.' : null;
+  return open ? t('work.ticketHasItem.error') : null;
 }
 
 /** a queued work item with the pool triage's playbook, or the operator's choice, and the start's edited prompt; its task session's skill claims the ticket. */
@@ -276,7 +277,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
   const triaged = records.triages.filter((triage) => triage.playbook !== null).at(-1)?.playbook ?? null;
 
   if (triaged === null) {
-    return { refused: 'The ticket has no triage result yet.' };
+    return { refused: t('row.start.noTriage.error') };
   }
 
   const chosen = event.playbook ?? null;
@@ -300,7 +301,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
 
 /** drops the pool ticket's triages, so it is triaged again; refused while one runs. */
 export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] }, AssignmentFact> {
-  const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? TRIAGE_RUNNING : null);
+  const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? t('work.triageRunning.error') : null);
 
   return refused === null ? { changes: { deleted: records.triages.map((triage) => triage.id) }, fact: { type: 'pool-retriaged' } } : { refused };
 }

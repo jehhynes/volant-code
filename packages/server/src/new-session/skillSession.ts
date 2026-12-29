@@ -1,11 +1,12 @@
 // Sessions the page starts to follow a skill included with Volant Code (skills/), such as setup: a standalone session in the config folder.
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NewSessionMade } from '@volant/shared/routes/newSessionRoutes';
 import type { SkillSessionChoice } from '@volant/shared/routes/setupRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
-import { CHOOSE_PERMISSION_MODE, modeMissing } from './newSession.js';
+import { modeMissing } from './newSession.js';
 import type { NewSessionDeps } from './newSession.js';
 
 export interface SkillSessionDeps extends Pick<NewSessionDeps, 'harnesses' | 'project' | 'operations' | 'actor' | 'now' | 'newStandalone' | 'show' | 'workItemChanged'> {
@@ -35,7 +36,7 @@ export function startSkillSession(deps: SkillSessionDeps, key: string, { opId, s
   const actor = deps.actor(key);
 
   if (actor === null) return pageClosed();
-  if (modeMissing(deps.harnesses(), harness, permissionMode)) return { status: 400, body: { error: CHOOSE_PERMISSION_MODE } };
+  if (modeMissing(deps.harnesses(), harness, permissionMode)) return { status: 400, body: { error: t('work.new.chooseMode.error') } };
 
   const operation = operationKey(actor, 'new-session', opId, [skill, message, named ?? null, harness, JSON.stringify(modelRef ?? null), effort ?? null, speed ?? null, permissionMode ?? null]);
   const earlier = repeated<NewSessionMade>(deps.operations, operation);
@@ -43,7 +44,7 @@ export function startSkillSession(deps: SkillSessionDeps, key: string, { opId, s
   if (earlier !== null) return earlier;
 
   const file = deps.skillsFolder === null ? null : join(deps.skillsFolder, skill, 'SKILL.md');
-  const refused = deps.notReady(harness) ?? (file === null || !existsSync(file) ? 'This install of Volant Code is missing its included skills. Install it again.' : null);
+  const refused = deps.notReady(harness) ?? (file === null || !existsSync(file) ? t('session.skillsMissing.error') : null);
 
   if (refused !== null) return { status: 409, body: { error: refused } };
 

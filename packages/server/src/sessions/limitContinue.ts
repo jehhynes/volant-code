@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { continuesAfterLimit, timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
@@ -93,11 +94,11 @@ export class LimitContinue {
     const attempts = session?.rateLimit?.attempts;
 
     if (session === null || item === null || !waitsOnLimit(session) || session.rateLimit?.at !== limit.at || (session.launchId ?? null) !== limit.launchId || (attempts !== limit.attempts && !(queued && attempts === limit.attempts + 1))) {
-      return 'The session no longer waits on that usage limit.';
+      return t('session.limit.over.error');
     }
 
     if (!continuesAfterLimit(session, item, this.ports.sessions.sessionsFor(item.id).at(-1)?.id, this.ports.work.ticket(item.ticketId)?.snoozed === true)) {
-      return 'The work item no longer runs that session.';
+      return t('session.limit.notRun.error');
     }
 
     return null;

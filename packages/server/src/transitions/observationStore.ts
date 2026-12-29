@@ -1,10 +1,11 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { ConversationQueries } from '../db/conversation.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { ChildResultQueries } from '../db/childResults.js';
 import { activeChild, QUESTION_CARD, openReview } from '@volant/domain/list/group';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
-import { adoptIdentity, childrenSettled, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
+import { adoptIdentity, childrenSettled, idleRelease, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/harness';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, SettledItem, StateRecords } from '@volant/domain/transitions/observation';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
@@ -274,7 +275,7 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       return { fact: null };
     case 'state-observed': {
       if (session === null) {
-        return { refused: `Unknown session ${event.sessionId}.` };
+        return { refused: t('session.unknown.error', { id: String(event.sessionId) }) };
       }
 
       const changes = stateObserved(stateRecords(store, context, session), event, now);
@@ -290,7 +291,7 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       write(store, context, limitAttempted(session, now));
       break;
     case 'limit-skipped':
-      write(store, context, session !== null && waitsOnLimit(session) ? stopWaiting(session, latest(store, session), store.work.approval(session.workItemId), LIMIT_SKIPPED) : []);
+      write(store, context, session !== null && waitsOnLimit(session) ? stopWaiting(session, latest(store, session), store.work.approval(session.workItemId), t('session.limit.skipped.note')) : []);
       break;
     case 'session-ended': {
       const item = session === null ? null : latest(store, session);
@@ -362,7 +363,7 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
   const session = store.sessions.session(event.sessionId);
 
   if (session === null) {
-    return { refused: `Unknown session ${event.sessionId}.` };
+    return { refused: t('session.unknown.error', { id: String(event.sessionId) }) };
   }
 
   switch (event.type) {

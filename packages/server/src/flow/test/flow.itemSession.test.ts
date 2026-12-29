@@ -1,9 +1,9 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { ModelRef } from '@volant/shared/models';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { Rig, issue, playbooks, settings } from './flowRig.js';
-import { IN_TURN_AGAIN, ITEM_SESSION_STATUS } from '../../../../domain/src/transitions/workItemCommands.js';
 import { heldRecord, threadRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 import { legacyPrompt } from '../../test/legacyPrompt.js';
 
@@ -141,7 +141,7 @@ describe("New session in this work item… in a work item", () => {
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
 
     // Sent again while the stop runs, it starts nothing.
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Read the docs', afterStop: true })).toEqual({ actions: [], refused: IN_TURN_AGAIN });
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Read the docs', afterStop: true })).toEqual({ actions: [], refused: t('work.inTurnAgain.error') });
 
     h.act({ type: 'stop-succeeded', sessionId: task, reason: 'operator', shortId: 'task1234' });
     expect(h.store.sessions.session(task)!.state).toBe('ended');
@@ -360,7 +360,7 @@ describe("New session in this work item… in a work item", () => {
     only(h.act({ type: 'start', workItemId: 2 }), 'start-session');
     h.act({ type: 'start', workItemId: 3 });
     expect(h.item(3).status).toBe('queued');
-    expect(h.send({ type: 'item-session', workItemId: 3, prompt: 'Hi' })).toEqual({ actions: [], refused: ITEM_SESSION_STATUS });
+    expect(h.send({ type: 'item-session', workItemId: 3, prompt: 'Hi' })).toEqual({ actions: [], refused: t('work.sessionTooEarly.error') });
     expect(h.item(3).status).toBe('queued');
 
     const off = new Rig({ settings: settings({ harness: 'codex' }) });

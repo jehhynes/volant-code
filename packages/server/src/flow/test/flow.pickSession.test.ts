@@ -1,7 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { Rig, issue } from './flowRig.js';
-import { PICK_SESSION_STATUS, SETUP_READ_ONLY } from '../../../../domain/src/transitions/workItemCommands.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { SESSION_ENDED_MESSAGE } from '../../transitions/statusStore.js';
 import { QUESTION_CARD } from '../../../../domain/src/list/group.js';
@@ -153,14 +153,14 @@ describe('a reply in an earlier session (pick-session)', () => {
     const h = new Rig();
     const { setup, first, second } = replaced(h);
 
-    expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: setup }).refused).toBe(SETUP_READ_ONLY);
+    expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: setup }).refused).toBe(t('work.setupReadOnly.error'));
     h.noMessages.set(first, 'Volant Code did not hold this session in its terminal host, so it cannot reach it.');
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: first }).refused).toBe('Volant Code did not hold this session in its terminal host, so it cannot reach it.');
     h.noMessages.clear();
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: second }).refused).toBeNull();
     expect(h.store.ticketHistory(1)!.events.at(-1)?.fact?.type).not.toBe('session-picked');
     h.store.work.updateWorkItem(1, { status: 'queued' });
-    expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: first }).refused).toBe(PICK_SESSION_STATUS);
+    expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: first }).refused).toBe(t('work.pickTooEarly.error'));
     expect(h.store.sessions.sessionsFor(1).at(-1)!.id).toBe(second);
   });
 

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { join } from 'node:path';
 import { frozenNow, NO_REPLY, turnEnd, PARENT_STOPPED, RESULT_REPLY_BYTES, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '@volant/domain/conversation/childResults';
 import type { ChildResult, TurnEnd } from '@volant/domain/conversation/childResults';
@@ -116,7 +117,7 @@ export class ChildResults {
     const open = this.deps.results.open(message.sessionId);
 
     if (open !== null && open.parentId === message.fromSession) {
-      this.#freeze(open, 'failed', `The message did not reach the session: ${error}`);
+      this.#freeze(open, 'failed', t('session.messageNotReached.error', { why: error }));
       this.#deliver();
       return;
     }
@@ -140,7 +141,7 @@ export class ChildResults {
 
     // A message between work items' sessions: its sender's note said it was sent.
     if (message.fromSession !== undefined && parent !== null) {
-      this.deps.note(message.fromSession, `The message to the ${this.#name(parent)} did not reach it: ${error}`);
+      this.deps.note(message.fromSession, t('session.messageToNotReached.error', { session: this.#name(parent), why: error }));
     }
   }
 
@@ -161,7 +162,7 @@ export class ChildResults {
         this.#ends.set(result.id, seen);
       }
 
-      const frozen = stale !== undefined ? { outcome: 'failed' as const, cause: 'The server restarted before it typed the message, so Volant Code did not send it.' } : frozenNow(this.deps.now(), result, child, span, seen);
+      const frozen = stale !== undefined ? { outcome: 'failed' as const, cause: t('session.restartedUntypedChild.error') } : frozenNow(this.deps.now(), result, child, span, seen);
 
       if (frozen !== null && frozen.outcome === 'stopped' && this.#parentStops.delete(result.childId)) {
         this.#ends.delete(result.id);
@@ -246,7 +247,7 @@ export class ChildResults {
   }
 
   #name(child: Session): string {
-    return `${this.deps.harnessLabel(child.harness)} session ${child.id}`;
+    return t('session.namedSession.label', { harness: this.deps.harnessLabel(child.harness), id: String(child.id) });
   }
 
   /**

@@ -1,5 +1,5 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { CommandFact } from './commandHistory.js';
-import { DELETE_WHILE_STARTING } from './domain.js';
 import type { Outcome } from './domain.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { StopTarget } from '../contract/harness.js';
@@ -35,11 +35,11 @@ export interface DeleteChanges {
  */
 export function deleteWorkItem({ item, sessions, ticket }: DeleteRecords, event: DeleteEvent): Outcome<DeleteChanges, CommandFact> {
   if (item === null || ticket === null) {
-    return { refused: `Unknown work item ${event.workItemId}.` };
+    return { refused: t('work.unknown.error', { id: String(event.workItemId) }) };
   }
 
   if (sessions.some(({ session, stop }) => session.state === 'starting' && stop === null)) {
-    return { refused: DELETE_WHILE_STARTING };
+    return { refused: t('work.deleteWhileStarting.error') };
   }
 
   return {
