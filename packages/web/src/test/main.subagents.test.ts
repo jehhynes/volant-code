@@ -1,6 +1,7 @@
 // A subagent on the whole page: chosen from the session dropdown, shown read-only in its session's place with the note in the composer's,
 // marking nothing seen, and the background row opening the dropdown.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CONVERSATION_TOOL_CALLS } from '@volant/shared/routes/conversationRoutes';
 import { SUBAGENT_CONVERSATION, SUBAGENTS } from '@volant/shared/routes/subagentRoutes';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
@@ -74,7 +75,16 @@ describe('a subagent on the page', () => {
     expect(posted(SUBAGENT_CONVERSATION.path).map((one) => one.body)).toEqual([expect.objectContaining({ of: 's', id: 'a1', after: null, workItemId: 1 })]);
     expect(root.classList.contains('subagent-shown')).toBe(true);
     expect(root.querySelector('.subagent-note')!.textContent).toBe('Back to parent session');
-    expect([...root.querySelectorAll('#panel .note-text, #panel .reply .body')].map((one) => one.textContent?.trim())).toEqual(['Read: header.tsx', 'The dropdown is in header.tsx.']);
+    expect([...root.querySelectorAll('#panel .live-calls summary, #panel .reply .body')].map((one) => one.textContent?.trim())).toEqual(['Start · 1 tool call', 'The dropdown is in header.tsx.']);
+
+    // Its calls come from the entries it was sent, not from the session's record.
+    const line = root.querySelector<HTMLDetailsElement>('#panel .live-calls details')!;
+
+    line.open = true;
+    line.dispatchEvent(new Event('toggle'));
+    await rendered();
+    expect([...line.querySelectorAll('.call')].map((one) => one.textContent)).toEqual(['Read header.tsx']);
+    expect(posted(CONVERSATION_TOOL_CALLS.path)).toEqual([]);
     expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('Subagent · Map the header');
     expect(root.querySelector('#panel .question-card, #panel .request')).toBeNull();
     expect(posted('/seen').length).toBe(seenBefore);

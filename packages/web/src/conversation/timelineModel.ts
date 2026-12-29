@@ -107,6 +107,11 @@ export function withFinalReplies(entries: readonly Entry[], turns: readonly Turn
   });
 }
 
+/** A chapter with its calls' labels, oldest first, where the page holds them, as a subagent's: its list reads nothing from the server. */
+export interface HeldChapter extends ChapterView {
+  readonly calls: readonly string[];
+}
+
 /**
  * A turn's fold (operator decisions 2026-12-20 and 2026-12-22): its chapters but those that stay in place while the session's turn runs (`live`);
  * `updates` holds the replies of its updates that the page holds, by ID, and `activity` a finished turn's work between agents (`foldsAway`), by
@@ -135,7 +140,7 @@ const liveFrom = (turn: TurnView): number => turn.chapters.length - (turn.live ?
  * the message that started it included. Its other rows, such as its final reply, questions, notes and
  * artifacts, and what stays in place while it runs follow the fold in their order, a stage report before the first entry later than it, and a
  * chapter's tool calls right after its update or stage report, or after the turn's message; of a turn begun on an earlier page, only those from
- * its first entry here on. A turn the server sent no chapters
+ * its first entry here on. A turn with no message has its Start calls in place after its first entry. A turn the server sent no chapters
  * for folds nothing, and a message it sent no turn for, as one just sent or unconfirmed, stays in the turn before it.
  */
 export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]): Row[] {
@@ -226,6 +231,7 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
       keep(shown.fold, entry);
     } else {
       rows.push({ type: 'entry', entry });
+      if (entry.type === 'reply' && shown.fold?.turn.messageId === null && shown.fold.turn.id === entry.item.id) calls(shown.live.find((chapter) => chapter.marker.kind === 'start'));
       if (entry.type === 'reply') calls(shown.live.find((chapter) => chapter.marker.kind === 'update' && chapter.marker.replyId === entry.item.id));
     }
   }

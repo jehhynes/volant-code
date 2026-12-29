@@ -25,7 +25,7 @@ import { allClosed, CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactFileIcon } from '../files/artifactIcon.js';
-import { awaitingReply, callsOnly, counted, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type TurnFold } from './timelineModel.js';
+import { awaitingReply, callsOnly, counted, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type HeldChapter, type TurnFold } from './timelineModel.js';
 import type { ToolCallsRead } from './toolCalls.js';
 import { renderReply, settled } from '../markdown/markdown.js';
 import { SentFiles, sentFiles } from './attachments.js';
@@ -365,20 +365,27 @@ function CallList({ chapter }: { chapter: ChapterView }) {
           Show {Math.min(shown.more, TOOL_CALLS_MORE)} earlier
         </button>
       )}
-      <ol class="calls">
-        {shown.calls.map(callText).map((line) => (
-          <li class="call" data-tip={line}>
-            {line}
-          </li>
-        ))}
-      </ol>
+      <CallLines calls={shown.calls} />
     </>
+  );
+}
+
+/** Calls by their labels, one muted line each. */
+function CallLines({ calls }: { calls: readonly string[] }) {
+  return (
+    <ol class="calls">
+      {calls.map(callText).map((line) => (
+        <li class="call" data-tip={line}>
+          {line}
+        </li>
+      ))}
+    </ol>
   );
 }
 
 /**
  * A chapter's calls line, "9 tool calls · 2 agent messages · 2m", or a calls-only turn's line: a fold, closed until the operator opens it whatever
- * Focus mode says, which holds the chapter's work between agents (`children`), then its calls, read as it opens (`CallList`). A chapter's line starts
+ * Focus mode says, which holds the chapter's work between agents (`children`), then its calls, those the page holds (`HeldChapter`) or read as it opens (`CallList`). A chapter's line starts
  * with an `icon`, which tells it from the updates; a turn's has none.
  */
 function CallsFold({ chapter, label, icon = null, open, children }: { chapter: ChapterView; label: ComponentChildren; icon?: string | null; open: boolean; children: ComponentChildren }) {
@@ -397,7 +404,7 @@ function CallsFold({ chapter, label, icon = null, open, children }: { chapter: C
       {opened ? (
         <div class="calls-open">
           {children}
-          {chapter.count > 0 ? <CallList chapter={chapter} /> : null}
+          {chapter.count === 0 ? null : 'calls' in chapter ? <CallLines calls={(chapter as HeldChapter).calls} /> : <CallList chapter={chapter} />}
         </div>
       ) : null}
     </details>
@@ -406,14 +413,15 @@ function CallsFold({ chapter, label, icon = null, open, children }: { chapter: C
 
 const agentMessages = (count: number): string[] => (count === 0 ? [] : [counted(count, 'agent message', 'agent messages')]);
 
-/** A chapter's calls, its messages between agents and how long the calls took: "9 tool calls · 2 agent messages · 2m". */
+/** A chapter's calls, its messages between agents and how long the calls took, where their times say: "9 tool calls · 2 agent messages · 2m". */
 const callsLabel = (chapter: ChapterView, messages: number): string =>
-  [...(chapter.marker.kind === 'start' ? ['Start'] : []), ...(chapter.count === 0 ? agentMessages(messages) : [counted(chapter.count, 'tool call', 'tool calls'), ...agentMessages(messages), workedFor(chapter.to - chapter.from)])].join(' · ');
+  [...(chapter.marker.kind === 'start' ? ['Start'] : []), ...(chapter.count === 0 ? agentMessages(messages) : [counted(chapter.count, 'tool call', 'tool calls'), ...agentMessages(messages), ...(chapter.to > chapter.from ? [workedFor(chapter.to - chapter.from)] : [])])].join(' · ');
 
 /**
  * A turn's line: "Worked for 32m · 27 updates · 266 tool calls", its counts muted and parts of none left out; a stage report
  * counts as an update. While part of the turn
- * still runs in place below it, it counts the chapters it holds.
+ * still runs in place below it, it counts the chapters it holds. With no time between its start and end, as where an older server sends a
+ * subagent's entries without times, it has its counts alone.
  */
 function turnLabel({ turn, chapters, activity }: TurnFold): VNode {
   const { updates, calls, from, to } =
@@ -421,11 +429,15 @@ function turnLabel({ turn, chapters, activity }: TurnFold): VNode {
   const messages = [...activity.values()].reduce((sum, some) => sum + some.length, 0);
   const parts = ([[updates, 'update', 'updates'], [calls, 'tool call', 'tool calls'], [messages, 'agent message', 'agent messages']] as const).filter(([count]) => count > 0);
 
-  return (
+  const counts = parts.map(([count, one, many]) => counted(count, one, many));
+
+  return to > from ? (
     <>
       Worked for {workedFor(to - from)}
-      <span class="turn-counts">{parts.map(([count, one, many]) => ` · ${counted(count, one, many)}`).join('')}</span>
+      <span class="turn-counts">{counts.map((one) => ` · ${one}`).join('')}</span>
     </>
+  ) : (
+    <span class="turn-counts">{counts.join(' · ')}</span>
   );
 }
 
@@ -966,7 +978,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       ) : entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} place={place} />
       ) : (
-        // With no turns from the server, as in a subagent's view, an update has no fold to be muted in, so it is muted in place.
+        // With no turns from an older server, an update has no fold to be muted in, so it is muted in place.
         replyRow(entry.item, shown, entry.item.kind === 'aside' && (state.chapters ?? []).length === 0)
       );
 

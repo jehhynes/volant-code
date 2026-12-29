@@ -1,7 +1,10 @@
 // A session's harness-native subagents on the page: the lists the session dropdown shows, read from the shown environment each time the dropdown
 // opens, and the one subagent the conversation pane shows read-only in its session's place, read again while it may change. The `subagents`
 // slice holds both; only this module writes it.
-import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
+import type { RecordCall } from '@volant/domain/contract/conversation';
+import { chapterCalls, chapterCounts, turnChapters } from '@volant/domain/conversation/chapters';
+import type { ChapterCount, ChapterEntry, TurnChapters } from '@volant/domain/conversation/chapters';
+import type { MessageView, ReplyView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { SUBAGENT_CONVERSATION, SUBAGENTS } from '@volant/shared/routes/subagentRoutes';
 import type { SubagentAnswer, SubagentEntry, SubagentView, SubagentsAnswer } from '@volant/shared/routes/subagentRoutes';
@@ -10,6 +13,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { keyText } from '../connection/environment.js';
 import type { Store } from '../shell/store.js';
 import type { SessionSlice } from './sessionSlice.js';
+import type { HeldChapter } from './timelineModel.js';
 
 /** How often a shown subagent is read again while it runs, and otherwise while its session has not ended. */
 export const RUNNING_READ_MS = 3_000;
@@ -87,30 +91,56 @@ export function merged(shown: Pick<ShownSubagent, 'base' | 'entries'>, answer: S
 const same = (a: SubagentKey | null, b: SubagentKey | null): boolean => a !== null && b !== null && a.page === b.page && a.workItemId === b.workItemId && a.sessionId === b.sessionId && a.id === b.id;
 const failure = (failed: { body: Record<string, unknown> }, fallback: string): string => String(failed.body['error'] ?? fallback);
 
+/** A subagent's conversation as the timeline draws it: its items, and its turns, whose chapters hold their calls. */
+export interface SubagentTimeline {
+  items: Array<MessageView | ReplyView>;
+  chapters: TurnView[];
+}
+
 /**
- * A subagent's entries from index `base` of its conversation as the timeline's items: its task as a message from its parent, its tool calls as
- * notes, its replies as replies, after a note of the `base` earlier ones the page was not sent.
+ * A subagent's entries from index `base` of its conversation as the timeline's items and turns, folded as a session's are (`turnChapters`): its
+ * task and each later message as a message from its parent, its replies as updates, of which a finished turn's last is its final reply, and its
+ * tool calls in the chapters they came in. A note of the `base` earlier entries the page was not sent comes first; a tool call with no item
+ * before it is a note, which the calls after it follow. `running`: its work stays in place until a reply that a message follows at once, with
+ * which a turn ends. An entry with no time of its own takes `at`, the subagent's start.
  */
-export function entryItems(entries: readonly Readonly<SubagentEntry>[], base: number, parent: { harness: string; sessionId: string; name: string }, sessionId: string, at: number): Array<MessageView | ReplyView> {
-  // The transcript gives no entry its own time: each takes the subagent's start.
-  const shared = { sessionId, at, provisional: false, withdrawn: false };
-  const note = (id: string, ord: number, text: string): ReplyView => ({ ...shared, type: 'reply', id, ord, kind: 'note', opening: text, answers: null, unread: false, primaryResponse: null });
-  const items: Array<MessageView | ReplyView> = base > 0 ? [note('omitted', -1, `${base} earlier ${base === 1 ? 'entry' : 'entries'} not shown`)] : [];
+export function subagentTimeline(entries: readonly Readonly<SubagentEntry>[], base: number, parent: { harness: string; sessionId: string; name: string }, sessionId: string, at: number, running: boolean): SubagentTimeline {
+  const shared = { sessionId, provisional: false, withdrawn: false };
+  const reply = (id: string, ord: number, kind: ReplyView['kind'], text: string, time: number): ReplyView => ({ ...shared, type: 'reply', id, ord, at: time, kind, opening: text, answers: null, unread: false, primaryResponse: null });
+  const items: Array<MessageView | ReplyView> = base > 0 ? [reply('omitted', -1, 'note', `${base} earlier ${base === 1 ? 'entry' : 'entries'} not shown`, entries[0]?.at ?? at)] : [];
+  const calls: RecordCall[] = [];
 
   entries.forEach((entry, index) => {
     const ord = base + index;
     const id = `e${ord}`;
+    const time = entry.at ?? at;
 
     if (entry.role === 'user') {
-      items.push({ ...shared, type: 'message', id, ord, workItemId: null, origin: 'typed', text: `[from parent ${parent.harness} session ${parent.sessionId}]\n${entry.text}`, delivery: 'sent', error: null, fromSession: parent.sessionId, sender: { name: parent.name } });
+      items.push({ ...shared, type: 'message', id, ord, at: time, workItemId: null, origin: 'typed', text: `[from parent ${parent.harness} session ${parent.sessionId}]\n${entry.text}`, delivery: 'sent', error: null, fromSession: parent.sessionId, sender: { name: parent.name } });
     } else if (entry.role === 'tool') {
-      items.push(note(id, ord, entry.error === undefined ? entry.text : `${entry.text} · ${entry.error}`));
+      const label = entry.error === undefined ? entry.text : `${entry.text} · ${entry.error}`;
+      const after = items.at(-1);
+
+      if (after === undefined) items.push(reply(id, ord, 'note', label, time));
+      else calls.push({ after: after.id, at: time, label });
     } else {
-      items.push({ ...shared, type: 'reply', id, ord, kind: 'reply', opening: entry.text, answers: null, unread: false, primaryResponse: null });
+      items.push(reply(id, ord, entries[index + 1]?.role === 'user' ? 'reply' : 'aside', entry.text, time));
     }
   });
 
-  return items;
+  const read = items.map((item): ChapterEntry => ({ id: item.id, type: item.type, at: item.at, native: [item.id], withdrawn: false, ...(item.type === 'reply' ? { kind: item.kind, opening: item.opening } : {}) }));
+  // No harness's transcript says when the running turn began: with 0, no work is settled by its time.
+  const turns = (counts: ReadonlyMap<string, readonly ChapterCount[]>): TurnChapters[] => turnChapters(read, [], counts, running, true, 0);
+  const counted = turns(new Map(turns(new Map()).map((turn) => [turn.id, chapterCounts(turn, calls)])));
+
+  return {
+    items,
+    chapters: counted.map((turn) => {
+      const own = chapterCalls(turn, calls);
+
+      return { ...turn, chapters: turn.chapters.map((chapter): HeldChapter => ({ ...chapter, calls: (own.get(chapter.id) ?? []).map((call) => call.label) })) };
+    }),
+  };
 }
 
 /** Adds the `subagents` slice to the store; reads the scope and session shown and the shown environment's connection. */
@@ -120,7 +150,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
   /** The latest read of the shown subagent; a read that is no longer the latest drops its answer. */
   let reading: number = 0;
   let busy = false;
-  let memo: { shown: ShownSubagent; parent: SessionView; value: { session: SessionView; items: Array<MessageView | ReplyView> } } | null = null;
+  let memo: { shown: ShownSubagent; parent: SessionView; value: { session: SessionView } & SubagentTimeline } | null = null;
   const page = (): string => keyText(link.key());
   // The page's own environment served this build, which has them; another names them in its protocol, which its ping gives.
   const capable = (): boolean => link.environment.own || link.capabilities().includes('subagents');
@@ -271,8 +301,8 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
     capable,
     /** The subagent the conversation pane shows; null while it shows its session. */
     shown: (): ShownSubagent | null => slice.get().shown,
-    /** The timeline's session and items while a subagent shows: a read-only view of it, as a child of the session it belongs to. */
-    conversation(): { session: SessionView; items: Array<MessageView | ReplyView> } | null {
+    /** The timeline's session, items and turns while a subagent shows: a read-only view of it, as a child of the session it belongs to. */
+    conversation(): ({ session: SessionView } & SubagentTimeline) | null {
       const shown = slice.get().shown;
       const parent = owner();
 
@@ -300,7 +330,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
         parent: { id: parent.id, name: parent.title },
       };
 
-      const value = { session: view, items: entryItems(shown.entries, shown.base, { harness: parent.harness ?? 'harness', sessionId: parent.id, name: parentName() ?? parent.title }, view.id, shown.subagent?.startedAt ?? ports.now()) };
+      const value = { session: view, ...subagentTimeline(shown.entries, shown.base, { harness: parent.harness ?? 'harness', sessionId: parent.id, name: parentName() ?? parent.title }, view.id, shown.subagent?.startedAt ?? ports.now(), view.state === 'running') };
 
       memo = { shown, parent, value };
       return value;

@@ -7,7 +7,7 @@ import type { SubagentAnswer, SubagentView } from '@volant/shared/routes/subagen
 import { Store } from '../../shell/store.js';
 import { scope, session } from '../../test/pageFixtures.js';
 import { sessionSlice } from '../sessionSlice.js';
-import { entryItems, IDLE_READ_MS, merged, RUNNING_READ_MS, subagents } from '../subagents.js';
+import { IDLE_READ_MS, merged, RUNNING_READ_MS, subagents, subagentTimeline } from '../subagents.js';
 
 const sub = (id: string, patch: Partial<SubagentView> = {}): SubagentView => ({ id, label: `${id} agent`, task: `do ${id}`, parent: null, startedAt: 1_000, state: 'running', ...patch });
 const workItem = { ...scope.workItem, sessions: [{ sessionId: 's0', title: 'Earlier', state: 'ended' as const, startedAt: 0, harness: 'claude' }] };
@@ -106,7 +106,7 @@ describe('the dropdown’s lists', () => {
 });
 
 describe('a subagent shown', () => {
-  it('shows one of the shown session at once, its task as a message from its parent, its tool calls as notes with their errors', async () => {
+  it('shows one of the shown session at once, its task as a message from its parent, its tool calls in the chapters of its turn with their errors', async () => {
     const t = setup();
 
     t.hello();
@@ -119,15 +119,15 @@ describe('a subagent shown', () => {
     expect(view.session).toMatchObject({ conversation: 'read-only', current: false, state: 'running', parent: { id: 's' } });
     expect(view.items.map((item) => [item.type, item.type === 'message' ? item.text : item.kind, item.type === 'reply' ? item.opening : null])).toEqual([
       ['message', '[from parent claude session s]\nLook', null],
-      ['reply', 'note', 'Bash: npm test · exit 1'],
-      ['reply', 'reply', 'Done.'],
+      ['reply', 'aside', 'Done.'],
     ]);
+    expect(view.chapters).toMatchObject([{ messageId: 'e0', finished: false, chapters: [{ marker: { kind: 'start' }, count: 1, calls: ['Bash: npm test · exit 1'] }, { marker: { kind: 'update', replyId: 'e2' }, count: 0 }] }]);
     expect(t.feature.conversation()).toBe(view);
     expect(t.openSession).not.toHaveBeenCalled();
   });
 
   it('says how many earlier entries the page was not sent, and numbers each entry by its place in the whole conversation', () => {
-    const items = entryItems([{ role: 'assistant', text: 'x' }], 3, { harness: 'codex', sessionId: 's', name: 'Plan' }, 'v', 5);
+    const { items } = subagentTimeline([{ role: 'assistant', text: 'x' }], 3, { harness: 'codex', sessionId: 's', name: 'Plan' }, 'v', 5, false);
 
     expect(items[0]).toMatchObject({ kind: 'note', opening: '3 earlier entries not shown' });
     expect(items[1]).toMatchObject({ id: 'e3', ord: 3 });

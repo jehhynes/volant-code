@@ -227,6 +227,7 @@ export function timelineView(
         session: sub.session,
         items: sub.items,
         more: false,
+        chapters: sub.chapters,
         questions: null,
         artifacts: [],
         connected: connection.connected(),
