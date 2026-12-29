@@ -1104,8 +1104,8 @@ describe('a page that reaches two environments', () => {
     expect(root.querySelector('.filter-line')).toBeNull();
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
     expect(boxes().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
-    // Only the projects and, while several are checked, Show project badge: Settings holds Project and New project….
-    expect([...document.querySelectorAll('.project-menu > :not(.filter-check, .filter-sources, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
+    // Only the projects: Settings holds Project and New project….
+    expect([...document.querySelectorAll('.project-menu > :not(.filter-check, .filter-sources, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual([]);
 
     // A row unchecks its project and leaves the menu open; the last checked project's row is disabled.
     act(() => boxes()[0]!.click());
@@ -1286,7 +1286,7 @@ describe('a page that reaches two environments', () => {
     await rendered();
 
     const tiles = () => [...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => [tile.getAttribute('aria-label'), tile.textContent, tile.classList.contains('tile-pink')]);
-    const badges = () => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-badges"]');
+    const badges = () => document.querySelector<HTMLButtonElement>('.more-menu [data-action="list-project-badges"]');
 
     expect(tiles()).toEqual([
       ['Home lab', 'HL', false],
@@ -1294,6 +1294,8 @@ describe('a page that reaches two environments', () => {
     ]);
     await click('[data-action="list-search"]');
     expect([...document.querySelectorAll('.project-menu [data-action="project-check"] .project-tile')].map((tile) => tile.textContent)).toEqual(['A1', 'HL']);
+    await click('.filter-sheet .dialog-close');
+    await click('.more-actions');
     expect([badges()?.textContent, badges()?.getAttribute('aria-checked')]).toEqual(['Show project badge', 'true']);
 
     act(() => badges()!.click());
@@ -1303,12 +1305,21 @@ describe('a page that reaches two environments', () => {
     expect(localStorage.getItem('volant.showProjectBadges')).toBe('0');
 
     // With one project checked, the rows show no tile, so the option goes.
-    act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"]')!.click());
-    await rendered();
+    const toggleFirst = async () => {
+      // More actions stays open after its check row.
+      await click('.more-actions');
+      await click('[data-action="list-search"]');
+      act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"]')!.click());
+      await rendered();
+      await click('.filter-sheet .dialog-close');
+      await click('.more-actions');
+    };
+
+    await toggleFirst();
+    expect(document.querySelector('.more-menu')).not.toBeNull();
     expect(badges()).toBeNull();
 
-    act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"]')!.click());
-    await rendered();
+    await toggleFirst();
     act(() => badges()!.click());
     await rendered();
     expect(tiles()).toHaveLength(2);

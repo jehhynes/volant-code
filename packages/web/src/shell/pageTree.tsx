@@ -237,8 +237,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     choices: listed.projects(),
     checked: listed.checked(),
     toggle: header.toggleProject,
-    badges: list.showProjectBadges(),
-    toggleBadges: list.toggleProjectBadges,
   });
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [
@@ -255,6 +253,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         togglePin: () => list.drawer.pin(!list.drawer.pinned()),
         showItemNumbers: list.showItemNumbers(),
         toggleItemNumbers: list.toggleItemNumbers,
+        showProjectBadges: list.showProjectBadges(),
+        toggleProjectBadges: list.toggleProjectBadges,
         search: header.search,
         newSession: header.newSession,
         held: header.held,

@@ -48,9 +48,6 @@ export interface ProjectsMenuProps {
   checked: readonly string[];
   /** Checks or unchecks a project; the last checked one stays checked. */
   toggle(key: string): void;
-  /** Whether the list's rows show their projects' tiles on this device, which Show project badge toggles while several projects are checked. */
-  badges: boolean;
-  toggleBadges(): void;
 }
 
 /** Whether a project the page reaches is unchecked, and whether such a project has work waiting on the operator. */

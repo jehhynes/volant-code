@@ -217,8 +217,6 @@ function FilterFields({ search, sources, hiddenSources, projects, focus }: Filte
       {projects.choices.length > 1 ? (
         <CheckList name={t('list.filter.projects.label')} class="project-menu">
           <ProjectRows search={search} sources={sources} hiddenSources={hiddenSources} projects={projects} waiting={waiting} />
-          {/* The rows show a tile only while several projects are checked. */}
-          {projects.checked.length < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={projects.badges} action="project-badges" label={t('list.filter.projectBadge.label')} onClick={projects.toggleBadges} />]}
         </CheckList>
       ) : sources.length < 2 && hiddenSources.length === 0 ? null : (
         <CheckList name={t('common.sources.label')} class="source-filter-menu">

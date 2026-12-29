@@ -229,6 +229,7 @@ interface MoreActions {
   /** A source's name as a row shows it: with its project's while several projects are checked. */
   named(source: HeaderSource): string;
   toggleItemNumbers(): void;
+  toggleProjectBadges(): void;
   poll(): void;
   /** Opens Volant Code in the extension's host; left out where More actions does not offer it. */
   openInExtension?: (() => void) | undefined;
@@ -237,10 +238,11 @@ interface MoreActions {
 }
 
 /**
- * More actions: Show item numbers, Check sources now and, where offered, Open in the extension. On a phone, and in a header too narrow for
+ * More actions: Show item numbers, Show project badge while several projects are checked (`showProjectBadges` is null otherwise, as no row has
+ * a badge then), Check sources now and, where offered, Open in the extension. On a phone, and in a header too narrow for
  * them (`folded`), the source icons come first as a check row per source.
  */
-function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHeader | null; folded: boolean; showItemNumbers: boolean; actions: MoreActions }) {
+function MoreMenu({ header, folded, showItemNumbers, showProjectBadges, actions }: { header: PageHeader | null; folded: boolean; showItemNumbers: boolean; showProjectBadges: boolean | null; actions: MoreActions }) {
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
@@ -255,6 +257,11 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
       <li role="none">
         <MenuRow check="box" checked={showItemNumbers} action="list-item-numbers" label={t('list.more.numbers.label')} onClick={actions.toggleItemNumbers} />
       </li>
+      {showProjectBadges === null ? null : (
+        <li role="none">
+          <MenuRow check="box" checked={showProjectBadges} action="list-project-badges" label={t('list.more.projectBadge.label')} onClick={actions.toggleProjectBadges} />
+        </li>
+      )}
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label={t('list.more.checkSources.label')} run={actions.poll} />
       <MoreRow action="list-environments" icon="server-environment" label={t('list.environments.open.label')} run={actions.environments} />
@@ -281,6 +288,9 @@ export interface ListHeaderProps {
   showItemNumbers: boolean;
   /** Toggles whether the list shows ticket and link numbers on this device. */
   toggleItemNumbers(): void;
+  /** Whether the list's rows show their projects' tiles on this device. */
+  showProjectBadges: boolean;
+  toggleProjectBadges(): void;
   search: ListSearch;
   newSession: NewSession;
   held: HeldSessions;
@@ -315,7 +325,7 @@ const NO_UNREACHED: Pick<EnvironmentsDialog['unreached'], 'get' | 'subscribe'> =
  * left, and the bell, the filter, New session, More actions and the pin at the right; and under it, while a filter applies, the filter line (filterPanel.tsx). A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ projectsMenu, filterSheet, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, update, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
+export function ListHeader({ projectsMenu, filterSheet, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, showProjectBadges, toggleProjectBadges, search, newSession, held, restart, update, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
   const opened = useSlice(local?.asked ?? NO_ASK);
 
   // The `127.0.0.1` page's notice follows its own environment's last hello.
@@ -477,10 +487,12 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
                   header={header}
                   folded={fit.folded || sourcesAsked}
                   showItemNumbers={showItemNumbers}
+                  showProjectBadges={projectsMenu.checked.length < 2 ? null : showProjectBadges}
                   actions={{
                     turn,
                     named,
                     toggleItemNumbers,
+                    toggleProjectBadges,
                     poll: then(() => void poll()),
                     environments: then(openEnvironments),
                     ...(openInExtension === undefined ? {} : { openInExtension: then(() => launchHost(openInExtension)) }),

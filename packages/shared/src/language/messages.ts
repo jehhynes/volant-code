@@ -2112,7 +2112,6 @@ export interface Messages {
   'list.filter.lastSource.tip': null;
   'list.filter.open.label': null;
   'list.filter.openWaiting.label': { why: string | number };
-  'list.filter.projectBadge.label': null;
   'list.filter.projects.label': null;
   'list.filter.range.label': null;
   'list.filter.search.label': null;
@@ -2147,6 +2146,7 @@ export interface Messages {
   'list.more.checkSources.label': null;
   'list.more.inExtension.label': null;
   'list.more.numbers.label': null;
+  'list.more.projectBadge.label': null;
   'list.new.chooseHarness.error': { why: string | number };
   'list.new.chooseProject.error': null;
   'list.new.folderNotChecked.error': null;
