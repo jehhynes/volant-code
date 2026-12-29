@@ -248,11 +248,6 @@ export function workedFor(ms: number): string {
   return seconds < 60 ? `${seconds}s` : minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** "1 tool call", "12 tool calls". */
-export function counted(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /**
  * Whether the session is in a turn: starting, or running other than with only background tasks left. The turn row shows all through it, also
  * after a reply mid-turn and in a turn a task notification started, which answers no message.

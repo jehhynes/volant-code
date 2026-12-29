@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
+import { t } from '../language/pageTexts.js';
 import { startPage } from '../main.js';
-import { LOST_WORDS } from '../conversation/cardDictation.js';
 import { GRACE_MS } from '../connection/connection.js';
-import { HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from '../conversation/dictation.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { CARD_MIC_TIPS } from '../conversation/voiceControls.js';
 import { FakeDictation, importFakeDictation } from './fakeDictation.js';
@@ -103,14 +102,14 @@ describe("the question card's mic", () => {
 
     await hello(source);
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
-    expect(cardMic()!.dataset['tip']).toBe(CARD_MIC_TIPS.off);
+    expect(cardMic()!.dataset['tip']).toBe(t(CARD_MIC_TIPS.off));
     await type('only for new sources');
     field().setSelectionRange(0, 4);
     await click('.question-card button.mic');
     expect(FakeDictation.last!.started).toBe(true);
-    expect([cardMic()!.className, cardMic()!.getAttribute('aria-busy'), cardMic()!.dataset['tip']]).toEqual(['mic starting', 'true', CARD_MIC_TIPS.starting]);
+    expect([cardMic()!.className, cardMic()!.getAttribute('aria-busy'), cardMic()!.dataset['tip']]).toEqual(['mic starting', 'true', t(CARD_MIC_TIPS.starting)]);
     await heard((recognition) => recognition.listen());
-    expect([cardMic()!.className, cardMic()!.getAttribute('aria-pressed'), cardMic()!.dataset['tip']]).toEqual(['mic listening', 'true', CARD_MIC_TIPS.listening]);
+    expect([cardMic()!.className, cardMic()!.getAttribute('aria-pressed'), cardMic()!.dataset['tip']]).toEqual(['mic listening', 'true', t(CARD_MIC_TIPS.listening)]);
 
     await heard((recognition) => recognition.hear(['and the ones', false]));
     expect([live()!.hidden, live()!.textContent, live()!.dataset['lead']]).toEqual([false, 'and the ones', ' ']);
@@ -219,7 +218,7 @@ describe("the question card's mic", () => {
     expect(step()).toBe('keep-route');
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
     // The words it was still hearing have no comment to go to, so the page shows them.
-    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(`${LOST_WORDS} “either”`);
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(t('conversation.voice.questionClosed.error', { words: 'either' }));
 
     await click('.question-card button.mic');
 
@@ -284,7 +283,7 @@ describe("the question card's mic", () => {
     hidden.mockRestore();
     expect(FakeDictation.last!.aborted).toBe(true);
     expect(field().value).toBe('port two');
-    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(HIDDEN_STOP);
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(t('conversation.voice.hidden.error'));
   });
 
   it('goes on while the connection drops, the words still joining the field', async () => {
@@ -324,7 +323,7 @@ describe("the question card's mic", () => {
     await rendered();
     expect(recognition.aborted).toBe(true);
     expect(keptComments()).toEqual({ 'port-choice': 'port two' });
-    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(SESSION_STOP);
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(t('conversation.voice.sessionStop.error'));
   });
 
   it("offers Send for words still being heard alone, sends them as they are with the card's answers, and keeps them in the comment when Send is refused", async () => {
@@ -389,7 +388,7 @@ describe("the question card's mic", () => {
     await heard((recognition) => recognition.end());
     await vi.advanceTimersByTimeAsync(0);
     expect(sent()).toEqual([]);
-    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(SEND_CHANGED);
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(t('conversation.voice.sendChanged.error'));
     await type('port eighty');
 
     await click('.question-card button.mic');

@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { Dictation, HIDDEN_STOP } from '../../../../packages/web/src/conversation/dictation.js';
+import { Dictation } from '../../../../packages/web/src/conversation/dictation.js';
 import type { DictationDeps } from '../../../../packages/web/src/conversation/dictation.js';
 import type { DictationStop } from '../../../../packages/web/src/plugins/dictationProvider.js';
 import type { MicState } from '../../../../packages/web/src/conversation/voiceControls.js';
@@ -11,6 +11,7 @@ import { browserEnd, dictationError, dictationRecognition, MAX_RESUMES, MIC_STOP
 import type { RecognitionClass, Restarts } from '../recognition.js';
 import { sharedRecognition } from '../sharedRecognition.js';
 import { FakeRecognition } from './fakeRecognition.js';
+import { t } from '../../../../packages/web/src/language/pageTexts.js';
 
 /** The page's own dictation (packages/web/src/conversation/dictation.ts) on `Class`, going on in new recognitions as `restarts` say, none by default. */
 const dictationOf = (Class: RecognitionClass, one: Omit<DictationDeps, 'provider'> & { now(): number; restarts?: Restarts; microphone?: HeldMicrophone }): Dictation =>
@@ -958,7 +959,7 @@ describe('dictation with the browser speech recognition', () => {
     });
 
     it('ends at once, starting no recognition, when stopped, finished or aborted while the stream opens', async () => {
-      for (const end of [(dictation: Dictation) => dictation.stop(), (dictation: Dictation) => dictation.finish(HIDDEN_STOP), (dictation: Dictation) => dictation.abort()]) {
+      for (const end of [(dictation: Dictation) => dictation.stop(), (dictation: Dictation) => dictation.finish(t('conversation.voice.hidden.error')), (dictation: Dictation) => dictation.abort()]) {
         FakeRecognition.made.length = 0;
         const one = deps();
         const stream = opening();

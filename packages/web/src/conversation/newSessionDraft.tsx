@@ -76,7 +76,7 @@ export function newSessionDraft(
     const scope = session.scope();
 
     if (scope === null || keyOrNull(scope.workItemId) !== slice.get()?.workItemId) {
-      update({ inherits: { answer: null, error: 'The work item is not shown.' } });
+      update({ inherits: { answer: null, error: t('conversation.change.notShown.error') } });
       setTimeout(() => void (still(draft) && askInherited()), INHERITED_RETRY_MS);
       return;
     }
@@ -84,7 +84,7 @@ export function newSessionDraft(
     const answer = await server.callRoute(START_DRAFT, { scopeGen: scope.scopeGen, playbook: null });
 
     if (!still(draft)) return;
-    update({ inherits: 'value' in answer ? { answer: answer.value, error: null } : { answer: null, error: String(answer.failed.body['error'] ?? 'The server did not answer.') } });
+    update({ inherits: 'value' in answer ? { answer: answer.value, error: null } : { answer: null, error: String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) } });
     if (!('value' in answer)) setTimeout(() => void (still(draft) && askInherited()), INHERITED_RETRY_MS);
   };
   /** Reads the harnesses the server offers, with their models and defaults. */
@@ -97,7 +97,7 @@ export function newSessionDraft(
     }
 
     if (!('value' in answer)) {
-      update({ listed: { harnesses: [], base: '', baseNote: null, lists: {}, defaults: {}, warnings: {}, error: String(answer.failed.body['error'] ?? 'The server did not list its harnesses.') } });
+      update({ listed: { harnesses: [], base: '', baseNote: null, lists: {}, defaults: {}, warnings: {}, error: String(answer.failed.body['error'] ?? t('conversation.new.harnessesNotListed.error')) } });
       return;
     }
 
@@ -110,8 +110,8 @@ export function newSessionDraft(
 
   const spec: DraftKindSpec = {
     kind: 'new-session',
-    label: 'Message',
-    placeholder: () => 'First message of the new session…',
+    label: () => t('conversation.composer.message.label'),
+    placeholder: () => t('conversation.new.message.placeholder'),
     button: () => null,
     note: (shown) => {
       const draft = slice.get();
@@ -139,7 +139,7 @@ export function newSessionDraft(
     async send(shown, text, _dictated, files): Promise<DraftOutcome> {
       const draft = slice.get()!;
       if (files.length > 0 && draft.listed?.sessionFiles !== true) {
-        const error = 'Update Volant Code on this environment to attach files to the first message.';
+        const error = t('list.new.noFiles.error');
         showToast(error);
         return { refused: error };
       }
@@ -181,7 +181,7 @@ export function newSessionDraft(
         return { done: true };
       }
 
-      const error = String(answer.failed.body['error'] ?? 'The session was not started.');
+      const error = String(answer.failed.body['error'] ?? t('conversation.new.notStarted.error'));
 
       if (drafts.drafting(item, 'new-session')) {
         showToast(error);
@@ -228,7 +228,7 @@ export function newSessionDraft(
       Object.entries(inherited?.bases ?? listed?.defaults ?? {}).map(([id, one]) => [id, pending === null || (pending.harness ?? id) !== id ? one : { ...one, ...pending, harness: id }]),
     );
 
-    const reading = listed === null ? 'Reading harnesses…' : draft.inherits === null ? 'Reading how it starts…' : undefined;
+    const reading = listed === null ? t('app.harnesses.reading.status') : draft.inherits === null ? t('conversation.new.readingStart.status') : undefined;
     const harness = harnessOf(draft);
     const mark = listed?.harnesses.find((one) => one.id === harness);
     const mode = draftMode(mark, draft.choice, draft.carried);

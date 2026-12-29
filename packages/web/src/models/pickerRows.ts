@@ -1,5 +1,6 @@
 // What the Model and harness selector lists: a harness's rows, grouped by model provider where they span more than one, and how a pick becomes a
 // model choice. Pure, so the component only draws it.
+import { t } from '../language/pageTexts.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
@@ -58,7 +59,7 @@ export function pickerGroups(harness: PickerHarness): PickerGroup[] {
 
   // Model providers in the order their models first appear; models no module could place last.
   order.sort((one, two) => (one === 'other' ? 1 : two === 'other' ? -1 : 0));
-  return order.map((id) => ({ provider: { id, label: id === 'other' ? 'Other' : (providers.get(id) ?? id) }, rows: rows.filter((row) => (row.model.provider ?? 'other') === id) }));
+  return order.map((id) => ({ provider: { id, label: id === 'other' ? t('models.otherProvider.label') : (providers.get(id) ?? id) }, rows: rows.filter((row) => (row.model.provider ?? 'other') === id) }));
 }
 
 /**
@@ -112,11 +113,11 @@ export function inheritedChoice(
 const capital = (text: string): string => (text === '' ? text : text[0]!.toUpperCase() + text.slice(1));
 
 /** An effort as the selector shows it, such as High or Extra high. */
-export const effortLabel = (effort: string): string => (effort === 'xhigh' ? 'Extra high' : capital(effort));
+export const effortLabel = (effort: string): string => (effort === 'xhigh' ? t('models.extraHigh.label') : capital(effort));
 
 /** A speed as the selector shows it: its label where the model names one, such as Fast, Standard for the standard tier. */
 export function speedLabel(speed: string, model: Pick<ShownModel, 'speedLabels'> | undefined): string {
-  return speed === STANDARD_SPEED ? 'Standard' : (model?.speedLabels?.[speed] ?? capital(speed));
+  return speed === STANDARD_SPEED ? t('models.standard.label') : (model?.speedLabels?.[speed] ?? capital(speed));
 }
 
 /** What a choice shows in its field: its harness, the model's name, and the effort and speed it runs at, such as "Opus 5.5 · High · Fast". */
@@ -137,7 +138,7 @@ export function choiceText(value: ModelPreference, harnesses: readonly PickerHar
   const ref = value.model;
   const model = modelOf(ref, models);
   const name = harness?.mark.label ?? value.harness ?? '';
-  const label = ref === undefined ? 'Choose a model' : (model?.label ?? ('follow' in ref ? `Newest ${capital(ref.follow)}` : modelName(ref.id)));
+  const label = ref === undefined ? t('models.choose.label') : (model?.label ?? ('follow' in ref ? t('models.newest.label', { family: capital(ref.follow) }) : modelName(ref.id)));
   const effort = ref === undefined ? null : levelOn('effort', value.effort, model, list);
   const speed = ref === undefined || !speeds ? null : levelOn('speed', value.speed, model, list);
   const levels = [effort === null ? null : effortLabel(effort), speed === null || speed === STANDARD_SPEED ? null : speedLabel(speed, model)].filter((one) => one !== null);
@@ -147,12 +148,12 @@ export function choiceText(value: ModelPreference, harnesses: readonly PickerHar
       : list === null
         ? null
         : ref === undefined
-          ? 'No model is chosen'
+          ? t('models.noneChosen.note')
           : model === undefined
-            ? `Not listed by ${name}`
+            ? t('models.notListed.note', { harness: name })
             : model.shown || ('id' in ref && models.some((one) => one.id === ref.id && one.alias === true))
               ? null
-              : 'Not in Models shown';
+              : t('models.notShown.note');
 
   return { harness, model: label, levels, note };
 }

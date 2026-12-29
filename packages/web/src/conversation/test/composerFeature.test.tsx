@@ -1,3 +1,4 @@
+import { t } from '../../language/pageTexts.js';
 import type { PlaceView } from '../placeChip.js';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Shown as Page } from '../../test/pageFixtures.js';
@@ -14,11 +15,9 @@ import { toast } from '../../shell/toast.js';
 import { quietVoice } from '../pageVoice.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature, HOLD_WAITS } from '../composerFeature.js';
-import { HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from '../dictation.js';
+import { composerFeature } from '../composerFeature.js';
 import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
 import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
-import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
 import { keyOf } from '../../test/pageKeys.js';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { registerFileIconLoader, resetFileIcons } from '../../files/fileIcons.js';
@@ -794,7 +793,7 @@ describe('the composer', () => {
     await dictate('push');
     await choose('bypassPermissions');
     await finish('push it');
-    expect([sends(), box.value, error()]).toEqual([[], 'push it', SEND_CHANGED]);
+    expect([sends(), box.value, error()]).toEqual([[], 'push it', t('conversation.voice.sendChanged.error')]);
 
     await dictate('to');
     await finish('to main');
@@ -808,16 +807,16 @@ describe('the composer', () => {
     const { box, type, mic, page, composer, host, close } = start();
 
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
-    expect(mic()!.dataset['tip']).toBe(MIC_OFF_TIP);
+    expect(mic()!.dataset['tip']).toBe(t('conversation.mic.off.tip'));
     type('fix it');
     box.setSelectionRange(1, 4, 'backward');
     mic()!.click();
     expect(FakeDictation.last!.started).toBe(true);
-    expect(mic()!.dataset['tip']).toBe(COMPOSER_MIC_TIPS.starting);
+    expect(mic()!.dataset['tip']).toBe(t('conversation.mic.starting.tip'));
     expect(mic()!.getAttribute('aria-busy')).toBe('true');
 
     FakeDictation.last!.listen();
-    expect(mic()!.dataset['tip']).toBe(MIC_LISTENING_TIP);
+    expect(mic()!.dataset['tip']).toBe(t('conversation.mic.listening.tip'));
     expect(mic()!.classList.contains('listening')).toBe(true);
 
     // Words that may still change show dimmed after the text; final ones join its end.
@@ -880,7 +879,7 @@ describe("how the composer's dictation ends", () => {
     page.show({ session: session({ conversation: 'read-only', reason: 'Ended.' }) });
     expect(recognition.aborted).toBe(true);
     expect([box.value, box.placeholder]).toEqual(['', 'Ended.']);
-    expect(error()).toBe(SESSION_STOP);
+    expect(error()).toBe(t('conversation.voice.sessionStop.error'));
     page.show({ session: session() });
     expect(box.value).toBe('kept words');
     close();
@@ -896,7 +895,7 @@ describe("how the composer's dictation ends", () => {
     hidden.mockRestore();
     expect(recognition.aborted).toBe(true);
     expect(box.value).toBe('switching apps');
-    expect(error()).toBe(HIDDEN_STOP);
+    expect(error()).toBe(t('conversation.voice.hidden.error'));
     close();
   });
 
@@ -1521,7 +1520,7 @@ describe('the box while a message is on its way', () => {
     typeIn('typed');
     key('Enter');
     await composer.sendWords('1', 's', 'spoken');
-    expect([sends().length, box.value, error()]).toEqual([1, 'spoken', HOLD_WAITS]);
+    expect([sends().length, box.value, error()]).toEqual([1, 'spoken', t('conversation.hold.waits.error')]);
     pending.shift()!.answer(sendAnswer('m1'));
     await flush();
     void composer.sendWords('1', 's', 'alone');
@@ -1974,7 +1973,7 @@ describe('New session in this work item…', () => {
     FakeDictation.last!.hear(['fix the login', true]);
     FakeDictation.last!.end();
     await flush();
-    expect([calls.filter((one) => one.route === 'page-session'), box.value, error()]).toEqual([[], 'fix the login', SEND_CHANGED]);
+    expect([calls.filter((one) => one.route === 'page-session'), box.value, error()]).toEqual([[], 'fix the login', t('conversation.voice.sendChanged.error')]);
     close();
   });
 

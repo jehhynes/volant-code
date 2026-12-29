@@ -21,7 +21,6 @@ import type { ComposerFeature } from '../conversation/composerFeature.js';
 import { HeaderActionsContext, renderHeader, renderNewSessionHead, renderPoolHead } from '../conversation/header.js';
 import type { SubagentMenu } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
-import { HOLD_WHY } from '../conversation/holdToTalk.js';
 import type { HoldToTalk } from '../conversation/holdToTalk.js';
 import type { SessionStop } from '../conversation/sessionStop.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
@@ -537,7 +536,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return null;
   };
   /** Why the hold-to-talk button is dimmed while a work item or session opening covers the conversation shown; null with none. */
-  const holdCovered = (): string | null => (owners.opening() !== null || owners.sessionOpening() !== null ? HOLD_WHY.opening : null);
+  const holdCovered = (): string | null => (owners.opening() !== null || owners.sessionOpening() !== null ? t('conversation.hold.opening.note') : null);
   /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
   const PhoneBar = (): ComponentChild => {
     const { views } = list;

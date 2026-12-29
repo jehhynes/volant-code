@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
 import { act } from 'preact/test-utils';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { t } from '../../language/pageTexts.js';
 import { failureOf } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
@@ -11,11 +12,10 @@ import { toast } from '../../shell/toast.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature, HOLD_WAITS } from '../composerFeature.js';
+import { composerFeature } from '../composerFeature.js';
 import { MicGroup } from '../dictation.js';
-import { HOLD_BELOW, HOLD_BOX_NAME, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
-import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
-import { MIC_KEY_SEND } from '../voiceControls.js';
+import { holdToTalk } from '../holdToTalk.js';
+import { HOLD_CANCEL_PX, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import { pageKey } from '../../test/pageKeys.js';
 
 // Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.
@@ -256,8 +256,8 @@ describe('the hold-to-talk button', () => {
   it('shows with the setting on, on a touch screen with speech recognition, and takes a hold while the work item shown has a session that takes a message', async () => {
     const { button, show, turn, touch, close } = start();
 
-    expect(button()!.getAttribute('aria-label')).toBe(HOLD_NAME);
-    expect(button()!.getAttribute('data-tip')).toBe(HOLD_NAME);
+    expect(button()!.getAttribute('aria-label')).toBe(t('conversation.hold.button.tip'));
+    expect(button()!.getAttribute('data-tip')).toBe(t('conversation.hold.button.tip'));
     expect(button()!.getAttribute('aria-disabled')).toBeNull();
     expect(button()!.getAttribute('aria-description')).toBeNull();
     expect(button()!.className).toBe('hold-talk idle off');
@@ -285,16 +285,16 @@ describe('the hold-to-talk button', () => {
     const { button, pointer, show, cover, mic, error, sends, toastBox, close } = start();
 
     // Another work item opening shows the composer over the one shown, so the button goes, not dimmed.
-    cover(HOLD_WHY.opening);
+    cover(t('conversation.hold.opening.note'));
     expect(button()).toBeNull();
     cover(null);
     expect(button()!.className).toBe('hold-talk idle off');
 
     const cases: Array<[string, () => void, () => void]> = [
-      [HOLD_WHY.offline, () => show({ connected: false }), () => show({ connected: true })],
-      [HOLD_WHY.noSession, () => show({ session: null }), () => show({ session: session() })],
-      [HOLD_WHY.noMessage, () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
-      [HOLD_WHY.noMessage, () => show({ session: session({ conversation: 'read-only' }) }), () => show({ session: session() })],
+      [t('conversation.hold.pageOffline.note'), () => show({ connected: false }), () => show({ connected: true })],
+      [t('conversation.hold.noSession.note'), () => show({ session: null }), () => show({ session: session() })],
+      [t('conversation.hold.noMessage.note'), () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
+      [t('conversation.hold.noMessage.note'), () => show({ session: session({ conversation: 'read-only' }) }), () => show({ session: session() })],
     ];
 
     for (const [why, block, back] of cases) {
@@ -304,7 +304,7 @@ describe('the hold-to-talk button', () => {
       expect(button()!.getAttribute('aria-disabled'), why).toBe('true');
       expect(button()!.getAttribute('data-tip'), why).toBe(why);
       expect(button()!.getAttribute('aria-description'), why).toBe(why);
-      expect(button()!.getAttribute('aria-label'), why).toBe(HOLD_NAME);
+      expect(button()!.getAttribute('aria-label'), why).toBe(t('conversation.hold.button.tip'));
 
       const made = FakeDictation.made.length;
 
@@ -324,7 +324,7 @@ describe('the hold-to-talk button', () => {
     FakeDictation.last!.hear(['still', false]);
     mic().click();
     await flush();
-    expect(button()!.getAttribute('data-tip')).toBe(HOLD_WHY.composerWords);
+    expect(button()!.getAttribute('data-tip')).toBe(t('conversation.hold.composerWords.note'));
     FakeDictation.last!.end();
     await flush();
     expect(button()!.className).toBe('hold-talk idle off');
@@ -382,7 +382,7 @@ describe('the hold-to-talk button', () => {
 
     expect(recognition.started).toBe(true);
     expect(button()!.className).toBe('hold-talk held starting');
-    expect(line()!.textContent).toBe(HOLD_LISTENING);
+    expect(line()!.textContent).toBe(t('conversation.hold.listening.status'));
 
     recognition.listen();
     recognition.hear(['check the', false]);
@@ -425,7 +425,7 @@ describe('the hold-to-talk button', () => {
     expect(button()!.className).toContain('cancel');
     expect(button()!.querySelector('.codicon-close')).not.toBeNull();
     expect(line()!.className).toBe('hold-talk-line cancel');
-    expect(line()!.textContent).toBe(HOLD_CANCEL);
+    expect(line()!.textContent).toBe(t('conversation.hold.cancel.note'));
 
     // Back on the button, the words show again.
     pointer('pointermove', 5, 5);
@@ -474,7 +474,7 @@ describe('the hold-to-talk button', () => {
     // 100 px from the middle, 112 px from the press: clearly away.
     pointer('pointermove', 500, 400);
     await flush();
-    expect([button()!.className, line()!.textContent]).toEqual(['hold-talk cancel listening', HOLD_CANCEL]);
+    expect([button()!.className, line()!.textContent]).toEqual(['hold-talk cancel listening', t('conversation.hold.cancel.note')]);
     pointer('pointerup', 500, 400, 1, 1_940);
     await flush();
     expect(sends).toEqual([]);
@@ -487,7 +487,7 @@ describe('the hold-to-talk button', () => {
     pointer('pointerdown');
     // Only microtasks run: no timer or frame.
     for (let i = 0; i < 5; i++) await Promise.resolve();
-    expect([button()!.className, button()!.getAttribute('aria-pressed'), line()!.textContent]).toEqual(['hold-talk held starting', 'true', HOLD_LISTENING]);
+    expect([button()!.className, button()!.getAttribute('aria-pressed'), line()!.textContent]).toEqual(['hold-talk held starting', 'true', t('conversation.hold.listening.status')]);
     close();
   });
 
@@ -521,7 +521,7 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('scroll down');
-    expect(error()).toBe(holdLost(HOLD_LOST.touch, true));
+    expect(error()).toBe(holdLost(t('conversation.holdLost.touch.error'), true));
 
     // With no words, it says only why.
     pointer('pointerdown');
@@ -557,7 +557,7 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('fix it now');
-    expect(error()).toBe(`Dictation stopped: the speech service was lost. ${HOLD_BELOW}`);
+    expect(error()).toBe(`Dictation stopped: the speech service was lost. ${t('conversation.hold.below.note')}`);
 
     // Failed after the release, while its last words were awaited.
     pointer('pointerdown');
@@ -603,11 +603,11 @@ describe('the hold-to-talk button', () => {
     };
 
     await say();
-    expect([button()!.getAttribute('aria-busy'), button()!.className, button()!.dataset['tip']]).toEqual(['true', 'hold-talk unavailable off', HOLD_WHY.sending]);
+    expect([button()!.getAttribute('aria-busy'), button()!.className, button()!.dataset['tip']]).toEqual(['true', 'hold-talk unavailable off', t('conversation.hold.sending.note')]);
     const made = FakeDictation.made.length;
 
     pointer('pointerdown');
-    expect([FakeDictation.made.length, error()]).toEqual([made, HOLD_WHY.sending]);
+    expect([FakeDictation.made.length, error()]).toEqual([made, t('conversation.hold.sending.note')]);
     pointer('pointerup');
     answer();
     await flush();
@@ -644,7 +644,7 @@ describe('the hold-to-talk button', () => {
     expect(line()!.textContent).toBe('Sending…');
     if (by === 'key') {
       down();
-      expect(error()).toBe(HOLD_WHY.sending);
+      expect(error()).toBe(t('conversation.hold.sending.note'));
     }
     answer();
     await settle();
@@ -719,7 +719,7 @@ describe('the hold-to-talk button', () => {
       ['another session', () => show({ session: session({ id: 's2' }) }), () => show({ session: session() })],
       ['no message taken', () => show({ session: session({ conversation: 'none' }) }), () => show({ session: session() })],
       ['offline', () => show({ connected: false }), () => show({ connected: true })],
-      ['another work item opening', () => cover(HOLD_WHY.opening), () => cover(null)],
+      ['another work item opening', () => cover(t('conversation.hold.opening.note')), () => cover(null)],
       ['Settings, Server or a pool ticket', () => away(true), () => away(false)],
       ["the phone's list", () => list(true), () => list(false)],
     ];
@@ -741,7 +741,7 @@ describe('the hold-to-talk button', () => {
       expect(button()!.className, why).toBe('hold-talk idle off');
       // The words heard so far, those still changing too, go below the hold's own work item's draft, as dictated, with why.
       expect(box.value, why).toBe('draft\n\nsend this now');
-      expect(error(), why).toBe(why === 'offline' ? holdLost(HOLD_LOST.offline, true) : HOLD_KEPT);
+      expect(error(), why).toBe(why === 'offline' ? holdLost(t('conversation.holdLost.offline.error'), true) : t('conversation.hold.kept.error'));
       type('draft');
     }
 
@@ -792,7 +792,7 @@ describe('the hold-to-talk button', () => {
     await flush();
     FakeDictation.last!.end();
     await flush();
-    expect([sends.map((one) => one['text']), box.value, error()]).toEqual([['typed message'], 'spoken', HOLD_WAITS]);
+    expect([sends.map((one) => one['text']), box.value, error()]).toEqual([['typed message'], 'spoken', t('conversation.hold.waits.error')]);
     close();
   });
 
@@ -826,7 +826,7 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('send this');
-    expect(error()).toBe(holdLost(HOLD_LOST.hidden, true));
+    expect(error()).toBe(holdLost(t('conversation.holdLost.hidden.error'), true));
     close();
   });
 
@@ -842,7 +842,7 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('send this');
-    expect(error()).toBe(holdLost(HOLD_LOST.hidden, true));
+    expect(error()).toBe(holdLost(t('conversation.holdLost.hidden.error'), true));
     close();
   });
 
@@ -896,23 +896,23 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('for the card');
-    expect(error()).toBe(holdLost(HOLD_LOST.otherMic, true));
+    expect(error()).toBe(holdLost(t('conversation.holdLost.otherMic.error'), true));
     close();
   });
 
   it("does not show while the composer shows on a phone, shows to hold the composer's mic outside it, and shows for its own hold on another tab or under the maximized column", async () => {
     for (const phone of [true, false]) {
       const { button, present, hold, chatTab, maximize, composer, close } = start({}, { composerShown: true, phone });
-      const withComposer = phone ? [null, false, false] : [HOLD_BOX_NAME, true, true];
+      const withComposer = phone ? [null, false, false] : [t('conversation.hold.box.tip'), true, true];
 
       expect([button()?.getAttribute('aria-label') ?? null, present(), hold.boxed()], `phone ${phone}`).toEqual(withComposer);
       chatTab(false);
-      expect([button()?.className, button()?.getAttribute('aria-label'), present(), hold.boxed(), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', HOLD_NAME, true, false, true]);
+      expect([button()?.className, button()?.getAttribute('aria-label'), present(), hold.boxed(), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', t('conversation.hold.button.tip'), true, false, true]);
       chatTab(true);
       expect([button()?.getAttribute('aria-label') ?? null, present(), hold.boxed()], `phone ${phone}`).toEqual(withComposer);
       // Maximized, the History and Artifacts column covers the composer.
       maximize(true);
-      expect([button()?.className, button()?.getAttribute('aria-label'), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', HOLD_NAME, true]);
+      expect([button()?.className, button()?.getAttribute('aria-label'), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', t('conversation.hold.button.tip'), true]);
       maximize(false);
       expect(button()?.getAttribute('aria-label') ?? null, `phone ${phone}`).toBe(withComposer[0]);
       close();
@@ -932,16 +932,16 @@ describe('the hold-to-talk button', () => {
     expect(button()!.className).toBe('hold-talk idle off');
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await flush();
-    expect([button()!.className, button()!.getAttribute('aria-disabled'), button()!.dataset['tip']]).toEqual(['hold-talk unavailable off', 'true', HOLD_WHY.frozen]);
+    expect([button()!.className, button()!.getAttribute('aria-disabled'), button()!.dataset['tip']]).toEqual(['hold-talk unavailable off', 'true', t('conversation.hold.frozen.note')]);
     pointer('pointerdown');
-    expect([FakeDictation.made, error()]).toEqual([[], HOLD_WHY.frozen]);
+    expect([FakeDictation.made, error()]).toEqual([[], t('conversation.hold.frozen.note')]);
     close();
   });
 
   it("shows to hold the composer's mic only on a touch screen with the setting on, and not while no session takes a message", async () => {
     const { button, turn, touch, show, close } = start({}, { composerShown: true, phone: false });
 
-    expect(button()!.getAttribute('aria-label')).toBe(HOLD_BOX_NAME);
+    expect(button()!.getAttribute('aria-label')).toBe(t('conversation.hold.box.tip'));
     turn(false);
     await flush();
     expect(button()).toBeNull();
@@ -951,7 +951,7 @@ describe('the hold-to-talk button', () => {
     expect(button()).toBeNull();
     touch(true);
     await flush();
-    expect(button()!.getAttribute('aria-label')).toBe(HOLD_BOX_NAME);
+    expect(button()!.getAttribute('aria-label')).toBe(t('conversation.hold.box.tip'));
     // The composer shows no mic for a session that takes no message.
     show({ session: session({ conversation: 'read-only' }) });
     await flush();
@@ -966,11 +966,11 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect([button(), present(), hold.boxed()]).toEqual([null, false, false]);
     chatTab(false);
-    expect([button()?.getAttribute('aria-label'), present()]).toEqual([HOLD_NAME, true]);
+    expect([button()?.getAttribute('aria-label'), present()]).toEqual([t('conversation.hold.button.tip'), true]);
     chatTab(true);
     portrait(false);
     await flush();
-    expect([button()?.getAttribute('aria-label'), present(), hold.boxed()]).toEqual([HOLD_BOX_NAME, true, true]);
+    expect([button()?.getAttribute('aria-label'), present(), hold.boxed()]).toEqual([t('conversation.hold.box.tip'), true, true]);
     close();
   });
 
@@ -1094,7 +1094,7 @@ describe('the hold-to-talk button', () => {
         reveal(one);
         await flush();
         // Outside the phone's layout, the button then holds the composer's mic.
-        expect([one.button()?.getAttribute('aria-label') ?? null, FakeDictation.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([phone ? null : HOLD_BOX_NAME, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
+        expect([one.button()?.getAttribute('aria-label') ?? null, FakeDictation.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([phone ? null : t('conversation.hold.box.tip'), true, 'draft\n\nopen the logs', t('conversation.hold.kept.error'), []]);
         expect(one.composer.dictating(), why).toBe(false);
         one.close();
         localStorage.clear();
@@ -1107,7 +1107,7 @@ describe('the hold-to-talk button', () => {
 
     type('draft');
     maximize(true);
-    expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([true, HOLD_NAME]);
+    expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([true, t('conversation.hold.button.tip')]);
     pointer('pointerdown');
     FakeDictation.last!.listen();
     FakeDictation.last!.hear(['open the logs', true]);
@@ -1170,7 +1170,7 @@ describe('the hold-to-talk button', () => {
     FakeDictation.last!.hear(['check', true], ['the logs', false]);
     pointer('pointerup', 0, 0, 1, 1_000 + HOLD_PRESS_MS - 1);
     await flush();
-    expect([sends, box.value, error(), FakeDictation.last!.aborted, button()!.className]).toEqual([[], 'a draft\n\ncheck the logs', HOLD_BELOW, true, 'hold-talk idle off']);
+    expect([sends, box.value, error(), FakeDictation.last!.aborted, button()!.className]).toEqual([[], 'a draft\n\ncheck the logs', t('conversation.hold.below.note'), true, 'hold-talk idle off']);
     // With no words, it says nothing.
     type('');
     pointer('pointerdown', 0, 0, 1, 2_000);
@@ -1226,7 +1226,7 @@ describe('the hold-to-talk key', () => {
     await flush();
     expect(button()).toBeNull();
     expect(line()!.className).toBe('hold-talk-line held alone');
-    expect(line()!.textContent).toBe(`${HOLD_LISTENING}${KEY_CANCEL_HINT}`);
+    expect(line()!.textContent).toBe(`${t('conversation.hold.listening.status')}${t('conversation.hold.keyCancel.note')}`);
 
     // The held key's repeats neither type nor scroll, and change nothing.
     expect(key('keydown', { ...CTRL_SPACE, repeat: true })).toBe(false);
@@ -1235,7 +1235,7 @@ describe('the hold-to-talk key', () => {
     FakeDictation.last!.hear(['check the logs', true]);
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     await flush();
-    expect(line()!.textContent).toBe(`check the logs${KEY_CANCEL_HINT}`);
+    expect(line()!.textContent).toBe(`check the logs${t('conversation.hold.keyCancel.note')}`);
 
     // Space released before Ctrl ends the hold.
     expect(key('keyup', { code: 'Space', key: ' ', ctrlKey: true })).toBe(false);
@@ -1295,7 +1295,7 @@ describe('the hold-to-talk key', () => {
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     key('keyup', CTRL_SPACE, 2_000 + HOLD_PRESS_MS - 1);
     await flush();
-    expect([sends, box.value, error(), composer.dictating(), composer.hidden()]).toEqual([[], 'a draft\n\ncheck the logs', HOLD_BELOW, false, true]);
+    expect([sends, box.value, error(), composer.dictating(), composer.hidden()]).toEqual([[], 'a draft\n\ncheck the logs', t('conversation.hold.below.note'), false, true]);
     close();
   });
 
@@ -1331,7 +1331,7 @@ describe('the hold-to-talk key', () => {
     FakeDictation.last!.hear(['half a thought', true]);
     window.dispatchEvent(new Event('blur'));
     await flush();
-    expect([box.value, error(), FakeDictation.last!.aborted]).toEqual(['half a thought', holdLost(HOLD_LOST.blur, true), true]);
+    expect([box.value, error(), FakeDictation.last!.aborted]).toEqual(['half a thought', holdLost(t('conversation.holdLost.blur.error'), true), true]);
     key('keyup', CTRL_SPACE);
     await flush();
     expect(sends).toEqual([]);
@@ -1343,7 +1343,7 @@ describe('the hold-to-talk key', () => {
 
     expect(key('keydown', CTRL_SPACE)).toBe(false);
     await flush();
-    expect([FakeDictation.made.length, line(), toastBox.current()?.text]).toEqual([0, null, HOLD_WHY.noMessage]);
+    expect([FakeDictation.made.length, line(), toastBox.current()?.text]).toEqual([0, null, t('conversation.hold.noMessage.note')]);
     close();
   });
 
@@ -1401,7 +1401,7 @@ describe('the hold-to-talk key', () => {
     expect(key('keydown', { code: 'F8', key: 'F8' })).toBe(false);
     expect(key('keydown', { code: 'F8', key: 'F8', repeat: true })).toBe(false);
     await flush();
-    expect(line()!.textContent).toBe(`${HOLD_LISTENING}${KEY_CANCEL_HINT}`);
+    expect(line()!.textContent).toBe(`${t('conversation.hold.listening.status')}${t('conversation.hold.keyCancel.note')}`);
     key('keyup', { code: 'F8', key: 'F8' });
     expect(heard).toEqual(['keydown Space']);
     document.removeEventListener('keydown', listen);
@@ -1426,11 +1426,11 @@ describe('the hold-to-talk key', () => {
   it('says why instead of listening while another work item opens, though the composer still shows', async () => {
     const { cover, toastBox, close } = start({}, { touch: false, composerShown: true, phone: false });
 
-    cover(HOLD_WHY.opening);
+    cover(t('conversation.hold.opening.note'));
     expect(key('keydown', CTRL_SPACE)).toBe(false);
     key('keyup', CTRL_SPACE);
     await flush();
-    expect([FakeDictation.made.length, toastBox.current()?.text, toastBox.current()?.tone]).toEqual([0, HOLD_WHY.opening, 'default']);
+    expect([FakeDictation.made.length, toastBox.current()?.text, toastBox.current()?.tone]).toEqual([0, t('conversation.hold.opening.note'), 'default']);
     close();
   });
 
@@ -1446,7 +1446,7 @@ describe('the hold-to-talk key', () => {
       FakeDictation.last!.listen();
       FakeDictation.last!.hear(['fix the login', true]);
       await flush();
-      expect([box.value, document.querySelector('.mic-hold-line')!.textContent, mic().className, line()]).toEqual(['draft fix the login', MIC_KEY_SEND, 'mic listening held', null]);
+      expect([box.value, document.querySelector('.mic-hold-line')!.textContent, mic().className, line()]).toEqual(['draft fix the login', t('conversation.mic.keySend.note'), 'mic listening held', null]);
       expect(key('keyup', { code: 'ControlLeft', key: 'Control' })).toBe(false);
       await flush();
       expect([sends.map((one) => one['text']), box.value]).toEqual([['draft fix the login'], '']);

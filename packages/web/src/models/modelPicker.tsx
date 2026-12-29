@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
 import { offeredEfforts } from '@volant/domain/harnesses/models';
+import { t } from '../language/pageTexts.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton, stepFocus } from '../shell/menu.js';
 import { useReadDelay } from '../shell/readDelay.js';
@@ -119,9 +120,9 @@ export function sourceNote(source: string, value: ModelPreference, reset: () => 
     <span>{source}</span>
   ) : (
     <>
-      <span>Your choice</span>
+      <span>{t('models.yourChoice.note')}</span>
       <button type="button" class="mp-link" data-action="model-reset" onClick={reset}>
-        Reset
+        {t('common.reset.label')}
       </button>
     </>
   );
@@ -164,7 +165,7 @@ function Closed({ props }: { props: ModelPickerProps }) {
   const marks = (
     <>
       {bypass === null ? null : (
-        <span class="mp-bypass" data-tip={`Permission mode: ${bypass}`} role="img" aria-label={`Permission mode: ${bypass}`}>
+        <span class="mp-bypass" data-tip={t('models.permissionMode.label', { mode: bypass })} role="img" aria-label={t('models.permissionMode.label', { mode: bypass })}>
           <BypassShield />
         </span>
       )}
@@ -197,7 +198,7 @@ function Closed({ props }: { props: ModelPickerProps }) {
       <span class="mp-closed-text">
         {unresolved ?? text.model}
         {levels === '' ? null : <span class="mp-levels"> · {levels}</span>}
-        {scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
+        {scope === undefined && text.harness !== undefined ? <span class="mp-in"> {t('models.inHarness.label', { harness: text.harness.mark.label })}</span> : null}
       </span>
       {marks}
     </>
@@ -207,8 +208,8 @@ function Closed({ props }: { props: ModelPickerProps }) {
 /** The selector: its field and, open, its list; a plain label while nothing can be chosen. */
 export function ModelPicker(props: ModelPickerProps) {
   const { variant = 'field', disabled = false } = props;
-  const label = 'Model and harness';
-  const buttonClass = `${variant === 'chip' ? 'bar-dropdown mp-field mp-chip-field' : 'dialog-select mp-field'}${props.held === true ? ' mp-held' : ''}`;
+  const label = t('models.picker.label');
+  const buttonClass = `${variant === 'chip' ? 'bar-dropdown mp-field mp-chip-field' : 'dialog-select mp-field'}${props.held === true ? ' mp-held' : ''}`; // not UI text: class names
 
   if (props.readOnly !== undefined) {
     return (
@@ -486,11 +487,11 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
   const { effort = null, speed = null } = shownChoice(shown, harness?.list ?? null);
   const effortLevel: Level | null =
     checked !== undefined && effort !== null
-      ? { key: 'effort', label: 'Effort', value: effortLabel(effort), choices: offeredEfforts(checked.efforts, props.extremeEffort === true, effort).map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, blocked: off, pick: (level: string) => setLevel('effort', level) }
+      ? { key: 'effort', label: t('models.effort.label'), value: effortLabel(effort), choices: offeredEfforts(checked.efforts, props.extremeEffort === true, effort).map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, blocked: off, pick: (level: string) => setLevel('effort', level) }
       : null;
   const speedLevel: Level | null =
     checked !== undefined && speed !== null && props.speeds !== false
-      ? { key: 'speed', label: 'Speed', value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, blocked: off, pick: (level: string) => setLevel('speed', level) }
+      ? { key: 'speed', label: t('models.speed.label'), value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, blocked: off, pick: (level: string) => setLevel('speed', level) }
       : null;
   const chosenMode = modes?.choices.find((one) => one.value === modes.chosen);
   const modeOff = off || modes?.blocked !== undefined;
@@ -499,7 +500,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
     <div ref={body} class={`mp-body${props.frozen === undefined ? '' : ' mp-frozen-on'}${here ? '' : ' mp-browsing'}`} onKeyDown={keyDown}>
       <div class="mp-top" style={{ '--mp-models': String(most), '--mp-rails': String(listed.length) }}>
         {listed.length < 2 ? null : (
-          <div class="mp-rail" role="group" aria-label="Harness">
+          <div class="mp-rail" role="group" aria-label={t('models.harness.label')}>
             {listed.map((one) => (
               <button
                 type="button"
@@ -567,8 +568,8 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
                 })}
               </div>
             ))}
-            {groups.length === 0 && harness !== undefined && harness.unavailable === undefined ? <p class="mp-note">{named} shows no models yet. Settings › Models and harnesses lists them.</p> : null}
-            {listed.length === 0 ? <p class="mp-note">No harness can run here.</p> : null}
+            {groups.length === 0 && harness !== undefined && harness.unavailable === undefined ? <p class="mp-note">{t('models.none.empty', { harness: named })}</p> : null}
+            {listed.length === 0 ? <p class="mp-note">{t('models.noHarness.empty')}</p> : null}
           </div>
           {effortLevel === null ? null : (
             <div class="mp-level-rows">
@@ -583,8 +584,8 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
           )}
         </div>
         {speedLevel === null || flyout !== 'speed' ? null : (
-          <div ref={flyoutBox} class="mp-flyout mp-speed-flyout" role="group" aria-label="Speed">
-            <p class="mp-flyout-title">Speed</p>
+          <div ref={flyoutBox} class="mp-flyout mp-speed-flyout" role="group" aria-label={t('models.speed.label')}>
+            <p class="mp-flyout-title">{t('models.speed.label')}</p>
             {speedLevel.choices.map((one, rank) => {
               const on = one.value === speedLevel.chosen;
               return (
@@ -608,8 +609,8 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
           </div>
         )}
         {modes === undefined || flyout !== 'modes' ? null : (
-          <div ref={flyoutBox} class="mp-flyout" role="group" aria-label="Permissions">
-            <p class="mp-flyout-title">Permissions</p>
+          <div ref={flyoutBox} class="mp-flyout" role="group" aria-label={t('models.permissions.label')}>
+            <p class="mp-flyout-title">{t('models.permissions.label')}</p>
             {modes.choices.map((one) => {
               const on = one.value === modes.chosen;
               return (
@@ -645,7 +646,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
               data-action="speed-menu"
               aria-haspopup="true"
               aria-expanded={flyout === 'speed'}
-              aria-label={`Speed: ${speedLevel.value}`}
+              aria-label={t('models.speedShown.label', { speed: speedLevel.value })}
               data-tip={speedLevel.value}
               disabled={blocked || speedLevel.blocked}
               onClick={() => (flyout === 'speed' ? shutFlyout() : setFlyout('speed'))}
@@ -663,7 +664,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
               data-action="permission-menu"
               aria-haspopup="true"
               aria-expanded={flyout === 'modes'}
-              aria-label={`Permissions: ${chosenMode?.label ?? ''}`}
+              aria-label={t('models.permissionsShown.label', { mode: chosenMode?.label ?? '' })}
               data-tip={modes.blocked}
               disabled={blocked}
               onClick={() => (flyout === 'modes' ? shutFlyout() : setFlyout('modes'))}

@@ -7,6 +7,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
 import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
+import { t } from '../language/pageTexts.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import { useCut } from '../shell/useCut.js';
 import { showWorking } from '../shell/working.js';
@@ -27,7 +28,7 @@ export function codeSpans(text: string): (string | VNode)[] {
 
 /** Who asks, as the card's title says it: the session's agent by its harness's name, or one of its agents. */
 export function askerText(card: Pick<PermissionCard, 'asker' | 'tool'>, who: string): string {
-  return card.asker.kind === 'main' ? `${who} asks to use ${card.tool}` : `${who}'s ${card.asker.label} asks to use ${card.tool}`;
+  return card.asker.kind === 'main' ? t('conversation.permission.asks.label', { who, tool: card.tool }) : t('conversation.permission.agentAsks.label', { who, agent: card.asker.label, tool: card.tool });
 }
 
 /** The time left before the agent decides itself, as m:ss, and none once it passed. */
@@ -50,8 +51,8 @@ function Countdown({ expires, now }: { expires: number; now: () => number }): VN
   const left = timeLeft(expires, now());
 
   return left === null ? null : (
-    <span class="permission-countdown" data-tip="The agent decides by itself when this runs out.">
-      Ends in {left}
+    <span class="permission-countdown" data-tip={t('conversation.permission.countdown.tip')}>
+      {t('conversation.permission.countdown.status', { time: left })}
     </span>
   );
 }
@@ -117,7 +118,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
   const links = [
     actions.openConsole === null ? null : (
       <button type="button" class="link" data-action="open-console" onClick={actions.openConsole}>
-        {more ? 'More choices…' : 'Open console'}
+        {t(more ? 'conversation.permission.moreChoices.label' : 'common.openConsole.label')}
       </button>
     ),
   ].filter((one) => one !== null);
@@ -147,7 +148,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
         {cut && screen === null ? (
           // Above the text it opens, so it stays where it was clicked; a native fold, so the conversation's pane holds its place (conversationPane.tsx).
           <details class="permission-toggle" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-            <summary>{open ? 'Show less' : 'Show more'}</summary>
+            <summary>{t(open ? 'common.showLess.label' : 'common.showMore.label')}</summary>
           </details>
         ) : null}
       </div>
@@ -157,7 +158,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
           {card.why === null ? null : <p class="permission-why">{card.why}</p>}
           {card.detail === null ? null : (
             <details class="permission-detail">
-              <summary>Details</summary>
+              <summary>{t('conversation.permission.details.label')}</summary>
               <pre>{card.detail}</pre>
             </details>
           )}
@@ -177,12 +178,12 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
                     {...(isArmed ? { ref: armedButton } : {})}
                     onClick={(event) => press(event, decision)}
                   >
-                    {isArmed ? <>Press again: {codeSpans(decision.label)}</> : codeSpans(decision.label)}
+                    {codeSpans(isArmed ? t('conversation.permission.pressAgain.label', { choice: decision.label }) : decision.label)}
                   </button>
                 );
               })}
           </div>
-          {armed === null ? null : <p class="permission-armed">It applies to later prompts too.</p>}
+          {armed === null ? null : <p class="permission-armed">{t('conversation.permission.laterToo.note')}</p>}
           {reasoned === undefined ? null : (
             <div class="permission-deny">
               <input
@@ -224,16 +225,16 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
 export function serverRequestCard(request: ServerRequest): PermissionCard {
   return {
     id: `${request.kind}:${request.id}`,
-    tool: request.kind === 'message-approval' ? 'a message' : 'a new work item',
+    tool: request.kind === 'message-approval' ? t('conversation.request.message.label') : t('conversation.request.workItem.label'),
     summary: request.summary,
     detail: request.detail,
     asker: { kind: 'main' },
-    why: request.kind === 'message-approval' ? `To ${request.machine}:${request.target}` : `On ${request.machine}: ${request.options}`,
+    why: request.kind === 'message-approval' ? t('conversation.request.to.note', { target: `${request.machine}:${request.target}` }) : t('conversation.request.on.note', { environment: request.machine, options: request.options }),
     since: request.since,
     expires: null,
     decisions: [
-      { id: 'allow', kind: 'allow-once', label: 'Allow for this work item' },
-      { id: 'deny', kind: 'deny', label: 'Deny' },
+      { id: 'allow', kind: 'allow-once', label: t('conversation.request.allow.label') },
+      { id: 'deny', kind: 'deny', label: t('conversation.request.deny.label') },
     ],
     more: false,
     notNow: null,
@@ -244,5 +245,5 @@ export function serverRequestCard(request: ServerRequest): PermissionCard {
 export function ServerRequestView({ request, values, answer, requestValue, now }: { request: ServerRequest; values: ReadonlyMap<string, string>; answer: (requestId: number, decision: 'allow' | 'deny') => Promise<string | null>; requestValue: PermissionCardActions['requestValue']; now: () => number }): VNode {
   const actions: PermissionCardActions = { answerPermission: (_id, decision) => answer(request.id, decision === 'allow' ? 'allow' : 'deny'), requestValue, openConsole: null };
 
-  return <PermissionCardView card={serverRequestCard(request)} who="Volant Code" values={values} actions={actions} now={now} title={request.kind === 'message-approval' ? `Let this work item message sessions on ${request.machine}?` : `Let this work item start work items on ${request.machine}?`} />;
+  return <PermissionCardView card={serverRequestCard(request)} who={t('common.product.label')} values={values} actions={actions} now={now} title={t(request.kind === 'message-approval' ? 'conversation.request.message.question' : 'conversation.request.workItem.question', { environment: request.machine })} />;
 }

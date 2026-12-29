@@ -1,6 +1,7 @@
 // The composer's chip that says where a message goes: the environment that holds the shown work item and its project, with the repository,
 // folder and playbook behind a press.
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { MachineIcon } from '../connection/machineIcon.js';
 import type { Machine } from '../connection/machineIcon.js';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
@@ -79,14 +80,14 @@ function PlaceFacts({ view }: { view: PlaceView }): VNode {
 
   return (
     <dl class="place-facts">
-      <dt>Environment</dt>
+      <dt>{t('common.environment.label')}</dt>
       <dd>
         <MachineIcon icon={view.machine.icon} />
         {view.machine.name}
       </dd>
       {project === null ? null : (
         <>
-          <dt>Project</dt>
+          <dt>{t('common.project.label')}</dt>
           <dd>
             <ProjectTile project={project} size="row" />
             {project.name}
@@ -95,7 +96,7 @@ function PlaceFacts({ view }: { view: PlaceView }): VNode {
       )}
       {repository === null ? null : (
         <>
-          <dt>Repository</dt>
+          <dt>{t('common.repository.label')}</dt>
           <dd>
             <span class="codicon codicon-repo" aria-hidden="true"></span>
             {repository.name}
@@ -105,16 +106,16 @@ function PlaceFacts({ view }: { view: PlaceView }): VNode {
       )}
       {folder === null ? null : (
         <>
-          <dt>Folder</dt>
+          <dt>{t('common.folder.label')}</dt>
           <dd class="place-folder">
             <code>{folder}</code>
-            <CopyButton key={folder} class="icon" label="Copy folder" data={{ 'data-action': 'place-copy-folder' }} onCopy={() => copyText(folder)} />
+            <CopyButton key={folder} class="icon" label={t('conversation.place.copyFolder.label')} data={{ 'data-action': 'place-copy-folder' }} onCopy={() => copyText(folder)} />
           </dd>
         </>
       )}
       {playbook === null ? null : (
         <>
-          <dt>Playbook</dt>
+          <dt>{t('common.playbook.label')}</dt>
           <dd>
             <i>{playbook}</i>
           </dd>
@@ -130,7 +131,7 @@ function PlaceFacts({ view }: { view: PlaceView }): VNode {
  */
 export function PlaceChip({ view }: { view: PlaceView }): VNode {
   const shown = [view.environment, view.project].filter((one) => one !== null).join(' · ');
-  const named = `Runs in ${shown}`;
+  const named = t('conversation.place.chip.label', { place: shown });
 
   return (
     <MenuButton
@@ -159,13 +160,13 @@ export function PlaceChip({ view }: { view: PlaceView }): VNode {
           </span>
         </>
       }
-      sheet={{ title: 'Runs in', class: 'place-sheet' }}
+      sheet={{ title: t('conversation.place.runsIn.label'), class: 'place-sheet' }}
     >
       {(_close, inSheet) =>
         inSheet ? (
           <PlaceFacts view={view} />
         ) : (
-          <div class="glass menu place-panel" role="dialog" aria-label="Runs in">
+          <div class="glass menu place-panel" role="dialog" aria-label={t('conversation.place.runsIn.label')}>
             <PlaceFacts view={view} />
           </div>
         )

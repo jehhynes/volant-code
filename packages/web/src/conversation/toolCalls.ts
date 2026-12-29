@@ -1,6 +1,7 @@
 // A chapter's tool calls, read from its harness's record when the page opens the chapter's calls line (`conversation-tool-calls`).
 import { CONVERSATION_TOOL_CALLS } from '@volant/shared/routes/conversationRoutes';
 import type { ToolCallsPage } from '@volant/shared/routes/conversationRoutes';
+import { t } from '../language/pageTexts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { keyText } from '../connection/environment.js';
 import type { CallRoute } from './earlierItems.js';
@@ -32,7 +33,7 @@ export function toolCalls(callRoute: CallRoute, connection: Pick<ConnectionSlice
         return null;
       }
 
-      return 'value' in answer ? answer.value : { error: typeof answer.failed.body['error'] === 'string' ? answer.failed.body['error'] : 'The tool call list could not be read.' };
+      return 'value' in answer ? answer.value : { error: typeof answer.failed.body['error'] === 'string' ? answer.failed.body['error'] : t('conversation.calls.unread.error') };
     },
   };
 }

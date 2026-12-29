@@ -5,7 +5,7 @@
  * Show less always shows, with its Copy except on a touch screen.
  */
 import type { VNode } from 'preact';
-import { timeAt } from '../language/pageTexts.js';
+import { t, timeAt } from '../language/pageTexts.js';
 import type { MessageHold, MessageView } from '@volant/shared/routes/conversationRoutes';
 import { fullTime } from '../shell/formatTime.js';
 
@@ -55,9 +55,9 @@ export function voiceMark(item: { origin: string }, details: boolean): VNode | n
   }
 
   return (
-    <span class="voice-mark" data-tip="Dictated">
+    <span class="voice-mark" data-tip={t('conversation.message.dictated.tip')}>
       <span class="codicon codicon-mic" aria-hidden="true"></span>
-      <span>dictated</span>
+      <span>{t('conversation.message.dictated.label')}</span>
     </span>
   );
 }
@@ -78,7 +78,7 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
         {/* What holds it is answered or cleared in the terminal; a message behind another waits on that one. */}
         {item.hold.on === 'queue' || openConsole == null ? null : (
           <button class="resend" type="button" data-action="open-console" onClick={openConsole}>
-            Open console
+            {t('common.openConsole.label')}
           </button>
         )}
       </>
@@ -88,17 +88,17 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
   if (item.delivery === 'unconfirmed') {
     return (
       <>
-        <span class="delivery uncertain">{because('Not confirmed', item.error)}</span>
+        <span class="delivery uncertain">{because(t('conversation.message.notConfirmed.status'), item.error)}</span>
         {resend === undefined ? null : (
           <button class="resend" type="button" onClick={resend}>
-            Send again
+            {t('common.sendAgain.label')}
           </button>
         )}
       </>
     );
   }
 
-  return item.delivery === 'uncertain' ? <span class="delivery uncertain">{because('uncertain', item.error)}</span> : null;
+  return item.delivery === 'uncertain' ? <span class="delivery uncertain">{because(t('conversation.message.uncertain.status'), item.error)}</span> : null;
 }
 
 /** `state` with its reason, where one is known. */
@@ -108,10 +108,10 @@ const because = (state: string, reason: string | null | undefined): string => (r
 export function holdText(hold: MessageHold): string {
   switch (hold.on) {
     case 'permission':
-      return 'Waits for your answer to the permission prompt';
+      return t('conversation.message.heldPermission.status');
     case 'queue':
-      return 'Waits behind an earlier message';
+      return t('conversation.message.heldQueue.status');
     default:
-      return `Waits: ${hold.reason}`;
+      return t('conversation.message.held.status', { why: hold.reason });
   }
 }

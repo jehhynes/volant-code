@@ -10,7 +10,7 @@ import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
 /** The folders and files of src whose text is not in the language files yet. Take one off when its text is; add none, so a new folder is checked. */
-const NOT_CONVERTED = ['changes', 'console', 'conversation', 'diff', 'documents', 'files', 'markdown', 'models', 'plugins', 'tabs', 'worktrees'];
+const NOT_CONVERTED = ['changes', 'console', 'diff', 'documents', 'files', 'markdown', 'plugins', 'tabs', 'worktrees'];
 /** What marks a string on its line that is no UI text though it reads as one, with the reason. */
 const MARK = /\/\/ not UI text: \S/;
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
@@ -43,7 +43,7 @@ function named(node) {
 
 /** Whether `text` holds two words in a row, or a word beside a value (`…`), so it reads as wording, and is no selector, CSS or markup. */
 function wording(text) {
-  return /(?:\p{L}{2}|…)[,;:.]? \p{L}{2}|\p{L}{2} …/u.test(text) && !/^\s*(?:<\/?[a-z]|[.#:]{1,2}[a-z]|\[[a-z-]+[\]~|^$*=]|--[a-z]|\((?:hover|pointer|display-mode|prefers|min|max)\b)/.test(text) && !/\{[^"}]*:[^"}]*\}|\[[a-z-]+[~|^$*]?="/.test(text);
+  return /(?:\p{L}{2}|…)[,;:.]? \p{L}{2}|\p{L}{2} …/u.test(text) && !/^\s*(?:<\/?[a-z]|[.#:]{1,2}[a-z]|\[[a-z-]+[\]~|^$*=]|--[a-z]|\((?:hover|pointer|display-mode|orientation|prefers|min|max)\b)/.test(text) && !/\{[^"}]*:[^"}]*\}|\[[a-z-]+[~|^$*]?="/.test(text);
 }
 
 /** The attributes and properties that take codes in words, such as class names. */

@@ -64,7 +64,7 @@ export function composerList(store: Store, server: Pick<ComposerServer, 'request
       const { name, file } = open.list.items[index];
       const command = file === undefined ? editing.choose(name) : `/${name} `;
       // No harness knows a command folder's command, so it goes as an ordinary message whose text names the file.
-      const text = file === undefined ? command : `${command}\n\nCommand file: \`${file}\``;
+      const text = file === undefined ? command : `${command}\n\nCommand file: \`${file}\``; // not UI text: the message the agent reads
 
       if (file !== undefined) editing.changed(text);
       chosen = { text, caret: command.length };

@@ -1,10 +1,12 @@
 // The composer: its Sent line, the line on what Send will do, its box with the `@` and `/` lists, the attached files, the text and the live words,
 // the footer's controls, a draft's row of chips above it, and the notes above that; each control with its handler.
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ComponentChildren, ComponentProps, RefObject, VNode } from 'preact';
 import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { ModelPicker } from '../models/modelPicker.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -113,7 +115,7 @@ function Menu({ list, active }: { list: ComposerMenu; active: number }) {
   if (list.items.length === 0) {
     return (
       <div class="menu-empty" role="option" aria-disabled="true" aria-selected="false">
-        {list.kind === 'files' ? 'No matching files' : 'No matching commands'}
+        {t(list.kind === 'files' ? 'conversation.composer.noFiles.empty' : 'conversation.composer.noCommands.empty')}
       </div>
     );
   }
@@ -154,7 +156,7 @@ function Box({ view }: { view: ComposerView }) {
         aria-autocomplete="list"
         aria-controls="composer-list"
         aria-activedescendant={options ? composerOptionId(view.menu!.active) : undefined}
-        placeholder={sending ? 'Sending…' : view.placeholder}
+        placeholder={sending ? t('conversation.composer.sending.status') : view.placeholder}
         disabled={view.disabled}
         readOnly={view.readOnly}
         value={view.text}
@@ -181,18 +183,18 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
       <QuestionsChip {...view.chip} />
       {view.chips === null && view.cancel === null ? null : (
         <div class="draft-choices">
-          <div class="draft-chips" role="group" aria-label="Choices">
+          <div class="draft-chips" role="group" aria-label={t('conversation.composer.choices.label')}>
             {view.chips}
           </div>
           {view.cancel === null ? null : (
             <button type="button" class="dialog-button draft-cancel" data-action="draft-cancel" disabled={view.cancel.disabled} onClick={view.cancel.press}>
-              Cancel
+              {t('common.cancel.label')}
             </button>
           )}
         </div>
       )}
       <div class="composer" data-draft-kind={view.kind}>
-        <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : menu.list.kind === 'files' ? 'Files' : 'Slash commands'}>
+        <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : t(menu.list.kind === 'files' ? 'conversation.composer.files.label' : 'conversation.composer.commands.label')}>
           {menu === null ? null : <Menu list={menu.list} active={menu.active} />}
         </div>
         {view.ahead === null ? null : (
@@ -200,7 +202,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class={`codicon codicon-${view.ahead.icon}`} aria-hidden="true"></span>
             <span class="composer-ahead-text">{view.ahead.text}</span>
             <button type="button" class="mp-link" data-action="held-undo" disabled={view.ahead.disabled} onClick={view.ahead.undo}>
-              Undo
+              {t('common.undo.label')}
             </button>
           </div>
         )}
@@ -208,12 +210,12 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <Box view={view} />
         <div class="composer-footer">
           <div class="composer-controls">
-            <MenuButton as="span" anchor="menu-anchor attach-anchor" class="composer-tool attach" name="Attach files" title="Attach files…" icon="attach" disabled={!view.attach} menu="">
+            <MenuButton as="span" anchor="menu-anchor attach-anchor" class="composer-tool attach" name={t('conversation.attach.open.label')} title={t('conversation.attach.open.tip')} icon="attach" disabled={!view.attach} menu="">
               {(close) => (
                 <>
-                  <MenuRow action="attach-paste" icon="clippy" label="Paste from clipboard" onClick={() => (close(true), actions.pasteImage())} />
+                  <MenuRow action="attach-paste" icon="clippy" label={t('conversation.attach.paste.label')} onClick={() => (close(true), actions.pasteImage())} />
                   {/* The browser's file picker, which a phone offers its camera and photos in too. */}
-                  <MenuRow action="attach-pick" icon="folder-opened" label="Choose files…" onClick={() => (close(true), actions.pick(picker.current!))} />
+                  <MenuRow action="attach-pick" icon="folder-opened" label={t('conversation.attach.choose.label')} onClick={() => (close(true), actions.pick(picker.current!))} />
                 </>
               )}
             </MenuButton>
@@ -239,8 +241,8 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             {view.button?.hidden === true ? null : <button
               class={view.button === null ? (view.stop ? 'send stop' : 'send') : view.button.arrow === true ? 'send' : 'send send-text'}
               type="button"
-              data-tip={view.stop ? 'Stop' : (view.button?.title ?? view.sendLabel ?? 'Send (Enter)')}
-              aria-label={view.stop ? 'Stop' : (view.button?.label ?? view.sendLabel ?? 'Send')}
+              data-tip={view.stop ? t('conversation.composer.stop.label') : (view.button?.title ?? view.sendLabel ?? t('conversation.composer.send.tip'))}
+              aria-label={view.stop ? t('conversation.composer.stop.label') : (view.button?.label ?? view.sendLabel ?? t('conversation.composer.send.label'))}
               aria-busy={view.stopping || view.waiting ? 'true' : undefined}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
@@ -261,14 +263,14 @@ export interface SessionNoteActions {
   stop(sessionId: string): Promise<unknown> | void;
 }
 
-/** The earlier session's note, by what a reply in it does (`SessionView.earlier`), and the box's placeholder, which says what a reply does. */
-export const EARLIER_NOTES: Record<EarlierReply, [string, string?]> = {
-  resumes: ['Earlier session.', "Reply to make it the current session…"],
-  beside: ['Earlier session. The current one still runs in this folder.', "Reply to make it current beside the other…"],
-  running: ['Earlier session, still running.', "Reply to make it current again…"],
-  'read-only': ['Earlier session.'],
+/** The keys of the earlier session's note, by what a reply in it does (`SessionView.earlier`), and of the box's placeholder, which says what a reply does. */
+export const EARLIER_NOTES: Record<EarlierReply, [PlainKey, PlainKey?]> = {
+  resumes: ['conversation.earlier.resumes.note', 'conversation.earlier.resumes.placeholder'],
+  beside: ['conversation.earlier.beside.note', 'conversation.earlier.beside.placeholder'],
+  running: ['conversation.earlier.running.note', 'conversation.earlier.running.placeholder'],
+  'read-only': ['conversation.earlier.resumes.note'],
   // A child takes replies as itself: the header's link goes back to its parent, and a reply resumes an ended one as any session's does.
-  child: ['Child session.', 'Message the child session…'],
+  child: ['conversation.earlier.child.note', 'conversation.earlier.child.placeholder'],
 };
 
 const ISSUE_ICONS: Record<IconTone, string> = {
@@ -284,7 +286,7 @@ const ISSUE_ICONS: Record<IconTone, string> = {
  */
 export function renderSubagentNote(owner: SessionView | null, nested: boolean, actions: { back(): void; session(): void; retry(): void }, error: string | null = null): VNode {
   const waits = owner !== null && (owner.waitingFor !== null || (owner.permissions?.length ?? 0) > 0 || owner.interactions.length > 0);
-  const back = `Back to parent ${nested ? 'subagent' : 'session'}`;
+  const back = t(nested ? 'conversation.subagent.backToSubagent.label' : 'conversation.subagent.backToSession.label');
 
   if (error === null && !waits) {
     return (
@@ -298,14 +300,14 @@ export function renderSubagentNote(owner: SessionView | null, nested: boolean, a
   return (
     <div class="session-note subagent-note earlier-warning" role="status">
       <span class={`codicon codicon-${waits ? 'shield' : 'warning'} state-icon tone-attention`} aria-hidden="true"></span>
-      <span class="session-note-text">{[error, waits ? `${owner.title} waits on you.` : null].filter((one) => one !== null).join(' ')}</span>
+      <span class="session-note-text">{[error, waits ? t('conversation.subagent.ownerWaits.note', { session: owner.title }) : null].filter((one) => one !== null).join(' ')}</span>
       {error === null ? null : (
         <button type="button" class="session-resume emphasis" data-action="subagent-retry" onClick={actions.retry}>
-          Retry
+          {t('common.retry.label')}
         </button>
       )}
-      <button type="button" class={`session-resume${error === null ? ' emphasis' : ''}`} data-action="subagent-back" data-tip={waits ? `Go to ${owner.title}` : back} onClick={waits ? actions.session : actions.back}>
-        {waits ? 'Go to it' : 'Back'}
+      <button type="button" class={`session-resume${error === null ? ' emphasis' : ''}`} data-action="subagent-back" data-tip={waits ? t('conversation.subagent.goToOwner.tip', { session: owner.title }) : back} onClick={waits ? actions.session : actions.back}>
+        {t(waits ? 'conversation.subagent.goToOwner.label' : 'common.back.label')}
       </button>
     </div>
   );
@@ -320,7 +322,7 @@ export function renderSessionNote(session: SessionView | null, actions: SessionN
   // to the current session, and Stop session while it still runs; why one takes no reply is the box's placeholder.
   if (earlierOf !== null && session !== null && session.earlier !== 'child') {
     const reply = session.earlier ?? 'read-only';
-    const [text] = EARLIER_NOTES[reply];
+    const text = t(EARLIER_NOTES[reply][0]);
 
     return (
       <div class={`session-note${reply === 'read-only' ? '' : ' earlier-warning'}`} role="status">
@@ -328,11 +330,11 @@ export function renderSessionNote(session: SessionView | null, actions: SessionN
         <span class="session-note-text">{text}</span>
         {reply === 'running' ? (
           <button key={session.id} type="button" class="session-resume emphasis danger" data-action="stop-earlier" onClick={(event) => showWorking(event.currentTarget, () => actions.stop(session.id))}>
-            Stop session
+            {t('conversation.earlier.stop.label')}
           </button>
         ) : null}
         <button type="button" class="session-resume emphasis" data-action="select" data-work-item={String(earlierOf)} onClick={() => actions.showCurrent(earlierOf)}>
-          Show current session
+          {t('conversation.earlier.showCurrent.label')}
         </button>
       </div>
     );
@@ -347,9 +349,9 @@ export function renderSessionNote(session: SessionView | null, actions: SessionN
  */
 export function DraftNote({ draft, phase, harness }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string }) {
   const listed = draft.listed;
-  const unread = draft.inherits?.error == null ? null : `What the new session runs with could not be read: ${draft.inherits.error} Trying again…`;
+  const unread = draft.inherits?.error == null ? null : t('conversation.new.unread.error', { why: draft.inherits.error });
   const problem = listed?.error ?? unread ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
-  const text = phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'No answer: the session may have started.' : problem;
+  const text = phase === 'sending' ? t('conversation.new.starting.status') : phase === 'unknown' ? t('conversation.new.noAnswer.error') : problem;
 
   if (text === null) {
     return null;

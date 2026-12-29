@@ -6,6 +6,8 @@
  */
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
+import { RichText } from '../language/richText.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
@@ -79,37 +81,41 @@ function HowClosed({ one }: { one: LedgerQuestion }) {
   const { answer } = one;
 
   if (one.state === 'withdrawn') {
-    return <>{one.reason === null ? 'withdrawn by the session' : `withdrawn by the session: "${one.reason}"`}</>;
+    return <>{one.reason === null ? t('conversation.card.withdrawn.status') : t('conversation.card.withdrawnWhy.status', { why: one.reason })}</>;
   }
 
   if (one.state === 'dismissed') {
-    return <span data-tip={answer === null ? 'The session is told with your next answers.' : 'The session was told.'}>skipped</span>;
+    return <span data-tip={t(answer === null ? 'conversation.card.willBeTold.tip' : 'conversation.card.wasTold.tip')}>{t('conversation.card.skipped.status')}</span>;
   }
 
   if (one.state === 'replaced') {
     const to = one.replacedBy?.split('#')[0];
 
     return (
-      <>
-        {'replaced by a '}
-        {to === undefined ? 'newer version' : (
-          <button type="button" class="qc-link" data-target-card={to} onClick={() => actions.gotoCard(to)}>
-            newer version
-          </button>
-        )}
-      </>
+      <RichText
+        text={t('conversation.card.replaced.status')}
+        bold={(newer) =>
+          to === undefined ? newer : (
+            <button type="button" class="qc-link" data-target-card={to} onClick={() => actions.gotoCard(to)}>
+              {newer}
+            </button>
+          )
+        }
+      />
     );
   }
 
   return answer === null || answer.sending ? (
-    <>answered</>
+    <>{t('conversation.card.answered.status')}</>
   ) : (
-    <>
-      {'answered in '}
-      <button type="button" class="qc-link" data-target={answer.messageId} onClick={() => actions.gotoMessage(answer.messageId)}>
-        your message
-      </button>
-    </>
+    <RichText
+      text={t('conversation.card.answeredIn.status')}
+      bold={(message) => (
+        <button type="button" class="qc-link" data-target={answer.messageId} onClick={() => actions.gotoMessage(answer.messageId)}>
+          {message}
+        </button>
+      )}
+    />
   );
 }
 
@@ -126,7 +132,7 @@ function OptionText({ option }: { option: LedgerQuestion['question']['options'][
   return (
     <span class="qc-option-body">
       <MarkdownBody tag="span" class="qc-label" webLinks={false}>{trusted(renderInline(option.label))}</MarkdownBody>
-      {option.recommended ? <span class="qc-recommended">Recommended</span> : null}
+      {option.recommended ? <span class="qc-recommended">{t('conversation.card.recommended.label')}</span> : null}
       {option.description === '' ? null : <MarkdownBody tag="span" class="qc-desc" webLinks={false}>{block(sentenceCase(option.description))}</MarkdownBody>}
     </span>
   );
@@ -152,25 +158,30 @@ function ClosedQuestion({ one }: { one: LedgerQuestion }) {
 
           return (
             <li class={on ? 'chosen' : undefined}>
-              <span class={`codicon codicon-${on ? 'check' : 'circle-small'}`} role={on ? 'img' : undefined} aria-label={on ? 'Chosen' : undefined} aria-hidden={on ? undefined : 'true'}></span>
+              <span class={`codicon codicon-${on ? 'check' : 'circle-small'}`} role={on ? 'img' : undefined} aria-label={on ? t('conversation.card.chosen.label') : undefined} aria-hidden={on ? undefined : 'true'}></span>
               <OptionText option={option} />
             </li>
           );
         })}
       </ul>
-      {one.state === 'answered' && answer !== null && answer.other !== '' ? <div class="closed-comment">Your comment: {answer.other}</div> : null}
+      {one.state === 'answered' && answer !== null && answer.other !== '' ? <div class="closed-comment">{t('conversation.card.yourComment.label', { comment: answer.other })}</div> : null}
     </li>
   );
 }
 
+/** The keys that count the questions of each closed state: alone, and beside other states. */
+const CLOSED = {
+  answered: { all: 'conversation.closed.answered.label', part: 'conversation.closed.answeredPart.label' },
+  replaced: { all: 'conversation.closed.replaced.label', part: 'conversation.closed.replacedPart.label' },
+  withdrawn: { all: 'conversation.closed.withdrawn.label', part: 'conversation.closed.withdrawnPart.label' },
+  dismissed: { all: 'conversation.closed.skipped.label', part: 'conversation.closed.skippedPart.label' },
+} as const;
+
 /** Closed questions in words: "1 question answered", or "3 questions closed · 2 answered, 1 withdrawn" where they closed differently. */
 function closedLabel(questions: readonly LedgerQuestion[]): string {
-  const total = `${questions.length} question${questions.length === 1 ? '' : 's'}`;
-  const counts = ([['answered', 'answered'], ['replaced', 'replaced'], ['withdrawn', 'withdrawn'], ['dismissed', 'skipped']] as const)
-    .map(([state, word]) => ({ count: questions.filter((one) => one.state === state).length, word }))
-    .filter(({ count }) => count > 0);
+  const counts = (Object.keys(CLOSED) as Array<keyof typeof CLOSED>).map((state) => ({ count: questions.filter((one) => one.state === state).length, ...CLOSED[state] })).filter(({ count }) => count > 0);
 
-  return counts.length === 1 ? `${total} ${counts[0]!.word}` : `${total} closed · ${counts.map(({ count, word }) => `${count} ${word}`).join(', ')}`;
+  return counts.length === 1 ? t(counts[0]!.all, { count: counts[0]!.count }) : t('conversation.closed.several.label', { count: questions.length, states: counts.map(({ count, part }) => t(part, { count })).join(', ') });
 }
 
 /**
@@ -195,22 +206,19 @@ function ClosedQuestions({ questions, reopen }: { questions: readonly LedgerQues
   return reopen === undefined ? line : (
     <div class="closed-row">
       {line}
-      <button type="button" class="qc-reopen" data-tip="Answer the skipped questions; nothing is sent until you press Send" onClick={reopen}>
-        Answer
+      <button type="button" class="qc-reopen" data-tip={t('conversation.card.reopen.tip')} onClick={reopen}>
+        {t('conversation.card.answer.label')}
       </button>
     </div>
   );
 }
-
-/** What a multi-choice question's card says under it. */
-const MULTI_HINT = 'Select all that apply';
 
 /** The words an assistive reader hears for a step: "Question 2 of 3: How should the source list look on a phone?" */
 export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined): string {
   const steps = cardSteps(card, draft);
   const current = currentStep(card, draft);
 
-  return current === null ? '' : `Question ${steps.indexOf(current) + 1} of ${steps.length}: ${withoutMultiAsk(current.question).replace(/[*_`]/g, '')}${current.question.multi ? ` ${MULTI_HINT}.` : ''}`;
+  return current === null ? '' : t(current.question.multi ? 'conversation.card.stepMulti.status' : 'conversation.card.step.status', { at: steps.indexOf(current) + 1, all: steps.length, question: withoutMultiAsk(current.question).replace(/[*_`]/g, '') });
 }
 
 /**
@@ -238,8 +246,8 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
           data-slug={slug}
           rows={1}
           autocorrect={promptAutocorrect()}
-          placeholder="Comment, or your own answer"
-          aria-label="Comment, or your own answer"
+          placeholder={t('conversation.card.comment.placeholder')}
+          aria-label={t('conversation.card.comment.placeholder')}
           disabled={locked && !dictating}
           value={value}
           onBeforeInput={() => actions.typeOver(card, slug)}
@@ -276,7 +284,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   const slug = question.slug;
   const pick = draft?.picks[slug];
   const locked = !render.canAnswer || render.sending === true;
-  const nameOf = (one: LedgerQuestion, index: number): string => one.question.topic ?? `Question ${index + 1}`;
+  const nameOf = (one: LedgerQuestion, index: number): string => one.question.topic ?? t('conversation.card.question.label', { at: index + 1 });
   const tabs = steps.map((one, index) => {
     const done = picked(draft?.picks[one.question.slug]);
     const name = nameOf(one, index);
@@ -287,7 +295,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         class="qc-tab"
         data-slug={one.question.slug}
         data-tip={name}
-        aria-label={`${name}${done ? ', answered' : ''}`}
+        aria-label={done ? t('conversation.card.tabAnswered.label', { question: name }) : name}
         aria-current={index === at ? 'step' : undefined}
         onClick={() => actions.step(key, one.question.slug)}
       >
@@ -300,9 +308,9 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   const tabbed = steps.length > 1;
   // Skipped questions opened again: they stay skipped until Send, so the X only folds them back.
   const reopened = current.state === 'dismissed';
-  const dismissTip = reopened ? 'Close; the questions stay skipped' : `Dismiss ${card.questions.length - closed.length === 1 ? 'this question' : 'all these questions'}; the session is told with your next answers`;
+  const dismissTip = t(reopened ? 'conversation.card.close.tip' : card.questions.length - closed.length === 1 ? 'conversation.card.dismissOne.tip' : 'conversation.card.dismissAll.tip');
   const dismiss = render.canAnswer ? (
-    <button type="button" class="icon qc-dismiss" data-tip={dismissTip} aria-label={reopened ? 'Close' : 'Dismiss'} disabled={locked} onClick={(event) => showWorking(event.currentTarget, () => actions.dismissAll(key))}>
+    <button type="button" class="icon qc-dismiss" data-tip={dismissTip} aria-label={t(reopened ? 'common.close.label' : 'common.dismiss.label')} disabled={locked} onClick={(event) => showWorking(event.currentTarget, () => actions.dismissAll(key))}>
       <span class="codicon codicon-close" aria-hidden="true"></span>
     </button>
   ) : null;
@@ -324,7 +332,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
       data-card-key={key}
       data-step={slug}
       role="group"
-      aria-label={`Questions: question ${at + 1} of ${steps.length}`}
+      aria-label={t('conversation.card.group.label', { at: at + 1, all: steps.length })}
       tabIndex={-1}
       onKeyDown={(event) => actions.key(key, event)}
     >
@@ -344,7 +352,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
       {question.context === '' ? null : <MarkdownBody class="qc-context" webLinks={false}>{block(question.context)}</MarkdownBody>}
       {question.multi ? (
         <div class="qc-hint" id={hintId}>
-          {MULTI_HINT}
+          {t('conversation.card.multi.note')}
         </div>
       ) : null}
       <div class="qc-options" role={question.multi ? 'group' : 'radiogroup'} aria-label={plain(shown)} aria-describedby={question.multi ? hintId : undefined}>
@@ -368,14 +376,14 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
       <CommentField card={key} slug={slug} value={pick?.other ?? ''} locked={locked} mic={render.mic ?? null} />
       {later === 0 ? null : (
         <p class="qc-later">
-          {`${later} more question${later === 1 ? '' : 's'} after these`}
+          {t('conversation.card.later.note', { count: later })}
         </p>
       )}
       {render.canAnswer ? (
         <div class="qc-footer">
           {!sends && !picked(pick) && heard !== slug ? (
-            <button type="button" class="qc-skip" data-tip="You can come back to it until you send" disabled={locked} onClick={() => actions.step(key, 'next')}>
-              Skip question
+            <button type="button" class="qc-skip" data-tip={t('conversation.card.skip.tip')} disabled={locked} onClick={() => actions.step(key, 'next')}>
+              {t('conversation.card.skip.label')}
             </button>
           ) : null}
           {render.error == null ? null : (
@@ -389,7 +397,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
             </button>
           ) : (
             <button type="button" class="qc-primary qc-next" disabled={locked || (!picked(pick) && heard !== slug)} onClick={() => actions.step(key, 'next')}>
-              Next
+              {t('common.next.label')}
             </button>
           )}
         </div>

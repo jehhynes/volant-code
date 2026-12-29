@@ -1,6 +1,7 @@
 // A press that holds a mic, which the hold-to-talk button (holdToTalk.tsx) and the composer's mic (composerFeature.tsx) share: the pointer
 // that pressed and where, whether it slid clearly away (`HOLD_CANCEL_PX`) and whether it lasted past `HOLD_PRESS_MS`. The hold-to-talk key (`keyHold`) is the same press made with a key.
 // How long a press lasted is what its events' times say, so a busy page, whose timers and events run late, never takes a tap for a hold.
+import { t } from '../language/pageTexts.js';
 import { matchesKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 
@@ -11,20 +12,8 @@ import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 export const HOLD_CANCEL_PX = 80;
 /** How long a press on the composer's mic lasts before it is a hold, which sends the box on its release, rather than a tap, which turns dictation on or off. */
 export const HOLD_PRESS_MS = 300;
-/** The line while the finger is slid away from a hold in the composer's box, whose words stay there. */
-export const HOLD_KEEP = 'Release to keep without sending';
-/** Why a hold ended before its release, which {@link holdLost} says. */
-export const HOLD_LOST = {
-  hidden: 'the page went into the background',
-  blur: 'the window lost focus',
-  touch: 'the browser took the touch',
-  otherMic: 'another mic started',
-  offline: 'the connection to Volant Code was lost',
-  gone: 'the button went away',
-  moved: 'the conversation changed during the hold',
-} as const;
 /** What a hold that ended before its release says: where its words went, or with none, only why. */
-export const holdLost = (why: string, heard: boolean): string => (heard ? `Hold to talk sent nothing: ${why}. What you said is below the draft.` : `Dictation stopped: ${why}.`);
+export const holdLost = (why: string, heard: boolean): string => t(heard ? 'conversation.holdLost.heard.error' : 'conversation.holdLost.silent.error', { why });
 
 /** What a press tells the mic it holds. */
 export interface PressCalls {
@@ -154,8 +143,6 @@ export function pressHold(calls: PressCalls) {
 
 export type PressHandlers = ReturnType<typeof pressHold>['handlers'];
 
-/** The line while the hold-to-talk key is held, which Esc cancels. */
-export const KEY_CANCEL_HINT = 'Esc to cancel';
 /** Why a key's hold ended before its release: the window lost focus or the page went into the background, so its release may never come. */
 export type KeyLost = 'blur' | 'hidden';
 
@@ -339,4 +326,4 @@ export function keyFree(page: Pick<Document, 'activeElement' | 'body' | 'querySe
 }
 
 /** Why a key's hold ended before its release, which {@link holdLost} says. */
-export const keyLostWhy = (cause: KeyLost): string => (cause === 'blur' ? HOLD_LOST.blur : HOLD_LOST.hidden);
+export const keyLostWhy = (cause: KeyLost): string => (cause === 'blur' ? t('conversation.holdLost.blur.error') : t('conversation.holdLost.hidden.error'));

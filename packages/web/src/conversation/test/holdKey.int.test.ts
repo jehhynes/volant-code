@@ -7,8 +7,9 @@ import esbuild from 'esbuild';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
+import { t } from '../../language/pageTexts.js';
 import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
-import { HOLD_PRESS_MS, KEY_CANCEL_HINT } from '../pressHold.js';
+import { HOLD_PRESS_MS } from '../pressHold.js';
 
 let browser: Browser;
 let html: string;
@@ -77,7 +78,7 @@ describe('the hold-to-talk key in a real browser', () => {
     await hold(page);
     await hear(page, 'fix the login');
     await expect.poll(() => box(page).inputValue()).toBe('draft fix the login');
-    expect(await page.locator('.mic-hold-line').textContent()).toContain(KEY_CANCEL_HINT);
+    expect(await page.locator('.mic-hold-line').textContent()).toContain(t('conversation.hold.keyCancel.note'));
     await page.keyboard.up('Space');
     await page.keyboard.up('Control');
     await expect.poll(() => sent(page)).toEqual(['draft fix the login']);
@@ -113,7 +114,7 @@ describe('the hold-to-talk key in a real browser', () => {
 
     const line = page.locator('#hold-talk .hold-talk-line.alone');
 
-    await expect.poll(() => line.textContent()).toBe(`open the logs${KEY_CANCEL_HINT}`);
+    await expect.poll(() => line.textContent()).toBe(`open the logs${t('conversation.hold.keyCancel.note')}`);
 
     const placed = (await line.boundingBox())!;
 

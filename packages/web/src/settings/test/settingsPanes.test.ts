@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
+import { t } from '../../language/pageTexts.js';
 import { answers, click, flush, hello, listGroup, listRow, posts, root, start } from '../../list/test/listHeaderFixtures.js';
 import { conversationEntry, LIST_HASH, SETTINGS_HASH, viewEntry } from '../../shell/route.js';
 import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
-import { HOLD_KEPT, TOUCH_QUERY } from '../../conversation/holdToTalk.js';
+import { TOUCH_QUERY } from '../../conversation/holdToTalk.js';
 import { FakeDictation, importFakeDictation } from '../../test/fakeDictation.js';
 
 describe('Settings in app panes', () => {
@@ -356,7 +357,7 @@ describe('Settings in app panes', () => {
         expect(shown(), view).toEqual([false, true]);
         expect(FakeDictation.last!.aborted, view).toBe(true);
         expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value, view).toBe('check the logs');
-        expect(root.querySelector('#toast')!.textContent, view).toContain(HOLD_KEPT);
+        expect(root.querySelector('#toast')!.textContent, view).toContain(t('conversation.hold.kept.error'));
         expect(posts.filter((one) => one.url.endsWith('/send')), view).toEqual([]);
         await click(open);
         await flush();

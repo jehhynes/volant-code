@@ -18,6 +18,7 @@ import { POOL_START_DRAFT, START_DRAFT } from '@volant/shared/routes/startDraftR
 import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
+import { t } from '../language/pageTexts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { POOL_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import type { Route } from '@volant/shared/routes/route';
@@ -209,9 +210,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     if (chosen === null || chosen.managing || row?.startIn?.places.some((one) => one.id === chosen.id) === true) return null;
 
-    const why = row?.startIn?.refused.find((one) => one.id === chosen.id)?.reason ?? row?.startIn?.only ?? 'Not reached now';
+    const why = row?.startIn?.refused.find((one) => one.id === chosen.id)?.reason ?? row?.startIn?.only ?? t('conversation.start.notReachable.note');
 
-    return `${chosen.name} cannot take this ticket now: ${why}. Choose another environment.`;
+    return t('conversation.start.cannotTake.error', { environment: chosen.name, why });
   };
   /** Where a start of `item` goes when that is another environment than the row's: its machine's name; null for the row's own. */
   const elsewhere = (item: string, row: ListRow | null): string | null => ((place) => (place === null || place.managing ? null : place.name))(placeOf(item, row));
@@ -298,7 +299,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
    */
   const pickChoice = (item: string, change: Partial<Choices>): void => {
     if (change.playbook !== undefined && drafts.get()?.target.kind === 'start' && slice.get().filled !== null && edited(boxText())) {
-      set({ asking: { item, change, with: `${change.playbook ?? readFor(item)?.playbook ?? 'the playbook'}'s prompt` } });
+      set({ asking: { item, change, with: t('conversation.start.promptOf.label', { playbook: change.playbook ?? readFor(item)?.playbook ?? t('conversation.start.thePlaybook.label') }) } });
       return;
     }
     apply(item, change);
@@ -338,7 +339,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     if (reply === null) {
       // A pool ticket's environment gone must not leave its prompt being read.
-      if (poolOf(shown.item) !== null) set({ read: { item: shown.item, playbook, key, answer: null, error: 'The environment that lists this ticket is not connected.' } });
+      if (poolOf(shown.item) !== null) set({ read: { item: shown.item, playbook, key, answer: null, error: t('conversation.start.listerGone.error') } });
       return;
     }
 
@@ -360,7 +361,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       settling = true;
       try {
         set({
-          read: { ...now, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : answer.failed.status === 404 ? 'Volant Code in the environment that lists this ticket is too old to give its prompt. Update it there.' : String(answer.failed.body['error'] ?? 'The prompt could not be read.') },
+          read: { ...now, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : answer.failed.status === 404 ? t('conversation.start.listerOld.error') : String(answer.failed.body['error'] ?? t('conversation.start.promptUnread.error')) },
           ...('value' in answer ? { known: { item: shown.item, answer: answer.value } } : {}),
         });
         if ('value' in answer) {
@@ -418,13 +419,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const asked = poolOf(shown.item) !== null ? (row === null ? null : (poolClient(row)?.callRoute(HARNESS_LIST, {}) ?? null)) : remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
 
     if (asked === null) {
-      if (remote) set({ list: { key, pageKey, answer: null, error: `${place.name} is not connected` } });
+      if (remote) set({ list: { key, pageKey, answer: null, error: t('conversation.start.notConnected.error', { environment: place.name }) } });
       return;
     }
 
     // Marks the read as out, so a second call while it is waits.
     const reading = { key, pageKey, answer: null, error: null };
-    const failed = `${remote ? place.name : 'This environment'} did not list its harnesses`;
+    const failed = t('conversation.start.harnessesNotListed.error', { environment: remote ? place.name : t('conversation.start.thisEnvironment.label') });
     // An answer to a read other than the one asked last is dropped.
     const settle = (answer: Listed | null): void => {
       if (slice.get().list === reading) set({ list: { key, pageKey, answer, error: answer === null ? failed : null } });
@@ -478,8 +479,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return mark === undefined || mode === null ? model : keepPermissionMode(model, mark.id, mode);
   };
-  /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
-  const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
   /**
    * The harness a start of `item` runs in, as far as the page knows it, and whether the start names it: the model choice's, else the inherited
    * one's, which only a start in another environment names.
@@ -504,26 +503,30 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (harness === null || lists === null) return null;
 
     // A harness the environment does not offer: its reason when it has the harness, else that it has none of that name.
-    const missing = lists.harnesses.some((one) => one.id === harness.id) ? undefined : (lists.unavailable[harness.id] ?? `${harness.id} is not a harness there.`);
+    const missing = lists.harnesses.some((one) => one.id === harness.id) ? undefined : (lists.unavailable[harness.id] ?? t('conversation.start.noSuchHarness.error', { harness: harness.id }));
     const warning = lists.warnings[harness.id];
 
+    const machine = elsewhere(item, row);
+
     if (missing !== undefined) {
-      return harness.chosen ? { text: `Not ${where(item, row)}: ${missing}`, refuses: true } : { text: `Not ${where(item, row)}: ${missing} The start waits, queued, until it is ready.`, refuses: false };
+      const why = machine === null ? t('conversation.start.notHere.error', { why: missing }) : t('conversation.start.notThere.error', { environment: machine, why: missing });
+
+      return harness.chosen ? { text: why, refuses: true } : { text: t('conversation.start.waitsQueued.note', { why }), refuses: false };
     }
 
-    return warning === undefined ? null : { text: `${elsewhere(item, row) === null ? '' : `On ${elsewhere(item, row)}: `}${warning}`, refuses: false };
+    return warning === undefined ? null : { text: machine === null ? warning : t('conversation.start.warningOn.note', { environment: machine, warning }), refuses: false };
   };
   /** Why the draft cannot start now with `text`; null when it can. `quietReads` omits in-flight reads, which the model chip shows after 300 ms. */
   const problem = (item: string, text: string | null, quietReads = false): string | null => {
     const row = rowOf(item);
     const machine = elsewhere(item, row);
 
-    if (row === null) return poolOf(item) === null ? 'This work item is not in the list.' : 'This ticket is no longer in the list.';
+    if (row === null) return t(poolOf(item) === null ? 'conversation.start.workItemGone.error' : 'conversation.start.ticketGone.error');
     // Change start… sends every choice whole, so it waits for the work item's pending ones.
     if (changing(item) && !seeded.has(item)) {
       const readErr = slice.get().read?.item === item ? (slice.get().read?.error ?? null) : null;
 
-      return readErr ?? (quietReads ? null : 'Reading how it starts…');
+      return readErr ?? (quietReads ? null : t('conversation.new.readingStart.status'));
     }
     // A start sends its box as the whole prompt, so it waits for the chosen playbook's prompt to fill it.
     const prompts = !changing(item);
@@ -534,28 +537,28 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       const read = readNow(item);
       if (read?.error != null) return read.error;
       // A playbook settings moved to another project renders no prompt.
-      if (read?.answer != null && read.answer.prompt === null) return 'This playbook has no prompt for this work item. Choose another playbook.';
+      if (read?.answer != null && read.answer.prompt === null) return t('conversation.start.noPrompt.error');
       if (read?.answer == null || filled === null || !(filled.playbook === choicesOf(item).playbook || edited(text ?? boxText()))) {
-        return quietReads ? null : 'Reading the prompt…';
+        return quietReads ? null : t('conversation.start.readingPrompt.status');
       }
     }
-    if ((adhoc(row) || prompts) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return 'The prompt is empty.';
+    if ((adhoc(row) || prompts) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return t('conversation.start.promptEmpty.error');
     // Files go only to an environment that says it saves them.
     if (!changing(item) && (owners.files?.(item) ?? 0) > 0 && readFor(item)?.files !== true) {
-      if (readFor(item) === null) return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : 'Reading how it starts…');
-      return 'This environment does not save files sent with Start. Remove them, or update Volant Code here.';
+      if (readFor(item) === null) return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : t('conversation.new.readingStart.status'));
+      return t('conversation.start.noFiles.error');
     }
     if (gone(item, row) !== null) return gone(item, row);
     // A start waits for the list of the environment it is for, which shows whether that environment can run it and the
     // permission mode it starts in, and in the row's own environment for the harness its playbook runs, so it never falls back to the playbook's mode.
     if (listedFor(item, row) === null) {
-      return listError(item, row) ?? (quietReads ? null : `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`);
+      return listError(item, row) ?? (quietReads ? null : machine === null ? t('conversation.start.readingHarnesses.status') : t('conversation.start.readingHarnessesOn.status', { environment: machine }));
     }
     if (readFor(item) === null) {
-      return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : 'Reading how it starts…');
+      return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : t('conversation.new.readingStart.status'));
     }
     if ((modeHarness(item, row)?.permissions?.modes.length ?? 0) > 0 && withShownMode(item, row, choicesOf(item).model).permission === undefined) {
-      return 'Choose a permission mode for the start.';
+      return t('conversation.start.chooseMode.error');
     }
 
     const harness = harnessNote(item, row);
@@ -586,14 +589,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (poolOf(item) !== null) {
       const client = poolClient(row);
 
-      if (client === null) return { refused: 'The environment that lists this ticket is not connected.' };
-      return outcomeOf(await client.callRoute({ ...POOL_ACTION, ...timed }, { ticketId: row.ticketId ?? -1, ...start }), 'Start did not work.', 'It may have started; the list shows whether it did.');
+      if (client === null) return { refused: t('conversation.start.listerGone.error') };
+      return outcomeOf(await client.callRoute({ ...POOL_ACTION, ...timed }, { ticketId: row.ticketId ?? -1, ...start }), t('conversation.start.failed.error'), t('conversation.start.mayBeStartedList.note'));
     }
 
     // A page that moved to another work item meanwhile sends a scope generation the server refuses, so it never starts there.
     const answer = await server.callRoute({ ...ROW_ACTION, ...timed }, { scopeGen: scope?.workItemId === row.workItemId ? scope.scopeGen : -1, workItemId: row.workItemId!, ...start });
 
-    return outcomeOf(answer, 'Start did not work.', 'It may have started; its row shows whether it did.');
+    return outcomeOf(answer, t('conversation.start.failed.error'), t('conversation.start.mayBeStartedRow.note'));
   };
   /** A send's outcome by its answer: only the server's refusal says nothing happened; any other failure, such as an answer the page could not read, may follow it. */
   const outcomeOf = (answer: Called<{ done: true }, Answer>, failed: string, unknown: string): DraftOutcome => {
@@ -620,7 +623,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       mode: null,
     });
 
-    return outcomeOf(answer, 'Change start did not work.', 'It may have changed; History shows whether it did.');
+    return outcomeOf(answer, t('conversation.start.changeFailed.error'), t('conversation.start.mayBeChanged.note'));
   };
   /** Sends the start to the environment the row starts its ticket in (`start-ticket`), with the playbook the chip shows, triage's result, the prompt and its files. */
   const startThere = async (shown: ShownDraft, row: ListRow, text: string, files: SessionFile[]): Promise<DraftOutcome> => {
@@ -630,7 +633,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const playbook = playbookOf(item, row);
     const model = sentModel(item, row);
 
-    if (place === null || place.managing || ticket === undefined || playbook === null || starts === null) return { refused: 'Work on this ticket can no longer start there.' };
+    if (place === null || place.managing || ticket === undefined || playbook === null || starts === null) return { refused: t('conversation.start.cannotStart.error') };
 
     return starts.start({
       destination: place.id,
@@ -655,14 +658,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
   const spec: DraftKindSpec = {
     kind: 'start',
-    label: 'Prompt',
-    placeholder: () => 'The prompt the session runs',
+    label: () => t('conversation.start.prompt.label'),
+    placeholder: () => t('conversation.start.prompt.placeholder'),
     button: (shown) => {
       const machine = elsewhere(shown.target.item, rowOf(shown.target.item));
 
       // Send's arrow, as New session's Start; the tooltip names where it starts. No Start shows while a start is on its way or waits for an
       // answer; the note says which.
-      return { label: 'Start', title: `${machine === null ? 'Start' : `Start in ${machine}`} (Enter)`, arrow: true, hidden: shown.phase !== 'editing' };
+      return { label: t('common.start.label'), title: machine === null ? t('conversation.start.start.tip') : t('conversation.start.startIn.tip', { environment: machine }), arrow: true, hidden: shown.phase !== 'editing' };
     },
     note: (shown, controls) => <StartNote shown={shown} controls={controls} />,
     chips: (shown) => <StartChips shown={shown} />,
@@ -682,7 +685,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       const row = rowOf(shown.target.item);
 
       go();
-      if (row === null) return { refused: problem(shown.target.item, text) ?? 'This work item is not in the list.' };
+      if (row === null) return { refused: problem(shown.target.item, text) ?? t('conversation.start.workItemGone.error') };
 
       const outcome = await (elsewhere(shown.target.item, row) === null ? startHere(shown, row, text, files) : startThere(shown, row, text, files));
 
@@ -756,13 +759,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     ...spec,
     kind: 'change-start',
     attaches: () => false,
-    placeholder: () => 'Guidance for the session (optional)',
-    label: 'Guidance',
-    button: (shown) => ({ label: 'Save', title: 'Save how it starts (Enter)', hidden: shown.phase !== 'editing' }),
+    placeholder: () => t('conversation.start.guidance.placeholder'),
+    label: () => t('conversation.start.guidance.label'),
+    button: (shown) => ({ label: t('common.save.label'), title: t('conversation.start.save.tip'), hidden: shown.phase !== 'editing' }),
     async send(shown, text) {
       const row = rowOf(shown.target.item);
 
-      if (row === null) return { refused: problem(shown.target.item, text) ?? 'This work item is not in the list.' };
+      if (row === null) return { refused: problem(shown.target.item, text) ?? t('conversation.start.workItemGone.error') };
       return save(shown, row, text);
     },
     // A change to the work item shown, gone once another shows.
@@ -790,7 +793,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const read = readFor(item);
     const names = read?.playbooks.map((one) => one.name) ?? [];
     const triaged = read?.playbook ?? row.playbook;
-    const values: ChipValue[] = names.map((name) => ({ value: name, label: name, note: changing(item) && name === triaged ? 'now' : null }));
+    const values: ChipValue[] = names.map((name) => ({ value: name, label: name, note: changing(item) && name === triaged ? t('conversation.start.now.note') : null }));
     const chosen = choicesOf(item).playbook ?? triaged;
 
     // With nothing else to choose, or before the playbooks are read, the playbook shows as its name alone; one that is not among them, as one
@@ -806,7 +809,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return (
       <ChoiceChip
-        name="Playbook"
+        name={t('common.playbook.label')}
         icon="book"
         action="start-playbook"
         values={values}
@@ -838,15 +841,15 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (choice === undefined || (choice.places.length + choice.refused.length < 2 && gone(item, row) === null)) return null;
 
     const place = placeOf(item, row)!;
-    const note = (one: StartPlace): string | null => [one.managing ? 'managing' : null, one.id === row.workedIn ? 'last worked here' : null].filter((part) => part !== null).join(', ') || null;
+    const note = (one: StartPlace): string | null => [one.managing ? t('conversation.start.managing.note') : null, one.id === row.workedIn ? t('conversation.start.lastWorked.note') : null].filter((part) => part !== null).join(', ') || null;
     const values: ChipValue[] = [...choice.places.map((one) => ({ value: one.id, label: one.name, note: note(one) })), ...choice.refused.map((one) => ({ value: one.id, label: one.name, note: null, disabled: one.reason }))];
 
     // A chosen environment the page no longer reaches still names the chip.
-    if (!values.some((one) => one.value === place.id)) values.push({ value: place.id, label: place.name, note: null, disabled: 'Not reached now' });
+    if (!values.some((one) => one.value === place.id)) values.push({ value: place.id, label: place.name, note: null, disabled: t('conversation.start.notReachable.note') });
 
     return (
       <ChoiceChip
-        name="Environment"
+        name={t('common.environment.label')}
         icon="vm"
         action="start-environment"
         values={values}
@@ -871,14 +874,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const harnesses = pickerHarnesses(lists);
     const name = playbookOf(item, row);
     // Only a pool ticket with no playbook yet has nothing to fill the chip.
-    const unresolved = name === null && !adhoc(row) ? 'Chosen by triage' : undefined;
+    const unresolved = name === null && !adhoc(row) ? t('conversation.start.byTriage.note') : undefined;
 
     const base = baseOf(item, row, lists);
     const value = choicesOf(item).model;
     const readPending = readFor(item) === null && (slice.get().read?.item !== item || slice.get().read?.error == null);
     const unseeded = (changing(item) && !seeded.has(item) && (slice.get().read?.item !== item || slice.get().read?.error == null)) || readPending;
     const listing = lists === null && listError(item, row) === null;
-    const reading = unseeded ? 'Reading how it starts…' : listing ? (machine === null ? 'Reading harnesses…' : `Reading ${machine}…`) : undefined;
+    const reading = unseeded ? t('conversation.new.readingStart.status') : listing ? (machine === null ? t('app.harnesses.reading.status') : t('list.new.readingEnvironment.status', { environment: machine })) : undefined;
     const readingKey = `${item}:${placeOf(item, row)?.id ?? ''}`;
     const harness = harnessOf(item, row)?.id;
     const mark = modeHarness(item, row);
@@ -925,10 +928,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const pending =
       shown.phase === 'sending'
         ? changes
-          ? 'Saving…'
-          : 'Starting…'
+          ? t('conversation.start.saving.status')
+          : t('list.new.starting.status')
         : shown.phase === 'unknown'
-          ? (shown.error ?? (changes ? 'No answer: it may have been made.' : 'No answer: it may have started.'))
+          ? (shown.error ?? (t(changes ? 'conversation.start.changeNoAnswer.error' : 'conversation.start.startNoAnswer.error')))
           : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null, true)) : (problem(item, null, true) ?? harnessNote(item, row)?.text ?? null)));
     const listing = row !== null && listedFor(item, row) === null;
     const failed = listing ? listError(item, row) : null;
@@ -947,17 +950,17 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           <Note class="start-note" icon={spins ? 'loading' : 'warning'} spin={spins} tone={spins ? 'muted' : 'attention'} text={note}>
             {editing && gone(item, row) !== null ? (
               <button type="button" class="session-resume" data-action="start-environment-reset" onClick={() => pickChoice(item, { environment: null })}>
-                Reset
+                {t('common.reset.label')}
               </button>
             ) : null}
             {editing && failed !== null ? (
               <button type="button" class="session-resume" data-action="start-lists-retry" onClick={() => askLists(true)}>
-                Retry
+                {t('common.retry.label')}
               </button>
             ) : null}
             {editing && prompts && readNow(item)?.error != null ? (
               <button type="button" class="session-resume" data-action="start-prompt-retry" onClick={() => ask(true)}>
-                Retry
+                {t('common.retry.label')}
               </button>
             ) : null}
           </Note>
@@ -990,16 +993,16 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         <span class="start-strip-text">
           {read?.error ?? (
             <DelayedRead tag={null} key={`${item}:${choicesOf(item).playbook ?? ''}`}>
-              Reading the prompt…
+              {t('conversation.start.readingPrompt.status')}
             </DelayedRead>
           )}
         </span>
       ) : whole ? (
-        <div class="start-strip-head static" data-tip="What the start sends, your guidance after it.">
+        <div class="start-strip-head static" data-tip={t('conversation.start.strip.tip')}>
           {text}
         </div>
       ) : (
-        <button type="button" class="start-strip-head" aria-expanded={open} data-action="start-prompt-toggle" data-tip={open ? 'Collapse' : 'Show the whole prompt'} onClick={() => set({ open: !open })}>
+        <button type="button" class="start-strip-head" aria-expanded={open} data-action="start-prompt-toggle" data-tip={t(open ? 'conversation.start.collapse.tip' : 'conversation.start.expand.tip')} onClick={() => set({ open: !open })}>
           <span class={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>
           {text}
         </button>
@@ -1011,7 +1014,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           {head}
         </div>
         {open ? (
-          <pre class="start-strip-body" data-tip="What the start sends, your guidance after it.">
+          <pre class="start-strip-body" data-tip={t('conversation.start.strip.tip')}>
             {prompt}
           </pre>
         ) : null}
@@ -1029,12 +1032,12 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return (
       <Confirm
-        title="Replace the prompt?"
+        title={t('conversation.start.replace.question')}
         titleId="start-replace-title"
-        go="Replace"
+        go={t('common.replace.label')}
         action="start-replace"
         danger
-        keep="Keep"
+        keep={t('common.keep.label')}
         keepAction="start-replace-keep"
         onGo={() => {
           set({ asking: null, replace: true });
@@ -1042,7 +1045,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         }}
         onKeep={keep}
       >
-        <p>Your changes are replaced with {asking.with}.</p>
+        <p>{t('conversation.start.replace.help', { prompt: asking.with })}</p>
       </Confirm>
     );
   }
@@ -1101,7 +1104,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     summary(item: string): string | null {
       const row = rowOf(item);
 
-      return row === null || !offersStart(row) ? null : 'Not started';
+      return row === null || !offersStart(row) ? null : t('common.workItem.notStarted.status');
     },
     /** The machine a start of a work item goes to when that is not its row's own environment, for Start's label; null for the row's own. */
     machine: (item: string, row: ListRow): string | null => elsewhere(item, row),

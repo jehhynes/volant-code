@@ -4,6 +4,7 @@
  */
 import { plain } from '@volant/shared/conversation/questions';
 import type { LedgerQuestion } from '@volant/shared/routes/questionRoutes';
+import { t } from '../language/pageTexts.js';
 import { answerBrief, questionBrief, questionLeftOut } from './questionDisplay.js';
 import { briefLead, CardActionsContext } from './questionCard.js';
 
@@ -39,7 +40,7 @@ export function AnswersBubble({ text, answered }: { text: string; answered: read
       const question = one === undefined ? (split === -1 ? rest : rest.slice(0, split)) : plain(questionBrief(one.question));
       const other = said.search(/(?:^|; )Comment: /);
       const picks = other === -1 ? said : said.slice(0, other);
-      const answer = dismissed ? 'Skipped' : one?.answer == null ? picks.replace(/(^|; )[A-H]\) /g, '$1') + (other === -1 ? '' : said.slice(other)) : answerBrief(one.question, one.answer.letters, one.answer.other);
+      const answer = dismissed ? t('conversation.questions.skipped.status') : one?.answer == null ? picks.replace(/(^|; )[A-H]\) /g, '$1') + (other === -1 ? '' : said.slice(other)) : answerBrief(one.question, one.answer.letters, one.answer.other);
 
       return (
         <div class="answers-line" data-tip={one === undefined ? undefined : (questionLeftOut(one.question) ?? undefined)}>
@@ -59,7 +60,7 @@ export function AnswerReference({ card, lines: answered }: { card: string; lines
   const lines = answered.map((one) => ({ question: plain(questionBrief(one.question)), answer: one.answer === null ? '' : answerBrief(one.question, one.answer.letters, one.answer.other, one.state === 'dismissed') }));
 
   return (
-    <button type="button" class="answer-ref" data-target-card={card} data-tip="Show the questions" onClick={() => actions.gotoCard(card)}>
+    <button type="button" class="answer-ref" data-target-card={card} data-tip={t('conversation.questions.show.tip')} onClick={() => actions.gotoCard(card)}>
       {lines.map((line) => (
         <span class="answer-ref-line">
           <span class="answer-ref-mark" aria-hidden="true">

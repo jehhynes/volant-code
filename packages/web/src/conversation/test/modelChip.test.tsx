@@ -2,12 +2,13 @@ import { render } from 'preact';
 import { describe, expect, it } from 'vitest';
 import type { ShownModel } from '@volant/shared/models';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { t as text } from '../../language/pageTexts.js';
 import type { PermissionSection } from '../../models/modelPicker.js';
 import { Store } from '../../shell/store.js';
 import type { Shown } from '../../test/pageFixtures.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { keyOf } from '../../test/pageKeys.js';
-import { chipValue, COMMAND_WAITS, modelChip, switchOf, TURN_LOCK } from '../modelChip.js';
+import { chipValue, modelChip, switchOf, TURN_LOCK } from '../modelChip.js';
 import type { ChoiceOutcome } from '../modelChip.js';
 
 const listed = (harness: string, id: string, label: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
@@ -166,7 +167,7 @@ describe("a running session's model chip", () => {
     t.chip.follow();
     await flush();
     t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
-    expect(t.chip.plan(t.box('/compact', true))).toEqual({ error: COMMAND_WAITS });
+    expect(t.chip.plan(t.box('/compact', true))).toEqual({ error: text('conversation.model.commandWaits.error') });
     expect(t.chip.chip()!.held).toBe(true);
   });
 

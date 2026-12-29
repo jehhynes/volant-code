@@ -2,38 +2,25 @@
  * The mic button and the live words, drawn by the web page in the composer and in a question card's Comment field: the button starts and stops
  * dictation, which puts what you say into the box, and the words still being heard show dimmed after its text.
  */
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { HOLD_KEEP, KEY_CANCEL_HINT } from './pressHold.js';
+import { t } from '../language/pageTexts.js';
 import type { PressHandlers } from './pressHold.js';
 
 /** The mic's state: off, starting until dictation listens, or listening. */
 export type MicState = 'off' | 'starting' | 'listening';
 
-/** What a hold of the composer's mic does, which its tooltips end with. */
-const HOLD_TIP = 'Hold to talk and send the box on release; slide away to keep the words without sending.';
-/** The composer's mic's tooltip while it is off. */
-export const MIC_OFF_TIP = `Tap to start dictation: what you say goes into the box, and you send it. ${HOLD_TIP}`;
-/** A mic button's tooltip from the click until dictation listens. */
-export const MIC_STARTING_TIP = 'Starting the microphone… Click to stop dictation.';
-/** The composer's mic's tooltip while it listens. */
-export const MIC_LISTENING_TIP = `Volant Code is taking dictation into the box. Tap to stop dictation. ${HOLD_TIP}`;
-/** The line over the composer's mic while the hold-to-talk key holds it; a press's hold shows none, which only covered the box (operator decision 2026-12-15). */
-export const MIC_KEY_SEND = `Release to send. ${KEY_CANCEL_HINT}`;
-
-/** The tooltip of each state of a mic button. */
-export type MicTips = Readonly<Record<MicState, string>>;
+/** The key of each state's tooltip of a mic button. */
+export type MicTips = Readonly<Record<MicState, PlainKey>>;
 
 /** The composer's mic's tooltips. */
-export const COMPOSER_MIC_TIPS: MicTips = { off: MIC_OFF_TIP, starting: `Starting the microphone… Tap to stop dictation. ${HOLD_TIP}`, listening: MIC_LISTENING_TIP };
+export const COMPOSER_MIC_TIPS: MicTips = { off: 'conversation.mic.off.tip', starting: 'conversation.mic.starting.tip', listening: 'conversation.mic.listening.tip' };
 /** A question card's mic's tooltips: its words go into the Comment field, and nothing goes until you answer. */
-export const CARD_MIC_TIPS: MicTips = {
-  off: 'Start dictation: what you say goes into the comment, and you answer.',
-  starting: MIC_STARTING_TIP,
-  listening: 'Volant Code is taking dictation into the comment. Click to stop dictation.',
-};
+export const CARD_MIC_TIPS: MicTips = { off: 'conversation.cardMic.off.tip', starting: 'conversation.cardMic.starting.tip', listening: 'conversation.cardMic.listening.tip' };
 
-const NAME: Record<MicState, string> = { off: 'Mic off', starting: 'Starting', listening: 'Listening' };
+/** The key of each state's name. */
+const NAME: Record<MicState, PlainKey> = { off: 'conversation.mic.off.status', starting: 'conversation.mic.starting.status', listening: 'conversation.mic.listening.status' };
 
 /**
  * A hold of the composer's mic: its press's handlers, and whether a hold sends the box on release (`held`, or `key` held with the hold-to-talk
@@ -54,7 +41,7 @@ export interface MicHold {
  * takes no focus from the text box, which Send would then keep, and bring the keyboard back.
  */
 export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold, disabled = false }: { state: MicState; start(): void; stop(): void; tips?: MicTips; hold?: MicHold; disabled?: boolean }) {
-  const tip = tips[state];
+  const tip = t(tips[state]);
   const look = hold?.look ?? null;
   const touched = useRef(false);
   const closeKeyboard = (): void => {
@@ -66,7 +53,7 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold, 
       {look === null || look === 'held' ? null : (
         <span class={`mic-hold-line ${look}`} role="status">
           {look === 'away' ? <span class="codicon codicon-close" aria-hidden="true"></span> : null}
-          {look === 'away' ? HOLD_KEEP : MIC_KEY_SEND}
+          {t(look === 'away' ? 'conversation.hold.keep.note' : 'conversation.mic.keySend.note')}
         </span>
       )}
       <button
@@ -74,7 +61,7 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold, 
         type="button"
         disabled={disabled}
         data-tip={tip}
-        aria-label={`${NAME[state]}. ${tip}`}
+        aria-label={`${t(NAME[state])}. ${tip}`}
         aria-pressed={state === 'off' && look === null ? 'false' : 'true'}
         aria-busy={state === 'starting' ? 'true' : undefined}
         {...hold?.handlers}

@@ -2,7 +2,6 @@
 // the server keeps for every page, the requests its harness asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
 import { t } from '../language/pageTexts.js';
-import { SEND_CHANGED } from './dictation.js';
 import type { CardDraft as SharedDraft, LedgerCard, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScreenPrompt, WaitingSession } from '@volant/shared/routes/sessionRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
@@ -330,7 +329,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       if (!(await ready)) return;
 
       if (picksNow(key) !== pressed) {
-        showToast(SEND_CHANGED);
+        showToast(t('conversation.voice.sendChanged.error'));
         return;
       }
     }
@@ -409,7 +408,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       const answer = await callRetrying(CARD_DISMISS, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: target.sessionId, card: key, slug }), SEND_RETRY_MS);
 
       if ('failed' in answer) {
-        setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? 'The question was not dismissed.') });
+        setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? t('conversation.answer.notDismissed.error')) });
         return;
       }
     }
@@ -476,7 +475,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         const value = values.get(`${request.id}:${question.id}`)?.trim() ?? '';
 
         if (value === '') {
-          showToast(`Answer "${question.question}" first.`, 'default');
+          showToast(t('conversation.answer.first.note', { question: question.question }), 'default');
           return;
         }
 
@@ -489,7 +488,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const reply = await callRoute(ANSWER, { scopeGen: session.scope()?.scopeGen ?? -1, sessionId: current.id, requestId, answer: answer ?? {} });
 
     if ('failed' in reply) {
-      showToast(String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its terminal.'));
+      showToast(String(reply.failed.body['error'] ?? t('conversation.answer.notConfirmedTerminal.error')));
     }
   };
   /**
@@ -502,7 +501,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const chosen = card?.decisions.find((one) => one.id === decision);
 
     if (current === null || chosen === undefined) {
-      return 'This prompt has changed; answer the card again.';
+      return t('conversation.answer.promptChanged.error');
     }
 
     const target = cardTarget()!;
@@ -511,7 +510,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const reply = await callRetrying(PERMISSION_ANSWER, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, launch: current.launch, requestId, decision, ...(typed === '' ? {} : { reason: typed }) }), SEND_RETRY_MS);
 
     // The card shows why, in place, while it shows the same request.
-    return 'failed' in reply ? String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its Console.') : null;
+    return 'failed' in reply ? String(reply.failed.body['error'] ?? t('conversation.answer.notConfirmedConsole.error')) : null;
   };
   /**
    * Answers a message Volant Code holds for the operator's Allow in the session shown: Allow lets the work item message that environment's
@@ -521,14 +520,14 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const current = session.session();
 
     if (current == null || [...(current.serverRequests ?? []), ...(current.newWorkRequests ?? [])].some((one) => one.id === requestId) !== true) {
-      return 'This message was already answered.';
+      return t('conversation.answer.already.error');
     }
 
     const target = cardTarget()!;
     const op = newOp();
     const reply = await callRetrying(MESSAGE_APPROVAL_ANSWER, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, approvalId: requestId, decision }), SEND_RETRY_MS);
 
-    return 'failed' in reply ? String(reply.failed.body['error'] ?? 'Volant Code did not confirm the answer.') : null;
+    return 'failed' in reply ? String(reply.failed.body['error'] ?? t('conversation.answer.notConfirmed.error')) : null;
   };
   /** Whether the session shown waits on a prompt in its terminal, which the page reads from its screen while it shows. */
   const promptWanted = (): boolean => session.session()?.interactions.some((one) => one.shape === 'terminal-prompt') === true && document.visibilityState !== 'hidden';
@@ -594,7 +593,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     if (stillShown && 'value' in answer) {
       clearToast('danger');
     } else if (stillShown && 'failed' in answer) {
-      showToast(String(answer.failed.body['error'] ?? `The key was not sent to the session (status ${answer.failed.status}).`));
+      showToast(String(answer.failed.body['error'] ?? t('conversation.answer.keyNotSent.error', { status: String(answer.failed.status) })));
     }
 
     if (press === presses && now?.owner === shown.owner) {

@@ -6,45 +6,20 @@ import { parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { WORKING_MS, useReadDelay } from '../shell/readDelay.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
-import { HOLD_WAITS } from './composerFeature.js';
 import type { ComposerFeature } from './composerFeature.js';
 import { Dictation } from './dictation.js';
-import { HOLD_LOST, holdLost, KEY_CANCEL_HINT, keyFree, keyHold, keyLostWhy, pressHold } from './pressHold.js';
+import { holdLost, keyFree, keyHold, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
 import type { SessionSlice } from './sessionSlice.js';
 import type { MicState } from './voiceControls.js';
 
-/** The button's accessible name and tooltip. */
-export const HOLD_NAME = 'Hold to talk. Release to send what you said; slide away to cancel.';
-/** The button's accessible name and tooltip while it holds the composer's mic. */
-export const HOLD_BOX_NAME = 'Hold to talk into the box. Release to send the box; slide away to keep it unsent.';
-/** The line while the finger is slid away from the button. */
-export const HOLD_CANCEL = 'Release to cancel';
-/** The line while held before any word is heard. */
-export const HOLD_LISTENING = 'Listening…';
-/** Above the draft a hold's words go to when its work item or session changed, or stopped taking a message, before they were sent. */
-export const HOLD_KEPT = 'Hold to talk sent nothing: the conversation changed during the hold. What you said is below the draft.';
-/** After a recognition error's own words, where a hold's words went. */
-export const HOLD_BELOW = 'What you said is below the draft.';
-/** Why the button cannot take a hold now, which its tooltip and a press's toast say. */
-export const HOLD_WHY = {
-  opening: 'Wait for the conversation to open.',
-  offline: 'The page is offline. Hold to talk works again once it reconnects.',
-  noSession: 'This work item has no session to talk to yet.',
-  noMessage: 'This session does not take messages.',
-  newSession: "Send the new session's first message from the box.",
-  frozen: 'This draft is locked. The note above the box says why.',
-  sending: 'Wait until your last message is sent.',
-  composerMic: "Stop the composer's mic to hold to talk.",
-  composerWords: "Wait for the composer's dictation to finish.",
-  moved: 'The work item or session changed.',
-} as const;
 /** A touch screen, as tokens.css sets its touch targets for. */
 export const TOUCH_QUERY = '(hover: none), (pointer: coarse)';
 /** A viewport taller than it is wide, as composer.css's landscape rules read the screen's turn. */
@@ -175,21 +150,21 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
 
     if (!available()) {
       reset();
-      composer.giveBack(to.workItemId, words, HOLD_KEPT, true);
+      composer.giveBack(to.workItemId, words, t('conversation.hold.kept.error'), true);
       return;
     }
 
     // A start draft's words go into its box, which shows; no press starts a draft the operator cannot see.
     if (to.sessionId === '') {
       reset();
-      if (!composer.start.words(to.workItemId, words)) composer.giveBack(to.workItemId, words, HOLD_KEPT, true);
+      if (!composer.start.words(to.workItemId, words)) composer.giveBack(to.workItemId, words, t('conversation.hold.kept.error'), true);
       return;
     }
 
     reset();
 
     if (waits) {
-      composer.giveBack(to.workItemId, words, HOLD_WAITS, true);
+      composer.giveBack(to.workItemId, words, t('conversation.hold.waits.error'), true);
       return;
     }
 
@@ -223,10 +198,10 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       }
 
       if (reason === 'failed') {
-        const error = why ?? 'Dictation stopped.';
+        const error = why ?? t('conversation.voice.stopped.error');
 
         reset();
-        keepWords(to, words, words === '' ? error : `${error} ${HOLD_BELOW}`);
+        keepWords(to, words, words === '' ? error : `${error} ${t('conversation.hold.below.note')}`);
       } else if (phase === 'finishing') {
         finish();
       } else if (why !== null) {
@@ -235,7 +210,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     },
   });
   /** Another of the page's mics started: the hold ends, its words below the draft. */
-  const yieldMic = (): void => lose((heard) => holdLost(HOLD_LOST.otherMic, heard), true);
+  const yieldMic = (): void => lose((heard) => holdLost(t('conversation.holdLost.otherMic.error'), heard), true);
   /** Whether the work item or session shown is no longer the one a hold started in. */
   const moved = (to: { workItemId: string; sessionId: string }): boolean => {
     const shown = session.scope()?.workItemId;
@@ -272,27 +247,27 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     return cover !== null
       ? cover
       : !connection.connected()
-        ? HOLD_WHY.offline
+        ? t('conversation.hold.pageOffline.note')
         : composer.frozen()
-          ? HOLD_WHY.frozen
+          ? t('conversation.hold.frozen.note')
         : starting
           ? composer.dictating() || composer.micHeld()
-            ? HOLD_WHY.composerMic
+            ? t('conversation.hold.composerMic.note')
             : target !== null && moved(target)
-              ? HOLD_WHY.moved
+              ? t('conversation.hold.moved.note')
               : null
         : shown === null
-          ? HOLD_WHY.noSession
+          ? t('conversation.hold.noSession.note')
           : shown.conversation !== 'full'
-            ? HOLD_WHY.noMessage
+            ? t('conversation.hold.noMessage.note')
             : !composer.talks()
-              ? HOLD_WHY.newSession
+              ? t('conversation.hold.newSession.note')
               : composer.dictating() || composer.micHeld()
-                ? HOLD_WHY.composerMic
+                ? t('conversation.hold.composerMic.note')
                 : composer.get().live !== ''
-                  ? HOLD_WHY.composerWords
+                  ? t('conversation.hold.composerWords.note')
                   : target !== null && moved(target)
-                    ? HOLD_WHY.moved
+                    ? t('conversation.hold.moved.note')
                     : null;
   };
   /** Whether the hold, the key's or the button's, can go on: the button shows, or the key holds, and the work item can take it. */
@@ -329,8 +304,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   // Another mic started: a hold, held or finishing, ends at once with nothing sent.
   signal.addEventListener('abort', voice.mics.join(yieldMic));
   // A hold ends with nothing sent when the page is hidden, as when you switch apps, or left.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose((heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
-  window.addEventListener('pagehide', () => lose((heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose((heard) => holdLost(t('conversation.holdLost.hidden.error'), heard)), { signal });
+  window.addEventListener('pagehide', () => lose((heard) => holdLost(t('conversation.holdLost.hidden.error'), heard)), { signal });
   signal.addEventListener('abort', () => discard());
 
   const { handlers } = pressHold({
@@ -339,7 +314,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       if (slice.get().phase !== 'idle') {
         if (slice.get().phase === 'sending') {
           event.preventDefault();
-          showToast(HOLD_WHY.sending, 'default');
+          showToast(t('conversation.hold.sending.note'), 'default');
         }
 
         return false;
@@ -370,19 +345,19 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         release();
       } else {
         // A tap sends nothing; words it heard go below the draft.
-        lose(() => HOLD_BELOW, true);
+        lose(() => t('conversation.hold.below.note'), true);
       }
     },
     // The browser took the touch, as for a scroll or a system gesture, or the button lost it before its release: nothing is sent, and the
     // words go below the draft.
-    lost: () => void (!slice.get().key && lose((heard) => holdLost(HOLD_LOST.touch, heard))),
+    lost: () => void (!slice.get().key && lose((heard) => holdLost(t('conversation.holdLost.touch.error'), heard))),
   });
 
   /**
    * The button's press while the composer shows: the composer's mic's own press, a tap turning dictation on or off and a hold sending the box;
    * it looks held while the press it took lasts (`boxPress`, its pointer and button).
    */
-  const boxWhy = (): string | null => cover ?? (composer.frozen() ? HOLD_WHY.frozen : null);
+  const boxWhy = (): string | null => cover ?? (composer.frozen() ? t('conversation.hold.frozen.note') : null);
   let boxPress: { pointerId: number; zone: Element } | null = null;
   const boxHandlers = {
     ...composer.micHandlers,
@@ -433,7 +408,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       if (held) {
         release();
       } else {
-        lose(() => HOLD_BELOW, true);
+        lose(() => t('conversation.hold.below.note'), true);
       }
     },
     active: () => slice.get().key && slice.get().phase === 'holding',
@@ -472,7 +447,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       // A send under way, or a hold of the button, keeps the key from starting another.
       if (slice.get().phase !== 'idle') {
         event.preventDefault();
-        if (slice.get().phase === 'sending') showToast(HOLD_WHY.sending, 'default');
+        if (slice.get().phase === 'sending') showToast(t('conversation.hold.sending.note'), 'default');
         return null;
       }
 
@@ -521,13 +496,13 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     // offline or the button went away: nothing is sent, and the words go to its draft.
     useLayoutEffect(() => {
       if (!shown && (composerShows() || !viewing())) {
-        lose(() => HOLD_KEPT, true);
+        lose(() => t('conversation.hold.kept.error'), true);
       } else if (!shown && !keyed) {
-        lose((heard) => holdLost(HOLD_LOST.gone, heard), true);
-      } else if (why === HOLD_WHY.offline) {
-        lose((heard) => holdLost(HOLD_LOST.offline, heard));
+        lose((heard) => holdLost(t('conversation.holdLost.gone.error'), heard), true);
+      } else if (why === t('conversation.hold.pageOffline.note')) {
+        lose((heard) => holdLost(t('conversation.holdLost.offline.error'), heard));
       } else if (why !== null) {
-        lose((heard) => (heard ? HOLD_KEPT : why));
+        lose((heard) => (heard ? t('conversation.hold.kept.error') : why));
       }
     });
     if (!shown && !keyed) {
@@ -536,7 +511,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
 
     const heard = state.words !== '' || state.live !== '';
     const look = state.outside ? 'cancel' : sending || (state.phase === 'idle' && why !== null) ? 'unavailable' : state.phase === 'idle' ? 'idle' : 'held';
-    const said = sending ? HOLD_WHY.sending : why;
+    const said = sending ? t('conversation.hold.sending.note') : why;
     const lined = slow || state.phase === 'holding' || (state.phase === 'finishing' && heard);
 
     const lineShown = lined ? (
@@ -544,7 +519,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         {state.outside ? (
           <span class="hold-talk-note">
             <span class="codicon codicon-close" aria-hidden="true"></span>
-            {HOLD_CANCEL}
+            {t('conversation.hold.cancel.note')}
           </span>
         ) : heard ? (
           <span class="hold-talk-words">
@@ -552,9 +527,9 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
             {state.live === '' ? null : <span class="hold-talk-live">{state.words === '' ? state.live : ` ${state.live}`}</span>}
           </span>
         ) : (
-          <span class="hold-talk-note">{sending ? 'Sending…' : HOLD_LISTENING}</span>
+          <span class="hold-talk-note">{t(sending ? 'conversation.composer.sending.status' : 'conversation.hold.listening.status')}</span>
         )}
-        {state.key && state.phase === 'holding' ? <span class="hold-talk-hint">{KEY_CANCEL_HINT}</span> : null}
+        {state.key && state.phase === 'holding' ? <span class="hold-talk-hint">{t('conversation.hold.keyCancel.note')}</span> : null}
       </div>
     ) : null;
 
@@ -569,8 +544,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         <button
           type="button"
           class={`hold-talk ${look} ${state.mic}`}
-          data-tip={said ?? HOLD_NAME}
-          aria-label={HOLD_NAME}
+          data-tip={said ?? t('conversation.hold.button.tip')}
+          aria-label={t('conversation.hold.button.tip')}
           aria-disabled={said === null ? undefined : 'true'}
           aria-description={said ?? undefined}
           aria-pressed={state.phase === 'holding' ? 'true' : 'false'}
@@ -606,8 +581,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       <button
         type="button"
         class={`hold-talk ${look} ${mic}`}
-        data-tip={why ?? HOLD_BOX_NAME}
-        aria-label={HOLD_BOX_NAME}
+        data-tip={why ?? t('conversation.hold.box.tip')}
+        aria-label={t('conversation.hold.box.tip')}
         aria-disabled={why === null ? undefined : 'true'}
         aria-description={why ?? undefined}
         aria-pressed={held ? 'true' : 'false'}

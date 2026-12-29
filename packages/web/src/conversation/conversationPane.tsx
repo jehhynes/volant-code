@@ -41,7 +41,7 @@ const HOLD_ENDS = ['touchstart', 'wheel', 'pointerdown', 'keydown'] as const;
 /** How long a fold the operator opened or closed holds the conversation where it is, against following its end, for the draws and fits it causes. */
 const FOLD_HOLD_MS = 1000;
 /** A control in a fold's summary, whose click does its own thing and leaves the fold as it is. */
-const SUMMARY_CONTROL = 'a, button, input, select, textarea, label';
+const SUMMARY_CONTROL = 'a, button, input, select, textarea, label'; // not UI text: a selector
 
 /**
  * Whether a click opens or closes a native fold: on a details element's own summary, not on a control in it nor canceled, as the sender's
@@ -102,7 +102,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
   /** The conversations that took their kept place in this page's life; later the page's own memory of them (`left`) serves. */
   const placed = new Set<string>();
   /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other; none without a work item. */
-  const placeKey = (w: number | null, sessionId: string): string | null => (w === null ? null : `${owners.scope?.() ?? ''}${w} conversation ${sessionId}`);
+  const placeKey = (w: number | null, sessionId: string): string | null => (w === null ? null : `${owners.scope?.() ?? ''}${w} conversation ${sessionId}`); // not UI text: the key a scroll place is kept by
 
   // The work item left takes its kept places when it is opened again.
   signal.addEventListener(

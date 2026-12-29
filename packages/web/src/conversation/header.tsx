@@ -1,4 +1,5 @@
 // The conversation's header: the selected work item's session dropdown and the row's actions.
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, MenuButton, MenuRow, placeInView } from '../shell/menu.js';
@@ -6,7 +7,7 @@ import { HarnessMark } from '../shell/harnessIcons.js';
 import { sessionIcon } from '@volant/domain/list/group';
 import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
-import { timeAgo as ago, timeAt } from '../language/pageTexts.js';
+import { t, timeAgo as ago, timeAt } from '../language/pageTexts.js';
 import { LINK_LABEL_MAX, ListShownContext, rowKey, titleTooltip } from '../list/listState.js';
 import type { ListRow } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
@@ -95,7 +96,7 @@ export const rowMenuState = (acting: boolean, connection: DotView | null | undef
 const waiting = (menu: RowMenuState): boolean => menu.acting || menu.offline;
 
 /** Why a row's action waits while offline, as its tooltip. */
-const offlineTitle = (menu: RowMenuState): string | undefined => (menu.offline ? 'This cannot be done while offline.' : undefined);
+const offlineTitle = (menu: RowMenuState): string | undefined => (menu.offline ? t('conversation.menu.offline.tip') : undefined);
 
 /** Whether a row has a menu (`menuRows`): any control, a report or VS Code, History for a work item in the list, its ticket or a link. */
 export const hasRowMenu = (row: PageRow, list = true): boolean => row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || (list && row.workItemId !== null);
@@ -140,7 +141,7 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
       classes,
     );
   const submenu = [
-    item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(links.open) }, () => links.toggle(), 'link-external', 'Open link', <span class={`codicon codicon-chevron-${links.open ? 'down' : 'right'}`} aria-hidden="true"></span>),
+    item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(links.open) }, () => links.toggle(), 'link-external', t('conversation.menu.openLinks.label'), <span class={`codicon codicon-chevron-${links.open ? 'down' : 'right'}`} aria-hidden="true"></span>),
     ...(links.open ? row.links.map((one, index) => link(String(index), one.label, null, 'submenu-row')) : []),
   ];
   const opens = [
@@ -155,9 +156,9 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     // History, which opens the work item's History tab and shows it, in the list's row menu (operator decision 2026-11-27: History is
     // a tab only on request; 2026-12-12: the header's menu leaves it to More), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
     // open, so no tab to show it in.
-    ...(row.workItemId === null || !list ? [] : [item({ 'data-action': 'row-history' }, chosen((on) => on.history(key)), 'history', 'History')]),
-    ...(row.url === '' ? [] : [link('ticket', 'Open ticket', 'link-external')]),
-    ...(row.links.length > MENU_LINKS ? submenu : row.links.map((one, index) => link(String(index), `Open ${one.label}`, 'link-external'))),
+    ...(row.workItemId === null || !list ? [] : [item({ 'data-action': 'row-history' }, chosen((on) => on.history(key)), 'history', t('conversation.menu.history.label'))]),
+    ...(row.url === '' ? [] : [link('ticket', t('conversation.menu.openTicket.label'), 'link-external')]),
+    ...(row.links.length > MENU_LINKS ? submenu : row.links.map((one, index) => link(String(index), t('app.openItem.label', { title: one.label }), 'link-external'))),
   ];
   const groups = [grouped('main'), grouped('work'), grouped('state'), grouped('notes'), opens, grouped('asking')].filter((group) => group.length > 0);
 
@@ -202,7 +203,7 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
   // Start's label says whether it shows the start draft first.
   const label = main === undefined ? null : main.id === 'start' ? rowActions.startLabel(rowKey(row)) : main.label;
   // The button reads the same wherever it starts: its tooltip and the Environment chip name another environment (operator decision 2026-12-27).
-  const text = main?.id !== 'start' ? label : label?.endsWith('…') ? 'Start…' : 'Start';
+  const text = main?.id !== 'start' ? label : t(label?.includes('…') ? 'list.startOpen.label' : 'common.start.label');
 
   return (
     <>
@@ -222,9 +223,9 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
           <span class="row-main-label">{text}</span>
         </button>
       )}
-      <MenuButton anchor="menu-anchor actions-anchor" closeOn={closeOn} look="icon" class="actions" action="actions" name="Work item actions" title="Work item actions" icon="ellipsis">
+      <MenuButton anchor="menu-anchor actions-anchor" closeOn={closeOn} look="icon" class="actions" action="actions" name={t('conversation.menu.actions.label')} title={t('conversation.menu.actions.label')} icon="ellipsis">
         {(close) =>
-          row === null ? null : <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label="Work item actions" />
+          row === null ? null : <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label={t('conversation.menu.actions.label')} />
         }
       </MenuButton>
     </>
@@ -336,7 +337,7 @@ function ConversationRow({ face, state, startedAt = null, now, count, shown, chi
         </span>
       </button>
       {open === null ? null : (
-        <button type="button" class="menu-row drill-button" data-action="open-subagents" data-tip={`Show the subagents of ${name}`} aria-label={`Show the subagents of ${name}`} onClick={open}>
+        <button type="button" class="menu-row drill-button" data-action="open-subagents" data-tip={t('conversation.subagent.showOf.label', { session: name })} aria-label={t('conversation.subagent.showOf.label', { session: name })} onClick={open}>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </button>
       )}
@@ -348,7 +349,7 @@ function ConversationRow({ face, state, startedAt = null, now, count, shown, chi
 function sessionFace(one: SessionRow, shown: boolean, state: HeaderShown): Face {
   const look = shown && state.session !== null ? stateIcon(state.session.state, state.session.waitingFor, state.session.limit) : listedState(one.state);
 
-  return { harness: one.harness, look, name: one.title, detail: `${one.parentId === undefined ? '' : 'Child · '}${one.stage ?? look.text}` };
+  return { harness: one.harness, look, name: one.title, detail: one.parentId === undefined ? (one.stage ?? look.text) : t('conversation.session.child.label', { state: one.stage ?? look.text }) };
 }
 
 /** An earlier or child session's row; choosing it opens it, which changes nothing until a reply in it. */
@@ -391,7 +392,7 @@ export function nestedRows(currentId: string | null, sessions: readonly SessionR
 const showsCurrent = (entry: Entry, state: HeaderShown): boolean => entry.workItemId === state.scope.workItemId && state.scope.earlier !== true;
 
 /** The state of a session the page does not show: the server sends only that it waits, not on what. */
-const listedState = (state: SessionView['state'] | null): StateLook => (state === 'waiting' ? { ...stateIcon(state), text: 'Waiting on you' } : stateIcon(state));
+const listedState = (state: SessionView['state'] | null): StateLook => (state === 'waiting' ? { ...stateIcon(state), text: t('conversation.session.waitsOnYou.status') } : stateIcon(state));
 
 /** A conversation's state: the page's session's while it shows it, else the entry's. */
 const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(entry, state) && state.session !== null ? stateIcon(state.session.state, state.session.waitingFor, state.session.limit) : listedState(entry.state));
@@ -403,7 +404,7 @@ const conversationHarness = (entry: Entry, state: HeaderShown): string | undefin
 function conversationFace(entry: Entry, state: HeaderShown): Face {
   const look = conversationIcon(entry, state);
 
-  return { harness: conversationHarness(entry, state), look, name: entry.sessionTitle ?? entry.title, detail: entry.sessionId == null ? 'No session' : (entry.stage ?? look.text) };
+  return { harness: conversationHarness(entry, state), look, name: entry.sessionTitle ?? entry.title, detail: entry.sessionId == null ? t('conversation.session.none.status') : (entry.stage ?? look.text) };
 }
 
 /** The harness of one of the work item's sessions. */
@@ -429,11 +430,11 @@ function PickerLabel({ mark, title, detail }: { mark: VNode; title: string; deta
 /** How recently a finished subagent started to show before the fold on its level. */
 export const RECENT_SUBAGENT_MS = 15 * 60_000;
 
-/** Each state of a subagent. */
-const SUBAGENT_STATES: Record<SubagentView['state'], StateLook> = {
-  running: { icon: 'loading~spin', text: 'Working', tone: 'muted' },
-  finished: { icon: 'pass', text: 'Finished', tone: 'muted' },
-  unknown: { icon: 'question', text: 'Not known: its session stopped before it said it finished', tone: 'muted' },
+/** Each state of a subagent, by the key of its text. */
+const SUBAGENT_STATES: Record<SubagentView['state'], Omit<StateLook, 'text'> & { readonly text: PlainKey }> = {
+  running: { icon: 'loading~spin', text: 'conversation.session.working.status', tone: 'muted' },
+  finished: { icon: 'pass', text: 'conversation.subagent.finished.status', tone: 'muted' },
+  unknown: { icon: 'question', text: 'conversation.subagent.unknown.status', tone: 'muted' },
 };
 
 /** The subagents of one session, by the subagent each started under, with what the rows need. */
@@ -478,7 +479,7 @@ function subagentCount(tree: Tree, sessionId: string, at: string): SubagentCount
   const all = under(tree, sessionId, at);
   const running = all.filter((one) => one.state === 'running').length;
 
-  return all.length === 0 ? null : running > 0 ? { text: `${running} of ${all.length} running`, live: true } : { text: `${all.length} subagent${all.length === 1 ? '' : 's'}`, live: false };
+  return all.length === 0 ? null : running > 0 ? { text: t('conversation.subagent.someRunning.label', { running, all: all.length }), live: true } : { text: t('conversation.subagent.count.label', { count: all.length }), live: false };
 }
 
 /** The lineage of a level: its session's title, then each subagent above it, the level itself left out. */
@@ -512,9 +513,10 @@ function homeLevel(tree: Tree, shown: SubagentMenu['shown'], childSession: (sess
 function subagentFace(sessionId: string, sub: SubagentView | null | undefined, state: HeaderShown): Face {
   const shown = state.subagents?.shown ?? null;
   const read = shown !== null && shown.sessionId === sessionId && (sub == null || shown.id === sub.id) ? shown.subagent : null;
-  const look = SUBAGENT_STATES[read?.state ?? sub?.state ?? 'unknown'];
+  const known = SUBAGENT_STATES[read?.state ?? sub?.state ?? 'unknown'];
+  const look = { ...known, text: t(known.text) };
 
-  return { harness: sessionHarness(sessionId, state), look, name: sub?.label ?? 'Subagent', detail: `Subagent · ${sub?.task ?? look.text}` };
+  return { harness: sessionHarness(sessionId, state), look, name: sub?.label ?? t('conversation.subagent.unnamed.label'), detail: t('conversation.subagent.detail.label', { task: sub?.task ?? look.text }) };
 }
 
 /** A subagent's row: selecting shows it. */
@@ -561,7 +563,7 @@ function SubagentRows({ sessionId, at, opened, tree, state, now, unfolded, unfol
         <li role="none" class="child">
           <button type="button" class="menu-row fold-row" role="menuitem" aria-expanded={unfolded} data-action="unfold-subagents" onClick={unfold}>
             <span class="title-text">
-              {unfolded ? 'Hide' : 'Show'} {earlier.length} earlier subagents
+              {t(unfolded ? 'conversation.subagent.hideEarlier.label' : 'conversation.subagent.showEarlier.label', { count: earlier.length })}
             </span>
             <span class={`codicon codicon-chevron-${unfolded ? 'up' : 'down'}`} aria-hidden="true"></span>
           </button>
@@ -592,7 +594,7 @@ function SessionLevels({ selected, state, now, close, drafting }: { selected: En
   const tree = treeOf(menu.lists);
   const sessions = selected.sessions ?? [];
   const childSession = (sessionId: string): boolean => sessions.some((one) => one.sessionId === sessionId && one.parentId !== undefined);
-  const sessionTitle = (sessionId: string): string => (sessionId === selected.sessionId ? (selected.sessionTitle ?? selected.title) : (sessions.find((one) => one.sessionId === sessionId)?.title ?? 'Session'));
+  const sessionTitle = (sessionId: string): string => (sessionId === selected.sessionId ? (selected.sessionTitle ?? selected.title) : (sessions.find((one) => one.sessionId === sessionId)?.title ?? t('conversation.session.unnamed.label')));
   const [level, setLevel] = useState<string | null>(() => homeLevel(tree, menu.shown, childSession));
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const subShown = menu.shown !== null;
@@ -663,12 +665,12 @@ function SessionLevels({ selected, state, now, close, drafting }: { selected: En
     return (
       <>
         <li role="none">
-          <button type="button" class="menu-row back-row" role="menuitem" data-action="subagents-back" data-tip={names.length === 0 ? 'All sessions' : `Up to ${names.at(-1)}`} onClick={() => setLevel(parentLevel)}>
+          <button type="button" class="menu-row back-row" role="menuitem" data-action="subagents-back" data-tip={names.length === 0 ? t('conversation.session.all.label') : t('conversation.session.upTo.tip', { session: names.at(-1)! })} onClick={() => setLevel(parentLevel)}>
             <span class="menu-gutter" aria-hidden="true"></span>
             <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
             <span class="title crumbs">
               {names.length === 0 ? (
-                <span class="crumb">All sessions</span>
+                <span class="crumb">{t('conversation.session.all.label')}</span>
               ) : (
                 shortPath(names).map((name, index) => (
                   <>
@@ -728,7 +730,7 @@ function subagentShown(state: HeaderShown, selected: Entry | null): { face: Face
   if (shown === null) return null;
 
   const tree = treeOf(state.subagents!.lists);
-  const title = (sessionId: string): string => listedTitle(selected, sessionId) ?? state.session?.title ?? 'its session';
+  const title = (sessionId: string): string => listedTitle(selected, sessionId) ?? state.session?.title ?? t('conversation.session.its.label');
   const names = tree.byKey.has(levelKey(shown.sessionId, shown.id)) ? lineage(tree, title, levelKey(shown.sessionId, shown.id)) : [title(shown.sessionId)];
   const sub = tree.byKey.get(levelKey(shown.sessionId, shown.id))?.sub ?? shown.subagent;
 
@@ -755,15 +757,15 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const face = subagent !== null ? subagent.face : earlier !== null ? sessionFace(earlier, true, state) : selected !== null ? conversationFace(selected, state) : { harness: state.session?.harness, look, name: title, detail: look.text };
   const under =
     subagent !== null
-      ? `Subagent of ${subagent.path}`
+      ? t('conversation.subagent.of.label', { parent: subagent.path })
       : earlier?.parentId !== undefined
-        ? `Child session of ${listedTitle(selected, earlier.parentId) ?? state.session?.parent?.name ?? earlier.parentName ?? 'another session'}`
+        ? t('conversation.session.childOf.label', { session: listedTitle(selected, earlier.parentId) ?? state.session?.parent?.name ?? earlier.parentName ?? t('conversation.session.another.label') })
         : null;
   const tooltip = [...(under === null && face.name === title ? [] : [face.name]), ...(under === null ? [] : [under]), named].join(' · ');
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');
   const pickerMenu = (close: () => void) => (
-    <ul class={`glass menu conversation-menu${onlySession(selected, state) ? ' only' : state.subagents == null ? '' : ' levels'}`} role="menu" aria-label="Sessions">
+    <ul class={`glass menu conversation-menu${onlySession(selected, state) ? ' only' : state.subagents == null ? '' : ' levels'}`} role="menu" aria-label={t('conversation.menu.sessions.label')}>
       {selected === null ? null : <SessionLevels selected={selected} state={state} now={now} close={close} drafting={drafting} />}
       <Separator />
       <li role="none">
@@ -771,7 +773,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
           class="new-row"
           action="new-conversation"
           lead={<span class="codicon codicon-add" aria-hidden="true"></span>}
-          label="New session in this work item…"
+          label={t('conversation.menu.newSession.label')}
           onClick={() => {
             close();
             actions.newSession();
@@ -782,7 +784,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   );
   return (
     <header class="header">
-      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip="Back to work items" aria-label="Back to work items">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip={t('app.opening.back.label')} aria-label={t('app.opening.back.label')}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <Menu
@@ -791,7 +793,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
         button={(open, toggle) => (
           <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tip={drafting ? named : tooltip}>
             {drafting ? (
-              <PickerLabel mark={<span class="session-ring"><span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span></span>} title={title} detail="New session" />
+              <PickerLabel mark={<span class="session-ring"><span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span></span>} title={title} detail={t('common.newSession.label')} />
             ) : (
               <PickerLabel mark={<SessionRing harness={face.harness} look={face.look} state={state} />} title={face.name} detail={face.detail} />
             )}
@@ -831,7 +833,7 @@ function BackToList() {
   const actions = HeaderActionsContext.use();
 
   return (
-    <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip="Back to work items" aria-label="Back to work items">
+    <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip={t('app.opening.back.label')} aria-label={t('app.opening.back.label')}>
       <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
     </button>
   );
@@ -845,7 +847,7 @@ export function renderNewSessionHead(dot: DotView | null): VNode {
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
       <button type="button" class="picker opening-title" tabindex={-1} disabled>
         <span class="codicon codicon-add" aria-hidden="true"></span>
-        <span class="title">New session</span>
+        <span class="title">{t('common.newSession.label')}</span>
       </button>
       <ConnectionDot dot={dot} />
     </header>
@@ -858,23 +860,23 @@ export function stateIcon(state: SessionView['state'] | null | undefined, waitin
   if (limit != null) {
     const when = timeAt(limit.until, Date.now());
 
-    return { icon: SESSION_ICONS.limited, text: `${limit.throttle === true ? 'Rate limited' : 'Usage limit'} · ${limit.retry ? 'retries' : 'resumes'} ${when}`, tone: SESSION_TONES.limited };
+    return { icon: SESSION_ICONS.limited, text: t(limit.throttle === true ? (limit.retry ? 'conversation.session.rateLimitedRetries.status' : 'conversation.session.rateLimitedResumes.status') : limit.retry ? 'conversation.session.usageLimitRetries.status' : 'conversation.session.usageLimitResumes.status', { time: when }), tone: SESSION_TONES.limited };
   }
 
   const kind = sessionIcon(state, waitingFor);
 
-  return { icon: SESSION_ICONS[kind], text: SESSION_WORDS[kind], tone: SESSION_TONES[kind] };
+  return { icon: SESSION_ICONS[kind], text: t(SESSION_WORDS[kind]), tone: SESSION_TONES[kind] };
 }
 
-/** Each session icon in words. */
-const SESSION_WORDS: Record<SessionIcon, string> = {
-  question: 'Waiting for your answer',
-  limited: 'Usage limit',
-  permission: 'Waiting for permission',
-  running: 'Working',
-  idle: 'Idle',
-  failed: 'Failed',
-  starting: 'Starting',
-  ended: 'Ended',
-  none: 'No session',
+/** The key of each session icon in words. */
+const SESSION_WORDS: Record<SessionIcon, PlainKey> = {
+  question: 'conversation.session.waitsAnswer.status',
+  limited: 'conversation.session.usageLimit.status',
+  permission: 'conversation.session.waitsPermission.status',
+  running: 'conversation.session.working.status',
+  idle: 'conversation.session.idle.status',
+  failed: 'conversation.session.failed.status',
+  starting: 'conversation.session.starting.status',
+  ended: 'conversation.session.ended.status',
+  none: 'conversation.session.none.status',
 };

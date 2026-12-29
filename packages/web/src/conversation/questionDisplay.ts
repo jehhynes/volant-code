@@ -1,3 +1,4 @@
+import { t } from '../language/pageTexts.js';
 import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain, taggedLines } from '@volant/shared/conversation/questions';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@volant/shared/routes/questionRoutes';
 
@@ -97,13 +98,13 @@ export function questionLeftOut(question: Question): string | null {
 /** What an answer chose, as the answered rows and the Answers bubble show it: the chosen labels without their letters, then "Comment: text". */
 export function answerBrief(question: Question, letters: readonly string[], other: string, dismissed = false): string {
   if (dismissed) {
-    return 'No answer (skipped)';
+    return t('conversation.questions.noAnswer.status');
   }
 
   const picked = question.options.filter((option) => letters.includes(option.letter)).map((option) => plain(option.label));
   const free = other.replace(/\s+/g, ' ').trim();
 
-  return [...picked, ...(free === '' ? [] : [`Comment: ${free}`])].join('; ');
+  return [...picked, ...(free === '' ? [] : [t('conversation.questions.comment.label', { comment: free })])].join('; ');
 }
 
 /** How many open questions wait after the stepper's batch. */
@@ -164,5 +165,5 @@ export function draftAnswers(card: LedgerCard, draft: CardDraft | undefined): Ar
 
 /** Send's label: "Send answer" for one question, "Send 3 answers" when all are answered, "Send 2, skip 1" when some are left blank, "Skip all 3" when all are. */
 export function sendLabel(answered: number, total: number): string {
-  return total <= 1 ? 'Send answer' : answered >= total ? `Send ${total} answers` : answered === 0 ? `Skip all ${total}` : `Send ${answered}, skip ${total - answered}`;
+  return total <= 1 ? t('conversation.card.sendAnswer.label') : answered >= total ? t('conversation.card.sendAnswers.label', { answers: total }) : answered === 0 ? t('conversation.card.skipAll.label', { questions: total }) : t('conversation.card.sendSome.label', { answered, skipped: total - answered });
 }

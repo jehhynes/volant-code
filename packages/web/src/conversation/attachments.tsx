@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import { UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
+import { t } from '../language/pageTexts.js';
 import { routeUrl, upload as post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';
@@ -120,7 +121,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
           connection.check();
         }
 
-        error = String(answer.failed.body['error'] ?? `${entry.name} was not attached (status ${answer.failed.status}).`);
+        error = String(answer.failed.body['error'] ?? t('conversation.attach.failedStatus.error', { file: entry.name, status: String(answer.failed.status) }));
       }
     } catch (failure) {
       // A chip removed while its file was sent ends its request.
@@ -128,7 +129,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
         return;
       }
 
-      error = `${entry.name} was not attached: the server did not answer (${String(failure)}).`;
+      error = t('conversation.attach.noAnswer.error', { file: entry.name, reason: String(failure) });
     }
 
     const list = of(workItemId);
@@ -168,15 +169,15 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
       const refused: string[] = [];
 
       for (const file of files) {
-        const name = file.name === '' ? 'Pasted file' : file.name;
+        const name = file.name === '' ? t('conversation.attach.pasted.label') : file.name;
 
         if (of(workItemId).length + added.length >= MAX_ATTACHMENTS) {
-          refused.push(`A message takes at most ${MAX_ATTACHMENTS} files.`);
+          refused.push(t('conversation.attach.tooMany.error', { most: MAX_ATTACHMENTS }));
           break;
         }
 
         if (file.size === 0 || file.size > MAX_ATTACH_BYTES) {
-          refused.push(file.size === 0 ? `${name} is empty.` : `${name} is larger than 10 MB.`);
+          refused.push(t(file.size === 0 ? 'conversation.attach.empty.error' : 'conversation.attach.tooLarge.error', { file: name }));
           continue;
         }
 
@@ -229,7 +230,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
 
       const left = missing.slice(room).map((one) => one.name);
 
-      return left.length === 0 ? null : `A message takes at most ${MAX_ATTACHMENTS} files; not put back: ${left.join(', ')}.`;
+      return left.length === 0 ? null : t('conversation.attach.notPutBack.error', { most: MAX_ATTACHMENTS, files: left.join(', ') });
     },
   };
 }
@@ -245,14 +246,14 @@ function Chip({ file, onRemove, readOnly }: { file: Attached; onRemove(id: numbe
   const [failed, setFailed] = useState<string | null>(null);
 
   return (
-    <span class="attachment" role="listitem" data-attachment={file.id} data-tip={file.path === null ? `Attaching ${file.name}…` : file.name}>
+    <span class="attachment" role="listitem" data-attachment={file.id} data-tip={file.path === null ? t('conversation.attach.attaching.status', { file: file.name }) : file.name}>
       {file.path !== null && file.preview !== null && failed !== file.preview ? (
-        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} data-tip={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} onError={() => setFailed(file.preview)} />
+        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} data-tip={t('conversation.attach.openPicture.tip', { file: file.name })} data-action="view-picture" draggable={false} onError={() => setFailed(file.preview)} />
       ) : (
         file.path === null ? <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> : <FileIcon path={file.name} />
       )}
       <span class="attachment-name">{file.name}</span>
-      <button type="button" class="attachment-remove" disabled={readOnly} aria-label={`Remove ${file.name}`} onClick={() => onRemove(file.id)}>
+      <button type="button" class="attachment-remove" disabled={readOnly} aria-label={t('conversation.attach.remove.label', { file: file.name })} onClick={() => onRemove(file.id)}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </span>
@@ -262,7 +263,7 @@ function Chip({ file, onRemove, readOnly }: { file: Attached; onRemove(id: numbe
 /** The shown work item's files as chips above the box, whose list is hidden while there are none. */
 export function AttachedFiles({ files, onRemove, readOnly = false }: { files: readonly Attached[]; onRemove(id: number): void; readOnly?: boolean }) {
   return (
-    <div class="attachments" role="list" aria-label="Attached files" hidden={files.length === 0}>
+    <div class="attachments" role="list" aria-label={t('conversation.attach.list.label')} hidden={files.length === 0}>
       {files.map((file) => (
         <Chip key={file.id} file={file} onRemove={onRemove} readOnly={readOnly} />
       ))}
@@ -308,7 +309,7 @@ function Sent({ file, pageKey }: { file: SentFile; pageKey: PageKey | null }) {
   const src = file.image && pageKey !== null ? routeUrl(LOCAL_FILE_RAW, pageKey, { path: file.path }) : null;
 
   return src !== null && failed !== src ? (
-    <img class="sent-picture" src={src} alt="Attached picture" role="button" tabIndex={0} data-tip="Open in the picture viewer" data-action="view-picture" draggable={false} onError={() => setFailed(src)} />
+    <img class="sent-picture" src={src} alt={t('conversation.attach.picture.label')} role="button" tabIndex={0} data-tip={t('conversation.attach.picture.tip')} data-action="view-picture" draggable={false} onError={() => setFailed(src)} />
   ) : (
     <span class="attachment sent-file" data-tip={file.name}>
       <FileIcon path={file.name} />

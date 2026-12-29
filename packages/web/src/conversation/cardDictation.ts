@@ -2,8 +2,9 @@
 // on. Its words join the end of the field through the path typing takes (interactions.ts), so the card's drafts keep them; nothing is sent by
 // itself. Only this module writes the `cardDictation` slice. One dictation at a time on the page: the card's mic finishes the page's other
 // mics before it starts, and they finish the card's (`MicGroup`), its words kept.
+import { t } from '../language/pageTexts.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation, HIDDEN_STOP, SESSION_STOP } from './dictation.js';
+import { Dictation } from './dictation.js';
 import type { Interactions } from './interactions.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { appendWords, joinWords } from './voiceControls.js';
@@ -24,9 +25,6 @@ export interface CardDictationState {
 
 /** The mic of every card but the one taking dictation. */
 export const CARD_MIC_OFF: CardDictationState = { card: null, slug: null, mic: 'off', live: '' };
-
-/** Said with the words a card's mic heard after their question closed, which no comment took. */
-export const LOST_WORDS = 'The question closed before these dictated words went into its comment:';
 
 /** The id of a question's Comment field. */
 export const commentFieldId = (card: string, slug: string): string => `qc-comment-${card}-${slug}`;
@@ -86,7 +84,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
       set(CARD_MIC_OFF);
 
       if (lost !== '') {
-        showToast(`${LOST_WORDS} “${lost}”`);
+        showToast(t('conversation.voice.questionClosed.error', { words: lost }));
         lost = '';
       }
     },
@@ -134,7 +132,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     if (session.session()?.id !== target.sessionId || !open(target.card, target.slug)) {
       finish();
     } else if (session.session()?.conversation !== 'full') {
-      dictation.finish(SESSION_STOP);
+      dictation.finish(t('conversation.voice.sessionStop.error'));
     }
   };
   const stopFollowing = session.subscribe(follow);
@@ -160,7 +158,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
   });
   const stopSharing = composer.voice.mics.join(finish);
 
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(HIDDEN_STOP), { signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(t('conversation.voice.hidden.error')), { signal });
   signal.addEventListener('abort', () => {
     for (const end of [stopFollowing, ...stopListing, stopAsking, stopSending, stopSharing]) end();
     dictation.abort();

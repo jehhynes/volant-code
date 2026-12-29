@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeChild, activeSession, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, openReview, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
+import { activeChild, activeSession, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, openReview, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
 import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { Approval, SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
@@ -43,15 +43,6 @@ describe('background work after a turn', () => {
     expect(backgroundCounts({ state: 'waiting', stateDetail: 'permission-prompt' })).toBeNull();
     expect(backgroundCounts({ state: 'running', stateDetail: `${BACKGROUND_DETAIL}s` })).toBeNull();
     expect(backgroundCounts(null)).toBeNull();
-  });
-
-  it('labels the line', () => {
-    expect(backgroundLabel({ agents: 3, shells: 0, other: 0 })).toBe('3 agents running');
-    expect(backgroundLabel({ agents: 1, shells: 0, other: 0 })).toBe('1 agent running');
-    expect(backgroundLabel({ agents: 1, shells: 2, other: 0 })).toBe('1 agent · 2 shells running');
-    expect(backgroundLabel({ agents: 0, shells: 0, other: 1 })).toBe('1 background task running');
-    expect(backgroundLabel({ agents: 2, shells: 0, other: 1 })).toBe('2 agents · 1 other task running');
-    expect(backgroundLabel({ agents: 0, shells: 0, other: 0 })).toBe('Background tasks running');
   });
 });
 

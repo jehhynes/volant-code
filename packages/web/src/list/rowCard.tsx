@@ -164,9 +164,9 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
       )}
       <dl class="rc-facts">
         {fact(t('list.card.ticket.label'), <><span>{row.ticket}</span>{ticketLink}</>)}
-        {fact(t('list.card.repository.label'), row.repo === undefined ? null : <>{row.repo.title}{repoFolder === null || repoFolder === row.repo.title ? null : <span class="rc-muted"> {repoFolder}</span>}</>)}
+        {fact(t('common.repository.label'), row.repo === undefined ? null : <>{row.repo.title}{repoFolder === null || repoFolder === row.repo.title ? null : <span class="rc-muted"> {repoFolder}</span>}</>)}
         {fact(t('list.card.branch.label'), row.branch === undefined ? null : <><span class="codicon codicon-git-branch" aria-hidden="true"></span> {row.branch}</>)}
-        {fact(t('list.card.playbook.label'), row.playbook === '' || row.standIn === true ? null : <i>{row.playbook}</i>)}
+        {fact(t('common.playbook.label'), row.playbook === '' || row.standIn === true ? null : <i>{row.playbook}</i>)}
         {fact(t('list.card.session.label'), session === null ? null : <>{harness === undefined ? null : <HarnessMark harness={harness.id} mark={harness} tip={false} />} {session}<span class="rc-muted"> · {t(row.harness!.live ? 'list.card.running.status' : 'list.card.ended.status')}</span></>)}
         {fact(t('list.card.started.label'), row.startedAt === undefined ? null : timeAt(row.startedAt, now))}
         {fact(t('list.card.created.label'), row.createdAt === undefined ? null : timeAt(row.createdAt, now))}

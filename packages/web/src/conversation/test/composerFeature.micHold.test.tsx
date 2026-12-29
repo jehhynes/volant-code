@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { t } from '../../language/pageTexts.js';
 import { failureOf } from '../../connection/request.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature, HOLD_OFFLINE, HOLD_WAITS } from '../composerFeature.js';
-import { MicGroup, SEND_CHANGED } from '../dictation.js';
+import { composerFeature } from '../composerFeature.js';
+import { MicGroup } from '../dictation.js';
 import { draftOf, isDictated } from '../drafts.js';
-import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
+import { HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import { pageKey } from '../../test/pageKeys.js';
 
 // Immediates, not timer turns, which the tests' fake timers hold.
@@ -312,7 +313,7 @@ describe("the composer's mic, tapped or held", () => {
     FakeDictation.last!.hear(['scratch that', true], ['too', false]);
     pointer('pointermove', 100, 100);
     await flush();
-    expect([mic().className, line()]).toEqual(['mic listening cancel', HOLD_KEEP]);
+    expect([mic().className, line()]).toEqual(['mic listening cancel', t('conversation.hold.keep.note')]);
     expect(mic().querySelector('.codicon-close')).not.toBeNull();
 
     // Back over the mic, a release would send again.
@@ -340,7 +341,7 @@ describe("the composer's mic, tapped or held", () => {
     FakeDictation.last!.hear(['spoken', true]);
     FakeDictation.last!.end();
     await flush();
-    expect([sends.length, box.value, error()]).toEqual([1, 'spoken', HOLD_WAITS]);
+    expect([sends.length, box.value, error()]).toEqual([1, 'spoken', t('conversation.hold.waits.error')]);
     hold();
     FakeDictation.last!.hear(['more', true]);
     pointer('pointerup');
@@ -436,7 +437,7 @@ describe("the composer's mic, tapped or held", () => {
     FakeDictation.last!.hear(['and more', false]);
     pointer('pointercancel');
     await flush();
-    expect([box.value, error(), sends, FakeDictation.last!.aborted]).toEqual(['and more', holdLost(HOLD_LOST.touch, false), [], true]);
+    expect([box.value, error(), sends, FakeDictation.last!.aborted]).toEqual(['and more', holdLost(t('conversation.holdLost.touch.error'), false), [], true]);
     close();
   });
 
@@ -447,7 +448,7 @@ describe("the composer's mic, tapped or held", () => {
     FakeDictation.last!.hear(['some words', false]);
     pointer('pointercancel');
     await flush();
-    expect([mic().className, box.value, error(), sends, FakeDictation.last!.aborted]).toEqual(['mic off', 'some words', holdLost(HOLD_LOST.touch, false), [], true]);
+    expect([mic().className, box.value, error(), sends, FakeDictation.last!.aborted]).toEqual(['mic off', 'some words', holdLost(t('conversation.holdLost.touch.error'), false), [], true]);
     close();
   });
 
@@ -459,7 +460,7 @@ describe("the composer's mic, tapped or held", () => {
     show({ connected: false });
     pointer('pointerup');
     await flush();
-    expect([sends, box.value, error()]).toEqual([[], 'while offline', HOLD_OFFLINE]);
+    expect([sends, box.value, error()]).toEqual([[], 'while offline', t('conversation.hold.offline.error')]);
     close();
   });
 
@@ -471,7 +472,7 @@ describe("the composer's mic, tapped or held", () => {
     pointer('pointermove', 100, 100);
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     await flush();
-    expect([mic().className, line()]).toEqual(['mic listening cancel', HOLD_KEEP]);
+    expect([mic().className, line()]).toEqual(['mic listening cancel', t('conversation.hold.keep.note')]);
     pointer('pointerup', 100, 100);
     await flush();
     expect([sends, box.value]).toEqual([[], 'never mind']);
@@ -486,7 +487,7 @@ describe("the composer's mic, tapped or held", () => {
     show({ session: session({ id: 's2' }) });
     pointer('pointerup');
     await flush();
-    expect([sends, box.value, error()]).toEqual([[], 'for the first session', holdLost(HOLD_LOST.moved, false)]);
+    expect([sends, box.value, error()]).toEqual([[], 'for the first session', holdLost(t('conversation.holdLost.moved.error'), false)]);
     close();
   });
 
@@ -498,7 +499,7 @@ describe("the composer's mic, tapped or held", () => {
     show({ connected: false });
     pointer('pointerup');
     await flush();
-    expect([sends, box.value, error()]).toEqual([[], 'still changing', HOLD_OFFLINE]);
+    expect([sends, box.value, error()]).toEqual([[], 'still changing', t('conversation.hold.offline.error')]);
     close();
   });
 
@@ -603,7 +604,7 @@ describe('Send while dictated words trail the speech', () => {
   });
 
   it.each([
-    ['the session changes after the release', ({ show }: ReturnType<typeof start>) => show({ session: session({ id: 's2', launch: 'L2' }) }), SEND_CHANGED],
+    ['the session changes after the release', ({ show }: ReturnType<typeof start>) => show({ session: session({ id: 's2', launch: 'L2' }) }), t('conversation.voice.sendChanged.error')],
     ['a draft takes the place of the reply', ({ cover }: ReturnType<typeof start>) => cover('new'), null],
   ])('sends nothing when %s, and the words are kept', async (_name, change, said) => {
     const all = trailing();

@@ -40,17 +40,6 @@ export function backgroundCounts(session: { state: Session['state']; stateDetail
   return counts;
 }
 
-/** The line the conversation shows while a session's turn has ended and its background work runs, such as `3 agents running`. */
-export function backgroundLabel(counts: BackgroundCounts): string {
-  const parts = BACKGROUND_KINDS.filter(([key]) => counts[key] > 0).map(([key, word]) => {
-    const name = key === 'other' && counts.agents + counts.shells === 0 ? 'background task' : word;
-
-    return `${counts[key]} ${name}${counts[key] === 1 ? '' : 's'}`;
-  });
-
-  return parts.length === 0 ? 'Background tasks running' : `${parts.join(' · ')} running`;
-}
-
 /**
  * The state detail of an `idle` Code Mode or Codex app-server task session whose turn ended with a question card no message has answered yet,
  * so its work item waits on the operator's answer.

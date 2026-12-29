@@ -1,5 +1,6 @@
 // Stop session in the note of an earlier session still running beside the current one.
 import { SESSION_STOP } from '@volant/shared/routes/sessionInputRoutes';
+import { t } from '../language/pageTexts.js';
 import type { Toast } from '../shell/toast.js';
 import type { CallRoute } from './earlierItems.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -11,7 +12,7 @@ export function sessionStop(deps: { callRoute: CallRoute; session: Pick<SessionS
     async stop(sessionId: string): Promise<void> {
       const answer = await deps.callRoute(SESSION_STOP, { scopeGen: deps.session.scope()?.scopeGen ?? -1, opId: deps.newOp(), sessionId });
 
-      deps.toast.refuse('value' in answer ? null : String(answer.failed.body['error'] ?? `The session did not stop (status ${answer.failed.status}).`));
+      deps.toast.refuse('value' in answer ? null : String(answer.failed.body['error'] ?? t('conversation.stop.failed.error', { status: String(answer.failed.status) })));
     },
   };
 }

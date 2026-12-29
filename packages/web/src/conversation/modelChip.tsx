@@ -15,6 +15,8 @@ import type { Handoff, HandoffPreview, HandoffStop } from '@volant/shared/routes
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
 import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
+import { t } from '../language/pageTexts.js';
+import { RichText } from '../language/richText.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { transient } from '../connection/request.js';
 import type { Answer } from '../connection/request.js';
@@ -152,14 +154,6 @@ const lostAnswer = (answer: Answer): boolean => transient(answer.failure) || (an
 /** Whether the session is in a turn, which no choice reaches (`inTurn`, the server's rule). */
 const turnRuns = (shown: Shown): boolean => inTurn(shown.state, shown.background !== null);
 
-/** The chip's text for a session whose model its harness has not reported. */
-const NOT_REPORTED = 'Model not reported yet';
-/** Why a slash command does not go while a change waits in the chip: it cannot carry it, and the turn it starts would drop it. */
-export const COMMAND_WAITS = 'A slash command cannot carry the change waiting in the model chip. Send a message with it, or Undo it, first.';
-/** Why picks wait while a Send with a choice is on its way, or got no answer. */
-const ON_ITS_WAY = 'Your change is on its way with Send.';
-const NO_ANSWER = 'Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.';
-
 const EMPTY: ModelChipState = { lists: null, ops: {}, preview: null, waiting: null };
 
 /** The model a session runs: its ID, so a newer list never renames it, else the reference it recorded; none where an older build's session names none. */
@@ -193,22 +187,22 @@ function consentOf(shown: Shown): Restart {
 
 /** The composer line's sentence on the background work a stop ends, such as " This ends its background work (1 shell)."; empty with none. */
 function endsWork(shown: Shown): string {
-  return shown.state !== 'ended' && shown.background !== null ? ` This ends its background work (${workWords(shown.background)}).` : '';
+  return shown.state !== 'ended' && shown.background !== null ? ` ${t('conversation.model.endsWork.note', { work: workWords(shown.background) })}` : '';
 }
 
 /** A permission mode as the line names it, such as "Auto permissions" or "Bypass permissions". */
 function modeWords(mode: string): string {
   const label = permissionLabel(mode);
 
-  return /permissions$/i.test(label) ? label : `${label} permissions`;
+  return mode === 'bypassPermissions' ? label : t('conversation.model.permissions.label', { mode: label });
 }
 
 /** Background work as the line names it, such as "1 shell" or "2 agents, 1 shell". */
 function workWords(counts: BackgroundCounts): string {
-  const kinds = [['agents', 'agent'], ['shells', 'shell'], ['other', 'task']] as const;
-  const parts = kinds.filter(([key]) => counts[key] > 0).map(([key, word]) => `${counts[key]} ${word}${counts[key] === 1 ? '' : 's'}`);
+  const kinds = [['agents', 'conversation.work.agents.label'], ['shells', 'conversation.work.shells.label'], ['other', 'conversation.work.tasks.label']] as const;
+  const parts = kinds.filter(([kind]) => counts[kind] > 0).map(([kind, key]) => t(key, { count: counts[kind] }));
 
-  return parts.length === 0 ? 'background tasks' : parts.join(', ');
+  return parts.length === 0 ? t('conversation.work.unknown.label') : parts.join(', ');
 }
 
 /** The other sessions a handoff stops, as the line names them, each with the background work it ends: "fix-tests (1 shell), lint". */
@@ -378,7 +372,7 @@ export function modelChip(
     set({ preview: { sessionId: shown.id, read, answer: null, error: null } });
     void server.callRoute(HANDOFF_PREVIEW, { scopeGen: scope.scopeGen }).then((answer) => {
       if (generation !== previews) return;
-      set({ preview: { sessionId: shown.id, read, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : failed(answer, 'The conversation could not be read.') } });
+      set({ preview: { sessionId: shown.id, read, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : failed(answer, t('conversation.handoff.unread.error')) } });
     });
   };
   /** The preview a handoff from the session shown goes by: answered, and for what the page shows now; null before it is. */
@@ -396,7 +390,7 @@ export function modelChip(
     return Object.fromEntries(
       list.models.flatMap((model) => {
         const target = asked.answer?.targets.find((one) => one.harness === harness && one.model === model.id);
-        const why = asked.error ?? (target === undefined ? `${model.label} cannot take this conversation here.` : target.fits ? null : target.text);
+        const why = asked.error ?? (target === undefined ? t('conversation.handoff.cannotTake.error', { model: model.label }) : target.fits ? null : target.text);
 
         return why === null ? [] : [[model.id, why]];
       }),
@@ -418,20 +412,20 @@ export function modelChip(
     const label = mark(waiting.harness).label;
     const status = listed()?.statuses[waiting.harness];
 
-    if (status !== undefined && status !== 'ready') return listed()?.warnings[waiting.harness] ?? `${label} is not ready.`;
+    if (status !== undefined && status !== 'ready') return listed()?.warnings[waiting.harness] ?? t('conversation.handoff.notReady.error', { harness: label });
 
     const asked = slice.get().preview;
 
-    if (asked?.sessionId === shown.id && asked.error !== null) return `${asked.error} Open the model chip to read it again.`;
+    if (asked?.sessionId === shown.id && asked.error !== null) return t('conversation.handoff.readAgain.error', { why: asked.error });
 
     const answer = currentPreview(shown);
 
-    if (answer === null) return `Reading what a handoff to ${label} carries…`;
+    if (answer === null) return t('conversation.handoff.reading.status', { harness: label });
 
     const model = targetModel(waiting);
     const target = answer.targets.find((one) => one.harness === waiting.harness && one.model === model);
 
-    return model === null ? 'Choose a model to continue in.' : target === undefined ? `${label} cannot take this conversation here.` : target.fits ? null : target.text;
+    return model === null ? t('conversation.handoff.chooseModel.error') : target === undefined ? t('conversation.handoff.cannotTake.error', { model: label }) : target.fits ? null : target.text;
   };
   /** Another harness's permission rows for a handoff: the mode picked there, else the one it starts in. */
   const targetSection = (shown: Shown, harness: string): PermissionSection | undefined => {
@@ -445,16 +439,19 @@ export function modelChip(
     const own = shown.harness!;
     const harnesses = [{ id: own, mark: mark(own), list: listed()?.lists[own] ?? null }];
     const model = to?.model === undefined ? null : choiceText({ harness: own, model: to.model }, harnesses).model;
-    const effort = to?.effort == null ? null : `${effortLabel(to.effort)} effort`;
-    const speed = to?.speed == null ? null : `${to.speed} speed`;
+    const effort = to?.effort == null ? null : t('conversation.change.effort.label', { effort: effortLabel(to.effort) });
+    const speed = to?.speed == null ? null : t('conversation.change.speed.label', { speed: to.speed });
 
-    return [[model, effort, speed].filter((one) => one !== null).join(' at '), mode === null ? '' : modeWords(mode)].filter((one) => one !== '').join(' and ');
+    const levels = [model, effort, speed].filter((one) => one !== null);
+    const runs = levels.length === 0 ? null : levels.reduce((what, level) => t('conversation.change.at.label', { what, level }));
+
+    return mode === null ? (runs ?? '') : runs === null ? modeWords(mode) : t('conversation.change.and.label', { model: runs, mode: modeWords(mode) });
   };
   /** Hands the conversation to a new session as `send` names it, with its operation ID; the page then shows that session. */
   const handoff = async (send: ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> }): Promise<ChoiceOutcome> => {
     const workItemId = session.scope()?.workItemId;
 
-    if (workItemId == null) return { refused: 'The work item is not shown.' };
+    if (workItemId == null) return { refused: t('conversation.change.notShown.error') };
 
     const item = keyOf(workItemId);
     const chosenBefore = selection.choice();
@@ -479,7 +476,7 @@ export function modelChip(
         if (shown?.id === send.sessionId) preview(shown);
       }
 
-      return lostAnswer(answer.failed) ? { lost: failed(answer, 'The server did not answer.') } : { refused: failed(answer, 'The conversation did not continue.') };
+      return lostAnswer(answer.failed) ? { lost: failed(answer, t('common.serverNoAnswer.error')) } : { refused: failed(answer, t('conversation.handoff.failed.error')) };
     }
     // The server shows the new session, unless the operator chose another session or work item while it was sent.
     if (selection.wanted() !== null && keyOf(selection.wanted()!) === item && selection.latest(chosenBefore)) selection.followCurrent();
@@ -527,7 +524,7 @@ export function modelChip(
         ...others.map((one): PickerHarness => {
           const list = answer!.lists[one.id] ?? null;
           const status = answer!.statuses[one.id];
-          const why = status === undefined || status === 'ready' ? undefined : (answer!.warnings[one.id] ?? `${one.label} is not ready.`);
+          const why = status === undefined || status === 'ready' ? undefined : (answer!.warnings[one.id] ?? t('conversation.handoff.notReady.error', { harness: one.label }));
           const refuses = refusals(shown, one.id, list);
 
           return { id: one.id, mark: one, list, ...(why === undefined ? {} : { unavailable: why }), ...(refuses === undefined ? {} : { refuses }) };
@@ -542,7 +539,7 @@ export function modelChip(
       const lost = op?.state === 'lost' ? op.error : null;
       const note =
         stuck !== null && lost === null ? (
-          <span>{stuck} Pick another harness to continue there.</span>
+          <span>{t('conversation.handoff.pickAnother.note', { why: stuck })}</span>
         ) : lost !== null ? (
           <>
             <span class="codicon codicon-warning mp-warn" aria-hidden="true"></span>
@@ -550,7 +547,7 @@ export function modelChip(
             {/* Retry sends the operation again, never the box as it is now; not during a turn. */}
             {again === null ? null : (
               <button type="button" class="mp-link" onClick={() => retry()}>
-                Retry
+                {t('common.retry.label')}
               </button>
             )}
           </>
@@ -560,7 +557,7 @@ export function modelChip(
       // Each other harness shows the choice a handoff there starts with until a pick there; the session's own, what runs.
       const bases = { ...Object.fromEntries(others.map((one) => [one.id, resolvedIn(one.id)])), [own]: runs };
       // An earlier session takes no change: a reply resumes it on its model, where it takes one.
-      const label = shown.conversation !== 'full' ? (shown.reason ?? 'This session takes no reply.') : running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.`;
+      const label = shown.conversation !== 'full' ? (shown.reason ?? t('conversation.change.noReply.note')) : running === null ? t('conversation.change.resumes.note') : t('conversation.change.resumesOn.note', { model: running });
 
       return {
         harnesses,
@@ -571,8 +568,8 @@ export function modelChip(
         extremeEffort: answer?.extremeEffort === true,
         disabled: !connection.connected(),
         ...(earlier ? { readOnly: label } : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
-        ...(earlier ? {} : turn ? { frozen: TURN_LOCK } : op?.state === 'lost' ? { frozen: NO_ANSWER } : op !== null ? { frozen: ON_ITS_WAY } : {}),
-        ...(running === null ? { unresolved: NOT_REPORTED } : {}),
+        ...(earlier ? {} : turn ? { frozen: TURN_LOCK } : op?.state === 'lost' ? { frozen: t('conversation.model.noAnswer.error') } : op !== null ? { frozen: t('conversation.model.onItsWay.note') } : {}),
+        ...(running === null ? { unresolved: t('conversation.model.notReported.status') } : {}),
         ...(lost === null ? {} : { warning: lost }),
         held: differs(shown) !== null && !turn,
         note,
@@ -636,7 +633,7 @@ export function modelChip(
         }
       };
 
-      if (again !== null) return { icon: 'warning', text: NO_ANSWER, performs: true, blocked: false, label: 'Send again', empty: 'Send again', undo };
+      if (again !== null) return { icon: 'warning', text: t('conversation.model.noAnswer.error'), performs: true, blocked: false, label: t('common.sendAgain.label'), empty: t('common.sendAgain.label'), undo };
 
       const waiting = differs(shown);
 
@@ -654,14 +651,15 @@ export function modelChip(
               blocked
             ) : (
               <>
-                Sending continues in a new <b>{target}</b> session, with a summary of this one.{endsWork(shown)}
-                {stops.length === 0 ? null : ` It also stops ${stopWords(stops)}.`}
+                <RichText text={t('conversation.handoff.continues.note', { harness: target })} />
+                {endsWork(shown)}
+                {stops.length === 0 ? null : ` ${t('conversation.handoff.stops.note', { sessions: stopWords(stops) })}`}
               </>
             ),
           performs: true,
           blocked: blocked !== null,
-          label: `Send in a new ${target} session`,
-          empty: `Continue in a new ${target} session`,
+          label: t('conversation.handoff.send.label', { harness: target }),
+          empty: t('conversation.handoff.continue.label', { harness: target }),
           undo,
         };
       }
@@ -670,7 +668,7 @@ export function modelChip(
       const what = words(shown, change);
 
       if (shown.state === 'ended') {
-        return { icon: 'history', text: <>Your reply resumes this session with <b>{what}</b>.</>, performs: false, blocked: false, label: null, empty: null, undo };
+        return { icon: 'history', text: <RichText text={t('conversation.change.replyResumes.note', { change: what })} />, performs: false, blocked: false, label: null, empty: null, undo };
       }
 
       if (restarts(shown, change)) {
@@ -678,18 +676,19 @@ export function modelChip(
           icon: 'debug-restart',
           text: (
             <>
-              Your next message restarts this session with <b>{what}</b>.{endsWork(shown)}
+              <RichText text={t('conversation.change.restarts.note', { change: what })} />
+              {endsWork(shown)}
             </>
           ),
           performs: false,
           blocked: false,
-          label: 'Send and restart this session',
+          label: t('conversation.change.sendRestart.label'),
           empty: null,
           undo,
         };
       }
 
-      return { icon: 'history', text: <>Your next message switches this session to <b>{what}</b>.</>, performs: false, blocked: false, label: null, empty: null, undo };
+      return { icon: 'history', text: <RichText text={t('conversation.change.switches.note', { change: what })} />, performs: false, blocked: false, label: null, empty: null, undo };
     },
     /**
      * What Send does with the waiting choice for `box`: a message that carries it, or a handoff with the message as
@@ -700,7 +699,7 @@ export function modelChip(
       const waiting = shown === null ? null : differs(shown);
 
       if (shown === null || waiting === null || turnRuns(shown) || (session.scope()?.earlier === true && shown.earlier !== 'child')) return null;
-      if (!connection.connected() || opFor(shown) !== null) return { error: 'A change is still on its way.' };
+      if (!connection.connected() || opFor(shown) !== null) return { error: t('conversation.change.stillOnItsWay.error') };
 
       const base = { sessionId: shown.id, launch: shown.launch, ...box };
       const note = box.text.trim();
@@ -709,7 +708,7 @@ export function modelChip(
         const blocked = handoffBlocked(shown, waiting);
 
         if (blocked !== null) return { error: blocked };
-        if (box.command) return { error: COMMAND_WAITS };
+        if (box.command) return { error: t('conversation.model.commandWaits.error') };
 
         const { harness, next } = waiting;
         const model = targetModel(waiting)!;
@@ -735,7 +734,7 @@ export function modelChip(
         };
       }
 
-      if (box.command) return { error: COMMAND_WAITS };
+      if (box.command) return { error: t('conversation.model.commandWaits.error') };
 
       // The fields that differ from what runs, a cleared effort or speed as null: a session takes no field it cannot change, even at its value.
       const { to, mode } = changeOf(shown, waiting)!;

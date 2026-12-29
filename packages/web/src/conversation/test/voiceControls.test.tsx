@@ -1,7 +1,8 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP, MicButton } from '../voiceControls.js';
+import { t } from '../../language/pageTexts.js';
+import { MicButton } from '../voiceControls.js';
 import type { MicState } from '../voiceControls.js';
 import { html } from '../../test/html.js';
 
@@ -17,19 +18,19 @@ describe('MicButton', () => {
 
     expect(attr(off, 'class')).toBe('mic off');
     expect(attr(off, 'aria-pressed')).toBe('false');
-    expect(attr(off, 'data-tip')).toBe(MIC_OFF_TIP);
-    expect(attr(off, 'aria-label')).toBe(`Mic off. ${MIC_OFF_TIP}`);
+    expect(attr(off, 'data-tip')).toBe(t('conversation.mic.off.tip'));
+    expect(attr(off, 'aria-label')).toBe(`Mic off. ${t('conversation.mic.off.tip')}`);
     expect(off).toContain('codicon codicon-mic"');
     expect(off).not.toContain('mic-ring');
     expect(attr(starting, 'class')).toBe('mic starting');
     expect(attr(starting, 'aria-pressed')).toBe('true');
     expect(attr(starting, 'aria-busy')).toBe('true');
     expect(starting).toContain('codicon codicon-mic-filled"');
-    expect(attr(starting, 'data-tip')).toBe(COMPOSER_MIC_TIPS.starting);
+    expect(attr(starting, 'data-tip')).toBe(t('conversation.mic.starting.tip'));
     expect(starting).toContain('class="mic-ring"');
     expect(attr(listening, 'class')).toBe('mic listening');
     expect(attr(listening, 'aria-pressed')).toBe('true');
-    expect(attr(listening, 'aria-label')).toBe(`Listening. ${MIC_LISTENING_TIP}`);
+    expect(attr(listening, 'aria-label')).toBe(`Listening. ${t('conversation.mic.listening.tip')}`);
     expect(listening).toContain('codicon codicon-mic-filled"');
     expect(listening).not.toContain('mic-ring');
   });
@@ -57,8 +58,8 @@ describe('MicButton', () => {
   });
 
   it('names the actors: you dictate and Volant Code takes dictation, and never a voice process or a send on a pause', () => {
-    expect(MIC_LISTENING_TIP).toContain('Volant Code is taking dictation');
-    expect(MIC_OFF_TIP).toContain('you send it');
+    expect(t('conversation.mic.listening.tip')).toContain('Volant Code is taking dictation');
+    expect(t('conversation.mic.off.tip')).toContain('you send it');
 
     for (const state of ['off', 'starting', 'listening'] as const) {
       expect(renderMicButton(state)).not.toMatch(/voice process|pause|another voice/i);

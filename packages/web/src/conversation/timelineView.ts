@@ -1,6 +1,7 @@
 // What the Agent tab's timeline draws (timeline.tsx), read from the slices of its owners, and the folds of its replies the operator opened, held in
 // the `folds` slice, which only this module writes.
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import type { Documents } from '../documents/documents.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { ListSlice } from '../list/listSlice.js';
@@ -129,7 +130,7 @@ export function timelineView(
   };
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
-    resend: (message) => composer.giveBack(message.workItemId === null ? null : composer.keyOf(message.workItemId), message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
+    resend: (message) => composer.giveBack(message.workItemId === null ? null : composer.keyOf(message.workItemId), message.text, t('conversation.resend.checkTerminal.note'), message.origin === 'voice'),
     copyReply: (reply) => copyText(reply.opening),
     openReply,
     closeReply,
@@ -193,7 +194,7 @@ export function timelineView(
     const { scope, session: current } = shown;
     const entry = scope?.workItem ?? null;
     const header = list.shownHeader();
-    const labelOf = (harness: string | undefined): string => header?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? 'Earlier';
+    const labelOf = (harness: string | undefined): string => header?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? t('conversation.continued.earlier.label');
     const own = entry?.sessions?.find((one) => one.sessionId === scope?.sessionId);
     const startedAt = scope?.earlier === true ? (own?.startedAt ?? -Infinity) : Infinity;
     const before = (entry?.sessions ?? []).filter((one) => one.parentId === undefined && one.sessionId !== scope?.sessionId && one.startedAt < startedAt).sort((a, b) => b.startedAt - a.startedAt)[0];
@@ -204,7 +205,7 @@ export function timelineView(
         : {
             harness: askerOf(header, current),
             model: id === null || current.harness === undefined ? null : (composer.modelLabel?.(current.harness, id) ?? id),
-            from: before === undefined ? null : { workItemId: entry.workItemId, sessionId: before.sessionId, name: `${labelOf(before.harness)} session` },
+            from: before === undefined ? null : { workItemId: entry.workItemId, sessionId: before.sessionId, name: t('conversation.continued.session.label', { harness: labelOf(before.harness) }) },
           };
     const key = JSON.stringify(value);
 

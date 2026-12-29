@@ -1,20 +1,22 @@
 // The permission mode's part of the Model and harness selector: its flyout's rows for a start's choice, a running session's change and a
 // handoff's mode in another harness.
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ModelPreference } from '@volant/shared/models';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { t } from '../language/pageTexts.js';
 import type { PermissionChoice, PermissionSection } from '../models/modelPicker.js';
 
-/** Each mode's name: the three every harness offers, then the retired ones a session started before keeps until it ends. */
-const labels: Record<string, string> = {
-  acceptEdits: 'Accept edits',
-  auto: 'Auto',
-  bypassPermissions: 'Bypass permissions',
-  default: 'Default',
-  manual: 'Manual',
-  plan: 'Plan',
-  'accept-edits': 'Accept edits',
-  dontAsk: 'Do not ask',
+/** The key of each mode's name: the three every harness offers, then the retired ones a session started before keeps until it ends. */
+const labels: Readonly<Record<string, PlainKey>> = {
+  acceptEdits: 'conversation.mode.acceptEdits.label',
+  auto: 'conversation.mode.auto.label',
+  bypassPermissions: 'conversation.mode.bypass.label',
+  default: 'conversation.mode.default.label',
+  manual: 'conversation.mode.manual.label',
+  plan: 'conversation.mode.plan.label',
+  'accept-edits': 'conversation.mode.acceptEdits.label',
+  dontAsk: 'conversation.mode.dontAsk.label',
 };
 
 /** Each mode's codicon in the permission flyout and on its button; any other mode takes the lock. */
@@ -28,7 +30,9 @@ const icons: Record<string, string> = {
 };
 
 export function permissionLabel(mode: string): string {
-  return labels[mode] ?? mode;
+  const key = labels[mode];
+
+  return key === undefined ? mode : t(key);
 }
 
 /** A mode as the flyout lists it. */

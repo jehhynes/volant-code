@@ -1,20 +1,9 @@
 // A mic's dictation, whichever provider hears it (plugins/dictationProvider.ts): the mic's state, the words still changing and its stops. What
 // you say with the composer's mic goes into its box, where you edit it and press Send; nothing is sent by itself. A question card's mic
 // (cardDictation.ts) puts it into the card's Comment field. The hold-to-talk button (holdToTalk.tsx) sends what you say on its release.
+import { t } from '../language/pageTexts.js';
 import type { DictationProvider, DictationRun, DictationStop } from '../plugins/dictationProvider.js';
 import type { MicState } from './voiceControls.js';
-
-/** Said when dictation stops because the session shown no longer takes a message. */
-export const SESSION_STOP = 'Dictation stopped: the session no longer takes messages.';
-
-/** Said when the page is hidden during dictation, as when you switch apps. */
-export const HIDDEN_STOP = 'Dictation stopped: the page went into the background.';
-
-/** Said when a Send waited for the last words, and what it was pressed for changed before they came. */
-export const SEND_CHANGED = 'Not sent: the message changed, or another opened, before the last words came. Send again.';
-
-/** Said when a message sent before its last words came goes back to the box without them, and dictation gave no reason. */
-export const WORDS_LOST = 'Not sent: the last words did not come. Check the message, then send it again.';
 
 /**
  * The page's mics, so one dictation listens at a time: each joins with its finish, which ends its dictation at once with its words kept, and a
@@ -132,7 +121,7 @@ export class Dictation {
         },
       );
     } catch (error) {
-      if (mine()) this.#end(true, 'failed', `Dictation did not start: ${(error as Error | undefined)?.message ?? String(error)}`);
+      if (mine()) this.#end(true, 'failed', t('conversation.voice.notStarted.error', { why: (error as Error | undefined)?.message ?? String(error) }));
       return;
     }
 

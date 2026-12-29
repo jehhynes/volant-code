@@ -1,0 +1,22 @@
+{
+  "models.choose.label": "Choose a model",
+  "models.effort.label": "Effort",
+  "models.extraHigh.label": "Extra high",
+  "models.harness.label": "Harness",
+  "models.inHarness.label": "in {{harness}}",
+  "models.newest.label": "Newest {{family}}",
+  "models.noHarness.empty": "No harness can run here.",
+  "models.none.empty": "{{harness}} shows no models yet. Settings › Models and harnesses lists them.",
+  "models.noneChosen.note": "No model is chosen",
+  "models.notListed.note": "Not listed by {{harness}}",
+  "models.notShown.note": "Not in Models shown",
+  "models.otherProvider.label": "Other",
+  "models.permissionMode.label": "Permission mode: {{mode}}",
+  "models.permissions.label": "Permissions",
+  "models.permissionsShown.label": "Permissions: {{mode}}",
+  "models.picker.label": "Model and harness",
+  "models.speed.label": "Speed",
+  "models.speedShown.label": "Speed: {{speed}}",
+  "models.standard.label": "Standard",
+  "models.yourChoice.note": "Your choice"
+}

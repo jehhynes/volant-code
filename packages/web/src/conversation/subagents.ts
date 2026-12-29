@@ -8,6 +8,7 @@ import type { MessageView, ReplyView, TurnView } from '@volant/shared/routes/con
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { SUBAGENT_CONVERSATION, SUBAGENTS } from '@volant/shared/routes/subagentRoutes';
 import type { SubagentAnswer, SubagentEntry, SubagentView, SubagentsAnswer } from '@volant/shared/routes/subagentRoutes';
+import { t } from '../language/pageTexts.js';
 import type { Called } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { keyText } from '../connection/environment.js';
@@ -107,7 +108,7 @@ export interface SubagentTimeline {
 export function subagentTimeline(entries: readonly Readonly<SubagentEntry>[], base: number, parent: { harness: string; sessionId: string; name: string }, sessionId: string, at: number, running: boolean): SubagentTimeline {
   const shared = { sessionId, provisional: false, withdrawn: false };
   const reply = (id: string, ord: number, kind: ReplyView['kind'], text: string, time: number): ReplyView => ({ ...shared, type: 'reply', id, ord, at: time, kind, opening: text, answers: null, unread: false, primaryResponse: null });
-  const items: Array<MessageView | ReplyView> = base > 0 ? [reply('omitted', -1, 'note', `${base} earlier ${base === 1 ? 'entry' : 'entries'} not shown`, entries[0]?.at ?? at)] : [];
+  const items: Array<MessageView | ReplyView> = base > 0 ? [reply('omitted', -1, 'note', t('conversation.subagent.entriesNotShown.note', { count: base }), entries[0]?.at ?? at)] : [];
   const calls: RecordCall[] = [];
 
   entries.forEach((entry, index) => {
@@ -116,7 +117,7 @@ export function subagentTimeline(entries: readonly Readonly<SubagentEntry>[], ba
     const time = entry.at ?? at;
 
     if (entry.role === 'user') {
-      items.push({ ...shared, type: 'message', id, ord, at: time, workItemId: null, origin: 'typed', text: `[from parent ${parent.harness} session ${parent.sessionId}]\n${entry.text}`, delivery: 'sent', error: null, fromSession: parent.sessionId, sender: { name: parent.name } });
+      items.push({ ...shared, type: 'message', id, ord, at: time, workItemId: null, origin: 'typed', text: `[from parent ${parent.harness} session ${parent.sessionId}]\n${entry.text}`, delivery: 'sent', error: null, fromSession: parent.sessionId, sender: { name: parent.name } }); // not UI text: the line a message from another session starts with
     } else if (entry.role === 'tool') {
       const label = entry.error === undefined ? entry.text : `${entry.text} · ${entry.error}`;
       const after = items.at(-1);
@@ -172,7 +173,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
   const sessionName = (sessionId: string): string => {
     const entry = session.scope()?.workItem ?? null;
 
-    return entry?.sessionId === sessionId ? (entry.sessionTitle ?? entry.title) : (entry?.sessions?.find((one) => one.sessionId === sessionId)?.title ?? owner()?.title ?? 'its session');
+    return entry?.sessionId === sessionId ? (entry.sessionTitle ?? entry.title) : (entry?.sessions?.find((one) => one.sessionId === sessionId)?.title ?? owner()?.title ?? t('conversation.session.its.label'));
   };
 
   /** Reads the shown subagent once, unless a read is out, then schedules the next read by what it showed. */
@@ -208,7 +209,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
       return;
     }
 
-    const next: ShownSubagent = 'value' in answer ? { ...now, ...merged(now, answer.value), error: null, last: ended } : { ...now, error: failure(answer.failed, 'Volant Code could not read the subagent.'), last: ended };
+    const next: ShownSubagent = 'value' in answer ? { ...now, ...merged(now, answer.value), error: null, last: ended } : { ...now, error: failure(answer.failed, t('conversation.subagent.unread.error')), last: ended };
 
     slice.set({ ...slice.get(), shown: next });
     schedule();
@@ -252,7 +253,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
 
     const list = slice.get().lists.bySession.get(shown.key.sessionId);
 
-    return (list?.state === 'ready' ? list.subagents.find((one) => one.id === parent)?.label : undefined) ?? 'its parent subagent';
+    return (list?.state === 'ready' ? list.subagents.find((one) => one.id === parent)?.label : undefined) ?? t('conversation.subagent.itsParent.label');
   };
 
   // The scope the page shows: a pending choice's session shows its subagent; a shown subagent of a session no longer shown goes.
@@ -310,7 +311,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
       // The same objects while neither changed, as the timeline draws again only for a changed part.
       if (memo !== null && memo.shown === shown && memo.parent === parent) return memo.value;
 
-      const label = shown.subagent?.label ?? 'Subagent';
+      const label = shown.subagent?.label ?? t('conversation.subagent.unnamed.label');
       const view: SessionView = {
         id: `subagent:${shown.key.id}`,
         title: label,
@@ -359,7 +360,7 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
           // The page moved to another work item or environment meanwhile.
           if (lists.page !== at || lists.workItemId !== workItemId) return;
 
-          const list: SubagentList = 'value' in answer ? { state: 'ready', subagents: answer.value.subagents } : { state: 'failed', error: failure(answer.failed, 'Volant Code could not read the subagents.') };
+          const list: SubagentList = 'value' in answer ? { state: 'ready', subagents: answer.value.subagents } : { state: 'failed', error: failure(answer.failed, t('conversation.subagents.unread.error')) };
 
           slice.set({ ...slice.get(), lists: { ...lists, bySession: new Map([...lists.bySession, [id, list]]) } });
         }),

@@ -2,6 +2,7 @@
 // steps through the pictures around that one and zooms and pans the one shown (pictureZoom.ts). Pinch, a double tap or a double click,
 // Ctrl+wheel and a trackpad pinch zoom; a drag pans the picture while it is zoomed. At fit, on a phone, a swipe steps and a pull down closes.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { mount, unmount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
 import { FIT, pan, pinch, settle, toggle, wheelScale, zoomTo, zoomed } from './pictureZoom.js';
@@ -444,7 +445,7 @@ function LightboxView({ pictures, at, phone, step, close, openInTab }: ViewProps
       class={`lightbox${single ? ' single' : ''}${gesture.kind === null && !active ? '' : ' dragging'}${isZoomed ? ' zoomed' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Pictures"
+      aria-label={t('conversation.pictures.page.label')}
       tabIndex={-1}
       style={pull === 0 ? undefined : { '--vc-lightbox-pull': String(pull) }}
       onKeyDown={keys}
@@ -452,27 +453,27 @@ function LightboxView({ pictures, at, phone, step, close, openInTab }: ViewProps
     >
       <div class="lightbox-bar">
         <span class="lightbox-count" aria-live="polite">
-          {single ? '' : `${at + 1} of ${pictures.length}`}
+          {single ? '' : t('conversation.pictures.count.label', { at: at + 1, all: pictures.length })}
         </span>
         <span class="lightbox-zoom" aria-live="polite">
           {isZoomed ? `${Math.round(view.scale * 100)}%` : ''}
         </span>
-        <button type="button" class="lightbox-button square zoom-out" data-tip="Zoom out (-)" aria-label="Zoom out" disabled={!isZoomed} onClick={() => zoomBy(1 / KEY_ZOOM)}>
+        <button type="button" class="lightbox-button square zoom-out" data-tip={t('conversation.pictures.zoomOut.tip')} aria-label={t('conversation.pictures.zoomOut.label')} disabled={!isZoomed} onClick={() => zoomBy(1 / KEY_ZOOM)}>
           <span class="codicon codicon-zoom-out" aria-hidden="true"></span>
         </button>
-        <button type="button" class="lightbox-button square zoom-in" data-tip="Zoom in (+)" aria-label="Zoom in" onClick={() => zoomBy(KEY_ZOOM)}>
+        <button type="button" class="lightbox-button square zoom-in" data-tip={t('conversation.pictures.zoomIn.tip')} aria-label={t('conversation.pictures.zoomIn.label')} onClick={() => zoomBy(KEY_ZOOM)}>
           <span class="codicon codicon-zoom-in" aria-hidden="true"></span>
         </button>
-        <button type="button" class="lightbox-button square zoom-fit" data-tip="Fit (0)" aria-label="Fit the picture" disabled={!isZoomed} onClick={() => setView(FIT)}>
+        <button type="button" class="lightbox-button square zoom-fit" data-tip={t('conversation.pictures.fit.tip')} aria-label={t('conversation.pictures.fit.label')} disabled={!isZoomed} onClick={() => setView(FIT)}>
           <span class="codicon codicon-screen-normal" aria-hidden="true"></span>
         </button>
         {openInTab === null ? null : (
-          <button type="button" class="lightbox-button open" data-tip="Open the picture in a tab" aria-label="Open in tab" onClick={openInTab}>
+          <button type="button" class="lightbox-button open" data-tip={t('conversation.pictures.openTab.tip')} aria-label={t('conversation.pictures.openTab.label')} onClick={openInTab}>
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
-            <span class="label">Open in tab</span>
+            <span class="label">{t('conversation.pictures.openTab.label')}</span>
           </button>
         )}
-        <button ref={closeButton} type="button" class="lightbox-button square close" data-tip="Close (Esc)" aria-label="Close" onClick={close}>
+        <button ref={closeButton} type="button" class="lightbox-button square close" data-tip={t('conversation.pictures.close.tip')} aria-label={t('common.close.label')} onClick={close}>
           <span class="codicon codicon-close" aria-hidden="true"></span>
         </button>
       </div>
@@ -484,10 +485,10 @@ function LightboxView({ pictures, at, phone, step, close, openInTab }: ViewProps
             </div>
           ))}
         </div>
-        <button type="button" class="lightbox-button lightbox-nav prev" aria-label="Previous picture" data-tip="Previous (Left arrow)" disabled={at === 0 || isZoomed} onClick={() => step(at - 1)}>
+        <button type="button" class="lightbox-button lightbox-nav prev" aria-label={t('conversation.pictures.previous.label')} data-tip={t('conversation.pictures.previous.tip')} disabled={at === 0 || isZoomed} onClick={() => step(at - 1)}>
           <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
         </button>
-        <button type="button" class="lightbox-button lightbox-nav next" aria-label="Next picture" data-tip="Next (Right arrow)" disabled={at === pictures.length - 1 || isZoomed} onClick={() => step(at + 1)}>
+        <button type="button" class="lightbox-button lightbox-nav next" aria-label={t('conversation.pictures.next.label')} data-tip={t('conversation.pictures.next.tip')} disabled={at === pictures.length - 1 || isZoomed} onClick={() => step(at + 1)}>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </button>
       </div>

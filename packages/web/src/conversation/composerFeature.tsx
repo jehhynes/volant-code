@@ -15,6 +15,7 @@ import { MAX_SESSION_FILE_BYTES, MAX_SESSION_FILES } from '@volant/shared/routes
 import type { HarnessDescriptor, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
+import { t } from '../language/pageTexts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
 import { Confirm } from '../dialogs/confirm.js';
@@ -40,7 +41,7 @@ import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
-import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP, WORDS_LOST } from './dictation.js';
+import { Dictation } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
 import type { DraftControls, DraftKindSpec, DraftOutcome, OtherKind, OtherTarget } from './kindDrafts.js';
@@ -51,7 +52,7 @@ import { newSessionDraft } from './newSessionDraft.js';
 import { startDraft } from './startDraft.js';
 import type { StartDraftOwners } from './startDraft.js';
 import { quietVoice } from './pageVoice.js';
-import { HOLD_LOST, holdLost, keyLostWhy, pressHold } from './pressHold.js';
+import { holdLost, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
 import type { PageVoice } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -60,12 +61,6 @@ import type { SentMessage } from './sentMessage.js';
 import { appendWords, joinWords } from './voiceControls.js';
 import type { MicHold, MicState } from './voiceControls.js';
 import type { DictationStop } from '../plugins/dictationProvider.js';
-
-/** What a hold of the mic released while the page is offline says. */
-export const HOLD_OFFLINE = 'Hold to talk sent nothing: the page is offline. What you said stays in the box.';
-/** What a hold released while another message is on its way says. */
-export const HOLD_WAITS = 'Not sent: your last message is still on its way. What you said is in the box.';
-const SENT = 'Sent.';
 
 /** A message as it left the box, which a failed send gives back. */
 type Outgoing = Pick<ChoiceSend, 'from' | 'typed' | 'attached' | 'command' | 'dictated'>;
@@ -150,11 +145,11 @@ function withMentions(typed: string, attached: Outgoing['attached']): string {
 }
 
 function encodeFile(file: File): Promise<SessionFile> {
-  const name = (file.name || 'Pasted file').slice(0, 255);
+  const name = (file.name || t('conversation.attach.pasted.label')).slice(0, 255);
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve({ name, base64: String(reader.result).split(',')[1]! });
-    reader.onerror = () => reject(`${name} could not be read.`);
+    reader.onerror = () => reject(t('conversation.attach.unread.error', { file: name }));
     reader.readAsDataURL(file);
   });
 }
@@ -588,7 +583,7 @@ export function composerFeature(
       const reply = await server.callRoute(INTERRUPT, { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: current.id });
 
       if ('failed' in reply) {
-        showToast(String(reply.failed.body['error'] ?? 'The session did not confirm the interrupt.'));
+        showToast(String(reply.failed.body['error'] ?? t('conversation.composer.interrupt.error')));
       }
     } finally {
       interrupting.delete(current.id);
@@ -603,18 +598,18 @@ export function composerFeature(
       ? other()!.placeholder(kinds.get()!)
       : full
         ? session.scope()?.earlier === true
-          ? (EARLIER_NOTES[shownSession?.earlier ?? 'resumes'][1] ?? 'Message…')
-          : 'Message…'
+          ? t(EARLIER_NOTES[shownSession?.earlier ?? 'resumes'][1] ?? 'conversation.composer.message.placeholder')
+          : t('conversation.composer.message.placeholder')
         : (shownSession?.reason ??
           (shownSession?.state === 'ended' && shownSession.conversation === 'none'
-            ? "Session ended; it can't be resumed."
+            ? t('conversation.composer.cannotResume.placeholder')
             : connection.connected()
-              ? 'No session has started yet.'
+              ? t('conversation.composer.noSession.placeholder')
               : connection.state() === 'offline'
-                ? 'Messages cannot be sent while offline.'
+                ? t('conversation.composer.offline.placeholder')
                 : connection.state() === 'signedOut'
-                  ? 'Signed out.'
-                  : 'Connecting to the server…'));
+                  ? t('conversation.composer.signedOut.placeholder')
+                  : t('app.connection.connecting.status')));
   };
   /** Whether dictation is on or its last words are still to come. */
   const dictationGoing = (): boolean => slice.get().dictation !== 'off' || slice.get().live !== '';
@@ -670,7 +665,7 @@ export function composerFeature(
           sendLabel: ahead === null ? null : empty ? ahead.empty : ahead.label,
           mic: micShown() ? { state: slice.get().dictation, disabled: micOff(), start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
-          label: spec === null ? 'Message' : typeof spec.label === 'string' ? spec.label : spec.label(draft!),
+          label: spec === null ? t('conversation.composer.message.label') : typeof spec.label === 'string' ? spec.label : spec.label(draft!),
           button: spec === null ? null : spec.button(draft!),
           chips: spec === null ? null : spec.chips(draft!, controls),
           cancel: spec === null ? null : spec.cancel(draft!, controls),
@@ -694,13 +689,13 @@ export function composerFeature(
       const refused: string[] = [];
 
       for (const file of picked) {
-        const name = file.name || 'Pasted file';
+        const name = file.name || t('conversation.attach.pasted.label');
         if (draftFiles.length >= MAX_SESSION_FILES) {
-          refused.push(`A message takes at most ${MAX_SESSION_FILES} files.`);
+          refused.push(t('conversation.attach.tooMany.error', { most: MAX_SESSION_FILES }));
           break;
         }
         if (file.size === 0 || size + file.size > MAX_SESSION_FILE_BYTES) {
-          refused.push(file.size === 0 ? `${name} is empty.` : 'Files in the first message must total at most 10 MB.');
+          refused.push(file.size === 0 ? t('conversation.attach.empty.error', { file: name }) : t('conversation.attach.firstTooLarge.error'));
           continue;
         }
 
@@ -751,14 +746,14 @@ export function composerFeature(
     try {
       images = await clipboardImages();
     } catch (error) {
-      showError(`Not pasted: ${String(error)}`);
+      showError(t('conversation.attach.notPasted.error', { why: String(error) }));
       return;
     }
 
     if (images.length === 0) {
-      showError('The clipboard holds no image.');
+      showError(t('conversation.attach.noImage.error'));
     } else if (destination() !== from) {
-      showError('Not pasted: another message shows now.');
+      showError(t('conversation.attach.otherMessage.error'));
     } else {
       attach(images);
     }
@@ -771,7 +766,7 @@ export function composerFeature(
     parts().links.pool.hides() || (covered() === null && session.scope() !== null && selection.placeholder() === null && !tabs.homeShown());
   /** A message whose send ends once the composer is hidden, as after another tab is chosen, is confirmed in the toast. */
   const confirmSent = (): void => {
-    if (hidden()) showToast(SENT, 'default', { icon: 'check' });
+    if (hidden()) showToast(t('conversation.composer.sent.status'), 'default', { icon: 'check' });
   };
   /**
    * Puts a message's text that was not sent back in its own work item's draft, below what is there or, with `above`, above it, with why;
@@ -921,7 +916,7 @@ export function composerFeature(
 
     set({ pending: slice.get().pending.filter(({ id }) => id !== waits.sent.id) });
     settled();
-    returned(said, waits.why ?? (complete ? SEND_CHANGED : WORDS_LOST), true);
+    returned(said, waits.why ?? (complete ? t('conversation.voice.sendChanged.error') : t('conversation.voice.wordsLost.error')), true);
   };
   /**
    * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Refused, its message
@@ -989,7 +984,7 @@ export function composerFeature(
 
     pressed = null;
     draw();
-    if (complete && !same) showError(SEND_CHANGED);
+    if (complete && !same) showError(t('conversation.voice.sendChanged.error'));
     return complete && same;
   };
   /** The box's message as Send takes it, dictated where it holds dictated words or they are still to come (`spoken`); a list open or asked for belongs to it and closes. */
@@ -1098,7 +1093,7 @@ export function composerFeature(
 
     if (waits) {
       if (words === null) dictation.finish();
-      showError(HOLD_WAITS);
+      showError(t('conversation.hold.waits.error'));
     } else if (canSend() && !buttonOnly()) {
       await submit();
     } else {
@@ -1239,9 +1234,9 @@ export function composerFeature(
 
     // The session changed under the hold, which the box's words were not meant for: nothing is sent, and the words stay in the box.
     if (!away && micMoved(press)) {
-      holdFinish(holdLost(HOLD_LOST.moved, false));
+      holdFinish(holdLost(t('conversation.holdLost.moved.error'), false));
     } else if (!away) {
-      if (!connection.connected() && (text().trim() !== '' || slice.get().live.trim() !== '')) showError(HOLD_OFFLINE);
+      if (!connection.connected() && (text().trim() !== '' || slice.get().live.trim() !== '')) showError(t('conversation.hold.offline.error'));
       void holdSend();
     } else if (press.on) {
       // Slid away from a hold while dictation was on before it: dictation goes on.
@@ -1295,7 +1290,7 @@ export function composerFeature(
     },
     up: (away, held) => micUp(away, false, held),
     // The browser took the press.
-    lost: () => micLost(HOLD_LOST.touch, false),
+    lost: () => micLost(t('conversation.holdLost.touch.error'), false),
   }) satisfies Omit<MicHold, 'look'>;
   /**
    * The mic's press made with the hold-to-talk key, while the composer shows: the same tap and hold, but Esc cancels, stopping dictation with
@@ -1489,7 +1484,7 @@ export function composerFeature(
 
     // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
     if (!takesWords()) {
-      dictation.finish(SESSION_STOP);
+      dictation.finish(t('conversation.voice.sessionStop.error'));
     }
 
     // A mic hold whose dictation the browser ended has no end to come once the mic went away.
@@ -1562,7 +1557,7 @@ export function composerFeature(
     signal,
   );
   // Dictation stops, with why, when the page is hidden, as when you switch apps.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(HIDDEN_STOP), { signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(t('conversation.voice.hidden.error')), { signal });
   // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the list
   // closes then; a list still on its way is dropped.
   window.addEventListener(
@@ -1679,7 +1674,7 @@ export function composerFeature(
       }
 
       if (slice.get().sending) {
-        giveBack(workItemId, words, HOLD_WAITS, true);
+        giveBack(workItemId, words, t('conversation.hold.waits.error'), true);
         return;
       }
 
@@ -1753,7 +1748,7 @@ export function composerFeature(
         // A press on a work item just opened waits for its start draft's reads, then starts once.
         await (!canSend() && start.reading(item) ? start.wait(item, go) : go());
         // Nothing was sent: its draft, while it still shows, says what is missing.
-        return outcome ?? (shown() === item && other()?.kind === 'start' ? { refused: 'It did not start. Open it to see why.' } : null);
+        return outcome ?? (shown() === item && other()?.kind === 'start' ? { refused: t('conversation.composer.startFailed.error') } : null);
       },
       show: showComposer,
       /**
@@ -1794,12 +1789,12 @@ export function composerFeature(
 
       return (
         <Confirm
-          title="Discard the new session's first message?"
+          title={t('conversation.composer.discard.question')}
           titleId="leave-ask-title"
-          go="Discard"
+          go={t('common.discard.label')}
           action="leave-discard"
           danger
-          keep="Keep"
+          keep={t('common.keep.label')}
           keepAction="leave-keep"
           onGo={() => {
             asking.set(null);

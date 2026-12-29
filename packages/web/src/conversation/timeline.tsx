@@ -25,7 +25,7 @@ import { allClosed, CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactFileIcon } from '../files/artifactIcon.js';
-import { awaitingReply, callsOnly, counted, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type HeldChapter, type TurnFold } from './timelineModel.js';
+import { awaitingReply, callsOnly, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type HeldChapter, type TurnFold } from './timelineModel.js';
 import type { ToolCallsRead } from './toolCalls.js';
 import { renderReply, settled } from '../markdown/markdown.js';
 import { SentFiles, sentFiles } from './attachments.js';
@@ -34,14 +34,16 @@ import type { ReplyPlace } from '../files/localLinks.js';
 import { pageQuestions } from './pageQuestions.js';
 import type { PageQuestions } from './pageQuestions.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
-import { timeAgo as ago } from '../language/pageTexts.js';
+import { t, timeAgo as ago } from '../language/pageTexts.js';
+import { RichText } from '../language/richText.js';
 import { dayLabel } from './timelineText.js';
 import type { CardDraft } from './cardDraft.js';
 import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { useCut } from '../shell/useCut.js';
-import { backgroundLabel } from '@volant/domain/list/group';
+import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
+import type { MessageKey } from '@volant/shared/language/texts';
 import { keyText } from '../connection/environment.js';
 import { parseActivity, parseSender, type Activity, type SenderOutcome } from '@volant/domain/conversation/sender';
 import { handoffNote } from '@volant/domain/conversation/handoff';
@@ -124,7 +126,8 @@ function Message({ item, stamped: shown, details, answered, place }: { item: Mes
 
 /** What an agent line says: the other session's name with what happened, whether the message came or went, its text, and where the name opens. */
 interface AgentSaid {
-  readonly before: string;
+  /** What happened, with the session's name. */
+  readonly what: string;
   readonly name: string;
   /** How a child's result ended, after its name. */
   readonly outcome: SenderOutcome | null;
@@ -138,12 +141,12 @@ interface AgentSaid {
 /** What a message from another session says, by the line naming its sender (`parseSender`). */
 function received(item: MessageView): AgentSaid {
   const { sender, body } = parseSender(item.text)!;
-  const name = item.sender?.name ?? (sender.kind === 'volant' ? 'Volant Code' : `${sender.harness} ${sender.id}${sender.kind === 'other' && sender.machine !== undefined ? ` on ${sender.machine}` : ''}`);
+  const name = item.sender?.name ?? (sender.kind === 'volant' ? t('common.product.label') : sender.kind === 'other' && sender.machine !== undefined ? t('conversation.agent.onEnvironment.label', { session: `${sender.harness} ${sender.id}`, environment: sender.machine }) : `${sender.harness} ${sender.id}`);
   const workItemId = item.sender?.workItemId;
   const child = sender.kind === 'child';
 
   return {
-    before: child ? '' : sender.kind === 'parent' ? 'Message from parent ' : 'Message from ',
+    what: child ? name : t(sender.kind === 'parent' ? 'conversation.agent.messageFromParent.event' : 'conversation.agent.messageFrom.event', { session: name }),
     name,
     outcome: child ? sender.outcome : null,
     sent: false,
@@ -153,16 +156,18 @@ function received(item: MessageView): AgentSaid {
   };
 }
 
-const DID: Record<Activity['kind'], string> = { started: 'Started ', messaged: 'Messaged ', stopped: 'Stopped ' };
+const DID = { started: 'conversation.agent.started.event', messaged: 'conversation.agent.messaged.event', stopped: 'conversation.agent.stopped.event' } as const satisfies Record<Activity['kind'], MessageKey>;
 
 /** What a note says its session did with another (`parseActivity`), named as the work item's sessions name it, else by its harness and ID. */
 function noted(did: Activity, scope: ScopeView | null): AgentSaid {
   const entry = scope?.workItem ?? null;
   const listed = did.machine === undefined ? entry?.sessions?.find((one) => one.sessionId === did.id) : undefined;
 
+  const name = listed?.title ?? (did.machine === undefined ? `${did.harness} ${did.id}` : t('conversation.agent.onEnvironment.label', { session: `${did.harness} ${did.id}`, environment: did.machine }));
+
   return {
-    before: DID[did.kind],
-    name: listed?.title ?? `${did.harness} ${did.id}${did.machine === undefined ? '' : ` on ${did.machine}`}`,
+    what: t(DID[did.kind], { session: name }),
+    name,
     outcome: null,
     sent: true,
     title: did.title ?? null,
@@ -190,8 +195,7 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
     <>
       <span class={`codicon codicon-chat-${said.sent ? 'export' : 'import'} from-icon`} aria-hidden="true"></span>
       <span class="from-who">
-        {said.before}
-        {said.name}
+        {said.what}
       </span>
       {said.outcome === null ? null : <span class={`from-outcome ${said.outcome}`}> {said.outcome}</span>}
       {gist === '' ? null : <span class="from-gist">· {gist}</span>}
@@ -213,10 +217,10 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
           <div class="from-body">
             <MarkdownBody class="body from-text">{trusted(replyMarkdown(body, null, item.id))}</MarkdownBody>
             <div class="from-actions">
-              <CopyButton class="copy" label="Copy" name="Copy message to clipboard" onCopy={() => actions.copyText(body)} />
+              <CopyButton class="copy" label={t('common.copy.label')} name={t('conversation.copyMessage.label')} onCopy={() => actions.copyText(body)} />
               {session === null ? null : (
                 <button type="button" class="from-open" onClick={() => actions.openSession(session.workItemId, session.sessionId)}>
-                  Open {said.name}
+                  {t('app.openItem.label', { title: said.name })}
                 </button>
               )}
               {time}
@@ -284,15 +288,17 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
   );
 }
 
-/** What the commonest tools did, by the names their calls carry (`toolLabel`). */
-const TOOL_VERBS: Readonly<Record<string, string>> = { Bash: 'Ran', Shell: 'Ran', Read: 'Read', Edit: 'Edited', Write: 'Wrote' };
+/** What does its own thing on a click inside a folded reply. */
+const CONTROLS = 'a, button, summary, details, input, textarea, select, label'; // not UI text: a selector
+
+/** The keys of what the commonest tools did, by the names their calls carry (`toolLabel`). */
+const TOOL_KEYS = { Bash: 'conversation.call.ran.event', Shell: 'conversation.call.ran.event', Read: 'conversation.call.read.event', Edit: 'conversation.call.edited.event', Write: 'conversation.call.wrote.event' } as const;
 
 /** A call as its line reads: "Ran npm test" for `Bash: npm test`, or as its label is for any other tool. */
 export function callText(label: string): string {
   const [, tool = '', target = ''] = /^(\w+): (.*)$/.exec(label) ?? [];
-  const verb = Object.hasOwn(TOOL_VERBS, tool) ? TOOL_VERBS[tool] : undefined;
 
-  return verb === undefined ? label : `${verb} ${target}`;
+  return Object.hasOwn(TOOL_KEYS, tool) ? t(TOOL_KEYS[tool as keyof typeof TOOL_KEYS], { what: target }) : label;
 }
 
 /** A chapter's calls as read: while read, gone from the harness's record, failed with why, or a page of them with how many earlier remain. */
@@ -340,11 +346,11 @@ function CallList({ chapter }: { chapter: ChapterView }) {
   useEffect(() => void read(null), [chapter.id, chapter.count]);
 
   if ('reading' in shown) {
-    return <p class="calls-note">Reading…</p>;
+    return <p class="calls-note">{t('conversation.calls.reading.status')}</p>;
   }
 
   if ('gone' in shown) {
-    return <p class="calls-note">The tool call list is no longer available.</p>;
+    return <p class="calls-note">{t('conversation.calls.gone.note')}</p>;
   }
 
   if ('error' in shown) {
@@ -352,7 +358,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
       <p class="calls-note">
         {shown.error}{' '}
         <button type="button" class="calls-link" onClick={() => { setShown({ reading: true }); void read(null); }}>
-          Retry
+          {t('common.retry.label')}
         </button>
       </p>
     );
@@ -362,7 +368,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
     <>
       {shown.more === 0 ? null : (
         <button type="button" class="calls-link calls-earlier" onClick={(event) => showWorking(event.currentTarget, () => read(shown))}>
-          Show {Math.min(shown.more, TOOL_CALLS_MORE)} earlier
+          {t('conversation.calls.showEarlier.label', { calls: Math.min(shown.more, TOOL_CALLS_MORE) })}
         </button>
       )}
       <CallLines calls={shown.calls} />
@@ -411,11 +417,11 @@ function CallsFold({ chapter, label, icon = null, open, children }: { chapter: C
   );
 }
 
-const agentMessages = (count: number): string[] => (count === 0 ? [] : [counted(count, 'agent message', 'agent messages')]);
+const agentMessages = (count: number): string[] => (count === 0 ? [] : [t('conversation.turn.agentMessages.label', { count })]);
 
 /** A chapter's calls, its messages between agents and how long the calls took, where their times say: "9 tool calls · 2 agent messages · 2m". */
 const callsLabel = (chapter: ChapterView, messages: number): string =>
-  [...(chapter.marker.kind === 'start' ? ['Start'] : []), ...(chapter.count === 0 ? agentMessages(messages) : [counted(chapter.count, 'tool call', 'tool calls'), ...agentMessages(messages), ...(chapter.to > chapter.from ? [workedFor(chapter.to - chapter.from)] : [])])].join(' · ');
+  [...(chapter.marker.kind === 'start' ? [t('conversation.turn.start.label')] : []), ...(chapter.count === 0 ? agentMessages(messages) : [t('conversation.turn.toolCalls.label', { count: chapter.count }), ...agentMessages(messages), ...(chapter.to > chapter.from ? [workedFor(chapter.to - chapter.from)] : [])])].join(' · ');
 
 /**
  * A turn's line: "Worked for 32m · 27 updates · 266 tool calls", its counts muted and parts of none left out; a stage report
@@ -427,13 +433,13 @@ function turnLabel({ turn, chapters, activity }: TurnFold): VNode {
   const { updates, calls, from, to } =
     turn.finished ? turn.totals : { updates: chapters.filter((chapter) => chapter.marker.kind !== 'start').length, calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from: turn.totals.from, to: chapters.at(-1)!.to };
   const messages = [...activity.values()].reduce((sum, some) => sum + some.length, 0);
-  const parts = ([[updates, 'update', 'updates'], [calls, 'tool call', 'tool calls'], [messages, 'agent message', 'agent messages']] as const).filter(([count]) => count > 0);
+  const parts = ([[updates, 'conversation.turn.updates.label'], [calls, 'conversation.turn.toolCalls.label'], [messages, 'conversation.turn.agentMessages.label']] as const).filter(([count]) => count > 0);
 
-  const counts = parts.map(([count, one, many]) => counted(count, one, many));
+  const counts = parts.map(([count, key]) => t(key, { count }));
 
   return to > from ? (
     <>
-      Worked for {workedFor(to - from)}
+      {t('conversation.turn.workedFor.label', { time: workedFor(to - from) })}
       <span class="turn-counts">{counts.map((one) => ` · ${one}`).join('')}</span>
     </>
   ) : (
@@ -571,7 +577,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, growing,
     }
 
     // A link or a button in the fade's visible lines does its own thing and leaves the reply folded.
-    if (target.closest('.reply-fade') !== null ? target.closest('a, button') === null : target.closest('a, button, summary, details, input, textarea, select, label') === null && (document.getSelection()?.isCollapsed ?? true)) {
+    if (target.closest('.reply-fade') !== null ? target.closest('a, button') === null : target.closest(CONTROLS) === null && (document.getSelection()?.isCollapsed ?? true)) {
       actions.openReply(item.id);
     }
   };
@@ -583,7 +589,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, growing,
       folding.current = expanded;
       (expanded ? actions.closeReply : actions.openReply)(item.id);
     }}>
-      {expanded ? 'Show less' : 'Show more'}
+      {t(expanded ? 'common.showLess.label' : 'common.showMore.label')}
     </button>
   );
 
@@ -610,7 +616,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, growing,
       {/* The card ends the reply, so the meta line stands under both. */}
       {card}
       <MetaLine
-        marks={inFold && !shown ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
+        marks={inFold && !shown ? [] : [<CopyButton class="copy" label={t('conversation.copyReply.label')} name={t('conversation.copyReply.tip')} onCopy={() => actions.copyReply(item)} />]}
         toggle={toggle}
         at={item.at}
         shown={shown}
@@ -691,8 +697,8 @@ export function stillOpenCards(state: Pick<TimelineData, 'items' | 'questions'>,
 function StillOpen({ keys, questions, data, canAnswer }: { keys: string[]; questions: PageQuestions; data: TimelineData; canAnswer: boolean }) {
   return (
     <section class="still-open" aria-labelledby="still-open-title" data-key="still-open">
-      <h2 class="still-open-title" id="still-open-title" data-tip="Asked in a reply that is no longer shown.">
-        Still open
+      <h2 class="still-open-title" id="still-open-title" data-tip={t('conversation.stillOpen.tip')}>
+        {t('conversation.stillOpen.label')}
       </h2>
       {keys.map((key) => (
         <div class="still-open-card" data-key={`still-open:${key}`} key={key}>
@@ -710,7 +716,7 @@ function StillOpen({ keys, questions, data, canAnswer }: { keys: string[]; quest
 export function cardNote(state: Pick<TimelineData, 'session'>): string | null {
   const session = state.session;
 
-  return session?.conversation === 'full' && session.earlier !== 'read-only' ? null : (session?.reason ?? 'Session ended.');
+  return session?.conversation === 'full' && session.earlier !== 'read-only' ? null : (session?.reason ?? t('conversation.timeline.ended.note'));
 }
 
 /** How the card with this key is drawn, null for a reply that asks no questions (`ReplyCard`). */
@@ -759,16 +765,14 @@ function ContinuedRows({ item, note, continued, stamped: shown, details }: { ite
       <li class="continued" role="separator" data-id={item.id}>
         <span>
           {from === null ? (
-            <>
-              Continued in a new <b>{continued?.harness ?? 'harness'}</b> session
-            </>
+            <RichText text={t('conversation.continued.new.event', { harness: continued?.harness ?? t('conversation.continued.harness.label') })} />
           ) : (
             <>
               <button type="button" class="continued-from" data-action="open-continued" onClick={() => actions.openSession(from.workItemId, from.sessionId)}>
-                Continued from the {from.name}
+                {t('conversation.continued.from.label', { session: from.name })}
               </button>
               {' · '}
-              <b>{continued?.harness ?? 'harness'}</b>
+              <b>{continued?.harness ?? t('conversation.continued.harness.label')}</b>
             </>
           )}
           {continued?.model == null ? null : <> · {continued.model}</>}
@@ -867,7 +871,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
   if (state.session === null) {
     // A not-started work item's Agent tab is the New session screen's stage over its start draft.
-    return state.start == null ? <p class="empty">No session yet.</p> : <LaunchStage title={state.start} />;
+    return state.start == null ? <p class="empty">{t('conversation.timeline.noSession.empty')}</p> : <LaunchStage title={state.start} />;
   }
 
   const entries = withFinalReplies(timeline(state.items, state.artifacts, shownSpans(state)), state.chapters ?? []);
@@ -994,14 +998,14 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (
-        <button key={`earlier ${state.owner ?? ''}`} class="earlier-items" type="button" onClick={(event) => showWorking(event.currentTarget, actions.earlier)}>
-          Show earlier messages
+        <button key={`earlier:${state.owner ?? ''}`} class="earlier-items" type="button" onClick={(event) => showWorking(event.currentTarget, actions.earlier)}>
+          {t('conversation.timeline.earlier.label')}
         </button>
       ) : null}
       {rows.length === 0 && spinner === null ? (
-        <p class="empty">No messages yet.</p>
+        <p class="empty">{t('conversation.timeline.noMessages.empty')}</p>
       ) : (
-        <ol class="timeline" aria-label="Conversation">
+        <ol class="timeline" aria-label={t('conversation.timeline.page.label')}>
           {rows}
           {spinner}
         </ol>
@@ -1043,17 +1047,19 @@ function WaitingSessionView({ waiting, workItemId, values }: { waiting: WaitingS
   };
 
   const opener = (
-    <button type="button" class="waiting-session-name" data-action="open-waiting-session" data-tip={`Open ${name}`} onClick={() => workItemId !== null && actions.openSession(workItemId, id)}>
+    <button type="button" class="waiting-session-name" data-action="open-waiting-session" data-tip={t('app.openItem.label', { title: name })} onClick={() => workItemId !== null && actions.openSession(workItemId, id)}>
       {name}
     </button>
   );
 
   return (
-    <section class="waiting-session" data-session={id} aria-label={`${name} waits on you`}>
+    <section class="waiting-session" data-session={id} aria-label={t('conversation.waits.region.label', { session: name })}>
       {waiting.permissions.length + waiting.requests.length > 0 ? null : (
         <p class="waiting-session-line">
           <span class="codicon codicon-question" aria-hidden="true"></span>
-          <span>{opener} waits on you</span>
+          <span>
+            <RichText text={t('conversation.waits.line.note', { session: name })} bold={() => opener} />
+          </span>
         </p>
       )}
       <TimelineActionsContext.Provider value={own}>
@@ -1072,7 +1078,7 @@ function WaitingSessionView({ waiting, workItemId, values }: { waiting: WaitingS
 export function askerOf(header: PageHeader | null, session: SessionView | null): string {
   const harness = session?.harness;
 
-  return header?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? 'The session';
+  return header?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? t('conversation.asker.session.label');
 }
 
 /**
@@ -1088,7 +1094,7 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
   if (session?.state === 'waiting' && session.waitingFor !== null && !requested) {
     if (prompted) return null;
 
-    const label = session.waitingFor === 'question' ? 'Waiting for your answer' : session.waitingFor === 'permission' ? 'Waiting for permission' : 'Waiting in the terminal';
+    const label = t(session.waitingFor === 'question' ? 'conversation.session.waitsAnswer.status' : session.waitingFor === 'permission' ? 'conversation.session.waitsPermission.status' : 'conversation.session.waitsTerminal.status');
     const icon = session.waitingFor === 'permission' ? 'shield' : session.waitingFor === 'question' ? 'question' : 'terminal';
 
     return (
@@ -1096,7 +1102,7 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
         <span class="working-label">{label}</span>
         <span class="working-detail">
-          {who} asks in its terminal; answer it there.
+          {t('conversation.working.inTerminal.note', { who })}
         </span>
       </li>
     );
@@ -1110,7 +1116,7 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
   return (
     <li class="working" key="turn">
       <span class={`codicon codicon-loading${session.state === 'waiting' ? '' : ' codicon-modifier-spin'}`} aria-hidden="true"></span>
-      {session.state === 'running' && session.activity !== undefined ? <span class="working-label working-activity">{session.activity}</span> : <span>{session.state === 'starting' ? 'Starting' : 'Thinking'}…</span>}
+      {session.state === 'running' && session.activity !== undefined ? <span class="working-label working-activity">{session.activity}</span> : <span>{t(session.state === 'starting' ? 'conversation.working.starting.status' : 'conversation.working.thinking.status')}</span>}
     </li>
   );
 }
@@ -1133,7 +1139,7 @@ export function backgroundRow(session: SessionView | null, openSessions: (() => 
       {openSessions === null || background.agents === 0 ? (
         <span class="working-label">{backgroundLabel(background)}</span>
       ) : (
-        <button type="button" class="working-label working-link" data-action="show-subagents" data-tip="Show the subagents" onClick={openSessions}>
+        <button type="button" class="working-label working-link" data-action="show-subagents" data-tip={t('conversation.subagents.show.tip')} onClick={openSessions}>
           {backgroundLabel(background)}
         </button>
       )}
@@ -1141,15 +1147,26 @@ export function backgroundRow(session: SessionView | null, openSessions: (() => 
   );
 }
 
+/** The line the conversation shows while a session's turn has ended and its background work runs, such as `3 agents running`. */
+function backgroundLabel(counts: BackgroundCounts): string {
+  const parts = [
+    ...(counts.agents === 0 ? [] : [t('conversation.work.agents.label', { count: counts.agents })]),
+    ...(counts.shells === 0 ? [] : [t('conversation.work.shells.label', { count: counts.shells })]),
+    ...(counts.other === 0 ? [] : [t(counts.agents + counts.shells === 0 ? 'conversation.background.tasks.label' : 'conversation.background.otherTasks.label', { count: counts.other })]),
+  ];
+
+  return parts.length === 0 ? t('conversation.background.unknown.status') : t('conversation.background.running.status', { work: parts.join(' · ') });
+}
+
 /** Open console, for a prompt the page cannot answer; while the session has no Console tab, that its terminal answers it. */
 function ConsoleLink(): VNode {
   const { openConsole } = TimelineActionsContext.use();
 
   return openConsole === null ? (
-    <span class="prompt-note">Answer it in the terminal.</span>
+    <span class="prompt-note">{t('conversation.prompt.inTerminal.note')}</span>
   ) : (
     <button type="button" class="qc-secondary" data-action="open-console" onClick={openConsole}>
-      Open console
+      {t('common.openConsole.label')}
     </button>
   );
 }
@@ -1170,7 +1187,7 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
       </div>
       <pre class="prompt-screen">{prompt.lines.join('\n')}</pre>
       {/* An option is a question card's row, pressed at once: its key in the mark's place, the terminal's current one outlined. */}
-      <div class="qc-options" key={`options ${prompt.id}`}>
+      <div class="qc-options" key={`options:${prompt.id}`}>
         {prompt.options.map((option) => (
           <button type="button" class={`qc-option${option.selected ? ' current' : ''}`} data-prompt-key={option.key} disabled={sending} onClick={(event) => press(event, option.key)}>
             <span class="prompt-key">{option.key}</span>{' '}
@@ -1180,14 +1197,14 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
           </button>
         ))}
       </div>
-      <div class="qc-footer" key={`footer ${prompt.id}`}>
+      <div class="qc-footer" key={`footer:${prompt.id}`}>
         {prompt.next ? (
           <button type="button" class="qc-secondary" data-prompt-key="next" disabled={sending} onClick={(event) => press(event, 'next')}>
-            Next →
+            {t('conversation.prompt.next.label')}
           </button>
         ) : null}
         <button type="button" class="qc-secondary" data-prompt-key="escape" disabled={sending} onClick={(event) => press(event, 'escape')}>
-          Cancel (Esc)
+          {t('conversation.prompt.cancel.label')}
         </button>
         {prompt.options.length > 0 ? null : <ConsoleLink />}
       </div>
@@ -1290,13 +1307,13 @@ function Request({ request, values, from }: { request: NativeRequest; values: Re
                 ))}
               </div>
             )}
-            <input class="question-other request-field" aria-label={question.options.length === 0 ? question.question : `${question.question}: other answer`} type={(question.secret === true ? 'password' : 'text') as 'text'} data-field={field} placeholder={question.options.length === 0 ? 'Answer…' : 'Other…'} value={question.options.includes(value) ? '' : value} onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)} />
+            <input class="question-other request-field" aria-label={question.options.length === 0 ? question.question : t('conversation.request.otherAnswer.label', { question: question.question })} type={(question.secret === true ? 'password' : 'text') as 'text'} data-field={field} placeholder={t(question.options.length === 0 ? 'conversation.request.answer.placeholder' : 'conversation.request.other.placeholder')} value={question.options.includes(value) ? '' : value} onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)} />
           </div>
         );
       })}
       <div class="qc-footer">
         <button type="button" class="qc-primary" disabled={sending} onClick={(event) => answer(event, null)}>
-          Submit
+          {t('conversation.request.submit.label')}
         </button>
       </div>
     </div>

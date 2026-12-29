@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
+import { t } from '../../language/pageTexts.js';
 import { HeaderActionsContext, nestedRows, renderHeader } from '../header.js';
 import type { HeaderActions } from '../header.js';
 import { EARLIER_NOTES, renderSessionNote } from '../composer.js';
@@ -91,7 +92,7 @@ describe("a child session's composer", () => {
     const actions = { showCurrent: () => {}, stop: () => {} };
 
     expect(renderSessionNote({ id: 'c1', state: 'idle', earlier: 'child', conversation: 'full' } as unknown as SessionView, actions, 2)).toBeNull();
-    expect(EARLIER_NOTES.child[1]).toBe('Message the child session…');
+    expect(t(EARLIER_NOTES.child[1]!)).toBe('Message the child session…');
   });
 });
 

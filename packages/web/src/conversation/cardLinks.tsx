@@ -1,6 +1,7 @@
 // Going to a question card: the chip over the composer while open questions are out of view, held in the questions chip slice, which
 // only this module writes, and reaching the card a link or a row's waiting questions go to, reading earlier pages of the conversation while the
 // page does not hold its reply, and to the message that answered one.
+import { t } from '../language/pageTexts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { useLayoutEffect } from 'preact/hooks';
 import { useAfterDraw } from '../shell/frame.js';
@@ -19,11 +20,11 @@ const CARD_PAGES_MAX = 20;
 /** The chip over the composer while the newest card that can be answered is not in view: how many questions wait; a click goes to the oldest. */
 export function QuestionsChip({ count, hidden, go }: { count: number; hidden: boolean; go(): void }) {
   return (
-    <button class="question-waiting" type="button" data-tip="Go to the questions" hidden={hidden} onClick={go}>
+    <button class="question-waiting" type="button" data-tip={t('conversation.questions.go.tip')} hidden={hidden} onClick={go}>
       {count === 0 ? null : (
         <>
           <span class="codicon codicon-question" aria-hidden="true"></span>
-          {`${count} question${count === 1 ? '' : 's'} waiting`}
+          {t('conversation.questions.waiting.label', { count })}
         </>
       )}
     </button>
@@ -180,7 +181,7 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
 
       if (!read) {
         wanted = null;
-        showToast('Volant Code could not find the reply that asked these questions.');
+        showToast(t('conversation.questions.replyNotFound.error'));
         return;
       }
 
