@@ -134,6 +134,8 @@ export function pluginTabs(store: Store, input: PluginTabsInput): PluginTabs {
           unread: false,
           closable: false,
           subject: plugin,
+          label: tab.label,
+          choose: press,
           tab: () => TabButton({ selected, label: tab.label, icon: tab.icon, attrs: { 'data-plugin-tab': plugin }, onClick: press }),
           row: () => <MenuRow note="" data={{ 'data-plugin-tab': plugin }} icon={tab.icon} label={tab.label} onClick={press} />,
         };

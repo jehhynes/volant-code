@@ -29,6 +29,14 @@ export interface TabView {
   readonly closable: boolean;
   /** What the tab shows, for its kind's actions: an artifact's path, a link's URL, a file tab's id; empty for a fixed tab. */
   readonly subject: string;
+  /** Its label, whole, which names its menu. */
+  readonly label: string;
+  /** What its menu copies: its file's full path or its link; none for a tab with neither. */
+  readonly copy?: { readonly what: 'path' | 'link'; readonly text: string } | undefined;
+  /** The web address it shows, which its menu opens in a browser tab; only a link's tab has one. */
+  readonly web?: string;
+  /** Chooses it, as its press does. */
+  choose(): void;
   /** Its tab in the strip. */
   tab(): VNode;
   /** Its row in More. */

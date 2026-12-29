@@ -187,7 +187,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     await tick();
     first.changed();
     first.feature.openLink(docs, 'Docs', false);
-    first.feature.kind.close!({ id: `link:${issue}`, fit: 0, selected: false, unread: false, closable: true, subject: issue, tab: () => null as never, row: () => null as never });
+    first.feature.kind.close!({ id: `link:${issue}`, fit: 0, selected: false, unread: false, closable: true, subject: issue, label: '', choose: () => undefined, tab: () => null as never, row: () => null as never });
 
     const kept = first.feature.tabs.keep()['links'];
 
@@ -223,7 +223,7 @@ describe('the link tabs (linksFeature.ts)', () => {
 
       // The close changes the tabs' sites, so the host is asked for their rules again; until it answers, no tab shows.
       hold = () => {};
-      feature.kind.close!({ id: `link:${docs}`, fit: 0, selected: false, unread: false, closable: true, subject: docs, tab: () => null as never, row: () => null as never });
+      feature.kind.close!({ id: `link:${docs}`, fit: 0, selected: false, unread: false, closable: true, subject: docs, label: '', choose: () => undefined, tab: () => null as never, row: () => null as never });
       expect(tabUrls(feature.kind)).toEqual([]);
     }
   });

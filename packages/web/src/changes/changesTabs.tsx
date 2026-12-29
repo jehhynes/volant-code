@@ -29,6 +29,8 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
           unread,
           closable: false,
           subject: '',
+          label: t('common.tab.changes.label'),
+          choose: open,
           tab: () => changesTab(shown, selected, open),
           row: () => <MenuRow note="" action="diff-tab" onClick={open} icon="diff-multiple" label={t('common.tab.changes.label')} unread={unread} />,
         },

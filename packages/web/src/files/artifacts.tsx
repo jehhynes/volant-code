@@ -7,6 +7,13 @@ import type { FileSpec } from './fileView.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { PageKey } from '../connection/environment.js';
 
+/** An artifact's file's full path: its own where it is outside the artifact folder, else in `artifactsDir`. */
+export function artifactFullPath(artifact: ArtifactView, artifactsDir: string | null): string {
+  const folder = (artifactsDir ?? '').replaceAll('\\', '/').replace(/\/$/, '');
+
+  return (artifact.file ?? (folder === '' ? artifact.path : `${folder}/${artifact.path}`)).replaceAll('\\', '/');
+}
+
 /**
  * An open artifact as the file viewer shows it: a page or an SVG in a frame sandboxed to scripts with
  * an opaque origin, pictures, recordings and videos in the page, Markdown as the page drew it from its text (`doc`, undefined while it loads),
@@ -16,8 +23,7 @@ import type { PageKey } from '../connection/environment.js';
 export function artifactFileSpec(key: PageKey, artifact: ArtifactView, doc: { html: Markup | null | undefined; text?: string | null | undefined } | undefined, artifactsDir: string | null, shown: (path: string) => string = (path) => path): FileSpec {
   const kind = artifactKind(artifact);
   const url = versioned(artifactUrl(key, artifact.path), artifact.updatedAt);
-  const folder = (artifactsDir ?? '').replaceAll('\\', '/').replace(/\/$/, '');
-  const path = (artifact.file ?? (folder === '' ? artifact.path : `${folder}/${artifact.path}`)).replaceAll('\\', '/');
+  const path = artifactFullPath(artifact, artifactsDir);
   const read = kind === 'code' || kind === 'markdown';
 
   return {

@@ -31,7 +31,7 @@ import { linksSlice } from './linksSlice.js';
 import { lightScheme } from '../shell/scheme.js';
 import { linksKind, linksStrip } from './linkTabs.js';
 import { BrowserPane } from './browserPane.js';
-import type { StripKind, TabKind } from './tabs.js';
+import type { StripKind, TabKind, TabView } from './tabs.js';
 
 /** How long the page waits for the browser extension to say it opened a link before opening a tab itself, within a click's activation. */
 export const LINK_ANSWER_MS = 2_000;
@@ -113,6 +113,8 @@ export interface Pool {
   end(): void;
   /** The pool ticket's link tabs. */
   readonly strip: StripKind;
+  /** Closes some of them, and chooses `keep` where that closed the one shown. */
+  closeTabs(tabs: readonly TabView[], keep: TabView | null): void;
   /** The pool ticket's Browser pane. */
   readonly Pane: ComponentType<{ row: PageRow }>;
 }
@@ -142,6 +144,8 @@ export interface Links {
    * to open Volant Code in its host and resolves to why it could not, or null. Null where More actions does not offer it.
    */
   hostLaunch(): (() => Promise<string | null>) | null;
+  /** Opens a link in a normal browser tab. */
+  external(url: string): void;
   /** The page shows another environment's work items: no link tabs of the one before follow. */
   environmentChanged(): void;
   /** A work item was chosen: what the extension's host asked to show for another waits no more. */
@@ -482,6 +486,10 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
       if (owners.cover.pool() !== null) owners.cover.end();
     },
     strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, open: showTab, close: closeTab }),
+    closeTabs: (closing, keep) => {
+      closing.forEach((tab) => iframe.close(tab.subject));
+      if (closing.some((tab) => tab.selected)) keep?.choose();
+    },
     Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension, icons: poolIcons }),
   };
 
@@ -552,6 +560,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
       },
     },
     pool,
+    external,
     openLink,
     openRowLink: (key, row, url) => {
       if (embedding() && iframe.available && row.workItemId !== null && frameUrl(url)) {

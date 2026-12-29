@@ -249,6 +249,8 @@ describe('a kind of tab the strip does not know', () => {
         unread: index === 0,
         closable: index === 1,
         subject: name,
+        label: name,
+        choose: () => undefined,
         tab: () => h('button', { class: 'tab acme-tab', role: 'tab', 'data-acme': name }, name) as VNode,
         row: () => h('button', { class: 'menu-row', role: 'menuitem', 'data-acme': name }, name) as VNode,
       })),
@@ -309,7 +311,7 @@ describe('a kind of tab the strip does not know', () => {
     openMore(host);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['x']);
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('1 more tab, 1 unread');
-    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, available: () => true, ask: () => {} }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
+    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, available: () => true, ask: () => {} }, () => {}), artifactsStrip({ fullPath: (artifact) => artifact.path, artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
     // The artifact kind lists every artifact, those with tabs too, before the parked kind's row.
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['chat/a9.md', 'chat/a5.md', 'chat/a2.md', 'x']);
   });

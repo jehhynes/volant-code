@@ -3990,6 +3990,10 @@ export interface Messages {
   'tabs.extension.install.error': null;
   'tabs.extension.old.error': null;
   'tabs.extension.unreachable.error': null;
+  'tabs.menu.closeAll.label': null;
+  'tabs.menu.closeOthers.label': null;
+  'tabs.menu.closeRight.label': null;
+  'tabs.menu.label': { name: string | number };
   'tabs.more.archived.label': { archived: string | number; tabs: string | number };
   'tabs.more.count.label': { count: number };
   'tabs.more.label': null;

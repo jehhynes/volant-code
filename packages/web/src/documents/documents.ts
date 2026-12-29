@@ -22,6 +22,7 @@ import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import { artifactsKind } from '../tabs/artifactTabs.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
+import { artifactFullPath } from '../files/artifacts.js';
 import type { TabKind } from '../tabs/tabs.js';
 import { artifactsSlice } from './artifactsSlice.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
@@ -161,6 +162,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     unread: artifacts.unread,
     archived: artifacts.archived,
     now: () => ports.now(),
+    fullPath: (artifact) => artifactFullPath(artifact, artifacts.dir()),
     show: (path) => openArtifactTab(path),
     // Closing an artifact's tab hides it for the work item on every device, until a newer version; the More menu still lists it.
     closeTab: (path) => tabs.closeTab(`artifact:${path}`),

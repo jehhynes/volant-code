@@ -34,6 +34,9 @@ export function fileStrip(files: () => Pick<LocalFilesView, 'tabs' | 'open'>, ac
           unread: false,
           closable: true,
           subject: path,
+          label: localTabName(file),
+          copy: { what: 'path', text: file.entry.state === 'ok' ? file.entry.data.path : file.target },
+          choose: () => actions.open(file),
           tab: () => LocalTabButton({ tab: file, selected, open: () => actions.open(file), close: () => actions.close(file) }),
           row: () => {
             const name = localTabName(file);

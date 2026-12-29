@@ -49,7 +49,7 @@ import type { Links, Pool } from '../tabs/linksFeature.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from '../tabs/strip.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
-import type { FittingSlice, TabKind } from '../tabs/tabs.js';
+import type { FittingSlice, TabKind, TabView } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
 import { renderNoWorkItem } from './emptyState.js';
 import { LaunchStage } from './launchStage.js';
@@ -119,14 +119,14 @@ export interface PageTreeOwners {
   readonly choice: Pick<TabChoice, 'home' | 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
-  readonly tabs: Pick<TabCommands, 'pickNamed'>;
+  readonly tabs: Pick<TabCommands, 'pickNamed' | 'closeTabs'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly stopping: SessionStop;
-  readonly pool: Pick<Pool, 'row' | 'covers' | 'strip' | 'Pane'>;
+  readonly pool: Pick<Pool, 'row' | 'covers' | 'strip' | 'closeTabs' | 'Pane'>;
   /** The draft in the conversation's place (newSession.ts): the list header's New session, or a pool ticket's start, by its row's key. */
   readonly cover: { shown(): boolean; pool(): string | null; showAgent(): void };
-  readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
+  readonly links: Pick<Links, 'Place' | 'hostLaunch' | 'external'>;
   readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
   readonly seen: Pick<SeenMarks, 'Check'>;
@@ -434,7 +434,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (ticket !== null) {
       // As a not-started work item: its head, its draft's stage over the note and the composer, and its link tabs in the column, or on a narrow
       // page in one strip after Agent.
-      const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent() };
+      const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent(), close: pool.closeTabs, browse: owners.links.external };
       const website = poolRow === null ? null : { id: `pool:${rowKey(ticket)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) };
       const stage = { id: `pool-start:${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: t('common.workItem.notStarted.status') }) };
 
@@ -462,7 +462,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       );
     }
 
-    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed };
+    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed, close: (closing: readonly TabView[], keep: TabView | null) => tabs.closeTabs(closing.map((one) => one.id), keep), browse: owners.links.external };
 
     // A session of the work item opening: the head names it at once, and the placeholder takes the conversation's place alone.
     const { earlier: _shown, ...current } = scope;

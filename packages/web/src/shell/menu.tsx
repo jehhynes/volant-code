@@ -105,7 +105,7 @@ export interface MenuProps {
   class: string;
   attrs?: Record<string, string> | undefined;
   /** Draws the button, which opens and closes the menu with `toggle`, or with `on` opens or closes it, as a list row's right click opens its menu. */
-  button(open: boolean, toggle: (event: Event, on?: boolean) => void): ComponentChildren;
+  button(open: boolean, toggle: (event: Pick<Event, 'currentTarget'>, on?: boolean) => void): ComponentChildren;
   /** Draws the open menu; a row that is done with it calls `close`, with `refocus` to give the focus back to the button. */
   children(close: (refocus?: boolean) => void): ComponentChildren;
   /** Places the open menu after each draw, a resize and a scroll; by default under its button in the viewport. */
@@ -147,7 +147,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
     setOpen(false);
     if (refocus) opener.current?.focus();
   };
-  const toggle = (event: Event, on = !open): void => {
+  const toggle = (event: Pick<Event, 'currentTarget'>, on = !open): void => {
     opener.current = event.currentTarget as HTMLElement;
     setOpen(on);
   };

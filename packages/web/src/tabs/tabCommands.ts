@@ -17,7 +17,7 @@ import type { Pool } from './linksFeature.js';
 import { tabChoice } from './tabChoice.js';
 import type { TabChoice, TabKindSet } from './tabChoice.js';
 import { stripTabs } from './tabs.js';
-import type { TabKind } from './tabs.js';
+import type { TabKind, TabView } from './tabs.js';
 
 /**
  * The tabs the server keeps for a work item (`page-tabs`): the tab kept as the operator's choice for every device, null for none, and the artifact
@@ -132,33 +132,40 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
   };
 
   /**
-   * Closes a tab with a close mark: History, a link, an artifact or a file, through its kind. Closing the tab shown
-   * shows its neighbor in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
-   * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
-   * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
+   * Closes tabs with close marks: History, links, artifacts or files, each through its kind. Closing the tab shown chooses `keep`, as the tab
+   * whose menu closed the others; without it, it shows the closed tab's neighbor in the strip, the one before it, else the one after it, or with
+   * none `sideFallback` on a wide page and the conversation on a narrow one; closing others changes nothing else. A neighbor shown is no choice
+   * of the operator's, so it posts no `page-tabs`; only an artifact's close is kept, for every device. The focus goes to the tab shown when a
+   * closed tab showed or had the focus (`focused`).
    */
-  const closeTab = (id: string, focused = false): void => {
+  const closeTabs = (ids: readonly string[], keep: Pick<TabView, 'choose'> | null = null, focused = false): void => {
+    const closing = new Set(ids);
     // A kind without `show` (the Console) is never a closed tab's neighbor.
-    const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable && (one.id === id || one.kind.show !== undefined));
-    const at = tabs.findIndex((one) => one.id === id);
-    const tab = tabs[at];
+    const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable && (closing.has(one.id) || one.kind.show !== undefined));
+    const at = tabs.findIndex((one) => one.selected && closing.has(one.id));
 
-    tab?.kind.close?.(tab);
+    for (const tab of tabs) {
+      if (closing.has(tab.id)) tab.kind.close?.(tab);
+    }
 
-    if (tab?.selected === true) {
-      const next = tabs[at - 1] ?? tabs[at + 1];
+    if (at !== -1) {
+      const stays = (one: TabView): boolean => !closing.has(one.id);
+      const next = tabs.slice(0, at).filter(stays).at(-1) ?? tabs.slice(at + 1).find(stays);
 
-      if (next === undefined) {
+      if (keep !== null) {
+        keep.choose();
+      } else if (next === undefined) {
         choose(layout.wide() ? choice().sideFallback() : choice().home);
       } else {
         next.kind.show?.(next);
       }
     }
 
-    if (tab?.selected === true || focused) {
+    if (at !== -1 || focused) {
       focusAfterDraw(() => strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]'));
     }
   };
+  const closeTab = (id: string, focused = false): void => closeTabs([id], null, focused);
 
   return {
     /** Builds the choice of the page's tab kinds, given in strip order, once they are built; the page reads the choice for its draw. */
@@ -231,6 +238,7 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     fold: (): void => choice().fold(),
     saveTab,
     closeTab,
+    closeTabs,
     /**
      * Closes the selected tab of the strip shown when it has a close mark (`closeTab`), as Ctrl+W in the installed app; does nothing while the page
      * shows no work item's tabs or when the selected tab has no close mark.

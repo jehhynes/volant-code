@@ -74,6 +74,10 @@ export function linksStrip(input: LinksStripInput): StripKind {
           unread: false,
           closable: true,
           subject: link.url,
+          label: link.label,
+          copy: { what: 'link', text: link.url },
+          web: link.url,
+          choose: () => input.open(link.url),
           tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
           row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type={t('tabs.browser.link.label')} title={linkTip(link)} onClick={() => input.open(link.url)} />,
         };

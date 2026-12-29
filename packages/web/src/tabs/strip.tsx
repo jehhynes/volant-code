@@ -7,6 +7,8 @@ import { t } from '../language/pageTexts.js';
 import { MenuButton, MenuRow, UnreadDot } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import type { Readable } from '../shell/store.js';
+import { useTabMenu } from './tabMenu.js';
+import type { TabMenuActions } from './tabMenu.js';
 import { fitTabs, stripTabs, UNMEASURED } from './tabs.js';
 import type { MoreRow, PaneContext, StripKind, StripLayout, TabFit, TabView } from './tabs.js';
 
@@ -28,7 +30,7 @@ export function TabButton({ selected, label, icon, unread = false, attrs, onClic
 export const TabLabel = ({ label }: { label: string }) => <span class={`tab-label${label.length <= 5 ? ' short' : ''}`}>{label}</span>;
 
 /** How a strip draws: the room its tabs have, the list row whose tabs it shows, and the page's kinds of tab, in strip order. */
-export interface TabStripOptions {
+export interface TabStripOptions extends TabMenuActions {
   /** The strip's room (`fitTabs`), unmeasured by default, which shows every tab: as measured, which the strip follows (`fitting`), or fixed. */
   fit?: TabFit | Readable<TabFit>;
   /** The list row whose tabs the strip shows (`rowKey`), a work item's or a pool ticket's: More's menu closes when another shows. */
@@ -53,6 +55,8 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
     unread,
     closable: false,
     subject: '',
+    label,
+    choose: () => context.pick(tab),
     tab: () => TabButton({ selected, label, icon, unread, attrs: { [attr]: tab }, onClick: () => context.pick(tab) }),
     row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} onClick={() => context.pick(tab)} />,
   };
@@ -73,6 +77,8 @@ export function closableTab(tab: string, label: string, icon: string, context: P
     unread: false,
     closable: true,
     subject: '',
+    label,
+    choose: () => context.pick(tab),
     tab: () => (
       <span class={`tab ${tab}-tab${selected ? ' selected' : ''}`} role="presentation">
         <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={label}>
@@ -188,6 +194,7 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
   });
   const all = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
   const rows = all.filter((one) => one.leads !== true);
+  const menu = useTabMenu(tabs, strip, strip.row);
   const { shown: fitted, hidden } = fitTabs(tabs, fit, all.length > 0);
   const owned = new Set(all.flatMap((one) => (one.tab === undefined ? [] : [one.tab])));
   const others: Listed[] = [...hidden.filter((tab) => !owned.has(tab.id)), ...all.filter((one) => one.leads === true)];
@@ -195,7 +202,8 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
   // Each drawn tab names its id (`data-id`), by which the page measures it (`fitting`).
   return (
     <>
-      {fitted.map((tab) => cloneElement(tab.tab(), { key: tab.id, 'data-id': tab.id }))}
+      {menu.menu}
+      {fitted.map((tab) => cloneElement(tab.tab(), { ...menu.props(tab), key: tab.id, 'data-id': tab.id }))}
       {others.length + rows.length > 0 ? <MoreMenu others={others} rows={rows} shown={new Set(fitted.map((tab) => tab.id))} closeOn={`${strip.row} ${tabs.find((tab) => tab.selected)?.id ?? ''}`} /> : null}
     </>
   );

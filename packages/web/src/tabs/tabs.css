@@ -107,6 +107,9 @@
     &::before { background: var(--vc-toolbar-hover); }
   }
 }
+/* The menu of a tab, whose place in the strip its style gives (tabMenu.tsx). */
+.tab-point-menu { position: absolute; }
+.tab-point-menu > .menu:focus { outline: none; }
 /* A link tab's icon: its link's glyph, drawn as a codicon class draws it, so the tab's text stays its label, in its pill's color; a source's
    mark at a tab icon's size. */
 .link-icon[data-glyph]::before { content: attr(data-glyph); }

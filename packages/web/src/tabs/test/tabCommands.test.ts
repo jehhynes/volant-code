@@ -12,7 +12,7 @@ const kind = (id: string, rules: Partial<TabKind> & { tabIds?: string[]; current
   id,
   tabs: (context) =>
     (rules.tabIds ?? []).map(
-      (tab): TabView => ({ id: tab, fit: 0, selected: context.shown === id && tab === `${id}:${rules.current?.at(-1) ?? ''}`, unread: false, closable: true, subject: tab, tab: () => h('i', null), row: () => h('i', null) }),
+      (tab): TabView => ({ id: tab, fit: 0, selected: context.shown === id && tab === `${id}:${rules.current?.at(-1) ?? ''}`, unread: false, closable: true, subject: tab, label: '', choose: () => undefined, tab: () => h('i', null), row: () => h('i', null) }),
     ),
   shows: () => true,
   pane: { Pane: () => null },
@@ -293,5 +293,36 @@ describe('the tab choice commands', () => {
     tabs.closeTab('docs:a');
     expect(tabs.shown()).toBe(history);
     detailHead.remove();
+  });
+
+  it('closes several tabs at once, showing one neighbor that stays, or the tab whose menu closed them, and changes nothing else where the tab shown stays', () => {
+    const { tabs } = setup({ wide: true, maximized: false });
+    const ids = ['docs:a', 'docs:b', 'docs:c', 'docs:d'];
+    const open = [...ids];
+    const shown = ['c'];
+    const closed: string[] = [];
+    const chat = kind('conversation');
+    const files = kind('files');
+    const docs = kind('docs', {
+      tabIds: open,
+      current: shown,
+      close: (tab) => {
+        closed.push(tab.id);
+        open.splice(open.indexOf(tab.id), 1);
+      },
+      show: (tab) => shown.push(tab.id.slice(5)),
+    });
+
+    tabs.register({ home: chat, kinds: [chat, files, docs], fallbacks: [files] });
+    tabs.choose(docs);
+    tabs.closeTabs(['docs:b', 'docs:c']);
+    expect(closed).toEqual(['docs:b', 'docs:c']);
+    expect(shown).toEqual(['c', 'a']);
+    tabs.closeTabs(['docs:d'], { choose: () => tabs.choose(files) });
+    expect(tabs.shown()).toBe(docs);
+    expect(shown).toEqual(['c', 'a']);
+    tabs.closeTabs(['docs:a'], { choose: () => tabs.choose(files) });
+    expect(tabs.shown()).toBe(files);
+    expect(open).toEqual([]);
   });
 });

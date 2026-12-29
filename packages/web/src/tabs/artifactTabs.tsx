@@ -47,6 +47,8 @@ export interface ArtifactsStripInput {
   unread(): ReadonlySet<string>;
   archived(): ReadonlySet<string>;
   now(): number;
+  /** An artifact's file's full path (`artifactFullPath`). */
+  fullPath(artifact: ArtifactView): string;
   /** An artifact's tab or More row chosen: opens its tab. */
   show(path: string): void;
   /** An artifact's close mark: closes its tab as the strip does (`closeDoc`). */
@@ -88,6 +90,9 @@ export function artifactsStrip(input: ArtifactsStripInput): StripKind {
           unread,
           closable: true,
           subject: artifact.path,
+          label: artifact.title,
+          copy: { what: 'path', text: input.fullPath(artifact) },
+          choose: () => input.show(artifact.path),
           tab: () => ArtifactTab({ artifact, selected, unread, now, input }),
           row: () => artifactRow(artifact, unread, selected, now, input),
         }));

@@ -57,7 +57,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
     ...(inputs.changes ? [changesStrip(() => inputs.changesView ?? newChanges(), noop), filesStrip] : []),
     historyStrip({ open: () => inputs.history === true, available: () => inputs.history !== undefined, ask: noop }, noop),
     linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, open: noop, close: noop }),
-    artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
+    artifactsStrip({ fullPath: (artifact) => `/work/${artifact.path}`, artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
     fileStrip(() => inputs.files, { open: noop, close: noop }),
     consoleStrip({ available: () => inputs.console, closed: () => false, close: noop, reopen: noop }),
   ];
@@ -112,7 +112,7 @@ export function drawnKinds(state: Shown, browser: boolean, strip: DrawnStrip, co
   });
 }
 
-const options = (state: Shown, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console), pick: noop });
+const options = (state: Shown, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console), pick: noop, close: noop, browse: noop });
 
 /** The column's strip (`renderSideSwitch`) over these inputs. */
 export function drawSideSwitch(shown: string, state: Shown, browser = false, strip: DrawnStrip = NONE, console = true, end: ComponentChildren = null): VNode {

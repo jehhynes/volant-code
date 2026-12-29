@@ -31,6 +31,16 @@ When you select your command, Volant adds a line with the file to your message, 
 
 When an agent makes something for you to look at, such as a plan, a report or a mockup, the artifact opens as a tab. To find an older artifact, press **More** at the end of the tabs.
 
+## Tabs
+
+Right-click a tab, or press and hold the tab on a touch screen, for its menu:
+
+- **Close**, **Close others**, **Close to the right** and **Close all** close tabs that have a close mark. Changes and Files stay open. An artifact's tab closes on all your devices, and **More** still lists the artifact.
+- **Open in browser** opens a link's page in a normal browser tab.
+- **Copy path** or **Copy link** copies the file's full path or the link.
+
+With a mouse, a middle click also closes a tab.
+
 ## History
 
 History shows everything that happened to the ticket and its work items: when each work item started, what the agents reported, and what you approved. To open History, use **More**, or the row's menu in the list.
