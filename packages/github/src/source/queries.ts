@@ -10,7 +10,7 @@ query($q:String!, $status:String!, $after:String){
   search(query:$q, type:ISSUE, first:100, after:$after){
     pageInfo{ hasNextPage endCursor }
     nodes{ ... on Issue{
-      number title url repository{ nameWithOwner }
+      number title url state repository{ nameWithOwner }
       projectItems(first:20){ nodes{
         id project{ number owner{ ... on Organization{ login } ... on User{ login } } }
         fieldValueByName(name:$status){ ... on ProjectV2ItemFieldSingleSelectValue{ name updatedAt } }

@@ -23,7 +23,7 @@ import { redactCredentials } from '@volant/domain/reports/credential';
 import { contractTerms, reviewGateRefusal } from '@volant/domain/transitions/approval';
 import type { GatePlaybooks } from '@volant/domain/transitions/approval';
 
-/** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds. */
+/** When the source is read again after a done report it lists as assigned; a session can report before its hand-off shows in the read. */
 export const RECHECK_MS = 30_000;
 
 /** How long a report may take from its receipt, inside the report command's 10-second wait, so the command never fails a report the server then applies. */

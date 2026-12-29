@@ -4,11 +4,10 @@ import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source
 import type { Ticket, TicketBlocker } from '@volant/domain/model';
 import { clip } from '@volant/shared/clip';
 import type { GithubConfig } from '../config.js';
-import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
 import { CONTEXT_QUERY, FIELD_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from './queries.js';
 import type { Roles, RolesResult } from './roles.js';
-import { openBlockers, readAssigned, readAssignment, readLookup, statusAssignment } from './assignment.js';
+import { hasOperator, inAssignedState, openBlockers, readAssigned, readAssignment, readLookup, statusAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
 import { boardItem, isProject } from './board.js';
 import type { ProjectItem, ProjectRef } from './board.js';
@@ -64,6 +63,7 @@ interface IssueNode {
   number: number;
   title: string;
   url: string;
+  state: string;
   repository: { nameWithOwner: string };
   projectItems: ProjectItems;
   assignees: { nodes: { login: string }[] };
@@ -130,10 +130,10 @@ function isComment(comment: Record<string, unknown>): boolean {
   return typeof comment.body === 'string' && typeof comment.createdAt === 'string' && typeof comment.url === 'string' && isActor(comment.author);
 }
 
-/** Throws naming the field when a search issue lacks its title, link or one of the lists the poll reads, or holds a malformed entry. */
+/** Throws naming the field when a search issue lacks its title, link, state or one of the lists the poll reads, or holds a malformed entry. */
 function checkSearchIssue(node: Record<string, unknown>, ref: string): void {
-  if (typeof node.title !== 'string' || typeof node.url !== 'string') {
-    throw new ResponseError(`GitHub returned ${ref} in the search without its title or link.`);
+  if (typeof node.title !== 'string' || typeof node.url !== 'string' || typeof node.state !== 'string') {
+    throw new ResponseError(`GitHub returned ${ref} in the search without its title, link or state.`);
   }
 
   checkNodes(node.assignees, `the assignees of ${ref}`, `an assignee of ${ref}`, 'login', (assignee) => typeof assignee.login === 'string');
@@ -226,8 +226,8 @@ export class GithubSource implements Source {
   ) {}
 
   /**
-   * Reads every open issue assigned to a configured login on the project, and lists an issue whose status is not configured as not
-   * assigned. With `requireAssignee` off, reads every open issue on the project and lists only those on a configured status, or on any
+   * Reads every open issue assigned to a configured login on the project, and lists an issue as not assigned when its
+   * status is not configured or its own fields show it closed or without a configured login. With `requireAssignee` off, reads every open issue on the project and lists only those on a configured status, or on any
    * status while none is configured. With `includeClosed`, closed issues are read too. A malformed response is a failed read. An issue of `current` stored as assigned that the search drops or lists outside scope is read on its own.
    */
   async poll(current: readonly Ticket[] = []): Promise<PollResult> {
@@ -402,7 +402,8 @@ export class GithubSource implements Source {
 
   /**
    * Corrects the search by reading each issue the store holds as assigned that the search drops or lists outside scope, because issue
-   * search can answer with a successful but incomplete result during a GitHub outage, which would end every work item.
+   * search can answer with a successful but incomplete result during a GitHub outage, which would end every work item. An issue the search
+   * matches from a stale index is outside scope by its own fields, so it is read too.
    */
   private async confirmLeft(tickets: PolledTicket[], current: readonly Ticket[]): Promise<PollResult> {
     for (const ticket of current) {
@@ -481,8 +482,9 @@ export class GithubSource implements Source {
         checkSearchIssue(node, ref);
 
         const field = item?.fieldValueByName;
+        const names = issue.assignees.nodes.map(({ login }) => login.toLowerCase());
         // An issue on more projects than the query reads has no item for the board, and is not assigned.
-        const assigned = item !== undefined && inAssignedStatus(this.config, field?.name);
+        const assigned = inAssignedState(this.config, issue.state, item, names);
 
         // Without the assignee filter the search returns the whole board, so only issues in scope are listed. The flow reads an unlisted
         // ticket as having left the assigned state.
@@ -507,7 +509,7 @@ export class GithubSource implements Source {
           enteredAt: requireAssignee ? this.assignedSince(issue) : null,
           blockers: this.blockers(issue),
           // With `requireAssignee` on, an operator among the returned assignees gives the assignment a key; with it off, the assigned status does.
-          keyed: requireAssignee ? (issue.assignees?.nodes ?? []).some((actor) => logins.some((login) => login.toLowerCase() === actor.login.toLowerCase())) : statusAssignment(this.config, item, ref) !== null,
+          keyed: requireAssignee ? hasOperator(this.config, names) : statusAssignment(this.config, item, ref) !== null,
         });
       }
 

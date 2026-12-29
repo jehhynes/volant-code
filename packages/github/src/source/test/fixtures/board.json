@@ -10,6 +10,7 @@
           "number": 21512,
           "title": "Issue 21512",
           "url": "https://github.com/acme/widgets/issues/21512",
+          "state": "OPEN",
           "repository": {
             "nameWithOwner": "acme/widgets"
           },
@@ -31,7 +32,7 @@
           "assignees": {
             "nodes": [
               {
-                "login": "someone"
+                "login": "work-login"
               }
             ]
           },
@@ -46,6 +47,7 @@
           "number": 21510,
           "title": "Issue 21510",
           "url": "https://github.com/acme/widgets/issues/21510",
+          "state": "OPEN",
           "repository": {
             "nameWithOwner": "acme/widgets"
           },
@@ -65,7 +67,11 @@
             ]
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -78,6 +84,7 @@
           "number": 65,
           "title": "Issue 65",
           "url": "https://github.com/acme/widgets-dashboard/issues/65",
+          "state": "OPEN",
           "repository": {
             "nameWithOwner": "acme/widgets-dashboard"
           },
@@ -97,7 +104,11 @@
             ]
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -110,6 +121,7 @@
           "number": 191,
           "title": "Issue 191",
           "url": "https://github.com/acme/widgets-infrastructure/issues/191",
+          "state": "OPEN",
           "repository": {
             "nameWithOwner": "acme/widgets-infrastructure"
           },
@@ -131,7 +143,7 @@
           "assignees": {
             "nodes": [
               {
-                "login": "someone"
+                "login": "work-login"
               }
             ]
           },

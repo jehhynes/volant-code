@@ -85,7 +85,6 @@ type IssueRead = { issue: AssignmentIssue | null; names: string[]; assigned: boo
  */
 async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId, before: string | null): Promise<IssueRead> {
   const { owner, name } = ownerName(repo);
-  const own = new Set(config.logins.map((login) => login.toLowerCase()));
   const result = await gh(ASSIGNMENT_QUERY, { owner, name, number, status: config.project.statusField, ...(before === null ? {} : { before }) });
   if ('error' in result) return result;
   const issue = (result.json as { data: { repository: { issue: AssignmentIssue | null } } }).data.repository.issue;
@@ -110,9 +109,15 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
     if (project === null) throw new Error('GitHub returned a project the token cannot see.');
     return project.number === config.project.number && project.owner.login.toLowerCase() === config.project.owner.toLowerCase();
   });
-  const status = item?.fieldValueByName?.name;
-  const assigned = (issue.state === 'OPEN' || config.includeClosed) && item !== undefined && inAssignedStatus(config, status) && (!config.requireAssignee || names.some((login) => own.has(login)));
-  return { issue, names, assigned, onBoard: item !== undefined, statusKey: config.requireAssignee ? null : keyOfStatus(issue.id, statusAssignment(config, item, ref)) };
+  return { issue, names, assigned: inAssignedState(config, issue.state, item, names), onBoard: item !== undefined, statusKey: config.requireAssignee ? null : keyOfStatus(issue.id, statusAssignment(config, item, ref)) };
+}
+
+/**
+ * Whether an issue is in the assigned state, from its own state, its item on the source's board and its assignees' lowercase logins. The poll's
+ * search and the direct read both apply it, because the index behind the search's qualifiers can lag the fields the search returns by minutes.
+ */
+export function inAssignedState(config: GithubConfig, state: string, item: ProjectItem | undefined, names: readonly string[]): boolean {
+  return (state === 'OPEN' || config.includeClosed) && item !== undefined && inAssignedStatus(config, item.fieldValueByName?.name) && (!config.requireAssignee || hasOperator(config, names));
 }
 
 /**
@@ -151,8 +156,8 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
   }
 }
 
-/** Whether one of the operator's logins is among the issue's assignees, so its assignment has a key while `requireAssignee` is on. */
-function hasOperator(config: Pick<GithubConfig, 'logins'>, names: readonly string[]): boolean {
+/** Whether one of the operator's logins is among the lowercase logins of the issue's assignees, so its assignment has a key while `requireAssignee` is on. */
+export function hasOperator(config: Pick<GithubConfig, 'logins'>, names: readonly string[]): boolean {
   const own = new Set(config.logins.map((login) => login.toLowerCase()));
 
   return names.some((login) => own.has(login));

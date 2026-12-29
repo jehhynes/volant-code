@@ -10,6 +10,7 @@
           "number": 20190,
           "title": "Issue 20190",
           "url": "https://github.com/acme/widgets/issues/20190",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -29,7 +30,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -42,6 +47,7 @@
           "number": 20127,
           "title": "Issue 20127",
           "url": "https://github.com/acme/widgets/issues/20127",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -61,7 +67,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -74,6 +84,7 @@
           "number": 19964,
           "title": "Issue 19964",
           "url": "https://github.com/acme/widgets/issues/19964",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -93,7 +104,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -106,6 +121,7 @@
           "number": 19769,
           "title": "Issue 19769",
           "url": "https://github.com/acme/widgets/issues/19769",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -125,7 +141,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -138,6 +158,7 @@
           "number": 19504,
           "title": "Issue 19504",
           "url": "https://github.com/acme/widgets/issues/19504",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -157,7 +178,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -170,6 +195,7 @@
           "number": 19484,
           "title": "Issue 19484",
           "url": "https://github.com/acme/widgets/issues/19484",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -189,7 +215,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -202,6 +232,7 @@
           "number": 19231,
           "title": "Issue 19231",
           "url": "https://github.com/acme/widgets/issues/19231",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -221,7 +252,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -234,6 +269,7 @@
           "number": 19230,
           "title": "Issue 19230",
           "url": "https://github.com/acme/widgets/issues/19230",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -253,7 +289,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -266,6 +306,7 @@
           "number": 18531,
           "title": "Issue 18531",
           "url": "https://github.com/acme/widgets/issues/18531",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -285,7 +326,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -298,6 +343,7 @@
           "number": 18388,
           "title": "Issue 18388",
           "url": "https://github.com/acme/widgets/issues/18388",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -317,7 +363,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []
@@ -330,6 +380,7 @@
           "number": 18111,
           "title": "Issue 18111",
           "url": "https://github.com/acme/widgets/issues/18111",
+          "state": "OPEN",
           "projectItems": {
             "nodes": [
               {
@@ -349,7 +400,11 @@
             "nameWithOwner": "acme/widgets"
           },
           "assignees": {
-            "nodes": []
+            "nodes": [
+              {
+                "login": "work-login"
+              }
+            ]
           },
           "blockedBy": {
             "nodes": []

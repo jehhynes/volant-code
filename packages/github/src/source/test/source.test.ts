@@ -36,8 +36,8 @@ function fakeGh(...answers: GhResult[]) {
   });
 }
 
-/** The lists a search issue holds when it has none, as the search query asks for each. */
-const LISTS = { assignees: { nodes: [] }, blockedBy: { nodes: [] }, timelineItems: { nodes: [] } };
+/** An open search issue's state and lists, assigned to the operator, with no blockers or events. */
+const SEARCHED = { state: 'OPEN', assignees: { nodes: [{ login: 'work-login' }] }, blockedBy: { nodes: [] }, timelineItems: { nodes: [] } };
 
 const SINGLE_SELECT: GhResult = { json: { data: { repositoryOwner: { projectV2: { field: { __typename: 'ProjectV2SingleSelectField' } } } } } };
 
@@ -63,8 +63,7 @@ describe('GithubSource.poll', () => {
         sortAt: null,
         enteredAt: null,
         blockers: [],
-        // The recorded issues list no assignees, so none shows an operator assignee to key its assignment.
-        keyed: false,
+        keyed: true,
       })),
     });
   });
@@ -79,7 +78,7 @@ describe('GithubSource.poll', () => {
 
   it("sets the sort time to the later of the operator's latest assignment and the last Status change", async () => {
     const node = (number: number, statusAt: string | undefined, assignees: [string, string][]) => ({
-      ...LISTS,
+      ...SEARCHED,
       number,
       title: 'T',
       url: 'u',
@@ -109,7 +108,7 @@ describe('GithubSource.poll', () => {
   it("enters scope when the operator's current assignment began, ignoring status changes, unassigned spells and a second login's assignment", async () => {
     type Event = [type: 'AssignedEvent' | 'UnassignedEvent', login: string, createdAt: string];
     const node = (number: number, assignees: string[], events: Event[]) => ({
-      ...LISTS,
+      ...SEARCHED,
       number,
       title: 'T',
       url: 'u',
@@ -144,7 +143,7 @@ describe('GithubSource.poll', () => {
 
   it('without requireAssignee, searches the whole board and lists only issues in an assigned status, with no scope entry', async () => {
     const node = (number: number, project: number, status: string, assignee: string | null) => ({
-      ...LISTS,
+      ...SEARCHED,
       number,
       title: `Issue ${number}`,
       url: `u${number}`,
@@ -187,7 +186,7 @@ describe('GithubSource.poll', () => {
   it('with waitForBlockers, lists the open issues blocking each issue, by number in the configured repository and by full name in another', async () => {
     const blocker = (number: number, state: string, repo: string) => ({ number, title: `Blocker ${number}`, url: `https://github.com/${repo}/issues/${number}`, state, repository: { nameWithOwner: repo } });
     const node = (number: number, blockedBy: unknown) => ({
-      ...LISTS,
+      ...SEARCHED,
       number,
       title: 'T',
       url: 'u',
@@ -236,7 +235,7 @@ describe('GithubSource.poll', () => {
         data: {
           search: {
             pageInfo: { hasNextPage: next !== null, endCursor: next },
-            nodes: [{ ...LISTS, number, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } }, {}],
+            nodes: [{ ...SEARCHED, number, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } }, {}],
           },
         },
       },
@@ -279,7 +278,7 @@ describe('GithubSource.poll', () => {
   describe('an assigned ticket the search leaves out or lists outside scope', () => {
     const search = (...nodes: unknown[]): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } });
     const node = (number: number, status: string | null) => ({
-      ...LISTS,
+      ...SEARCHED,
       number,
       title: `Issue ${number}`,
       url: `https://github.com/acme/widgets/issues/${number}`,
@@ -327,6 +326,29 @@ describe('GithubSource.poll', () => {
       const gh = fakeGh(SINGLE_SELECT, search(node(1, null)), issue(1, '🔍 Review'));
 
       expect(await new GithubSource(config(), gh).poll([stored(1, { keyed: false })])).toEqual({ tickets: [expect.objectContaining({ sourceKey: '1', assigned: true, keyed: true })] });
+    });
+
+    it("reads an issue the search matches although its returned assignees hold no login of the operator's, and the direct read decides", async () => {
+      // The index behind the `assignee:` qualifier can lag a reassignment by minutes while the returned fields are current.
+      const reassigned = (number: number) => ({ ...node(number, '🔍 Review'), assignees: { nodes: [{ login: 'someone' }] } });
+      const gh = fakeGh(SINGLE_SELECT, search(reassigned(1), reassigned(2)), issue(1, '🔍 Review', ['someone']), issue(2, '🔍 Review'));
+
+      expect(await new GithubSource(config(), gh).poll([stored(1), stored(2)])).toEqual({ tickets: [expect.objectContaining({ sourceKey: '1', assigned: false, keyed: false }), kept(2)] });
+      expect(gh).toHaveBeenCalledTimes(4);
+    });
+
+    it('matches a login in another case, without a direct read', async () => {
+      const gh = fakeGh(SINGLE_SELECT, search({ ...node(1, '🔍 Review'), assignees: { nodes: [{ login: 'Work-Login' }] } }));
+
+      expect(await new GithubSource(config({ logins: ['work-LOGIN'] }), gh).poll([stored(1)])).toEqual({ tickets: [expect.objectContaining({ sourceKey: '1', assigned: true, keyed: true })] });
+    });
+
+    it('reads an issue the open search returns as closed, and with includeClosed lists it as assigned', async () => {
+      const closed = search({ ...node(1, '🔍 Review'), state: 'CLOSED' });
+      const gh = fakeGh(SINGLE_SELECT, closed, issue(1, '🔍 Review', ['work-login'], 'CLOSED'));
+
+      expect(await new GithubSource(config(), gh).poll([stored(1)])).toEqual({ tickets: [expect.objectContaining({ sourceKey: '1', assigned: false })] });
+      expect(await new GithubSource(config({ includeClosed: true }), fakeGh(SINGLE_SELECT, closed)).poll([stored(1)])).toEqual({ tickets: [expect.objectContaining({ sourceKey: '1', assigned: true })] });
     });
 
     it('with includeClosed, keeps a closed issue that is still assigned', async () => {
@@ -392,7 +414,7 @@ describe('GithubSource.poll', () => {
 
   it('fails the poll when a search page lacks its page state or an issue lacks the fields that decide scope', async () => {
     const item = (project: number, fieldValueByName: unknown) => ({ project: { number: project, owner: { login: 'acme' } }, fieldValueByName });
-    const node = (patch: object = {}) => ({ ...LISTS, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [item(3, { name: '⚒️ Dev' })] }, ...patch });
+    const node = (patch: object = {}) => ({ ...SEARCHED, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [item(3, { name: '⚒️ Dev' })] }, ...patch });
     const page = (nodes: unknown[], pageInfo: unknown = { hasNextPage: false, endCursor: null }): GhResult => ({ json: { data: { search: { pageInfo, nodes } } } });
     const poll = (answer: GhResult) => new GithubSource(config(), fakeGh(SINGLE_SELECT, answer)).poll();
     const { number: _number, ...noNumber } = node();
@@ -420,8 +442,8 @@ describe('GithubSource.poll', () => {
     });
   });
 
-  it('fails the poll with a cause naming the issue and field when a search issue lacks its title, link or a list, or holds a malformed entry', async () => {
-    const node = (patch: object = {}) => ({ ...LISTS, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/app' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] }, ...patch });
+  it('fails the poll with a cause naming the issue and field when a search issue lacks its title, link, state or a list, or holds a malformed entry', async () => {
+    const node = (patch: object = {}) => ({ ...SEARCHED, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/app' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] }, ...patch });
     const without = (key: string) => Object.fromEntries(Object.entries(node()).filter(([name]) => name !== key));
     const page = (...nodes: unknown[]): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } });
     const poll = (answer: GhResult, patch: Partial<GithubConfig> = {}) => new GithubSource(config(patch), fakeGh(SINGLE_SELECT, answer)).poll();
@@ -429,8 +451,9 @@ describe('GithubSource.poll', () => {
     const blocker = { number: 2, title: 'Blocker 2', url: 'https://github.com/acme/tools/issues/2', state: 'OPEN', repository: { nameWithOwner: 'acme/tools' } };
 
     for (const [bad, error] of [
-      [node({ title: null }), 'GitHub returned acme/app#1 in the search without its title or link.'],
-      [node({ url: 7 }), 'GitHub returned acme/app#1 in the search without its title or link.'],
+      [node({ title: null }), 'GitHub returned acme/app#1 in the search without its title, link or state.'],
+      [node({ url: 7 }), 'GitHub returned acme/app#1 in the search without its title, link or state.'],
+      [without('state'), 'GitHub returned acme/app#1 in the search without its title, link or state.'],
       [without('assignees'), 'GitHub returned the assignees of acme/app#1 without their list.'],
       [node({ assignees: { nodes: [{}] } }), 'GitHub returned an assignee of acme/app#1 without its login.'],
       [without('blockedBy'), 'GitHub returned the blockers of acme/app#1 without their list.'],
@@ -445,7 +468,7 @@ describe('GithubSource.poll', () => {
     }
 
     // An issue outside scope is read too, so a malformed one fails the poll.
-    expect(await poll(page(node({ title: null, projectItems: { nodes: [] } })), { requireAssignee: false })).toEqual({ error: 'GitHub returned acme/app#1 in the search without its title or link.' });
+    expect(await poll(page(node({ title: null, projectItems: { nodes: [] } })), { requireAssignee: false })).toEqual({ error: 'GitHub returned acme/app#1 in the search without its title, link or state.' });
     // Empty lists, an unreadable blocker, and an assignee that is neither a user nor a bot are valid.
     const valid = node({ blockedBy: { nodes: [null, blocker] }, timelineItems: { nodes: [event({ assignee: null }), event({ assignee: {} })] } });
     expect(await poll(page(valid), { waitForBlockers: true })).toEqual({ tickets: [expect.objectContaining({ sourceKey: 'acme/app#1', blockers: [{ url: blocker.url, ref: 'acme/tools#2', title: 'Blocker 2' }] })] });
@@ -826,7 +849,7 @@ describe('GithubSource on the whole board', () => {
   });
 
   it('keeps an issue in another repository with the same number apart from the Volant Code folder one, across pages', async () => {
-    const node = (repo: string, number: number) => ({ ...LISTS, number, title: `Issue ${number}`, url: `https://github.com/${repo}/issues/${number}`, repository: { nameWithOwner: repo }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } });
+    const node = (repo: string, number: number) => ({ ...SEARCHED, number, title: `Issue ${number}`, url: `https://github.com/${repo}/issues/${number}`, repository: { nameWithOwner: repo }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } });
     const page = (nodes: unknown[], next: string | null): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } } } });
     const result = await new GithubSource(config(), fakeGh(SINGLE_SELECT, page([node('acme/widgets', 63)], 'c1'), page([node('Acme/Widgets-Dashboard', 63)], null))).poll();
 
