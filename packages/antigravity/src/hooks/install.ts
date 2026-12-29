@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,14 +78,14 @@ function readHooks(text: string | null): { root: Json } | { error: string } {
   try {
     parsed = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    return { error: 'Antigravity hooks.json is not valid JSON, so Volant Code left it alone.' };
+    return { error: t('antigravity.hooks.notJson.error') };
   }
 
-  if (!isRecord(parsed)) return { error: 'Antigravity hooks.json is not a JSON object, so Volant Code left it alone.' };
+  if (!isRecord(parsed)) return { error: t('antigravity.hooks.notObject.error') };
 
   const odd = Object.keys(parsed).find((name) => !isRecord(parsed[name]));
 
-  return odd === undefined ? { root: parsed } : { error: `The ${odd} entry of Antigravity hooks.json is not an object, so Volant Code left it alone.` };
+  return odd === undefined ? { root: parsed } : { error: t('antigravity.hooks.badEntry.error', { entry: odd }) };
 }
 
 const written = (root: Json): string => `${JSON.stringify(root, null, 2)}\n`;
@@ -186,7 +187,7 @@ export async function installAgyHooks(deps: AgyHookDeps): Promise<string | null>
       return null;
     });
   } catch (error) {
-    return `Volant Code could not add its hooks to ${hooksPath}: ${(error as Error).message}`;
+    return t('harness.hooksNotAdded.error', { file: hooksPath, why: (error as Error).message });
   }
 }
 

@@ -1,7 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { ANSWERED_UNSEEN, initializeAnswer, STREAM_IGNORED, STREAM_READ, StreamReader, WITHDRAWN } from '../stream.js';
+import { initializeAnswer, STREAM_IGNORED, STREAM_READ, StreamReader } from '../stream.js';
 import type { StreamChange } from '../stream.js';
 import { recorded, stdout } from './fixtures.js';
 import { PERMISSION_PROMPT } from '../../view.js';
@@ -103,7 +104,7 @@ describe('StreamReader', () => {
     const ends = (changes: StreamChange[]) => changes.flatMap((one) => (one.type === 'ended' ? [[one.requestId, one.end]] : []));
 
     reader.line(1, request('cancelled'));
-    expect(ends(reader.line(2, JSON.stringify({ type: 'control_cancel_request', request_id: 'cancelled' })))).toEqual([['cancelled', { how: 'withdrawn', why: WITHDRAWN }]]);
+    expect(ends(reader.line(2, JSON.stringify({ type: 'control_cancel_request', request_id: 'cancelled' })))).toEqual([['cancelled', { how: 'withdrawn', why: t('claude.withdrawn.note') }]]);
     expect(ends(reader.line(3, JSON.stringify({ type: 'control_cancel_request', request_id: 'cancelled' })))).toEqual([]);
 
     reader.line(4, request('ran'));
@@ -124,7 +125,7 @@ describe('StreamReader', () => {
 
     reader.initialized(answer, changes);
     reader.initialized(answer, changes);
-    expect(ends(changes)).toEqual([['unseen', { how: 'gone', why: ANSWERED_UNSEEN }]]);
+    expect(ends(changes)).toEqual([['unseen', { how: 'gone', why: t('claude.answeredUnseen.note') }]]);
     expect(ends(reader.line(11, result('unseen')))).toEqual([]);
   });
 

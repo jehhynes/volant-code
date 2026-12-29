@@ -103,7 +103,7 @@ describe('removeCodexHooks', () => {
     removeCodexHooks(folder('test-home'), codexHome, (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(hooksPath(), 'utf8')).toBe(text);
-    expect(lines).toEqual([{ line: `hooks: The Stop entry of Codex hooks.json is not a list of hook groups, so Volant Code left it alone. (${hooksPath()})`, level: 'warn' }]);
+    expect(lines).toEqual([{ line: `hooks: The Stop entry of Codex's hooks.json is not a list of hook groups, so Volant Code did not change the file. (${hooksPath()})`, level: 'warn' }]);
   });
 
   it('logs a hooks.json it cannot read and leaves it, rather than taking it as empty', () => {
@@ -124,6 +124,6 @@ describe('removeCodexHooks', () => {
     removeCodexHooks(folder('test-home'), codexHome, (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(hooksPath(), 'utf8')).toBe('{ broken');
-    expect(lines).toEqual([{ line: `hooks: Codex hooks.json is not valid JSON, so Volant Code left it alone. (${hooksPath()})`, level: 'warn' }]);
+    expect(lines).toEqual([{ line: `hooks: Codex's hooks.json is not valid JSON, so Volant Code did not change the file. (${hooksPath()})`, level: 'warn' }]);
   });
 });

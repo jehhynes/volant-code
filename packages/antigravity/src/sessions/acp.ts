@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import type { HolderAccess, PipeTail } from '@volant/holder';
 import type { PermissionRequest } from '@volant/domain/contract/permission';
@@ -21,10 +22,6 @@ const obj = (v: unknown): Json => (typeof v === 'object' && v !== null ? (v as J
 const items = (v: unknown): Json[] => (Array.isArray(v) ? v.map(obj) : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const current = (options: unknown, key: string) => str(items(options).find((one) => one['id'] === key)?.['currentValue']);
-
-/** `agy` 1.6.1 listed no `auto` on Linux where AppArmor blocks its terminal sandbox; it names the sandbox, admin controls or rollout as the cause (AG36). */
-export const NO_AUTO =
-  "Antigravity does not offer Auto on this computer: Auto needs Antigravity's terminal sandbox, and Google may not have enabled it for this account. Choose Accept edits or Bypass permissions.";
 
 type Pending = { id: string | number; call: string; seq: number; card?: PermissionRequest; question?: NativeRequest; properties: Json; busy: boolean };
 
@@ -60,7 +57,7 @@ export class AgyAcp {
 
   async follow(): Promise<void> {
     const replay = deferred<void>();
-    const timer = setTimeout(() => replay.reject(new Error('The terminal host did not replay Antigravity.')), 10000);
+    const timer = setTimeout(() => replay.reject(new Error(t('antigravity.notReplayed.error'))), 10000);
     try {
       this.#tail = await this.holder.tail({
         session: this.session,
@@ -68,13 +65,13 @@ export class AgyAcp {
         after: null,
         onLine: (seq, line) => this.#line(seq, line),
         onGap: () => {
-          this.#error = 'Antigravity output was lost. Stop and resume the session.';
+          this.#error = t('antigravity.outputLost.error');
         },
         onReplayed: () => replay.resolve(),
-        onExit: (_code, stderr) => this.close(stderr || 'Antigravity exited.'),
+        onExit: (_code, stderr) => this.close(stderr || t('antigravity.exited.error')),
         onClose: (err) => {
           this.close(err?.message);
-          replay.reject(new Error('The Antigravity connection closed.'));
+          replay.reject(new Error(t('antigravity.connectionClosed.error')));
         },
       });
       await replay.promise;
@@ -83,7 +80,7 @@ export class AgyAcp {
     }
   }
 
-  close(reason = 'Antigravity disconnected.') {
+  close(reason = t('antigravity.disconnected.error')) {
     this.closed = true;
     this.#running.clear();
     this.#tail?.close();
@@ -92,7 +89,7 @@ export class AgyAcp {
   }
 
   #write(message: Json) {
-    if (this.closed) return Promise.reject(new Error('Antigravity disconnected.'));
+    if (this.closed) return Promise.reject(new Error(t('antigravity.disconnected.error')));
     return this.holder.writePipe(this.session, this.launch, JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
   }
 
@@ -114,7 +111,7 @@ export class AgyAcp {
     await this.#call('initialize', { protocolVersion: 1, clientCapabilities: { elicitation: { form: {} } } });
     const opened = await this.#call(this.conversation ? 'session/resume' : 'session/new', { cwd, mcpServers: [], ...(this.conversation ? { sessionId: this.conversation } : {}) });
     const id = str(opened['sessionId']) || this.conversation;
-    if (!id || (this.conversation && this.conversation !== id)) throw new Error('Antigravity did not open the requested conversation.');
+    if (!id || (this.conversation && this.conversation !== id)) throw new Error(t('antigravity.wrongConversation.error'));
     this.conversation = id;
     const modes = obj(opened['modes']);
     this.modes = items(modes['availableModes']).map((one) => str(one['id'])).filter(Boolean);
@@ -125,12 +122,12 @@ export class AgyAcp {
   }
 
   async setPermissionMode(mode: string) {
-    if (this.cards().length) throw new Error('Answer the permission prompt first.');
-    if (this.modes !== null && !this.modes.includes(mode)) throw new Error(mode === 'auto' ? NO_AUTO : `Antigravity does not offer permission mode ${mode} here.`);
+    if (this.cards().length) throw new Error(t('session.answerPermissionFirst.error'));
+    if (this.modes !== null && !this.modes.includes(mode)) throw new Error(mode === 'auto' ? t('antigravity.noAuto.note') : t('antigravity.modeNotOffered.error', { mode }));
     if (this.permissionMode === mode) return;
     const result = await this.#call('session/set_config_option', { sessionId: this.conversation, configId: 'mode', value: mode });
     const confirmed = current(result['configOptions'], 'mode');
-    if (confirmed !== mode) throw new Error(`Antigravity did not confirm permission mode ${mode}.`);
+    if (confirmed !== mode) throw new Error(t('antigravity.modeNotConfirmed.error', { mode }));
     this.permissionMode = confirmed;
   }
 
@@ -191,10 +188,10 @@ export class AgyAcp {
 
   async answer(key: string, value: unknown) {
     const pending = this.#open.get(key);
-    if (!pending || pending.busy) throw new Error('This request has changed. Check the conversation.');
+    if (!pending || pending.busy) throw new Error(t('harness.requestChanged.error'));
     let result: Json;
     if (pending.card) {
-      if (!pending.card.decisions.some((one) => one.id === value)) throw new Error('Choose an offered answer.');
+      if (!pending.card.decisions.some((one) => one.id === value)) throw new Error(t('harness.chooseOffered.error'));
       result = { outcome: { outcome: 'selected', optionId: value } };
     } else {
       const content: Json = {};
@@ -206,7 +203,7 @@ export class AgyAcp {
         if (selected) content[q.id] = selected['const'];
         else if (pending.properties[q.id + '_other']) content[q.id + '_other'] = given;
         else if (!choices.length) content[q.id] = given;
-        else throw new Error('Choose an offered answer.');
+        else throw new Error(t('harness.chooseOffered.error'));
       }
       result = { action: 'accept', content };
     }
@@ -257,7 +254,7 @@ export class AgyAcp {
       const error = str(obj(message['error'])['message']);
       const call = this.#calls.get(id);
       if (call) {
-        if (message['error']) call.reject(new Error(error || 'Antigravity refused the request.'));
+        if (message['error']) call.reject(new Error(error || t('antigravity.refused.error')));
         else call.resolve(obj(message['result']));
       } else if (id.startsWith('turn-')) {
         this.#turns.delete(id);
@@ -307,7 +304,7 @@ export class AgyAcp {
       const decisions: PermissionRequest['decisions'] = [];
       for (const option of items(params['options'])) {
         const kind = option['kind'] === 'allow_once' ? 'allow-once' : option['kind'] === 'reject_once' ? 'deny' : option['kind'] === 'allow_always' ? 'allow-always' : null;
-        if (kind && str(option['optionId'])) decisions.push({ kind, id: str(option['optionId']), label: kind === 'allow-once' ? 'Allow once' : str(option['name']) || kind });
+        if (kind && str(option['optionId'])) decisions.push({ kind, id: str(option['optionId']), label: kind === 'allow-once' ? t('harness.allowOnce.label') : str(option['name']) || kind });
       }
       pending.card = {
         id: key,
@@ -320,13 +317,13 @@ export class AgyAcp {
         expires: null,
         decisions,
         more: false,
-        notNow: decisions.length ? null : 'Unknown permission choices. Stop the turn to withdraw this request.',
+        notNow: decisions.length ? null : t('antigravity.unknownChoices.note'),
       };
     } else if (method === 'elicitation/create' && params['mode'] === 'form' && Object.keys(properties).length && Object.values(properties).every((field) => obj(field)['type'] === 'string')) {
       const questions = Object.entries(properties)
         .filter(([name]) => !name.endsWith('_other'))
         .map(([name, field]) => ({ id: name, question: str(obj(field)['title']) || name, options: items(obj(field)['oneOf']).map((one) => str(one['title'])) }));
-      pending.question = { shape: 'request', id: key, title: str(params['message']) || 'Antigravity asks you', kind: 'question', questions, decisions: [] };
+      pending.question = { shape: 'request', id: key, title: str(params['message']) || t('antigravity.asks.label'), kind: 'question', questions, decisions: [] };
     } else {
       void this.#write({ id, error: { code: -32601, message: 'Volant Code does not support this request.' } }).catch(() => {});
       return;

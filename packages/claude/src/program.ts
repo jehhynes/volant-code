@@ -1,12 +1,14 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { posix, win32 } from 'node:path';
 import { cliEnvironment } from '@volant/core/exec';
 import { runLaunch, versionFailure } from '@volant/core/program';
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { Detection, Exec, HarnessProgram, HarnessValues, Launch } from '@volant/domain/contract/harness';
 import { codeModeEnvironment } from './sessions/codeMode.js';
 import { claudeSettings } from './settings.js';
 
-/** Claude Code's sign-in methods as `auth status --json` names them, by the label Volant Code shows; another method shows no label. */
-const METHODS: Readonly<Record<string, string>> = { 'claude.ai': 'Claude subscription', console: 'API key', apiKey: 'API key' };
+/** Claude Code's sign-in methods as `auth status --json` names them, by the key of the label Volant Code shows; another method shows no label. */
+const METHODS: Readonly<Record<string, PlainKey>> = { 'claude.ai': 'claude.subscription.label', console: 'harness.apiKey.label', apiKey: 'harness.apiKey.label' };
 
 /**
  * Claude Code's sign-in from `claude auth status --json`: only `loggedIn` and `authMethod` are read, never its account fields. Null when the
@@ -24,7 +26,7 @@ export function claudeSignIn(stdout: string): Pick<Detection, 'signedIn' | 'meth
   if (typeof status !== 'object' || status === null || typeof (status as { loggedIn?: unknown }).loggedIn !== 'boolean') return null;
 
   const { loggedIn, authMethod } = status as { loggedIn: boolean; authMethod?: unknown };
-  const method = typeof authMethod === 'string' && Object.hasOwn(METHODS, authMethod) ? METHODS[authMethod] : undefined;
+  const method = typeof authMethod === 'string' && Object.hasOwn(METHODS, authMethod) ? t(METHODS[authMethod]!) : undefined;
 
   return loggedIn ? { signedIn: true, ...(method === undefined ? {} : { method }) } : { signedIn: false };
 }

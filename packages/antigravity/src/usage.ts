@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { executableDirOnPath } from '@volant/core/exec';
 import type { Exec, Launch } from '@volant/domain/contract/harness';
 import type { LimitReading } from '@volant/domain/model';
@@ -51,7 +52,7 @@ export function parseUsage(stdout: string): UsageBucket[] | null {
 export function usageLimit(buckets: readonly UsageBucket[], label: string | null): LimitReading | null {
   const spent = label === null ? undefined : buckets.filter((one) => one.models.includes(label) && one.remaining <= 0).sort((a, b) => (b.resetsAt ?? Infinity) - (a.resetsAt ?? Infinity))[0];
 
-  return spent === undefined ? null : { kind: 'usage', window: spent.window, resetsAt: spent.resetsAt, exact: spent.resetsAt !== null, cli: false, message: `${spent.group}: ${spent.window} limit used up` };
+  return spent === undefined ? null : { kind: 'usage', window: spent.window, resetsAt: spent.resetsAt, exact: spent.resetsAt !== null, cli: false, message: t('antigravity.limitUsed.note', { group: spent.group, window: spent.window }) };
 }
 
 /** How a turn's error names a throttle rather than a used-up limit: Gemini's 429 `RESOURCE_EXHAUSTED`, or a rate limit or quota. */
@@ -85,7 +86,7 @@ export class AgyUsage {
 
     const read = await this.#reading;
 
-    return 'error' in read || this.#last === null || this.#last.at >= notBefore ? read : { error: 'agy usage did not answer since the turn ended.' };
+    return 'error' in read || this.#last === null || this.#last.at >= notBefore ? read : { error: t('antigravity.usageLate.error') };
   }
 
   async #read(): Promise<UsageBucket[] | { error: string }> {
@@ -95,7 +96,7 @@ export class AgyUsage {
     const result = await this.deps.exec(launch.file, [...launch.args, 'usage', '--json'], { timeoutMs: USAGE_MS, env: executableDirOnPath(launch.program) }).catch((error: Error) => ({ code: null, stdout: '', stderr: error.message }));
     const buckets = result.code === 0 ? parseUsage(result.stdout) : null;
 
-    if (buckets === null) return this.#last?.buckets ?? { error: `agy usage did not answer${result.code === 0 ? ' in a known form' : ` (exit code ${String(result.code)})`}.` };
+    if (buckets === null) return this.#last?.buckets ?? { error: result.code === 0 ? t('antigravity.usage.badForm.error') : t('antigravity.usage.exited.error', { code: String(result.code) }) };
 
     this.#last = { at: asked, buckets };
 

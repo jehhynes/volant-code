@@ -1,7 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { join } from 'node:path';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import { SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@volant/core/exec';
 import { HolderError } from '@volant/holder';
 import type { HolderLookup } from '@volant/holder';
@@ -11,8 +11,6 @@ import { isThread } from '../view.js';
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
 const COLS = 120;
 const ROWS = 40;
-
-export const NO_FIRST_TURN = "The console opens once the session has had its first message: Codex keeps no record of a thread before its first turn, so its terminal cannot join it yet.";
 
 export interface CodexTerminalsDeps {
   /** The running holder; with `start`, one is started when none runs. */
@@ -51,10 +49,10 @@ export function controlSocket(codexHome: string): string {
 /** Why a session can have no Codex terminal, or null: only a live app-server session with a thread can. */
 export function noCodexTerminal(session: Session): string | null {
   if (!isThread(session) || session.nativeSessionId === null) {
-    return 'This session has no Codex thread.';
+    return t('codex.console.noThread.error');
   }
 
-  return session.state === 'ended' || session.released || session.releasing ? SESSION_ENDED : null;
+  return session.state === 'ended' || session.released || session.releasing ? t('conversation.timeline.ended.note') : null;
 }
 
 /**
@@ -85,11 +83,11 @@ export class CodexTerminals {
       sessionId,
       (operation) => this.#ensure(sessionId, operation, () => stopped),
       (deadlineMs) => {
-        throw new Error(`The terminal host did not start the Codex terminal within ${deadlineMs / 1000} seconds; it may still start.`);
+        throw new Error(t('codex.console.slow.error', { seconds: String(deadlineMs / 1000) }));
       },
       () => {
         stopped = true;
-        throw new Error('The session was stopped.');
+        throw new Error(t('codex.console.stopped.error'));
       },
     );
   }
@@ -116,7 +114,7 @@ export class CodexTerminals {
       sessionId,
       (operation) => this.#end(sessionId, this.deps.session(sessionId)?.launchId ?? null, operation),
       (deadlineMs) => {
-        throw new Error(`The terminal host did not end the Codex terminal within ${deadlineMs / 1000} seconds; it may still run.`);
+        throw new Error(t('codex.console.endSlow.error', { seconds: String(deadlineMs / 1000) }));
       },
       () => undefined,
     );
@@ -124,7 +122,7 @@ export class CodexTerminals {
 
   async #ensure(sessionId: string, operation: SessionOperation, stopped: () => boolean): Promise<void> {
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : noCodexTerminal(session);
+    const why = session === null ? t('session.gone.error') : noCodexTerminal(session);
 
     if (why !== null) {
       throw new Error(why);
@@ -133,7 +131,7 @@ export class CodexTerminals {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
-      throw new Error('error' in found ? found.error : 'The terminal host did not start.');
+      throw new Error('error' in found ? found.error : t('session.host.didNotStart.error'));
     }
 
     const terminal = consoleTerminalId(sessionId);
@@ -143,7 +141,7 @@ export class CodexTerminals {
     }
 
     if (!(await this.deps.hasTurns(session!))) {
-      throw new Error(NO_FIRST_TURN);
+      throw new Error(t('codex.console.noFirstTurn.note'));
     }
 
     await this.deps.join(session!);
@@ -152,7 +150,7 @@ export class CodexTerminals {
     const now = this.deps.session(sessionId);
 
     if (!operation.current() || now === null || noCodexTerminal(now) !== null || now.launchId !== session!.launchId) {
-      throw new Error(now === null ? 'The session is gone.' : (noCodexTerminal(now) ?? 'The session changed; open the console again.'));
+      throw new Error(now === null ? t('session.gone.error') : (noCodexTerminal(now) ?? t('codex.console.changed.error')));
     }
 
     const launch = this.deps.launch();
@@ -189,7 +187,7 @@ export class CodexTerminals {
 
     if (stopped() || after === null || noCodexTerminal(after) !== null || after.launchId !== session!.launchId) {
       await this.#end(sessionId, session!.launchId ?? null);
-      throw new Error(after === null ? 'The session is gone.' : stopped() ? 'The session was stopped.' : (noCodexTerminal(after) ?? 'The session was resumed; open the console again.'));
+      throw new Error(after === null ? t('session.gone.error') : stopped() ? t('codex.console.stopped.error') : (noCodexTerminal(after) ?? t('codex.console.resumed.error')));
     }
   }
 

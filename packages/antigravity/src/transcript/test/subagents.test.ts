@@ -133,7 +133,7 @@ describe("an Antigravity session's subagents (AG37)", () => {
     const { reader } = brain({});
 
     expect(await reader.subagents({ nativeSessionId: 'gone' }, NONE)).toEqual({
-      error: expect.stringContaining('could not be read'),
+      error: expect.stringContaining('Could not read'),
     });
   });
 
@@ -272,7 +272,7 @@ describe('the transcript indexes', () => {
 
       reader.close();
       expect(vi.getTimerCount()).toBe(0);
-      expect(await reader.subagents(session, NONE)).toEqual({ error: expect.stringContaining('could not be read') });
+      expect(await reader.subagents(session, NONE)).toEqual({ error: expect.stringContaining('Could not read') });
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();

@@ -8,7 +8,7 @@ import { Store } from '../../shell/store.js';
 import type { Shown } from '../../test/pageFixtures.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { keyOf } from '../../test/pageKeys.js';
-import { chipValue, modelChip, switchOf, TURN_LOCK } from '../modelChip.js';
+import { chipValue, modelChip, switchOf } from '../modelChip.js';
 import type { ChoiceOutcome } from '../modelChip.js';
 
 const listed = (harness: string, id: string, label: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
@@ -207,7 +207,7 @@ describe("a running session's model chip", () => {
     expect(t.chip.plan(t.box('Go on, edited'))).toMatchObject({ text: 'Go on, edited', launch: 'L2', choice: { model: { id: 'gpt-b' }, effort: null } });
 
     t.show({ state: 'running', background: null });
-    expect(t.chip.chip()).toMatchObject({ frozen: TURN_LOCK, held: false });
+    expect(t.chip.chip()).toMatchObject({ frozen: text('harness.turnLock.note'), held: false });
     expect(t.chip.ahead()).toBeNull();
     t.show({ state: 'idle' });
     expect(t.chip.plan(t.box('Go on'))).toBeNull();
@@ -461,7 +461,7 @@ describe("a running session's model chip", () => {
     await t.send('Go on', { lost: 'No answer.' });
     t.show({ state: 'running', background: null });
     expect([t.chip.again(), t.chip.busy(), t.chip.ahead(), t.chip.plan(t.box('Other'))]).toEqual([null, false, null, null]);
-    expect(t.chip.chip()).toMatchObject({ frozen: TURN_LOCK, warning: 'No answer.' });
+    expect(t.chip.chip()).toMatchObject({ frozen: text('harness.turnLock.note'), warning: 'No answer.' });
     t.show({ state: 'idle' });
     expect(t.chip.again()).toMatchObject({ text: 'Go on' });
   });

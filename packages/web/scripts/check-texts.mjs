@@ -83,6 +83,8 @@ function coded(node) {
   if (ts.isLiteralTypeNode(parent) || (ts.isPropertyAssignment(parent) && parent.name.end === node.end)) return true;
   if (ts.isArrayLiteralExpression(parent)) return ts.isPropertyAccessExpression(parent.parent) && parent.parent.name.text === 'includes';
   if (ts.isCallExpression(parent)) return ts.isIdentifier(parent.expression) ? parent.expression.text === 'handlersContext' : ts.isPropertyAccessExpression(parent.expression) && SEARCHES.has(parent.expression.name.text) && parent.arguments[0] === node;
+  // A comparison with a sentence is no code: the text it is compared with changes with the language.
+  if (wording(words(node) ?? '')) return false;
   return ts.isCaseClause(parent) || (ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(parent.operatorToken.kind));
 }
 

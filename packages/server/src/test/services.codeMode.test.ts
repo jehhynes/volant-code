@@ -1030,7 +1030,7 @@ describe('Code Mode sessions', () => {
     await activity.settled();
     codeMode.stop = async () => {
       await answered.promise;
-      return { error: 'The terminal host runs session s1 under another launch than launch-1, so it was not stopped.' };
+      return { error: 'The terminal host runs session s1 under another launch than launch-1, so the session was not stopped.' };
     };
     expect(services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await activity.settled();

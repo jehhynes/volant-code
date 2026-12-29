@@ -1,4 +1,5 @@
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
+import { t } from '@volant/shared/language/serverTexts';
+import { NotWritten, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import { CLEAR_LINE, inputScreen, menuLines } from './input.js';
 import type { InputScreen, InterruptIo } from './input.js';
@@ -90,7 +91,7 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
   const began = io.now();
   let written = 0;
   let last: Screen | null = null;
-  const check = (): string | null => (reservation.current() ? io.check() : SUPERSEDED);
+  const check = (): string | null => (reservation.current() ? io.check() : t('harness.superseded.error'));
   const read = async (): Promise<Screen | null> => {
     const snapshot = await io.snapshot().catch(() => null);
     const lines = snapshot === null ? null : await screenLines(snapshot);
@@ -101,15 +102,15 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
   /** Why no key goes on this screen, but for its draft; null when the input box shows idle. */
   const busy = (screen: Screen): string | null =>
     screen.input.menu
-      ? 'Claude Code shows a prompt. Answer it in the Console, then switch.'
+      ? t('claude.switchPrompt.error')
       : screen.input.turn
-        ? 'Claude is working. Switch once its turn ends.'
+        ? t('claude.switchWorking.error')
         : screen.input.box === ''
-          ? 'Claude Code has not shown its input box yet.'
+          ? t('claude.noBoxYet.error')
           : typed(screen)
-            ? 'A key was just typed in the terminal. Try again in a moment.'
+            ? t('session.prompt.keyTyped.error')
             : null;
-  const blocked = (screen: Screen): string | null => busy(screen) ?? (screen.input.draft !== '' ? 'The input box in the Console holds a draft. Send or clear it, then switch.' : null);
+  const blocked = (screen: Screen): string | null => busy(screen) ?? (screen.input.draft !== '' ? t('harness.switchDraft.error') : null);
   /** Whether the input box shows idle holding `command` alone. */
   const holds = (screen: Screen, command: string): boolean => busy(screen) === null && screen.input.draft === command;
   /** Writes `data` on the screen last read, or on a fresh one after a redraw, while `ready` accepts it; then waits up to `ms` for `took`. */
@@ -146,12 +147,12 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
     const screen = await read();
 
     if (screen !== null && holds(screen, command)) await press(CLEAR_LINE, (now) => holds(now, command), () => true);
-    return `${what}, so Volant Code recorded no ${setting(command)} change. Check the Console.`;
+    return t('claude.switchNotRecorded.error', { what, setting: setting(command) });
   };
   let took = 0;
   /** Why the switch stopped, saying which commands took before it. */
   const stopped = (why: string): { took: number; why: string } =>
-    ({ took, why: took === 0 ? why : `${why} The ${steps.slice(0, took).map((step) => setting(step.command)).join(' and ')} switch took.` });
+    ({ took, why: took === 0 ? why : t('claude.switchTook.error', { why, settings: steps.slice(0, took).map((step) => setting(step.command)).join(' and ') }) });
 
   try {
     for (const { command, took: replied } of steps) {
@@ -161,7 +162,7 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
 
       const first = await read();
 
-      if (first === null) return stopped('The terminal host did not show the screen. Try again.');
+      if (first === null) return stopped(t('harness.noScreenRetry.error'));
 
       const refused = blocked(first);
 
@@ -171,7 +172,7 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
       const model = command.startsWith('/model ');
 
       if (!(await press(`\u001b[200~${command}\u001b[201~`, (screen) => blocked(screen) === null, (screen) => screen.input.draft === command))) {
-        return stopped(written === before ? (check() ?? `The terminal changed before ${command} was typed. Try again.`) : await failed(command, `Claude Code did not show ${command} in its input box`));
+        return stopped(written === before ? (check() ?? t('harness.changedBeforeTyped.error', { command })) : await failed(command, t('claude.commandNotShown.error', { command })));
       }
 
       // Followed from before Enter, so only this run's record counts.
@@ -181,16 +182,16 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
         const answered = (screen: Screen): boolean => screen.input.draft === '' && output.reply() !== null;
 
         if (!(await press('\r', (screen) => holds(screen, command), (screen) => answered(screen) || (model && asksToSwitch(screen.rows)), REPLY_WAIT_MS))) {
-          return stopped(await failed(command, `Claude Code did not answer ${command}`));
+          return stopped(await failed(command, t('claude.commandNoAnswer.error', { command })));
         }
 
         if (model && asksToSwitch(last!.rows) && !(await press('\r', (screen) => asksToSwitch(screen.rows), answered, REPLY_WAIT_MS))) {
-          return stopped(await failed(command, 'Claude Code did not take the answer to its "Switch model?" question'));
+          return stopped(await failed(command, t('claude.switchQuestion.error')));
         }
 
         const reply = output.reply()!;
 
-        if (!replied(reply)) return stopped(`Claude Code answered ${command} with "${reply}", so Volant Code recorded no ${setting(command)} change.`);
+        if (!replied(reply)) return stopped(t('claude.commandAnswered.error', { command, reply, setting: setting(command) }));
       } finally {
         output.close();
       }

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Detection, ProgramFound } from '../contract/harness.js';
 
@@ -51,17 +52,17 @@ export function statusReason(label: string, status: HarnessStatus, result: Detec
     case 'ready':
       return null;
     case 'checking':
-      return `Checking ${label}.`;
+      return t('harness.status.checking.note', { harness: label });
     case 'off':
-      return `${label} is off in Settings.`;
+      return t('harness.status.off.note', { harness: label });
     case 'not-found':
-      return `${label} is not installed.`;
+      return t('session.harness.notInstalled.error', { harness: label });
     case 'signed-out':
-      return `${label} is signed out.`;
+      return t('session.harness.signedOut.note', { harness: label });
     case 'outdated':
-      return `${label} ${result !== null && 'detection' in result ? result.detection.version : ''} is older than ${minVersion ?? ''}.`;
+      return t('harness.status.old.note', { harness: label, version: (result !== null && 'detection' in result ? result.detection.version : null) ?? '', least: minVersion ?? '' });
     case 'error':
-      return result !== null && 'error' in result ? result.error : `${label} did not answer.`;
+      return result !== null && 'error' in result ? result.error : t('harness.status.noAnswer.note', { harness: label });
   }
 }
 

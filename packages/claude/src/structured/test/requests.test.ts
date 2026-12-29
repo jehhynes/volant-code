@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import { structuredResumeArgs, structuredStartArgs } from '../args.js';
 import { StreamReader } from '../stream.js';
 import type { ToolRequest } from '../stream.js';
 import type { CardContext } from '../requests.js';
-import { answerLine, DENIED, KEEP_PLANNING, MAY_COVER, nativeRequest, permissionLine, permissionRequest } from '../requests.js';
+import { answerLine, DENIED, KEEP_PLANNING, nativeRequest, permissionLine, permissionRequest } from '../requests.js';
 import { recorded, stdout } from './fixtures.js';
 import { structuredCommands } from '../../conversation/adapter.js';
 
@@ -80,7 +81,7 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
       decisions: [
         { id: 'allow', kind: 'allow-once', label: 'Allow once' },
         { id: 'always', kind: 'allow-always', label: 'Allow `node -e "console.log(5)"` in this project' },
-        { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+        { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for "Deny" (optional)' } },
       ],
       more: false,
       notNow: null,
@@ -117,7 +118,7 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
     expect(card(folder).decisions).toEqual([
       { id: 'allow', kind: 'allow-once', label: 'Allow once' },
       { id: 'always', kind: 'allow-always', label: 'Allow the folder `C:\\work\\repo` for this session' },
-      { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+      { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for "Deny" (optional)' } },
     ]);
     expect(card(tools).decisions.find((one) => one.id === 'always')?.label).toBe('Allow `WebFetch(domain:example.com)` and `mcp__tinymcp__shout` in your user settings');
     // Claude's PermissionUpdate requires a behavior: the allow the card says is sent.
@@ -181,7 +182,7 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
 
     expect(card(sub, { agents: new Map([['a1', 'general-purpose agent']]) }).asker).toEqual({ kind: 'agent', label: 'general-purpose agent' });
     expect(card(sub).asker).toEqual({ kind: 'agent', label: 'subagent' });
-    expect(card(node, { covered: new Set(['r1']) }).why).toBe(`This command requires approval ${MAY_COVER}`);
+    expect(card(node, { covered: new Set(['r1']) }).why).toBe(`This command requires approval ${t('claude.mayCover.note')}`);
     expect(card(asked('Bash', { command: 'ls' }), { covered: new Set(['r2']) }).why).toBeNull();
   });
 

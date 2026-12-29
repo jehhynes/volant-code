@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { FlowAction, FlowEvent } from '../flow/flow.js';
 import type { ActedOn } from '@volant/domain/transitions/triage';
 import type { HarnessDetection } from '../harnesses/detection.js';
@@ -45,7 +46,7 @@ export class TriageRunner {
     const source = deps.sources.source(action.ticket.source);
 
     if (source === undefined) {
-      deps.send({ type: 'triage-failed', triageId: action.triageId, error: `The ${action.ticket.source} source is not enabled.`, context: null });
+      deps.send({ type: 'triage-failed', triageId: action.triageId, error: t('harness.triage.sourceOff.error', { source: action.ticket.source }), context: null });
       return;
     }
 
@@ -55,8 +56,8 @@ export class TriageRunner {
     const context = await withDeadline(
       () => source.context(action.ticket),
       limitMs,
-      { error: `The ${action.ticket.source} source did not return ${action.ticket.ref} within ${action.timeoutSeconds} seconds.` },
-      (error) => ({ error: `Reading ${action.ticket.ref} failed: ${messageOf(error)}` }),
+      { error: t('harness.triage.sourceSlow.error', { source: action.ticket.source, ticket: action.ticket.ref, seconds: String(action.timeoutSeconds) }) },
+      (error) => ({ error: t('harness.triage.readFailed.error', { ticket: action.ticket.ref, why: messageOf(error) }) }),
     );
 
     // A triage the server's stop interrupted is not a failure: it runs again when the server starts.
@@ -112,17 +113,17 @@ export class TriageRunner {
     const unready = kind === undefined || deps.detection.status(harness) === 'ready' ? null : deps.detection.reason(harness);
     const refusal = unready ?? ('error' in choice ? choice.error : null);
     const classified = readMs <= 0
-      ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
+      ? Promise.resolve({ error: t('harness.triage.noTimeLeft.error', { seconds: String(action.timeoutSeconds), ticket: action.ticket.ref }) })
       : kind === undefined
-        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Models and harnesses › Default model and harness' : 'Settings › Triage › Model and harness'}.` })
+        ? Promise.resolve({ error: t('harness.triage.needsHarness.error', { harness, setting: deps.settings().triage.harness === '' ? t('harness.triage.defaultSetting.note') : t('harness.triage.setting.note') }) })
         : kind.oneShot === undefined
-          ? Promise.resolve({ error: `Triage cannot run: ${kind.noTriage ?? `${kind.label} does not triage.`} Change Settings › Triage › Model and harness.` })
+          ? Promise.resolve({ error: t('harness.triage.cannotRunChange.error', { why: kind.noTriage ?? t('harness.triage.none.error', { harness: kind.label }) }) })
           : refusal !== null
-            ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
+            ? Promise.resolve({ error: t('harness.triage.cannotRun.error', { why: refusal }) })
             : leftMs <= 0
-              ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds.` })
+              ? Promise.resolve({ error: t('harness.triage.slow.error', { seconds: String(action.timeoutSeconds) }) })
               : kind.oneShot(input, harnessValues(deps.settings().harnesses, harness)).then((answer) => ('error' in answer ? answer : validateClassification(answer.value, action.choices, action.rates, focusIds, kind.label)));
-    const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
+    const result = await classified.catch((error: unknown) => ({ error: t('harness.triage.failed.error', { why: messageOf(error) }) }));
 
     deps.send(
       'error' in result

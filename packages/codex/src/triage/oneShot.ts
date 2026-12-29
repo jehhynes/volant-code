@@ -1,8 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Exec, Launch, OneShotInput, OneShotResult } from '@volant/domain/contract/harness';
 import { READ_ONLY_ARGS } from '../args.js';
-import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { lastErrorLine, parseRunLog } from './log.js';
 import { codexRouting } from './routing.js';
 
@@ -49,27 +49,27 @@ export async function oneShotCodex(input: CodexOneShotInput, exec: Exec): Promis
     });
 
     if (result.missing) {
-      return { error: CODEX_NOT_FOUND };
+      return { error: t('codex.notFound.error') };
     }
 
     if (result.timedOut) {
-      return { error: `Codex did not finish ${task} within ${input.timeoutSeconds} seconds.` };
+      return { error: t('codex.triage.slow.error', { task, seconds: String(input.timeoutSeconds) }) };
     }
 
     const log = parseRunLog(result.stdout);
 
     if (log.end?.state === 'failed') {
-      return { error: `Codex did not finish ${task}: ${log.end.message}` };
+      return { error: t('codex.triage.unfinished.error', { task, why: log.end.message }) };
     }
 
     if (result.code !== 0 || log.end === null) {
-      return { error: lastErrorLine(result.stderr) ?? `Codex did not finish ${task} (exit code ${String(result.code)}).` };
+      return { error: lastErrorLine(result.stderr) ?? t('codex.triage.exited.error', { task, code: String(String(result.code)) }) };
     }
 
     try {
       return { value: JSON.parse(readFileSync(outputPath, 'utf8')) };
     } catch {
-      return { error: `Codex returned no valid JSON ${task} result.` };
+      return { error: t('codex.triage.notJson.error', { task }) };
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

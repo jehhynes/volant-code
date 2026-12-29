@@ -304,7 +304,7 @@ describe('the page against late answers', () => {
 
   it("sends the card's words with the decision that takes them, and a plain decision otherwise", async () => {
     const { page, source } = start(/never/);
-    const asked = (id: string): NativeRequest => ({ shape: 'request', id, title: 'Bash: npm publish', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' }] });
+    const asked = (id: string): NativeRequest => ({ shape: 'request', id, title: 'Bash: npm publish', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for "Deny" (optional)' }] });
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', state: 'waiting', waitingFor: 'permission', interactions: [asked('p1'), asked('p2'), asked('p3')] })], items: [], more: false, state: null, artifacts: [] });
     await rendered();

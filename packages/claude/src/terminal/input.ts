@@ -1,10 +1,11 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { MessageHold } from '@volant/domain/contract/permission';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
+import { NotWritten, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 /**
  * Typing a message into a held session: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
@@ -37,10 +38,6 @@ export const CONFIRM_SENT_MS = 10_000;
 export const CLEAR_LINE = '\u0015';
 /** How long the screen gets to redraw after each clearing key. */
 export const CLEAR_SETTLE_MS = 150;
-/** A message not taken by Claude Code that Volant Code cleared from the input box. */
-export const NOT_TAKEN = 'Claude Code did not take the message, so Volant Code cleared it from the input box. Send it again.';
-/** A message not taken by Claude Code that is still in the input box. */
-export const NOT_CLEARED = 'Claude Code did not take the message, and it is still in the input box: send or clear it in the terminal.';
 /** How long a new server waits for the holder to show a session's screen before it settles a message a stopped server left being typed. */
 export const RESOLVE_WAIT_MS = 30_000;
 /**
@@ -48,12 +45,8 @@ export const RESOLVE_WAIT_MS = 30_000;
  * spawned before it draws anything, and a paste written before its input box shows can be lost. As long as a session's start may take.
  */
 export const INPUT_BOX_WAIT_MS = 60_000;
-/** What the first message to a launch waits on until Claude Code draws its input box. */
-export const NO_INPUT_BOX = 'Claude Code has not shown its input box yet';
 /** A first message to a launch whose input box never showed. */
-export const INPUT_BOX_MISSING = `Claude Code did not show its input box within ${INPUT_BOX_WAIT_MS / 1000} seconds, so the message was not sent. Check the session's Console and send it again.`;
-/** A typed message the transcript has not confirmed while the input box cannot be read. */
-export const UNREADABLE = 'Volant Code could not confirm that Claude Code received the message. Check the terminal before sending it again.';
+export const inputBoxMissing = (): string => t('claude.inputBoxMissing.error', { seconds: INPUT_BOX_WAIT_MS / 1000 });
 /** How much of the transcript's end the confirmation reads: the message was written moments ago. */
 const TRANSCRIPT_TAIL_BYTES = 256 * 1024;
 
@@ -291,8 +284,6 @@ export class TranscriptWatch {
 }
 
 /** The visible screen as typing sees it. */
-/** Why another session's message waits: Claude is in its turn, and the message would wait in Claude Code's own queue. */
-export const IN_TURN = 'Claude is in its turn';
 
 export interface InputScreen {
   /** A numbered choice or confirmation is open. */
@@ -508,14 +499,14 @@ export function draftExcerpt(draft: string): string {
 /** Why typing waits now, or null when nothing on the screen or in the terminal stops it. */
 export function blockedBy(screen: InputScreen, keyAt: number | null, now: number): string | null {
   if (screen.menu) {
-    return 'a menu is open';
+    return t('claude.wait.menu.status');
   }
 
   if (screen.draft !== '') {
-    return 'the input box holds a draft';
+    return t('claude.wait.draft.status');
   }
 
-  return keyAt !== null && now - keyAt < TYPING_PAUSE_MS ? 'a key was typed in a terminal' : null;
+  return keyAt !== null && now - keyAt < TYPING_PAUSE_MS ? t('harness.wait.keyTyped.status') : null;
 }
 
 export { INTERRUPT_TRIES, INTERRUPT_WAIT_MS } from '@volant/core/terminal/escape';
@@ -538,7 +529,7 @@ export function interruptTurn(io: InterruptIo): Promise<string | null> {
     read: readInputScreen,
     refusal: (screen) => {
       queued = screen.queued;
-      return screen.menu ? 'Claude Code shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : screen.draft !== '' ? 'The input box in the Console holds a draft. Press Esc there.' : null;
+      return screen.menu ? t('claude.escPrompt.error') : !screen.turn ? t('session.noTurnRuns.error') : screen.draft !== '' ? t('claude.escDraft.error') : null;
     },
     running: (screen) => screen.turn && (!queued || screen.queued),
   });
@@ -554,7 +545,7 @@ export function joinMessages(texts: readonly string[]): string {
 
 /** A check that also fails once the reservation no longer holds the session's lane, as after a Stop took it. */
 function held(reservation: Exclude<Reservation, { refused: string }>, check: () => string | null): () => string | null {
-  return () => (reservation.current() ? check() : SUPERSEDED);
+  return () => (reservation.current() ? check() : t('harness.superseded.error'));
 }
 
 /** A message in a session's queue. */
@@ -577,7 +568,7 @@ interface Transaction {
   reserve: SessionInputDeps['reserve'];
   /** What holds its messages back now, such as an open permission request, checked under the reservation before typing. */
   blocked?(): MessageHold | null;
-  /** Its messages are another session's, typed only between turns (`IN_TURN`). */
+  /** Its messages are another session's, typed only between turns (`t('claude.inTurn.status')`). */
   fromSession: boolean;
   /** Its place in the session's queue, which tells whether it was queued behind a transaction that was held. */
   seq: number;
@@ -790,7 +781,7 @@ export class SessionInput {
     if (!isMessage(draft, pasted) || typedSince(shown.keyAt)) {
       this.deps.log(`session ${this.sessionId}: a typed message Claude Code did not take shares the input box with other text; left as it is`, 'warn');
       // A session that can no longer take it, as after a Stop took the lane, says why rather than to clear it in the terminal.
-      return outcome(check() ?? NOT_CLEARED);
+      return outcome(check() ?? t('claude.notCleared.error'));
     }
 
     let left = draft;
@@ -830,7 +821,7 @@ export class SessionInput {
 
     this.deps.log(`session ${this.sessionId}: a typed message Claude Code did not take was ${left === '' ? 'cleared from' : 'left in'} the input box`);
 
-    return outcome(left === '' ? NOT_TAKEN : NOT_CLEARED);
+    return outcome(left === '' ? t('claude.notTaken.error') : t('claude.notCleared.error'));
   }
 
   async #screen(steps?: InputSteps): Promise<{ screen: InputScreen; rev: number; keyAt: number | null }> {
@@ -862,7 +853,7 @@ export class SessionInput {
       this.#boxShown = { launch };
     }
 
-    return this.#boxShown?.launch === launch ? null : NO_INPUT_BOX;
+    return this.#boxShown?.launch === launch ? null : t('claude.noInputBox.status');
   }
 
   /**
@@ -889,7 +880,7 @@ export class SessionInput {
       const blocked = blockedBy(screen, keyAt, now) ?? box;
 
       // Another session's message typed in a turn would wait in Claude Code's queue, where it holds Stop and every later message.
-      const operator = screen.menu ? 'a menu is open in the terminal' : screen.draft !== '' ? "the terminal's input box holds a draft" : betweenTurns && screen.turn ? IN_TURN : null;
+      const operator = screen.menu ? t('claude.wait.menuOpen.status') : screen.draft !== '' ? t('harness.wait.draft.status') : betweenTurns && screen.turn ? t('claude.inTurn.status') : null;
 
       if (operator !== null) {
         // Once per reason, as the server's queue tries again each second. Never the draft's text: it is the operator's, and the log is readable
@@ -906,7 +897,7 @@ export class SessionInput {
 
       if (box !== null && now - boxSince >= INPUT_BOX_WAIT_MS) {
         this.deps.log(`session ${this.sessionId}: a message was not typed: Claude Code did not show its input box within ${INPUT_BOX_WAIT_MS / 1000} seconds`, 'warn');
-        return { refused: INPUT_BOX_MISSING };
+        return { refused: inputBoxMissing() };
       }
 
       if (blocked === null) {
@@ -926,7 +917,7 @@ export class SessionInput {
 
           still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now()) ?? this.#awaitsBox(again.screen, againIn);
           // A turn that started since the first read holds another session's message too.
-          hold = still === null ? (betweenTurns && again.screen.turn ? { on: 'session', reason: IN_TURN } : (holds?.() ?? null)) : null;
+          hold = still === null ? (betweenTurns && again.screen.turn ? { on: 'session', reason: t('claude.inTurn.status') } : (holds?.() ?? null)) : null;
         } catch (error) {
           reservation.release();
           throw error;
@@ -1082,7 +1073,7 @@ export class SessionInput {
 
       this.deps.log(`session ${this.sessionId}: a typed message is not in the transcript after ${result.enterAttempts} Enter${result.enterAttempts === 1 ? '' : 's'}${result.submitted ? '' : '; it is still in the input box'}`, 'warn');
 
-      return await this.#settle(pasted, since, check, UNREADABLE, steps, watch);
+      return await this.#settle(pasted, since, check, t('claude.unreadable.error'), steps, watch);
     } catch (error) {
       // Something was written, so the screen says whether the message went.
       return attempted ? await this.#settle(pasted, since, check, (error as Error).message, steps, watch, entered) : { delivery: 'not-sent', error: (error as Error).message };

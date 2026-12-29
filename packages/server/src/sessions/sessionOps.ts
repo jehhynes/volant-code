@@ -1,5 +1,5 @@
 import { t } from '@volant/shared/language/serverTexts';
-import { CANNOT_RESUME, sessionViewOf } from '@volant/domain/harnesses/harness';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { HarnessDeclarations, HarnessKind, SessionOps } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { SessionQueries } from '../db/sessions.js';
@@ -54,11 +54,11 @@ export function sessionResumes(
   };
 
   return {
-    message: (sessionId) => resume(sessions.session(sessionId)) ?? Promise.resolve(CANNOT_RESUME),
+    message: (sessionId) => resume(sessions.session(sessionId)) ?? Promise.resolve(t('harness.cannotResume.note')),
     page: (sessionId) => {
       const session = sessions.session(sessionId);
 
-      return resume(session) ?? Promise.resolve(session === null ? CANNOT_RESUME : cannotResume(harnesses.all(), session));
+      return resume(session) ?? Promise.resolve(session === null ? t('harness.cannotResume.note') : cannotResume(harnesses.all(), session));
     },
   };
 }

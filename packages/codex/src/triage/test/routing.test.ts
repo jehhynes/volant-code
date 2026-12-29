@@ -88,7 +88,7 @@ describe('codexRouting', () => {
   });
 
   it('fails when the file cannot be read or is not TOML, without quoting its contents', () => {
-    expect(codexRouting(dir)).toEqual({ error: expect.stringMatching(/^Codex's config at .+ could not be read/) });
+    expect(codexRouting(dir)).toEqual({ error: expect.stringMatching(/^Could not read Codex's config at /) });
     const result = codexRouting(configWith('openai_base_url = "http://x/v1\nkey = sk-secret-value\n'));
     expect(result).toEqual({ error: expect.stringMatching(/^Codex's config at .+ is not valid TOML\.$/) });
     expect(JSON.stringify(result)).not.toContain('sk-secret');

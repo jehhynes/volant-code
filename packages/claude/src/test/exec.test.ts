@@ -33,7 +33,7 @@ describe('failureOf', () => {
   it('says a missing or slow Claude Code without naming its path', () => {
     const run = { code: null, stdout: '', stderr: '', missing: false, timedOut: false };
 
-    expect(failureOf({ ...run, missing: true }, 1000)).toBe('Claude Code was not found. Install it or set its path in Settings.');
+    expect(failureOf({ ...run, missing: true }, 1000)).toBe('Claude Code was not found. Install Claude Code, or set its path in Settings.');
     expect(failureOf({ ...run, timedOut: true }, 2000)).toBe('Claude Code did not finish within 2 seconds.');
   });
 });

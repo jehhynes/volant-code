@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessModel, HarnessModels, ModelChoice, ModelPreference, ModelRef, RunningModel, ShownModel, ShownRule, SwitchFields, SwitchRequest } from '@volant/shared/models';
 import type { ModelSwitch } from '../contract/conversation.js';
 
@@ -13,7 +14,7 @@ export function resolveChoice(harness: string, layers: readonly (ModelPreference
   const requested = own.find((layer) => layer.model !== undefined)?.model;
 
   if (requested === undefined) {
-    return { error: list === null ? 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Models and harnesses.' : 'No model is chosen. Choose one in Settings › Models and harnesses, then Retry.' };
+    return { error: list === null ? t('harness.noModelListed.error') : t('harness.noModel.error') };
   }
 
   const models = list?.models ?? [];
@@ -28,7 +29,7 @@ export function resolveChoice(harness: string, layers: readonly (ModelPreference
 }
 
 /** Why a followed family launches nothing: no listed model follows it. */
-const unlisted = (ref: ModelRef): string => `No listed model is the newest ${'follow' in ref ? ref.follow : ref.id}. Choose another model, then Retry.`;
+const unlisted = (ref: ModelRef): string => t('harness.noNewest.error', { family: 'follow' in ref ? ref.follow : ref.id });
 
 /**
  * What `value` runs as on `model`: kept where the model takes it, or, for a model the list does not have, where any of the harness's does, or
@@ -58,9 +59,6 @@ export function offeredEfforts(efforts: readonly string[], extreme: boolean, cur
   return efforts.filter((one) => one === current || OFFERED_EFFORTS.includes(one) || (extreme && EXTREME_EFFORTS.includes(one)));
 }
 
-/** Why a session takes no change of its model, effort, speed or permission mode during a turn (operator decision 2026-12-18). */
-export const TURN_LOCK = 'Locked until this turn ends or you stop it.';
-
 /**
  * Whether a session is in a turn, which no change of its model, effort, speed or permission mode reaches: starting, waiting on the operator, or
  * running other than with background work alone. An idle or ended session, and one whose background work alone runs, takes a change.
@@ -77,7 +75,6 @@ export function inTurn(state: string, backgroundOnly: boolean): boolean {
  * nothing differs.
  */
 export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: SwitchFields, list: Pick<HarnessModels, 'models'> | null, label: string): ModelSwitch | { error: string } {
-  const names = { model: 'its model', effort: 'effort', speed: 'speed' } as const;
   const models = list?.models ?? [];
   const id = ask.model === undefined ? running.model : launchedId(ask.model, models);
 
@@ -87,7 +84,7 @@ export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: 
   // A model that resolves to what runs changes nothing, so a pick of the running settings under another ref restarts nothing.
   const target: ModelSwitch = ask.model === undefined || id === running.model ? {} : { model: { requested: ask.model, id: id! } };
 
-  if (target.model !== undefined && !fields.model) return { error: `${label} cannot switch ${names.model} in this session.` };
+  if (target.model !== undefined && !fields.model) return { error: t('harness.cannotSwitch.model.error', { harness: label }) };
 
   for (const kind of ['effort', 'speed'] as const) {
     const pick = (one: HarnessModel): readonly string[] => (kind === 'effort' ? one.efforts : one.speeds);
@@ -97,8 +94,8 @@ export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: 
 
     // A level stays where the model changes, as the new model's session starts at it.
     if (asked === undefined || (target.model === undefined && (asked ?? listed) === running[kind])) continue;
-    if (!fields[kind]) return { error: `${label} cannot switch ${names[kind]} in this session.` };
-    if (asked !== null && list !== null && !(entry === undefined ? models.some((one) => pick(one).includes(asked)) : pick(entry).includes(asked))) return { error: `${entry?.label ?? id ?? label} takes no ${kind} ${asked}.` };
+    if (!fields[kind]) return { error: t(kind === 'effort' ? 'harness.cannotSwitch.effort.error' : 'harness.cannotSwitch.speed.error', { harness: label }) };
+    if (asked !== null && list !== null && !(entry === undefined ? models.some((one) => pick(one).includes(asked)) : pick(entry).includes(asked))) return { error: t(kind === 'effort' ? 'harness.takesNo.effort.error' : 'harness.takesNo.speed.error', { model: entry?.label ?? id ?? label, level: asked }) };
     target[kind] = asked ?? listed;
   }
 

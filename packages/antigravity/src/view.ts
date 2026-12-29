@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessSessionView, TerminalDescriptor, WaitKind } from '@volant/domain/contract/harness';
 import type { HarnessRecord, Session } from '@volant/domain/model';
 import { LIGHT_TERMINAL_COLORS } from '@volant/domain/harnesses/terminalColors';
@@ -63,7 +64,7 @@ export function agyView(session: Session, harness: string): HarnessSessionView {
   const held = record !== null;
   const structured = record?.structured === true;
   const waitsOn = waitOf(session);
-  const noHold = 'Volant Code did not hold this session in its terminal host, so it cannot reach it.';
+  const noHold = t('harness.notHeld.note');
 
   return {
     displayId: session.shortId,
@@ -77,14 +78,14 @@ export function agyView(session: Session, harness: string): HarnessSessionView {
         : [
             {
               shape: 'terminal-prompt',
-              title: waitsOn === 'permission' ? 'Antigravity asks for permission' : 'Antigravity asks you',
-              asks: waitsOn === 'permission' ? 'Antigravity asks to approve a command.' : 'Antigravity asks you a question.',
+              title: waitsOn === 'permission' ? t('antigravity.asksPermission.label') : t('antigravity.asks.label'),
+              asks: waitsOn === 'permission' ? t('antigravity.asksCommand.note') : t('antigravity.asksQuestion.note'),
             },
           ],
     held,
     noMessages: held ? null : noHold,
     noConsole: held ? null : noHold,
-    modes: { run: 'switch', mode: structured ? 'structured' : 'terminal', switchRefusal: record?.restarting ? 'The session is restarting.' : null },
+    modes: { run: 'switch', mode: structured ? 'structured' : 'terminal', switchRefusal: record?.restarting ? t('harness.restarting.note') : null },
     limitContinues: null,
   };
 }

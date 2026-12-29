@@ -1,7 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import { CLAUDE_TERMINAL } from '../sessions/terminal.js';
-import { claudeView, NOT_HELD, PERMISSION_PROMPT, START_PROMPT } from '../view.js';
+import { claudeView, PERMISSION_PROMPT, START_PROMPT } from '../view.js';
 import { heldRecord } from '../sessions/record.js';
 
 function session(patch: Partial<Session> = {}): Session {
@@ -32,15 +33,15 @@ describe("a Claude session's view", () => {
     for (const state of ['ended', 'idle'] as const) {
       const view = claudeView(session({ harnessRecord: null, launchId: null, state }));
 
-      expect(view).toMatchObject({ held: false, noMessages: NOT_HELD, noConsole: NOT_HELD, pending: [] });
+      expect(view).toMatchObject({ held: false, noMessages: t('harness.notHeld.note'), noConsole: t('harness.notHeld.note'), pending: [] });
       expect(view).not.toHaveProperty('console');
     }
   });
 
   it("reads a record of another version or form, or another harness's, as no held record, so the session takes nothing here", () => {
-    expect(claudeView(session({ harness: 'acme', harnessRecord: heldRecord(true) }))).toMatchObject({ held: false, noMessages: NOT_HELD });
+    expect(claudeView(session({ harness: 'acme', harnessRecord: heldRecord(true) }))).toMatchObject({ held: false, noMessages: t('harness.notHeld.note') });
     for (const harnessRecord of [{ version: 2, data: { codeMode: true } }, { version: 1, data: { codeMode: 'yes' } }, { version: 1, data: null }, { version: 1, data: { instructions: null } }]) {
-      expect(claudeView(session({ harnessRecord }))).toMatchObject({ held: false, noMessages: NOT_HELD });
+      expect(claudeView(session({ harnessRecord }))).toMatchObject({ held: false, noMessages: t('harness.notHeld.note') });
     }
   });
 

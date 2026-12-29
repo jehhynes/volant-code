@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { posix, win32 } from 'node:path';
 import { runLaunch, versionFailure } from '@volant/core/program';
 import type { Detection, Exec, HarnessProgram, Launch } from '@volant/domain/contract/harness';
@@ -9,7 +10,7 @@ import type { Detection, Exec, HarnessProgram, Launch } from '@volant/domain/con
 export function codexSignIn(output: string): Pick<Detection, 'signedIn' | 'method'> | null {
   if (/^Not logged in\b/m.test(output)) return { signedIn: false };
   if (/^Logged in using ChatGPT\s*$/m.test(output)) return { signedIn: true, method: 'ChatGPT' };
-  if (/^Logged in using an API key\b/m.test(output)) return { signedIn: true, method: 'API key' };
+  if (/^Logged in using an API key\b/m.test(output)) return { signedIn: true, method: t('harness.apiKey.label') };
 
   return /^Logged in\b/m.test(output) ? { signedIn: true } : null;
 }

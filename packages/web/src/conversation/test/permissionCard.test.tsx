@@ -25,7 +25,7 @@ const card: PermissionCard = {
   since: NOW - 5_000,
   expires: NOW + 102_000,
   decisions: [
-    { id: 'no', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+    { id: 'no', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for "Deny" (optional)' } },
     { id: 'always', kind: 'allow-always', label: 'Allow `npm test *` in this project' },
     { id: 'once', kind: 'allow-once', label: 'Allow once' },
   ],
@@ -106,10 +106,10 @@ describe('the permission card', () => {
     await act(async () => button('no').click());
     expect(actions.answerPermission).toHaveBeenCalledTimes(1);
 
-    await act(async () => answer('This prompt has changed; answer the card again.'));
+    await act(async () => answer('This prompt has changed. Answer the card again.'));
     expect(button('once').ariaBusy).toBeNull();
     expect(button('once').disabled).toBe(false);
-    expect(host.querySelector('.permission-refused')!.textContent).toBe('This prompt has changed; answer the card again.');
+    expect(host.querySelector('.permission-refused')!.textContent).toBe('This prompt has changed. Answer the card again.');
   });
 
   it('keeps "Press again" on an armed decision while its answer is out, whatever else is pressed, and drops it once refused', async () => {
@@ -152,7 +152,7 @@ describe('the permission card', () => {
     // Armed, changed and changed back to the very card it was armed on: the next press only arms it again.
     const armedOn = { ...card, decisions: card.decisions.map((one) => (one.id === 'always' ? { ...one, label: 'Allow `npm *` in this project' } : one)) };
 
-    await act(async () => void (now = drawn({ ...armedOn, notNow: 'Reading the terminal…' }, () => {}, host)));
+    await act(async () => void (now = drawn({ ...armedOn, notNow: 'Reading the terminal…', reading: true }, () => {}, host)));
     await act(async () => void (now = drawn(armedOn, () => {}, host)));
     await act(async () => now.button('always').click());
     expect(now.actions.answerPermission).not.toHaveBeenCalled();
@@ -169,16 +169,16 @@ describe('the permission card', () => {
     await act(async () => button('always').click());
     expect(field.value).toBe('Use pnpm instead');
 
-    actions.answerPermission.mockResolvedValueOnce('Already answered');
+    actions.answerPermission.mockResolvedValueOnce('This prompt is already answered.');
     await act(async () => button('once').click());
-    expect(host.querySelector('.permission-refused')?.textContent).toBe('Already answered');
+    expect(host.querySelector('.permission-refused')?.textContent).toBe('This prompt is already answered.');
   });
 
   it('holds "Reading the terminal…" for 300 ms, with no answers meanwhile', async () => {
     vi.useFakeTimers();
     let host!: HTMLElement;
 
-    await act(async () => void ({ host } = drawn({ ...card, notNow: 'Reading the terminal…' })));
+    await act(async () => void ({ host } = drawn({ ...card, notNow: 'Reading the terminal…', reading: true })));
     expect([host.querySelector('.permission-not-now'), host.querySelectorAll('button[data-decision]').length]).toEqual([null, 0]);
     await act(async () => void vi.advanceTimersByTime(READ_DELAY_MS));
     expect(host.querySelector('.permission-not-now')?.textContent).toBe('Reading the terminal…');
@@ -206,9 +206,9 @@ describe('the permission card', () => {
   });
 
   it('shows why the page cannot answer now, with the screen and no answers, and no Console link where the session has none', () => {
-    const { host } = drawn({ ...card, notNow: "Volant Code's answer stopped partway; finish it in the Console.", detail: ' Bash command\n ❯ 1. Yes\n   2. No' }, null);
+    const { host } = drawn({ ...card, notNow: "Volant Code's answer stopped partway. Finish the answer in the Console.", detail: ' Bash command\n ❯ 1. Yes\n   2. No' }, null);
 
-    expect(host.querySelector('.permission-not-now')?.textContent).toBe("Volant Code's answer stopped partway; finish it in the Console.");
+    expect(host.querySelector('.permission-not-now')?.textContent).toBe("Volant Code's answer stopped partway. Finish the answer in the Console.");
     expect(host.querySelector('.permission-screen')?.textContent).toContain('❯ 1. Yes');
     expect(host.querySelectorAll('button[data-decision]')).toHaveLength(0);
     expect(host.querySelector('.permission-countdown')).toBeNull();

@@ -628,7 +628,7 @@ describe("Codex terminals in the holder", () => {
   }
 
   it("ends the session's terminal after a Stop, and not after a Stop that failed", async () => {
-    let failure: { error: string } | null = { error: 'Codex has not identified its running turn; try Stop session again.' };
+    let failure: { error: string } | null = { error: 'Codex has not identified its running turn. Try "Stop session" again.' };
     const h = await codexSession(async () => failure);
 
     h.store.sessions.updateSession('s1', { state: 'running' });
@@ -646,7 +646,7 @@ describe("Codex terminals in the holder", () => {
 
   it('ends it with an idle release, and keeps it when the thread started a turn and the release was canceled', async () => {
     let cancel = true;
-    const h = await codexSession(async () => (cancel ? { error: 'The Codex thread started a new turn; release was canceled.', canceled: true } : null));
+    const h = await codexSession(async () => (cancel ? { error: 'The Codex thread started a new turn, so the release was canceled.', canceled: true } : null));
 
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     h.services.flow.send({ type: 'idle-release', sessionId: 's1' });

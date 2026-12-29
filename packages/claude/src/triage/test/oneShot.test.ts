@@ -113,7 +113,7 @@ describe('oneShot', () => {
   it('fails with the CLI error, a timeout, or a missing CLI', async () => {
     expect(await oneShot(INPUT, async () => ran({ code: 1, stderr: 'API Error: 529 Overloaded\n' }))).toEqual({ error: 'API Error: 529 Overloaded' });
     expect(await oneShot(INPUT, async () => ran({ code: null, timedOut: true }))).toEqual({ error: 'Claude Code did not finish within 180 seconds.' });
-    expect(await oneShot({ ...INPUT, cwd: tmpdir() }, async () => ran({ code: null, missing: true }))).toEqual({ error: 'Claude Code was not found. Install it or set its path in Settings.' });
+    expect(await oneShot({ ...INPUT, cwd: tmpdir() }, async () => ran({ code: null, missing: true }))).toEqual({ error: 'Claude Code was not found. Install Claude Code, or set its path in Settings.' });
     expect(await oneShot(INPUT, async () => ran({ code: 2 }))).toEqual({ error: 'Claude Code exited with code 2.' });
   });
 });

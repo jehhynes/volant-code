@@ -53,7 +53,7 @@ describe('oneShotCodex', () => {
     expect(await oneShotCodex({ ...input, configPath: configDir }, async () => {
       ran = true;
       return ok;
-    })).toEqual({ error: expect.stringMatching(/^Codex's config at .+ could not be read/) });
+    })).toEqual({ error: expect.stringMatching(/^Could not read Codex's config at /) });
     expect(ran).toBe(false);
   });
   it('passes an explicit model, effort and signal', async () => {
@@ -67,7 +67,7 @@ describe('oneShotCodex', () => {
     })).toEqual({ value: { playbook: 'dev:build' } });
   });
   it.each([
-    [{ ...ok, missing: true }, 'Codex was not found. Install it or set its path in Settings.'],
+    [{ ...ok, missing: true }, 'Codex was not found. Install Codex, or set its path in Settings.'],
     [{ ...ok, timedOut: true }, 'Codex did not finish triage within 12 seconds.'],
     [{ ...ok, stdout: '{"type":"turn.failed","error":{"message":"Quota exhausted"}}' }, 'Codex did not finish triage: Quota exhausted'],
     [{ ...ok, code: 1, stderr: 'API refused' }, 'API refused'],

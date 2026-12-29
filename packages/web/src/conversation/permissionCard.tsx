@@ -203,7 +203,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
         </>
       ) : (
         <>
-          {card.notNow.startsWith('Reading ') ? <DelayedRead class="permission-not-now">{card.notNow}</DelayedRead> : <p class="permission-not-now">{card.notNow}</p>}
+          {card.reading === true ? <DelayedRead class="permission-not-now">{card.notNow}</DelayedRead> : <p class="permission-not-now">{card.notNow}</p>}
           {screen === null ? summary : <pre class="permission-summary permission-screen">{screen}</pre>}
         </>
       )}

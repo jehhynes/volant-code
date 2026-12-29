@@ -1,5 +1,6 @@
 // A Claude session's subagents: Claude Code keeps each one's record (`agent-<id>.meta.json`) and transcript (`agent-<id>.jsonl`) in a
 // `subagents` folder beside the session's own transcript, `<projects>/<slug>/<session ID>/subagents/`.
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -112,7 +113,7 @@ async function found(projectsDir: string, session: ClaudeSession, running: Claud
       const state = meta['finished'] === true ? 'finished' : running.tasks.has(id) || (toolUseId !== null && running.agentCalls.has(toolUseId)) || (running.recent !== null && folder === current && written(folder, id, running.recent)) ? 'running' : 'unknown';
 
       return {
-        subagent: { id, label: type === null ? 'subagent' : `${type} agent`, task: text(meta['description']), parent: parent !== null && ids.has(parent) && parent !== id ? parent : null, startedAt, state } satisfies Subagent,
+        subagent: { id, label: type === null ? 'subagent' : t('claude.agent.label', { type }), task: text(meta['description']), parent: parent !== null && ids.has(parent) && parent !== id ? parent : null, startedAt, state } satisfies Subagent,
         folder,
         toolUseId,
       };
@@ -125,7 +126,7 @@ export async function claudeSubagents(projectsDir: string, session: ClaudeSessio
   try {
     return (await found(projectsDir, session, running)).map((one) => one.subagent);
   } catch (error) {
-    return { error: `Claude Code's subagent records could not be read: ${(error as Error).message}` };
+    return { error: t('claude.subagentsUnread.error', { why: (error as Error).message }) };
   }
 }
 
@@ -156,13 +157,13 @@ export class ClaudeSubagents {
   /** One of the session's subagents now, with its whole conversation from memory; the ID is taken only as one the session's records list. */
   async conversation(session: ClaudeSession, id: string, running: ClaudeRunning): Promise<SubagentRead | { error: string }> {
     if (!isSubagentId(id)) {
-      return { error: 'No such subagent.' };
+      return { error: t('harness.noSubagent.error') };
     }
 
     const listed = (await found(this.projectsDir, session, running)).find((one) => one.subagent.id === id);
 
     if (listed === undefined) {
-      return { error: 'No such subagent.' };
+      return { error: t('harness.noSubagent.error') };
     }
 
     const path = join(listed.folder, `agent-${id}.jsonl`);
@@ -171,7 +172,7 @@ export class ClaudeSubagents {
     try {
       await reader.file.read(reader.cursor);
     } catch (error) {
-      return { error: `Claude Code's subagent transcript could not be read: ${(error as Error).message}` };
+      return { error: t('claude.subagentUnread.error', { why: (error as Error).message }) };
     }
 
     this.#touch(path, reader);

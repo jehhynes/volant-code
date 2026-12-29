@@ -376,7 +376,7 @@ export function FileViewer({ views, spec }: { views: FileViews; spec: FileSpec }
   const renderer = rendererOf(spec.kind);
   const source = renderer.source === true && spec.contents !== null && choices.source.includes(spec.id);
   const mode = spec.note != null ? 'note' : renderer.code === true || source ? 'code' : spec.kind;
-  const readingNote = mode === 'note' && (spec.version === 'loading' || spec.note === 'Reading the file…' || spec.note === 'Loading…');
+  const readingNote = mode === 'note' && (spec.version === 'loading' || spec.note === t('files.reading.status') || spec.note === t('common.loading.status'));
   const showReadingNote = useReadDelay(readingNote, spec.id);
   const wrap = wrapped(host);
   const selected = choices.selection?.id === spec.id && mode === 'code';

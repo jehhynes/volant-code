@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
 import { BACKGROUND_DETAIL, backgroundDetail } from '@volant/domain/list/group';
@@ -324,12 +325,12 @@ function readSettings(text: string | null): { settings: Json; hooks: Json } | { 
     try {
       settings = JSON.parse(text);
     } catch {
-      return { problem: 'is not valid JSON' };
+      return { problem: t('claude.settings.notJson.error') };
     }
   }
 
   if (!isObject(settings) || (settings['hooks'] !== undefined && !isObject(settings['hooks']))) {
-    return { problem: 'has an unexpected shape' };
+    return { problem: t('claude.settings.badShape.error') };
   }
 
   const hooks: Json = { ...((settings['hooks'] as Json | undefined) ?? {}) };
@@ -339,7 +340,7 @@ function readSettings(text: string | null): { settings: Json; hooks: Json } | { 
     return !Array.isArray(groups) || !groups.every((group) => isObject(group) && Array.isArray(group['hooks']));
   });
 
-  return odd === undefined ? { settings, hooks } : { problem: `has an unexpected hooks.${odd}` };
+  return odd === undefined ? { settings, hooks } : { problem: t('claude.settings.badHook.error', { event: odd }) };
 }
 
 /** Removes each entry `remove` picks from `hooks`, with its group when nothing else is left in it and its event when no group is; how many events changed. */
@@ -384,7 +385,7 @@ export function planHooks(text: string | null, hookPath: string, contractPath: s
   const read = readSettings(text);
 
   if ('problem' in read) {
-    return { error: `Claude settings.json ${read.problem}, so Volant Code did not add its hooks.` };
+    return { error: t('claude.settings.hooksNotAdded.error', { problem: read.problem }) };
   }
 
   const { settings, hooks } = read;
@@ -400,7 +401,7 @@ export function planHooks(text: string | null, hookPath: string, contractPath: s
     const groups = hooks[event] ?? [];
 
     if (!Array.isArray(groups)) {
-      return { error: `Claude settings.json has an unexpected hooks.${event}, so Volant Code did not add its hooks.` };
+      return { error: t('claude.settings.badEventHooks.error', { event }) };
     }
 
     const index = groups.findIndex((group) => isOurs(group, path));
@@ -429,7 +430,7 @@ export function planHookRemoval(text: string | null, hookPath: string, contractP
   const read = readSettings(text);
 
   if ('problem' in read) {
-    return { error: `Claude settings.json ${read.problem}, so Volant Code left its hook entries in it.` };
+    return { error: t('claude.settings.hooksNotRemoved.error', { problem: read.problem }) };
   }
 
   const { settings, hooks } = read;

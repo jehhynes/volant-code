@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import type { HarnessEvent, SessionRunner, ResumeLaunch, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
@@ -55,7 +56,7 @@ export class HeldResume {
     const first = this.ports.session(sessionId);
 
     if (first === null) {
-      return Promise.resolve(`No session ${sessionId}.`);
+      return Promise.resolve(t('harness.noSession.error', { id: sessionId }));
     }
 
     if (!this.ports.held(first)) {
@@ -67,20 +68,20 @@ export class HeldResume {
 
     return this.ports.run(async () => {
       const answer = await this.ports.lanes.resume<string | null | Unsettled>(sessionId, (operation) => this.#resume(sessionId, name, operation, spawning), (deadlineMs) => {
-        const why = `The resume did not finish within ${deadlineMs / 1000} seconds`;
+        const why = t('harness.resumeSlow.error', { seconds: String(deadlineMs / 1000) });
 
         // Its checks, while they still run, start no spawn once this has answered.
         spawning.late = true;
 
         if (spawning.launchId === null) {
-          return `${why}; try again.`;
+          return t('harness.tryAgain.error', { why });
         }
 
         this.ports.log(`session ${sessionId}: ${why}, so the next roster read decides whether it runs`, 'warn');
         this.ports.send({ type: 'resumed', sessionId, launchId: spawning.launchId, confirmed: false });
 
-        return `${why}; it may still start. Try again in a moment.`;
-      }, () => `Session ${name} was stopped while it resumed.`);
+        return t('harness.mayStillStart.error', { why });
+      }, () => t('harness.stoppedWhileResuming.error', { session: name }));
 
       if (answer === null || typeof answer === 'string') {
         return answer;
@@ -90,7 +91,7 @@ export class HeldResume {
       // once it ends the session. Not awaited, since a read asked for during a pass repeats the pass before the shared promise resolves.
       this.ports.readRoster().catch((error: unknown) => this.ports.log(`session ${sessionId}: reading the roster after its resume was refused failed: ${(error as Error).message}`, 'warn'));
 
-      return `Session ${name} is still ${answer.unsettled}; try again in a moment.`;
+      return t('harness.stillUnsettled.error', { session: name, state: answer.unsettled });
     });
   }
 
@@ -99,7 +100,7 @@ export class HeldResume {
    * more before its spawn and its answer is not read.
    */
   async #resume(sessionId: string, name: string, operation: SessionOperation, spawning: Spawning): Promise<string | null | Unsettled> {
-    const changed = `Session ${name} changed while it resumed; try again.`;
+    const changed = t('harness.changedWhileResuming.error', { session: name });
     // The deadline leaves the lane to the next operation, but `current()` stays true until one starts.
     const answered = () => !operation.current() || spawning.late;
 
@@ -111,7 +112,7 @@ export class HeldResume {
       }
 
       if (!('holder' in found)) {
-        return 'error' in found ? found.error : 'The terminal host did not start.';
+        return 'error' in found ? found.error : t('session.host.didNotStart.error');
       }
 
       let live: boolean;
@@ -135,7 +136,7 @@ export class HeldResume {
       const session = this.ports.session(sessionId);
 
       if (session === null) {
-        return `No session ${sessionId}.`;
+        return t('harness.noSession.error', { id: sessionId });
       }
 
       // Roster reads leave a session out while its resume runs, so `resume` reads the roster once the lane has answered.
@@ -158,7 +159,7 @@ export class HeldResume {
 
         this.ports.guard(sessionId, left.map((member) => member.pid));
 
-        return `Session ${name} still has ${left.length} ${left.length === 1 ? 'process' : 'processes'} from its previous run (${left.length === 1 ? 'pid' : 'pids'} ${pids}). Stop them or wait for them to end.`;
+        return t('harness.leftoverProcesses.error', { session: name, count: left.length, pids });
       }
 
       // None of the processes the guard found last time still runs, so the row no longer offers to stop them.
@@ -203,13 +204,13 @@ export class HeldResume {
     const launch = this.ports.launch(session);
 
     if (launch === null) {
-      return `No work item holds session ${name}.`;
+      return t('harness.noItemHolds.error', { session: name });
     }
 
     const held = this.ports.session(sessionId);
 
     if (held === null) {
-      return `No session ${sessionId}.`;
+      return t('harness.noSession.error', { id: sessionId });
     }
 
     // A resume or a roster read may have held it again since the resume decided, or an end ended it under another launch.
@@ -223,7 +224,7 @@ export class HeldResume {
     this.ports.send({ type: 'resuming', sessionId, launchId });
 
     const resumed = this.ports.runner.resumeHeld === undefined
-      ? { error: 'The runner cannot resume sessions.' }
+      ? { error: t('harness.noResume.error') }
       : await this.ports.runner.resumeHeld(
           // As stored now, under the launch `resuming` stored, which its credential is issued for.
           { ...held, launchId },
@@ -255,7 +256,7 @@ export class HeldResume {
         this.ports.log(`session ${sessionId} finished resuming after it changed; its resume was ignored`, 'warn');
       }
 
-      return after === null ? `No session ${sessionId}.` : `Session ${name} changed while it resumed; try again.`;
+      return after === null ? t('harness.noSession.error', { id: sessionId }) : t('harness.changedWhileResuming.error', { session: name });
     }
 
     if (resumed.unconfirmed === undefined) {
@@ -274,6 +275,6 @@ export class HeldResume {
     // A spawn the holder did not confirm is refused once the holder is gone, as its process cannot run; the next roster read ends the session.
     const holder = await this.ports.holder(false);
 
-    return 'holder' in holder ? null : 'error' in holder ? holder.error : 'The terminal host closed the connection.';
+    return 'holder' in holder ? null : 'error' in holder ? holder.error : t('harness.hostClosed.error');
   }
 }

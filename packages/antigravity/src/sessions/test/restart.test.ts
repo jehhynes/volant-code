@@ -81,13 +81,13 @@ describe('AgyRestart', () => {
 
     expect((await run({ observed: { state: 'waiting', detail: 'permission-prompt' } })).result).toEqual({ error: expect.stringContaining('prompt') });
     expect((await run({ observed: { state: 'running', detail: null } })).result).toEqual({ error: 'A turn runs.' });
-    expect((await run({ observed: { state: 'running', detail: '1 background task' } })).result).toEqual({ error: '1 background task; switching ends it.', background: true });
+    expect((await run({ observed: { state: 'running', detail: '1 background task' } })).result).toEqual({ error: '1 background task. The switch will end this work.', background: true });
     expect((await run({ observed: { state: 'running', detail: '1 background task' } }, { endsBackgroundWork: true })).result).toBeNull();
     expect((await run({ typedAt: 90_000 })).result).toEqual({ error: expect.stringContaining('typed') });
     expect((await run({ screen: { data: screenOf('draft'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: expect.stringContaining('draft') });
     expect((await run({ screen: { data: screenOf('running'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: 'A turn runs.' });
     expect((await run({ screen: { data: screenOf('permission'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: expect.stringContaining('prompt') });
-    expect((await run({ screen: null })).result).toEqual({ error: expect.stringContaining('could not read') });
+    expect((await run({ screen: null })).result).toEqual({ error: expect.stringContaining('Could not read') });
     expect((await run({ entries: [] })).result).toEqual({ error: expect.stringContaining('ended') });
     expect((await run({ listFails: true })).result).toEqual({ error: 'The terminal host did not answer.' });
   });
@@ -95,7 +95,7 @@ describe('AgyRestart', () => {
   it('refuses a session that changed, and one switch at a time', async () => {
     const t = restart();
 
-    expect(await t.subject.switchMode(action({ launchId: 'L0' }), t.settle, t.current)).toEqual({ error: 'The session changed; try again.' });
+    expect(await t.subject.switchMode(action({ launchId: 'L0' }), t.settle, t.current)).toEqual({ error: 'The session changed. Try again.' });
     expect(await t.subject.switchMode(action({ to: 'structured' }), t.settle, t.current)).toEqual({ error: expect.stringContaining('Start a new session') });
 
     const first = t.subject.switchMode(action(), t.settle, t.current);
@@ -145,7 +145,7 @@ describe('AgyRestart', () => {
 
     const unconfirmed = restart({ resume: { launchId: 'L2', unconfirmed: 'no answer' } });
 
-    expect(await unconfirmed.subject.switchMode(action(), unconfirmed.settle, unconfirmed.current)).toEqual({ error: expect.stringContaining('could not tell') });
+    expect(await unconfirmed.subject.switchMode(action(), unconfirmed.settle, unconfirmed.current)).toEqual({ error: expect.stringContaining('not known whether the restart worked') });
     // The record keeps the restart for the next read to settle.
     expect(unconfirmed.steps.map((one) => one.step)).toEqual(['begun']);
 

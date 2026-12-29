@@ -1,9 +1,10 @@
+import { t as text } from '@volant/shared/language/serverTexts';
 import { PIPELESS } from './pipeless.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@volant/holder';
 import type { Session } from '@volant/domain/model';
 import { HolderError } from '@volant/holder';
-import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../console.js';
+import { CodexTerminals, controlSocket, noCodexTerminal } from '../console.js';
 import { threadRecord } from '../record.js';
 
 const codex = (patch: Partial<Session> = {}): Session =>
@@ -165,12 +166,12 @@ describe('Codex terminals in the holder', () => {
     await expect(t.terminals.ensure('s1')).rejects.toThrow('Session ended.');
     t.sessions.set('s1', codex({ releasing: true }));
     await expect(t.terminals.ensure('s1')).rejects.toThrow('Session ended.');
-    await expect(t.terminals.ensure('s2')).rejects.toThrow('The session is gone.');
+    await expect(t.terminals.ensure('s2')).rejects.toThrow('The session no longer exists.');
     expect(t.calls).toEqual([]);
 
     t.sessions.set('s1', codex());
     t.noTurns();
-    await expect(t.terminals.ensure('s1')).rejects.toThrow(NO_FIRST_TURN);
+    await expect(t.terminals.ensure('s1')).rejects.toThrow(text('codex.console.noFirstTurn.note'));
     t.lookup({ error: 'The terminal host did not start: see holder.log' });
     await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal host did not start: see holder.log');
     expect(t.spawns).toEqual([]);
@@ -370,7 +371,7 @@ describe('Codex terminals in the holder', () => {
     await gate.spawned;
     t.sessions.set('s1', codex({ launchId: 'L2' }));
     gate.open();
-    await expect(ensured).rejects.toThrow('The session was resumed; open the console again.');
+    await expect(ensured).rejects.toThrow('The session was resumed. Open the console again.');
     expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console under L1']);
   });
 });

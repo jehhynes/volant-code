@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { findProgram, programResolver } from '@volant/core/program';
 import { cliVersion } from '@volant/core/shapes';
 import type { ProgramLookup } from '@volant/core/program';
@@ -177,7 +178,7 @@ export class HarnessDetection {
   reason(id: string): string | null {
     const declaration = this.#declaration(id);
 
-    return declaration === undefined ? `${id} is not a harness.` : statusReason(declaration.label, this.status(id), this.#listing.has(id) ? null : (this.#results.get(id) ?? null), declaration.program.minVersion);
+    return declaration === undefined ? t('harness.notHarness.error', { harness: id }) : statusReason(declaration.label, this.status(id), this.#listing.has(id) ? null : (this.#results.get(id) ?? null), declaration.program.minVersion);
   }
 
   /** Why a manual start in the harness is refused by its status, naming it; null when it may start. */
@@ -372,7 +373,7 @@ export class HarnessDetection {
       }
     } catch (error) {
       this.deps.log(`harnesses: ${program.name} could not be checked: ${(error as Error).message}`, 'warn');
-      result = { at: this.deps.now(), error: `${program.name} could not be checked.`, path: null };
+      result = { at: this.deps.now(), error: t('harness.notChecked.error', { harness: program.name }), path: null };
     }
 
     return result;
@@ -383,7 +384,7 @@ export class HarnessDetection {
    * same launch, else none, with an error that names no path; the log has the read's own message.
    */
   async #list(id: string, read: NonNullable<DetectionDeps['models']>, result: DetectionResult): Promise<HarnessModels> {
-    const slow = new Error('It did not answer in time.');
+    const slow = new Error(t('harness.slow.error'));
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     try {
@@ -393,7 +394,7 @@ export class HarnessDetection {
 
       this.deps.log(`harnesses: ${id}'s models could not be read: ${(error as Error).message}`, 'warn');
 
-      return { from: last?.from ?? 'listed', models: last?.models ?? [], providers: last?.providers ?? [], at: this.deps.now(), error: error === slow ? 'Its models did not answer in time.' : 'Its models could not be read.' };
+      return { from: last?.from ?? 'listed', models: last?.models ?? [], providers: last?.providers ?? [], at: this.deps.now(), error: error === slow ? t('harness.modelsSlow.error') : t('harness.modelsUnread.error') };
     } finally {
       clearTimeout(timer);
     }

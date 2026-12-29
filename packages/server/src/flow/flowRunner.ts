@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { sessionOpsOf } from '../sessions/sessionOps.js';
 import { randomUUID } from 'node:crypto';
 import { isWorktree } from '../git/worktrees.js';
@@ -16,7 +17,7 @@ import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import { handle } from './flow.js';
 import { recordRefusal } from './eventLog.js';
-import { CANNOT_RESUME, harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
+import { harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
 import { linkKey } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { QUESTION_CARD } from '@volant/domain/list/group';
@@ -384,7 +385,7 @@ export class FlowRunner {
     const refusesMessages = (session: Session): string | null => {
       const view = sessionViewOf(harnesses.all(), session);
 
-      return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? CANNOT_RESUME : null);
+      return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? t('harness.cannotResume.note') : null);
     };
     const result = store.transaction(() => {
       const environment = this.deps.environment?.();

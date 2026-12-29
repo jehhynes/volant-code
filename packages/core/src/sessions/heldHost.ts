@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { StopFailure, SessionTarget } from '@volant/domain/contract/harness';
 
 /** A program the terminal holder lists, as far as held sessions' mechanics read it. */
@@ -40,6 +41,7 @@ export async function stopHeld(lookup: HeldLookup, target: Pick<SessionTarget, '
   } catch (error) {
     const message = (error as Error).message;
 
+    // The terminal host's own words, which are English whatever the server's language.
     if (message === `No session ${target.sessionId} is held under launch ${target.launchId}.`) {
       return otherLaunch(lookup.holder, target);
     }
@@ -53,7 +55,7 @@ async function otherLaunch(holder: HeldHost, target: Pick<SessionTarget, 'sessio
   try {
     const runs = (await holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
 
-    return runs ? { error: `The terminal host runs session ${target.sessionId} under another launch than ${target.launchId}, so it was not stopped.` } : null;
+    return runs ? { error: t('harness.otherLaunch.error', { id: target.sessionId, launch: String(target.launchId) }) } : null;
   } catch (error) {
     return { error: (error as Error).message };
   }

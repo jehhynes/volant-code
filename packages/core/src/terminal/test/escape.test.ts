@@ -46,7 +46,7 @@ describe('escapeOnce', () => {
     expect(await escapeOnce(io(['menu']).io, RULES)).toBe('A menu is open.');
     expect(await escapeOnce(io(['running'], { snapshot: async () => ({ data: 'running', cols: 1, rows: 1, rev: 1, keyAt: 0 }) }).io, RULES)).toBe('A key was just typed in the terminal. Try again in a moment.');
     expect(await escapeOnce(io(['running'], { reserve: async () => ({ refused: 'Busy.' }) }).io, RULES)).toBe('Busy.');
-    expect(await escapeOnce(io(['running'], { snapshot: async () => null }).io, RULES)).toBe('The terminal host did not show the screen. Press Esc in the Console.');
+    expect(await escapeOnce(io(['running'], { snapshot: async () => null }).io, RULES)).toBe('Could not read the session\'s screen. Press Esc in the Console.');
   });
 
   it('tries again on a fresh screen while the holder refuses a stale one, then gives up', async () => {
@@ -54,7 +54,7 @@ describe('escapeOnce', () => {
 
     expect(await escapeOnce(t.io, RULES)).toBe('Acme kept redrawing its screen, so no Esc was sent. Press Esc in the Console.');
     expect(INTERRUPT_TRIES).toBeGreaterThan(1);
-    expect(await escapeOnce(io(['running'], { write: () => Promise.reject(new Error('lost')) }).io, RULES)).toBe('Whether Acme got the Esc is unknown: lost');
+    expect(await escapeOnce(io(['running'], { write: () => Promise.reject(new Error('lost')) }).io, RULES)).toBe('It is unknown whether Acme got the Esc: lost');
   });
 
   it('writes nothing once the session ended or a Stop took the lane during the read, and stops waiting when the screen is gone after the Esc', async () => {
@@ -67,7 +67,7 @@ describe('escapeOnce', () => {
     let reads = 0;
     const gone = io(['running'], { snapshot: async () => (reads++ === 0 ? { data: 'running', cols: 10, rows: 2, rev: 7, keyAt: null } : null) });
 
-    expect(await escapeOnce(gone.io, RULES)).toBe('The terminal host did not show the screen. Press Esc in the Console.');
+    expect(await escapeOnce(gone.io, RULES)).toBe('Could not read the session\'s screen. Press Esc in the Console.');
     expect(gone.writes).toEqual([{ data: '\u001b', rev: 7 }]);
     expect(gone.released).toHaveBeenCalledTimes(1);
   });

@@ -490,7 +490,7 @@ describe('Approve in the session that reported the review', () => {
   it('refuses, writing nothing, when the session that reported the review cannot take a message or is gone', () => {
     const h = rig();
     const { item, session } = reviewed(h);
-    const reason = 'Codex is signed out, so this session takes no messages here.';
+    const reason = 'Codex is signed out, so the session takes no messages here.';
 
     h.noMessages.set(session, reason);
     expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: `The session that reported this review takes no message now: ${reason} Send the prompt in a reply, or select "Mark done".`, actions: [] });

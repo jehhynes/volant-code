@@ -351,7 +351,7 @@ describe('Codex app-server runner', () => {
     p.disconnect();
     p.connect.mockRejectedValueOnce(Object.assign(new Error('spawn /private/bin/codex ENOENT'), { code: 'ENOENT', syscall: 'spawn /private/bin/codex' }));
     const error = await p.runner.send('thread-1', 'm1', 'hi').catch((e: unknown) => e);
-    expect(error).toMatchObject({ notSent: true, message: 'Codex could not be reached or could not rejoin the thread, so the message was not sent (ENOENT); send it again.' });
+    expect(error).toMatchObject({ notSent: true, message: 'The message was not sent: Codex could not be reached or could not rejoin the thread (ENOENT). Send the message again.' });
     expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
   });
 
@@ -365,7 +365,7 @@ describe('Codex app-server runner', () => {
     // The send's own check passes; the request's check then finds the connection lost.
     p.ping.mockResolvedValueOnce(true);
     p.ping.mockImplementationOnce(async () => { p.disconnect(); throw new AppServerError('The connection to Codex closed.', false, true); });
-    await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ notSent: true, message: 'The connection to Codex was replaced before the request was sent; try again.' });
+    await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ notSent: true, message: 'The connection to Codex was replaced before the request was sent. Try again.' });
     expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
     // The next message rejoins the thread on the new connection.
     await p.runner.send('thread-1', 'm2', 'hi');
@@ -729,7 +729,7 @@ describe('Codex app-server runner', () => {
 
   it('keeps an unconfirmed initial send pending without ever submitting it twice', async () => {
     const p=setup(method=>method==='thread/start'?{thread:{id:'thread-1'}}:method==='turn/start'?undefined:method==='thread/turns/list'?{data:[]}:{thread:{status:{type:'idle'}}});
-    expect(await p.runner.start(p.action)).toMatchObject({nativeSessionId:'thread-1',pending:expect.stringContaining('unconfirmed')});
+    expect(await p.runner.start(p.action)).toMatchObject({nativeSessionId:'thread-1',pending:expect.stringContaining('not confirmed')});
     expect((await p.runner.reconcile([p.session]))[0]).toHaveProperty('pending');
     expect(p.sent.filter(m=>m['method']==='turn/start')).toHaveLength(1);
   });

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { HolderError } from '@volant/holder';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { DeliveryOutcome, InterruptGuard, ModelSwitch, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
@@ -7,9 +8,16 @@ import { endSentence } from '@volant/domain/sentence';
 import { isQuestion } from './requests.js';
 import { initializeAnswer } from './stream.js';
 
+/** The background work of a session, such as `2 background tasks run and 1 wakeup is scheduled`. */
+export function backgroundWords(tasks: number, crons: number): string {
+  const parts = [...(tasks > 0 ? [t('claude.work.tasks.status', { count: tasks })] : []), ...(crons > 0 ? [t('claude.work.wakeups.status', { count: crons })] : [])];
+
+  return parts.length < 2 ? parts.join('') : t('common.namesAnd.label', { first: parts[0]!, last: parts[1]! });
+}
+
 /** A control request's error answer as the chip shows it: its explanation and its code, such as "Unable to validate model (check_failed)". */
 const refusal = (answer: Record<string, unknown>): string =>
-  [answer['error'], answer['error_code']].filter((one) => typeof one === 'string' && one !== '').map((one, index) => (index === 0 ? one : `(${String(one)})`)).join(' ') || 'no reason given';
+  [answer['error'], answer['error_code']].filter((one) => typeof one === 'string' && one !== '').map((one, index) => (index === 0 ? one : `(${String(one)})`)).join(' ') || t('claude.noReason.error');
 
 /** A JSON object's fields, or none for anything else. */
 const object = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -21,10 +29,6 @@ import type { PermissionEnd } from '@volant/domain/contract/permission';
 
 /** How long a structured send waits for the CLI to queue or start its message before its delivery is uncertain (§6). */
 export const ACCEPT_MS = 10_000;
-
-const NOT_FOLLOWED = 'Volant Code is not following this session yet; send it again in a moment.';
-const RESTARTED = 'The server restarted while the message was being sent: check whether Claude has it before sending it again.';
-const RESTARTED_UNSENT = 'The server restarted before sending the message. Send it again.';
 
 /** The UUID a message's line carries: its Volant Code ID without the `m-` prefix (§6, revision 9). */
 export function messageUuid(messageId: string): string {
@@ -70,7 +74,7 @@ export class StructuredInput {
       const live = why === null ? this.#live(current) : null;
 
       if (why !== null || live === null) {
-        done({ delivery: 'not-sent', error: why ?? NOT_FOLLOWED });
+        done({ delivery: 'not-sent', error: why ?? t('claude.notFollowedSend.error') });
         return;
       }
 
@@ -92,13 +96,13 @@ export class StructuredInput {
       } catch (error) {
         const unwritten = error instanceof HolderError && (error.refused || error.notSent);
 
-        done(unwritten ? { delivery: 'not-sent', error: error.message } : { delivery: 'uncertain', error: `${endSentence(`The terminal host did not confirm the message: ${(error as Error).message}`)} Check whether Claude has it before sending it again.` });
+        done(unwritten ? { delivery: 'not-sent', error: error.message } : { delivery: 'uncertain', error: `${endSentence(t('claude.messageUnconfirmed.error', { why: (error as Error).message }))} ${t('claude.checkMessage.note')}` });
         return;
       }
 
       const accepted = await this.ports.sessions.accepted(live, uuid, ACCEPT_MS);
 
-      done(accepted === null ? { delivery: 'uncertain', error: `Claude did not confirm the message within ${ACCEPT_MS / 1000} seconds. Check whether it has it before sending it again.` } : { delivery: 'sent' });
+      done(accepted === null ? { delivery: 'uncertain', error: t('claude.messageSlow.error', { seconds: String(ACCEPT_MS / 1000) }) } : { delivery: 'sent' });
     } finally {
       reservation.release();
     }
@@ -110,13 +114,13 @@ export class StructuredInput {
    */
   resolve(message: ConversationMessage, done: (outcome: DeliveryOutcome) => void): void {
     if (message.pastedAt === null) {
-      done({ delivery: 'not-sent', error: RESTARTED_UNSENT });
+      done({ delivery: 'not-sent', error: t('claude.restartedUnsent.error') });
       return;
     }
 
     const live = this.ports.sessions.live(message.sessionId);
 
-    done(live?.reader.commands.has(messageUuid(message.id)) === true ? { delivery: 'sent' } : { delivery: 'uncertain', error: RESTARTED });
+    done(live?.reader.commands.has(messageUuid(message.id)) === true ? { delivery: 'sent' } : { delivery: 'uncertain', error: t('claude.restarted.error') });
   }
 
   /**
@@ -130,7 +134,7 @@ export class StructuredInput {
     const request = live?.reader.requests.get(id);
 
     if (live === null || request === undefined || request.settled || request.answered) {
-      throw new Error('Claude no longer asks this.');
+      throw new Error(t('claude.requestGone.error'));
     }
 
     const why = request.unknown ?? live.uncertain;
@@ -148,7 +152,7 @@ export class StructuredInput {
       await this.ports.sessions.write(live, answer);
     } catch (error) {
       if (!(error instanceof HolderError && (error.refused || error.notSent))) {
-        request.unknown = `Volant Code does not know whether Claude got the answer: ${(error as Error).message}`;
+        request.unknown = t('claude.answerUnknown.error', { why: (error as Error).message });
       }
 
       this.ports.sessions.answered(live, request, false);
@@ -181,16 +185,16 @@ export class StructuredInput {
       const live = why === null ? this.#live(this.ports.session(session.id) ?? session) : null;
 
       if (why !== null || live === null) {
-        return why ?? NOT_FOLLOWED;
+        return why ?? t('claude.notFollowedSend.error');
       }
 
       // An interrupt also withdraws a background agent's open request, after the main turn ended.
       if (!live.reader.inTurn && live.reader.open().length === 0) {
-        return 'No turn runs.';
+        return t('session.noTurnRuns.error');
       }
 
       if (live.reader.interrupt !== null) {
-        return 'An interrupt is already on its way.';
+        return t('claude.interruptComing.error');
       }
 
       try {
@@ -200,11 +204,11 @@ export class StructuredInput {
         }
 
         const answer = object((await this.ports.sessions.control(live, { subtype: 'interrupt' }, CONTROL_MS, (requestId) => live.reader.interrupting(requestId)))['response']);
-        await this.ports.sessions.until(live, () => live.reader.settled(), SETTLE_MS, `The interrupt did not settle within ${SETTLE_MS / 1000} seconds; its outcome is unknown.`);
+        await this.ports.sessions.until(live, () => live.reader.settled(), SETTLE_MS, t('claude.interruptSlow.error', { seconds: String(SETTLE_MS / 1000) }));
 
         const queued = object(answer['response'])['still_queued'];
 
-        if (Array.isArray(queued) && queued.some((uuid) => guard.returns?.(messageId(String(uuid))) === true)) return 'The turn stopped, but Claude kept your waiting message and runs it now.';
+        if (Array.isArray(queued) && queued.some((uuid) => guard.returns?.(messageId(String(uuid))) === true)) return t('claude.interruptKept.error');
       } catch (error) {
         return (error as Error).message;
       } finally {
@@ -225,10 +229,10 @@ export class StructuredInput {
 
   async setPermissionMode(session: Session, mode: string): Promise<void> {
     const live = this.#live(session);
-    if (live === null) throw new Error(NOT_FOLLOWED);
-    if (live.reader.open().some((request) => !isQuestion(request))) throw new Error('Answer the permission prompt first.');
+    if (live === null) throw new Error(t('claude.notFollowedSend.error'));
+    if (live.reader.open().some((request) => !isQuestion(request))) throw new Error(t('session.answerPermissionFirst.error'));
     const answer = object((await this.ports.sessions.control(live, { subtype: 'set_permission_mode', mode }))['response']);
-    if (answer['subtype'] !== 'success') throw new Error(`Claude refused ${mode}: ${refusal(answer)}`);
+    if (answer['subtype'] !== 'success') throw new Error(t('claude.modeRefused.error', { mode, why: refusal(answer) }));
     live.reader.permissionMode = mode;
   }
 
@@ -253,14 +257,14 @@ export class StructuredInput {
       const live = why === null ? this.#live(current) : null;
 
       if (why !== null || live === null) {
-        throw new Error(why ?? NOT_FOLLOWED);
+        throw new Error(why ?? t('claude.notFollowedSend.error'));
       }
 
       if (to.model !== undefined) {
         const answer = object((await this.ports.sessions.control(live, { subtype: 'set_model', model: to.model.id }))['response']);
 
         if (answer['subtype'] !== 'success') {
-          throw new Error(`Claude refused ${to.model.id}: ${refusal(answer)}`);
+          throw new Error(t('claude.modelRefused.error', { model: to.model.id, why: refusal(answer) }));
         }
 
         applied.model = to.model;
@@ -275,7 +279,7 @@ export class StructuredInput {
         const answer = object((await this.ports.sessions.control(live, { subtype: 'apply_flag_settings', settings: { effortLevel: to.effort } }))['response']);
 
         if (answer['subtype'] !== 'success') {
-          throw new Error(`Claude refused effort ${to.effort ?? 'none'}: ${refusal(answer)}`);
+          throw new Error(t('claude.effortRefused.error', { effort: to.effort ?? 'none', why: refusal(answer) }));
         }
 
         applied.effort = to.effort;
@@ -318,7 +322,7 @@ export class StructuredInput {
     const live = this.ports.sessions.live(sessionId);
 
     if (live === undefined || live.launch !== launch || live.tail === null || live.exited !== null) {
-      return 'Volant Code is not following the session, so it cannot tell that it is idle.';
+      return t('claude.notFollowedIdle.error');
     }
 
     const busy = live.reader.busy();
@@ -330,9 +334,9 @@ export class StructuredInput {
     try {
       const answer = initializeAnswer(await this.ports.sessions.control(live, { subtype: 'initialize' }));
 
-      if (answer === null) return 'Claude did not say what it is doing.';
-      if (answer.state !== 'idle' || answer.pending.length > 0) return 'A turn runs.';
-      return answer.background > 0 || answer.crons > 0 ? `${answer.background} background task(s) and ${answer.crons} wakeup(s) run` : null;
+      if (answer === null) return t('claude.stateUnknown.error');
+      if (answer.state !== 'idle' || answer.pending.length > 0) return t('harness.turnRuns.error');
+      return answer.background > 0 || answer.crons > 0 ? backgroundWords(answer.background, answer.crons) : null;
     } catch (error) {
       return (error as Error).message;
     }

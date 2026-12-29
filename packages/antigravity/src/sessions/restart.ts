@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { INPUT_SETTLE_MS } from '@volant/core/sessions/heldStop';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import type { HarnessEvent, ResumeLaunch, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/harness';
@@ -8,10 +9,6 @@ import { readScreen } from '../terminal/screen.js';
 import { agyOf, agyRecord } from '../view.js';
 import type { AgyObserver } from './observer.js';
 import type { AgyRunner } from './runner.js';
-
-/** Why a restart whose outcome the terminal host did not confirm answers without finishing; the next roster read settles it. */
-const UNKNOWN = 'Volant Code could not tell how the restart went; it settles it once the terminal host answers.';
-const START_AGAIN = 'Send a message to start the session.';
 
 export interface AgyRestartPorts {
   session(id: string): Session | null;
@@ -42,7 +39,7 @@ export class AgyRestart {
   constructor(private readonly ports: AgyRestartPorts) {}
 
   async switchMode(action: SwitchAction, settle: Settle, operation: SessionOperation): Promise<{ error: string; background?: true } | null> {
-    if (this.#running.has(action.sessionId)) return { error: 'The session is restarting.' };
+    if (this.#running.has(action.sessionId)) return { error: t('harness.restarting.note') };
 
     this.#running.add(action.sessionId);
 
@@ -57,25 +54,25 @@ export class AgyRestart {
     const session = this.ports.session(action.sessionId);
     const record = session === null ? null : agyOf(session, ANTIGRAVITY_ID);
 
-    if (session === null || record === null) return { error: 'Volant Code does not hold this session in its terminal host, so it cannot restart it.' };
+    if (session === null || record === null) return { error: t('harness.notHeldRestart.error') };
     const to = record.structured === true ? 'structured' : 'terminal';
 
-    if (action.to !== to) return { error: 'Start a new session to change between structured and terminal mode.' };
-    if (record.restarting !== undefined || session.launchId !== action.launchId || session.nativeSessionId === null) return { error: 'The session changed; try again.' };
+    if (action.to !== to) return { error: t('harness.newSessionForMode.error') };
+    if (record.restarting !== undefined || session.launchId !== action.launchId || session.nativeSessionId === null) return { error: t('harness.sessionChangedRetry.error') };
 
     const found = await this.ports.holder(false);
 
-    if (!('holder' in found)) return { error: 'error' in found ? found.error : 'The terminal host is not running.' };
+    if (!('holder' in found)) return { error: 'error' in found ? found.error : t('harness.hostNotRunning.error') };
 
     const holder = found.holder;
     const live = await runsUnder(holder, session.id, action.launchId);
 
-    if (live !== true) return { error: live === null ? 'The terminal host did not answer.' : 'The session has ended; send a message to start it first.' };
+    if (live !== true) return { error: live === null ? t('harness.hostNoAnswer.error') : t('harness.endedSendFirst.error') };
 
     const quiet = await this.#quiet(session, action, to === 'structured');
 
     if (quiet !== null) return quiet;
-    if (!operation.current()) return { error: 'The switch was canceled.' };
+    if (!operation.current()) return { error: t('harness.switchCanceled.error') };
 
     const from = action.launchId;
     const structured = to === 'structured';
@@ -95,25 +92,25 @@ export class AgyRestart {
     );
     const still = await runsUnder(holder, session.id, from);
 
-    if (still === null) return { error: `${UNKNOWN} ${killed ?? ''}`.trim() };
-    if (still) return fail(`The previous process still runs. ${killed ?? 'its process did not exit.'}`, false);
+    if (still === null) return { error: `${t('antigravity.restartUnknown.error')} ${killed ?? ''}`.trim() };
+    if (still) return fail(t('antigravity.oldProcessRuns.error', { why: killed ?? t('antigravity.processNotExited.error') }), false);
 
     // Read again: the server recorded the new model and effort once the restart began, which the resume launches.
     const now = this.ports.session(session.id);
     const launch = now === null ? null : this.ports.launch(now);
 
-    if (now === null || launch === null || now.launchId !== from || !operation.current()) return fail(`The switch was canceled. ${START_AGAIN}`);
+    if (now === null || launch === null || now.launchId !== from || !operation.current()) return fail(`${t('harness.switchCanceled.error')} ${t('harness.sendToStart.note')}`);
 
     const resumed = await this.ports.runner.resumeHeld(now, action.permissionMode ?? launch.permissionMode, launch.label, action.nextLaunchId, launch.contract);
 
-    if ('error' in resumed) return fail(`The session did not resume. ${resumed.error} ${START_AGAIN}`);
+    if ('error' in resumed) return fail(`${t('antigravity.resumeFailed.error', { why: resumed.error })} ${t('harness.sendToStart.note')}`);
     // The terminal host may run the new process without having said so: the record keeps the restart for the next read to settle.
-    if (resumed.unconfirmed !== undefined) return { error: `${UNKNOWN} ${resumed.unconfirmed}` };
+    if (resumed.unconfirmed !== undefined) return { error: `${t('antigravity.restartUnknown.error')} ${resumed.unconfirmed}` };
 
     // Stop, Delete or the lane's deadline took the switch while it spawned: the new process ends under its own launch.
     if (!operation.current()) {
       await holder.kill(session.id, action.nextLaunchId).catch(() => undefined);
-      return fail(`The switch was canceled. ${START_AGAIN}`);
+      return fail(`${t('harness.switchCanceled.error')} ${t('harness.sendToStart.note')}`);
     }
 
     const done = await settle({ step: 'done', permissionMode: action.permissionMode, to, expectedLaunch: from, previousRecord: begun, launchId: action.nextLaunchId, harnessRecord: agyRecord(undefined, structured), restart: true });
@@ -133,21 +130,21 @@ export class AgyRestart {
   async #quiet(session: Session, action: SwitchAction, structured: boolean): Promise<{ error: string; background?: true } | null> {
     const observed = (await this.ports.observer.state(session))?.observed ?? null;
 
-    if (observed?.state === 'waiting') return { error: 'Antigravity shows a prompt; answer it first.' };
-    if (observed?.state === 'running' && observed.detail === null) return { error: 'A turn runs.' };
-    if (observed?.state === 'running' && observed.detail !== null && !action.endsBackgroundWork) return { error: `${observed.detail}; switching ends it.`, background: true };
+    if (observed?.state === 'waiting') return { error: t('antigravity.promptFirst.error') };
+    if (observed?.state === 'running' && observed.detail === null) return { error: t('harness.turnRuns.error') };
+    if (observed?.state === 'running' && observed.detail !== null && !action.endsBackgroundWork) return { error: t('antigravity.switchEnds.note', { work: observed.detail }), background: true };
     if (structured) return null;
 
     const shot = await this.ports.screen(session.id).catch(() => null);
 
-    if (shot === null) return { error: "Volant Code could not read the session's terminal; try again." };
+    if (shot === null) return { error: t('harness.terminalUnread.error') };
     const screen = readScreen((await screenLines(shot)).drawn);
 
     // Read again now, as the observer's screen can be a second old.
-    if (screen.waits !== null) return { error: 'Antigravity shows a prompt; answer it first.' };
-    if (screen.turn) return { error: 'A turn runs.' };
-    if (screen.draft !== '') return { error: "The terminal's input box holds a draft; send or clear it in the Console first." };
-    if (shot.keyAt !== null && this.ports.now() - shot.keyAt < INPUT_SETTLE_MS) return { error: 'Someone typed in its console within the last minute.' };
+    if (screen.waits !== null) return { error: t('antigravity.promptFirst.error') };
+    if (screen.turn) return { error: t('harness.turnRuns.error') };
+    if (screen.draft !== '') return { error: t('harness.draftFirst.error') };
+    if (shot.keyAt !== null && this.ports.now() - shot.keyAt < INPUT_SETTLE_MS) return { error: t('harness.typedLately.error') };
 
     return null;
   }
@@ -179,8 +176,8 @@ export class AgyRestart {
       const settled = agyRecord(undefined, structured);
 
       if (entry?.owner?.launch === next) step({ ...base, step: 'done', permissionMode, launchId: next, harnessRecord: settled, restart: true });
-      else if (entry?.owner?.launch === from) step({ ...base, step: 'failed', error: 'The restart was interrupted. The previous process still runs.', harnessRecord: settled });
-      else step({ ...base, step: 'failed', error: `The restart was interrupted before the session resumed. ${START_AGAIN}`, ended: true, harnessRecord: settled });
+      else if (entry?.owner?.launch === from) step({ ...base, step: 'failed', error: t('antigravity.restartInterrupted.error'), harnessRecord: settled });
+      else step({ ...base, step: 'failed', error: `${t('antigravity.interruptedBefore.error')} ${t('harness.sendToStart.note')}`, ended: true, harnessRecord: settled });
 
       this.ports.log(`session ${session.id}: settled a restart a stopped server left`, 'warn');
     }

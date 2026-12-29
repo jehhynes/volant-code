@@ -51,7 +51,7 @@ describe('installHooks', () => {
     expect(Object.keys(JSON.parse(readFileSync(settings, 'utf8')).hooks)).toHaveLength(13);
 
     writeFileSync(settings, '{ broken');
-    expect(await installHooks(join(dir, 'vc'), settings, 'node')).toBe('Claude settings.json is not valid JSON, so Volant Code did not add its hooks.');
+    expect(await installHooks(join(dir, 'vc'), settings, 'node')).toBe('Claude\'s settings.json is not valid JSON, so Volant Code did not add its hooks.');
     expect(readFileSync(settings, 'utf8')).toBe('{ broken');
   });
 
@@ -220,7 +220,7 @@ describe('removeHooks', () => {
     removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(settingsPath(), 'utf8')).toBe(text);
-    expect(lines).toEqual([{ line: `hooks: Claude settings.json has an unexpected hooks.SessionStart, so Volant Code left its hook entries in it. (${settingsPath()})`, level: 'warn' }]);
+    expect(lines).toEqual([{ line: `hooks: Claude's settings.json has an unexpected hooks.SessionStart, so Volant Code did not remove its hooks. (${settingsPath()})`, level: 'warn' }]);
   });
 
   it('leaves malformed settings untouched and logs why', () => {
@@ -231,7 +231,7 @@ describe('removeHooks', () => {
     removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(settingsPath(), 'utf8')).toBe('{ broken');
-    expect(lines).toEqual([{ line: `hooks: Claude settings.json is not valid JSON, so Volant Code left its hook entries in it. (${settingsPath()})`, level: 'warn' }]);
+    expect(lines).toEqual([{ line: `hooks: Claude's settings.json is not valid JSON, so Volant Code did not remove its hooks. (${settingsPath()})`, level: 'warn' }]);
   });
 });
 

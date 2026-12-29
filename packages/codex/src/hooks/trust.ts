@@ -1,7 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { spawn } from 'node:child_process';
 import type { Launch } from '@volant/domain/contract/harness';
 import { cliEnvironment } from '@volant/core/exec';
-import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 
 /** One step of the trust exchange: send the next request, finish with an error or null, or ignore the message. */
 export type TrustStep = { send: unknown } | { done: string | null } | null;
@@ -52,7 +52,7 @@ export function trustExchange(commands: ReadonlySet<string>): { start(): unknown
       }
 
       if (isRecord(reply['error'])) {
-        return { done: typeof reply['error']['message'] === 'string' ? reply['error']['message'] : 'Codex refused the request.' };
+        return { done: typeof reply['error']['message'] === 'string' ? reply['error']['message'] : t('codex.refused.error') };
       }
 
       if (reply['id'] === INITIALIZE) {
@@ -63,7 +63,7 @@ export function trustExchange(commands: ReadonlySet<string>): { start(): unknown
         const edit = trustEdit(reply['result'], commands);
 
         if (edit.ours === 0) {
-          return { done: "Codex listed none of Volant Code's hooks, so it may read another hooks.json." };
+          return { done: t('codex.hooks.notListed.error') };
         }
 
         return Object.keys(edit.value).length === 0
@@ -78,7 +78,7 @@ export function trustExchange(commands: ReadonlySet<string>): { start(): unknown
 
 const TRUST_TIMEOUT_MS = 20_000;
 
-const failed = (reason: string) => `Codex did not trust Volant Code's hooks: ${reason}`;
+const failed = (reason: string) => t('codex.hooks.notTrusted.error', { why: reason });
 
 /**
  * Runs the trust exchange with `codex app-server` over stdio; resolves with the error to show, or null. A missing executable is reported as such,
@@ -106,20 +106,20 @@ export function trustHooks(launch: Launch, commands: ReadonlySet<string>, env: R
         resolve(result === null ? null : failed(result));
       }
     };
-    const timer = setTimeout(() => finish(`Codex did not answer the hook trust request within ${timeoutMs / 1000} seconds.`), timeoutMs);
+    const timer = setTimeout(() => finish(t('codex.hooks.trustSlow.error', { seconds: String(timeoutMs / 1000) })), timeoutMs);
     const send = (message: unknown) => child.stdin?.write(`${JSON.stringify(message)}\n`);
 
     child.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT' && !settled) {
         settled = true;
         clearTimeout(timer);
-        resolve(CODEX_NOT_FOUND);
+        resolve(t('codex.notFound.error'));
         return;
       }
 
       finish(error.message);
     });
-    child.on('exit', () => finish('Codex stopped before it answered the hook trust request.'));
+    child.on('exit', () => finish(t('codex.hooks.trustStopped.error')));
     child.stdin?.on('error', () => {});
     child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
       const lines = (partial + chunk).split('\n');

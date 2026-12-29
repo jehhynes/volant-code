@@ -44,7 +44,7 @@ describe('pageResume', () => {
 
     expect(await resume({ pageKey: page, scopeGen: 1, sessionId: 's3' })).toEqual({ status: 200, body: { resumed: true } });
     expect(changed).toBe(1);
-    refusal = 'Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.';
+    refusal = 'Session s3 still has 1 process from its previous run (pid 9). Stop the process or wait for the process to end.';
     expect(await resume({ pageKey: page, scopeGen: 1, sessionId: 's3' })).toEqual({ status: 409, body: { error: refusal } });
     expect(resumed).toEqual(['s3', 's3']);
     expect(changed).toBe(1);

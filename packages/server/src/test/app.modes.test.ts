@@ -1,10 +1,10 @@
+import { t as text } from '@volant/shared/language/serverTexts';
 import type { ModeSupport, HarnessContribution, HarnessRuntime, HarnessSessionView, SessionModes, SwitchAction, SwitchStep } from '@volant/domain/contract/harness';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import type { ConversationAdapter, ConversationPorts, ModelSwitch, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { HarnessModel } from '@volant/shared/models';
 import type { Session } from '@volant/domain/model';
-import { CANNOT_RESUME, NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import { ANSWER, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
@@ -17,7 +17,6 @@ import { decodePageEvent } from '@volant/shared/routes/pageEvents';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
-import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { Contributions } from '../contributions.js';
 import { closers, noCli, routeOf, temp, useAppHome } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -274,12 +273,12 @@ describe("a session's active modes", () => {
     };
 
     // The console's first event: why it has none, or its terminal's colors before the screen.
-    expect(await shown('kite')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: NO_TERMINAL })}`, answered: 200 });
+    expect(await shown('kite')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: text('harness.noTerminal.note') })}`, answered: 200 });
     expect(await shown('reel')).toEqual({ interactions: ['terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 409 });
     expect(await shown('both')).toEqual({ interactions: ['request', 'terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 200 });
-    expect(await shown('swap')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: NO_TERMINAL })}`, answered: 200 });
+    expect(await shown('swap')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: text('harness.noTerminal.note') })}`, answered: 200 });
     // A view in modes the harness does not declare takes no messages and has no console, as an unknown harness's.
-    expect(await shown('odd')).toEqual({ interactions: [], console: `unavailable ${JSON.stringify({ reason: 'Odd showed this session in modes it does not declare, so this session has no console here.' })}`, answered: 409 });
+    expect(await shown('odd')).toEqual({ interactions: [], console: `unavailable ${JSON.stringify({ reason: 'Odd showed this session in modes it does not declare, so the session has no console here.' })}`, answered: 409 });
     expect(calls.answers).toEqual(['r1', 'r1', 'r1']);
     expect(calls.prepared).toEqual(['kite structured', 'reel terminal', 'both structured', 'swap structured', 'odd terminal']);
   });
@@ -389,7 +388,7 @@ describe('switching and interrupting from the page', () => {
 
     calls.beforeBegin = () => app.store.sessions.updateSession(one.sessionId, { state: 'running' });
 
-    expect(await settled(app, one, 'a', { permissionMode: 'bypass' })).toEqual({ error: TURN_LOCK });
+    expect(await settled(app, one, 'a', { permissionMode: 'bypass' })).toEqual({ error: text('harness.turnLock.note') });
     expect(app.store.sessions.session(one.sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord });
   });
 
@@ -480,7 +479,7 @@ describe('switching and interrupting from the page', () => {
     // Not with a slash command, and only while no turn runs.
     expect((await ask('c', { effort: 'low' }, { command: true, text: '/compact' })).status).toBe(400);
     app.store.sessions.updateSession(kite.sessionId, { state: 'running' });
-    expect((await ask('f', { effort: 'low' })).body).toEqual({ error: TURN_LOCK });
+    expect((await ask('f', { effort: 'low' })).body).toEqual({ error: text('harness.turnLock.note') });
     app.store.sessions.updateSession(kite.sessionId, { state: 'idle' });
     expect(calls.asked).toEqual([]);
 
@@ -590,14 +589,14 @@ describe('switching and interrupting from the page', () => {
     expect(sent).toMatchObject({ status: 200 });
     // The made-up harness cannot resume: the message comes back with why, and the record the resume would start on keeps the choice.
     await vi.waitFor(() =>
-      expect(decoded(frames).some((event) => event.type === 'message' && event.message.delivery === 'not-sent' && event.message.error === "Session ended; it can't be resumed.")).toBe(true),
+      expect(decoded(frames).some((event) => event.type === 'message' && event.message.delivery === 'not-sent' && event.message.error === 'This session ended and cannot be resumed.')).toBe(true),
     );
     expect(calls.asked).toEqual([]);
     expect(app.store.sessions.session(sessionId)).toMatchObject({ state: 'ended', launchId: launch, requested: { id: 'm-2' }, launched: 'm-2', effort: 'high' });
     await vi.waitFor(() => expect(chip()).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null }));
 
     calls.resumes = false;
-    expect((await sendWith(app, one, 'n', { effort: 'low' })).body).toEqual({ error: CANNOT_RESUME });
+    expect((await sendWith(app, one, 'n', { effort: 'low' })).body).toEqual({ error: text('harness.cannotResume.note') });
     expect(app.store.sessions.session(sessionId)).toMatchObject({ effort: 'high' });
     void page;
   });

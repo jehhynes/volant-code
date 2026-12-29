@@ -78,7 +78,7 @@ describe('a start whose app-server cannot run', () => {
       return runner.start({ sessionId: 's1', workItemId: 1, cwd: tmpdir(), permissionMode: 'auto', model: null, prompt: 'go', name: 'n' } as never);
     };
 
-    expect(await start(spawnError)).toEqual({ error: 'Codex was not found. Install it or set its path in Settings.', missing: true });
+    expect(await start(spawnError)).toEqual({ error: 'Codex was not found. Install Codex, or set its path in Settings.', missing: true });
     const other = await start(denied);
     expect(other).toEqual({ error: expect.any(String) });
     expect(JSON.stringify(other)).not.toContain(program);

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Ignored } from '@volant/core/shapes';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
@@ -110,10 +111,6 @@ interface RunningTool {
 
 /** The tool whose request is a question to the operator; every other tool's is a permission prompt, ExitPlanMode's included (design §6.1). */
 const QUESTION_TOOL = 'AskUserQuestion';
-/** Why a request ended that Claude canceled, as an interrupt does. */
-export const WITHDRAWN = 'Claude withdrew it, as an interrupt does.';
-/** Why a request ended that the reattach found answered while no server followed the session. */
-export const ANSWERED_UNSEEN = 'Claude no longer lists this request as pending.';
 
 /** What a line changed that the caller acts on. */
 export type StreamChange =
@@ -288,7 +285,7 @@ export class StreamReader {
 
         if (request !== undefined && !request.settled) {
           request.settled = true;
-          this.#end(request, { how: 'withdrawn', why: WITHDRAWN }, changes);
+          this.#end(request, { how: 'withdrawn', why: t('claude.withdrawn.note') }, changes);
           changes.push({ type: 'requests' });
           this.#afterRequest();
         }
@@ -394,7 +391,7 @@ export class StreamReader {
     for (const request of this.requests.values()) {
       if (!request.settled && !request.answered && !listed.has(request.requestId)) {
         request.answered = true;
-        this.#end(request, { how: 'gone', why: ANSWERED_UNSEEN }, changes);
+        this.#end(request, { how: 'gone', why: t('claude.answeredUnseen.note') }, changes);
       }
     }
 
@@ -464,23 +461,23 @@ export class StreamReader {
   /** Why the launch is not at a quiet point a switch may end it at (§10.1), from its lines alone; null at one. */
   busy(): string | null {
     if (this.needsEvidence) {
-      return 'Volant Code may have missed part of the session’s output; wait for its next turn to end.';
+      return t('claude.outputMissed.error');
     }
 
     if (this.interrupt !== null) {
-      return 'An interrupt has not settled yet.';
+      return t('claude.interruptOpen.error');
     }
 
     if (this.open().length > 0 || this.unsettled().length > 0) {
-      return 'Claude waits on a request, or a tool call it allowed still runs.';
+      return t('claude.waits.error');
     }
 
     if (this.#inTurn) {
-      return 'A turn runs.';
+      return t('harness.turnRuns.error');
     }
 
     if (this.unfinished().length > 0) {
-      return 'A message is still queued.';
+      return t('claude.messageQueued.error');
     }
 
     return null;
@@ -633,7 +630,7 @@ export class StreamReader {
         this.#begin();
 
         if (this.open().length === 0) {
-          this.state = { state: 'running', detail: `Retrying the API request (${String(line['attempt'] ?? '?')} of ${String(line['max_retries'] ?? '?')})` };
+          this.state = { state: 'running', detail: t('claude.retrying.status', { attempt: String(String(line['attempt'] ?? '?')), most: String(String(line['max_retries'] ?? '?')) }) };
         }
 
         break;
@@ -858,7 +855,7 @@ export class StreamReader {
     const type = this.#tools.get(text(line['tool_use_id']) ?? '')?.input?.['subagent_type'];
 
     if (task !== null && /agent/i.test(String(line['task_type'] ?? ''))) {
-      this.agents.set(task, typeof type === 'string' && type.trim() !== '' ? `${type.trim()} agent` : 'subagent');
+      this.agents.set(task, typeof type === 'string' && type.trim() !== '' ? t('claude.agent.label', { type: type.trim() }) : 'subagent');
     }
   }
 

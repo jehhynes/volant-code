@@ -1,10 +1,11 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import type { ModeSupport, HarnessDeclaration, HarnessDeclarations, HarnessSessionView, SessionModes } from '../../contract/harness.js';
 import type { ConversationAdapter } from '../../contract/conversation.js';
 import type { Session } from '../../model.js';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { stubProgram } from './harnesses.js';
-import { activeModes, checkModes, NO_TERMINAL, noConsoleOf, sessionViewOf, startMode } from '../harness.js';
+import { activeModes, checkModes, noConsoleOf, sessionViewOf, startMode } from '../harness.js';
 
 /** A field of a made-up harness holding its new sessions' mode, as `launch.mode` names it. */
 const MODE_FIELD = { key: 'kite.mode', label: 'Mode', type: 'select', default: 'terminal', options: ['terminal', 'structured'] } as const;
@@ -33,8 +34,8 @@ describe("a session's modes", () => {
   it('give a console only while terminal mode is active, keeping the reason the view gives', () => {
     expect(noConsoleOf({ noConsole: null, modes: { run: 'only', mode: 'terminal' } })).toBeNull();
     expect(noConsoleOf({ noConsole: null, modes: { run: 'together' } })).toBeNull();
-    expect(noConsoleOf({ noConsole: null, modes: { run: 'only', mode: 'structured' } })).toBe(NO_TERMINAL);
-    expect(noConsoleOf({ noConsole: null, modes: { run: 'switch', mode: 'structured', switchRefusal: null } })).toBe(NO_TERMINAL);
+    expect(noConsoleOf({ noConsole: null, modes: { run: 'only', mode: 'structured' } })).toBe(t('harness.noTerminal.note'));
+    expect(noConsoleOf({ noConsole: null, modes: { run: 'switch', mode: 'structured', switchRefusal: null } })).toBe(t('harness.noTerminal.note'));
     expect(noConsoleOf({ noConsole: 'No thread yet.', modes: { run: 'together' } })).toBe('No thread yet.');
   });
 });
@@ -63,8 +64,8 @@ describe('a session as its harness shows it', () => {
         waitsOn: 'question',
         pending: [],
         held: false,
-        noMessages: 'Kite showed this session in modes it does not declare, so this session takes no messages here.',
-        noConsole: 'Kite showed this session in modes it does not declare, so this session has no console here.',
+        noMessages: 'Kite showed this session in modes it does not declare, so the session takes no messages here.',
+        noConsole: 'Kite showed this session in modes it does not declare, so the session has no console here.',
         modes,
         limitContinues: null,
       });
@@ -73,7 +74,7 @@ describe('a session as its harness shows it', () => {
   });
 
   it('of a harness that is not registered takes no messages and has no console', () => {
-    expect(sessionViewOf([], session())).toMatchObject({ held: false, noMessages: 'Volant Code has no harness kite, so this session takes no messages here.', noConsole: 'Volant Code has no harness kite, so this session has no console here.', limitContinues: null });
+    expect(sessionViewOf([], session())).toMatchObject({ held: false, noMessages: 'Volant Code has no harness kite, so the session takes no messages here.', noConsole: 'Volant Code has no harness kite, so the session has no console here.', limitContinues: null });
   });
 });
 

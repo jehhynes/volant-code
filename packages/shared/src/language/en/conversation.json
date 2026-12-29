@@ -12,7 +12,7 @@
   "conversation.answer.notConfirmedConsole.error": "The session did not confirm the answer. Check the session's Console.",
   "conversation.answer.notConfirmedTerminal.error": "The session did not confirm the answer. Check the session's terminal.",
   "conversation.answer.notDismissed.error": "Could not dismiss the question.",
-  "conversation.answer.promptChanged.error": "This prompt has changed; answer the card again.",
+  "conversation.answer.promptChanged.error": "This prompt has changed. Answer the card again.",
   "conversation.asker.session.label": "The session",
   "conversation.attach.attaching.status": "Attaching {{file}}…",
   "conversation.attach.choose.label": "Choose files…",

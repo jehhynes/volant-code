@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { spawn } from 'node:child_process';
 import type { Launch } from '@volant/domain/contract/harness';
 import { randomUUID } from 'node:crypto';
@@ -16,15 +17,13 @@ export class AppServerError extends Error {
   constructor(message: string, readonly refused = false, readonly notSent = false) { super(redactCredentials(message)); }
 }
 
-export const CODEX_RESTARTING = 'Codex is restarting and finishes its running turns first. Try again in a moment.';
-
 /**
  * A refusal of a daemon that is shutting down: it joins and starts nothing, but runs its turns to their end and still answers reads of them
  * (codex.md M211).
  */
 export class CodexRestarting extends AppServerError {
   /** `generation`: the connection that refused, which alone answers for the thread until it is joined on the next one. */
-  constructor(readonly generation: number) { super(CODEX_RESTARTING, true); }
+  constructor(readonly generation: number) { super(t('codex.restarting.error'), true); }
 }
 
 export interface RpcConnection {
@@ -101,7 +100,7 @@ export class AppServer {
 
   async respond(id: string | number, result: unknown): Promise<void> {
     // A response belongs to this connection; reconnecting cannot answer a stale request.
-    if (this.#connection === null) throw new AppServerError('Codex disconnected; reopen the pending request.', false, true);
+    if (this.#connection === null) throw new AppServerError(t('codex.reopen.error'), false, true);
     await this.#connection.send({ id, result });
   }
 
@@ -131,11 +130,11 @@ export class AppServer {
 
   close(): void {
     this.#closed = true;
-    this.#lost('Volant Code disconnected from Codex.');
+    this.#lost(t('codex.lost.error'));
   }
 
   async #find(): Promise<RpcConnection> {
-    if (this.#closed) throw new AppServerError('The Codex client has closed.');
+    if (this.#closed) throw new AppServerError(t('codex.clientClosed.error'));
     if (this.#connecting !== null) return this.#connecting;
     if (this.#connection !== null) return this.#connection;
     this.#connecting ??= this.#connect().finally(() => { this.#connecting = null; });
@@ -156,7 +155,7 @@ export class AppServer {
         if (error !== null && object(error['data'])['reason'] === 'serverShuttingDown') {
           this.#restarting = true;
           pending.reject(new CodexRestarting(generation));
-        } else if (error !== null) pending.reject(new AppServerError(String(error['message'] ?? 'Codex refused the request.'), true));
+        } else if (error !== null) pending.reject(new AppServerError(String(error['message'] ?? t('codex.refused.error')), true));
         else pending.resolve(object(message['result']));
       } else {
         if (typeof message['method'] === 'string') auditShape(this.deps.log, 'codex', message['method'], CODEX_READ, CODEX_IGNORED);
@@ -168,7 +167,7 @@ export class AppServer {
     // Codex's `daemon start` leaves a running daemon in place, and dropping the connection would end its open approvals.
     const launch = this.deps.launch();
     const connection = await (this.deps.connect?.(receive, closed, launch) ?? connectDaemon(this.deps, launch, receive, closed));
-    if (this.#closed || generation !== this.#generation) { connection.close(); throw new AppServerError('Codex disconnected while connecting.'); }
+    if (this.#closed || generation !== this.#generation) { connection.close(); throw new AppServerError(t('codex.lostConnecting.error')); }
     this.#connection = connection;
     this.#connectionId = randomUUID();
     try {
@@ -186,7 +185,7 @@ export class AppServer {
       const id = ++this.#seq;
       const timer = setTimeout(() => {
         this.#pending.delete(id);
-        reject(new AppServerError(`Codex did not answer ${method}; its outcome is unknown.`));
+        reject(new AppServerError(t('codex.noAnswer.error', { method })));
       }, this.deps.timeoutMs ?? 30_000);
       this.#pending.set(id, { resolve, reject, timer });
       try { Promise.resolve(connection.send({ id, method, params })).catch(error => { clearTimeout(timer); this.#pending.delete(id); reject(error instanceof AppServerError ? error : new AppServerError(String(error))); }); }
@@ -227,7 +226,7 @@ async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (mess
     const child = spawn(launch.file, [...launch.args, 'app-server', 'daemon', 'start'], { env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let stderr = '';
     child.stderr.on('data', (data: Buffer) => { stderr = (stderr + data.toString()).slice(-4096); });
-    const timer = setTimeout(() => { child.kill(); reject(new AppServerError('Codex daemon did not start within 30 seconds.')); }, 30_000);
+    const timer = setTimeout(() => { child.kill(); reject(new AppServerError(t('codex.daemonSlow.error'))); }, 30_000);
     child.once('error', (error) => { clearTimeout(timer); reject(error); });
     child.once('exit', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new AppServerError(`Codex daemon failed: ${stderr.trim() || `exit ${code}`}`)); });
   });
@@ -244,12 +243,12 @@ async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (mess
   proxy.stderr.on('data', stderr);
   proxy.stderr.on('end', () => stderr('\n'));
   proxy.on('error', (error) => { socket.terminate(); closed(error.message); });
-  proxy.on('exit', () => { socket.terminate(); closed('The connection to Codex closed.'); });
+  proxy.on('exit', () => { socket.terminate(); closed(t('codex.closed.error')); });
   socket.on('message', (data) => {
     try { receive(object(JSON.parse(data.toString()))); }
     catch (error) { deps.log(`Codex event failed: ${String(error)}`); }
   });
-  socket.on('close', () => closed('The connection to Codex closed.'));
+  socket.on('close', () => closed(t('codex.closed.error')));
   socket.on('error', (error) => closed(error.message));
   try { await new Promise<void>((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); }); }
   catch (error) { proxy.kill(); throw error; }
@@ -271,7 +270,7 @@ export function lines(each: (line: string) => void): (data: Buffer | string) => 
 
 export function writeSocket(socket: Pick<WebSocket, 'readyState' | 'send'>, message: Json): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    if (socket.readyState !== WebSocket.OPEN) { reject(new AppServerError('The connection to Codex is not open.', false, true)); return; }
+    if (socket.readyState !== WebSocket.OPEN) { reject(new AppServerError(t('codex.notOpen.error'), false, true)); return; }
     socket.send(JSON.stringify(message), error => error == null ? resolve() : reject(error));
   });
 }
@@ -279,7 +278,7 @@ export function writeSocket(socket: Pick<WebSocket, 'readyState' | 'send'>, mess
 /** Pings the socket: true on the pong, false without one within `timeoutMs`; rejects when the socket closes or fails first. */
 export function pingSocket(socket: Pick<WebSocket, 'readyState' | 'ping' | 'once' | 'off'>, timeoutMs = PONG_TIMEOUT_MS): Promise<boolean> {
   return new Promise<boolean>((resolve, reject) => {
-    if (socket.readyState !== WebSocket.OPEN) { reject(new AppServerError('The connection to Codex closed.', false, true)); return; }
+    if (socket.readyState !== WebSocket.OPEN) { reject(new AppServerError(t('codex.closed.error'), false, true)); return; }
     const settle = (finish: () => void): void => {
       clearTimeout(timer);
       socket.off('pong', pong);
@@ -288,7 +287,7 @@ export function pingSocket(socket: Pick<WebSocket, 'readyState' | 'ping' | 'once
       finish();
     };
     const pong = (): void => settle(() => resolve(true));
-    const closed = (): void => settle(() => reject(new AppServerError('The connection to Codex closed.', false, true)));
+    const closed = (): void => settle(() => reject(new AppServerError(t('codex.closed.error'), false, true)));
     const timer = setTimeout(() => settle(() => resolve(false)), timeoutMs);
     socket.once('pong', pong);
     socket.once('close', closed);

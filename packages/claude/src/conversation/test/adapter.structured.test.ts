@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,9 +9,6 @@ import type { Ticket, WorkItem } from '@volant/domain/model';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
 import { PERMISSION_PROMPT } from '../../view.js';
-import { CHECKING, MISSED, PROCESS_ENDED } from '../../structured/live.js';
-import { MAY_COVER } from '../../structured/requests.js';
-import { WITHDRAWN } from '../../structured/stream.js';
 import { ReplayHolder } from '../../structured/test/replay.js';
 import { message, recordedUuid, setup, tick } from '../../structured/test/leg.js';
 import { MemoryConversations, RecordingLog, settling } from './fakes.js';
@@ -81,10 +79,10 @@ describe("a structured leg's permission requests as permission cards (design §6
     const { permissions, stored, live } = await asking();
 
     expect(permissions.ready!(stored())).toBe(true);
-    live.uncertain = CHECKING;
+    live.uncertain = t('claude.checking.note');
     expect(permissions.ready!(stored())).toBe(false);
     // A failed initialize shows its requests as uncertain cards, which hold messages themselves.
-    live.uncertain = MISSED;
+    live.uncertain = t('claude.missed.note');
     expect(permissions.ready!(stored())).toBe(true);
     expect(permissions.ready!({ ...stored(), launchId: 'L2' })).toBe(false);
     expect(permissions.ready!({ ...stored(), launchId: 'L2', state: 'ended' })).toBe(true);
@@ -108,7 +106,7 @@ describe("a structured leg's permission requests as permission cards (design §6
       decisions: [
         { id: 'allow', kind: 'allow-once', label: 'Allow once' },
         { id: 'always', kind: 'allow-always', label: `Allow \`echo a *\` in this project and the folder \`${REPO}\` for this session` },
-        { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+        { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for "Deny" (optional)' } },
       ],
       more: false,
       notNow: null,
@@ -144,7 +142,7 @@ describe("a structured leg's permission requests as permission cards (design §6
       [b!.id, { how: 'answered', kind: 'deny', from: 'Phone' }],
       [a!.id, { how: 'answered', kind: 'allow-always', from: 'Desktop' }],
     ]);
-    await expect(permissions.answer(stored(), a!.id, { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(permissions.answer(stored(), a!.id, { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed. Answer the card again.');
   });
 
   it("notes on another open card of the same set that the rule just saved may cover it, and leaves it open with its buttons", async () => {
@@ -160,7 +158,7 @@ describe("a structured leg's permission requests as permission cards (design §6
 
     const other = permissions.open(stored()).find((one) => one.id === 'L1:same-set');
 
-    expect(other).toMatchObject({ why: `This command requires approval ${MAY_COVER}`, notNow: null });
+    expect(other).toMatchObject({ why: `This command requires approval ${t('claude.mayCover.note')}`, notNow: null });
     expect(other!.decisions.map((one) => one.id)).toEqual(['allow', 'always', 'deny']);
 
     // A request of the same set Claude asks after the rule was saved is its own.
@@ -180,11 +178,11 @@ describe("a structured leg's permission requests as permission cards (design §6
 
     void sessions.control(live, { subtype: 'interrupt' });
     await vi.waitFor(() => expect(permissions.open(stored())).toEqual([]));
-    expect(ended.slice(2).map(([, request, end]) => [request.id, end])).toEqual([[retry.id, { how: 'withdrawn', why: WITHDRAWN }]]);
+    expect(ended.slice(2).map(([, request, end]) => [request.id, end])).toEqual([[retry.id, { how: 'withdrawn', why: t('claude.withdrawn.note') }]]);
 
     holder.emit({ type: 'control_request', request_id: 'late', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 'toolu_late' } });
     holder.exit(1, '');
-    expect(ended.slice(3).map(([, request, end]) => [request.id, end])).toEqual([['L1:late', { how: 'gone', why: PROCESS_ENDED }]]);
+    expect(ended.slice(3).map(([, request, end]) => [request.id, end])).toEqual([['L1:late', { how: 'gone', why: t('harness.processEnded.note') }]]);
   });
 
   it("notes Claude's cancel read while an answer is written as the end, not the answer, whether or not the write went", async () => {
@@ -193,7 +191,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     const [, b] = written.permissions.open(written.stored());
 
     await written.permissions.answer(written.stored(), b!.id, { decision: 'deny' }, 'Phone', guard);
-    expect(written.ended.map(([, request, end]) => [request.id, end])).toEqual([[b!.id, { how: 'withdrawn', why: WITHDRAWN }]]);
+    expect(written.ended.map(([, request, end]) => [request.id, end])).toEqual([[b!.id, { how: 'withdrawn', why: t('claude.withdrawn.note') }]]);
 
     const refused = await asking((line, holder) => {
       cancel(line, holder);
@@ -202,7 +200,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     const [, other] = refused.permissions.open(refused.stored());
 
     await expect(refused.permissions.answer(refused.stored(), other!.id, { decision: 'deny' }, 'Phone', guard)).rejects.toThrow('The terminal host refused it.');
-    expect(refused.ended.map(([, request, end]) => [request.id, end])).toEqual([[other!.id, { how: 'withdrawn', why: WITHDRAWN }]]);
+    expect(refused.ended.map(([, request, end]) => [request.id, end])).toEqual([[other!.id, { how: 'withdrawn', why: t('claude.withdrawn.note') }]]);
   });
 
   it('leaves a request whose answer may not have arrived to the evidence that follows', async () => {
@@ -213,10 +211,10 @@ describe("a structured leg's permission requests as permission cards (design §6
     const [, b] = permissions.open(stored());
 
     await expect(permissions.answer(stored(), b!.id, { decision: 'deny' }, 'Phone', guard)).rejects.toThrow('The terminal host did not answer.');
-    expect(permissions.open(stored()).find((one) => one.id === b!.id)).toMatchObject({ decisions: [], notNow: expect.stringContaining('does not know whether Claude got the answer') });
+    expect(permissions.open(stored()).find((one) => one.id === b!.id)).toMatchObject({ decisions: [], notNow: expect.stringContaining('tell whether Claude got the answer') });
     lose = false;
     holder.emit({ type: 'control_cancel_request', request_id: b!.id.slice('L1:'.length) });
-    expect(ended.map(([, request, end]) => [request.id, end])).toEqual([[b!.id, { how: 'withdrawn', why: WITHDRAWN }]]);
+    expect(ended.map(([, request, end]) => [request.id, end])).toEqual([[b!.id, { how: 'withdrawn', why: t('claude.withdrawn.note') }]]);
   });
 
   it('keeps AskUserQuestion a question, and refuses an answer from a page of an older build to a permission request', async () => {
@@ -238,7 +236,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     await expect(permissions.answer(stored(), a!.id, { decision: 'setMode' }, 'Phone', guard)).rejects.toThrow('Choose one of the offered answers.');
     await expect(permissions.answer(stored(), a!.id, { decision: 'allow', reason: 'Go.' }, 'Phone', guard)).rejects.toThrow('Allow once takes no reason.');
     await expect(permissions.answer(stored(), a!.id, { decision: 'allow' }, 'Phone', { ...guard, check: () => 'This session has ended.' })).rejects.toThrow('This session has ended.');
-    await expect(permissions.answer(stored(), 'L0:e29d7b10-4c2a-4f3e-9d1b-2a3c4d5e6f70', { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(permissions.answer(stored(), 'L0:e29d7b10-4c2a-4f3e-9d1b-2a3c4d5e6f70', { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed. Answer the card again.');
     expect(responses()).toEqual([]);
   });
 });

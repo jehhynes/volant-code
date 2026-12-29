@@ -566,12 +566,12 @@ describe('model lists', () => {
 
     await detection.refresh('acme');
     await detection.refresh('acme');
-    expect(detection.modelList('acme')).toMatchObject({ models: [{ id: 'a-1' }], error: 'Its models could not be read.' });
+    expect(detection.modelList('acme')).toMatchObject({ models: [{ id: 'a-1' }], error: 'Could not read the harness\'s models.' });
 
     const slow = detection.refresh('acme');
     await vi.advanceTimersByTimeAsync(MODELS_MS);
     await slow;
-    expect(detection.modelList('acme')).toMatchObject({ models: [{ id: 'a-1' }], error: 'Its models did not answer in time.' });
+    expect(detection.modelList('acme')).toMatchObject({ models: [{ id: 'a-1' }], error: 'The harness did not list its models in time.' });
 
     answers.set('beta', { error: 'Beta did not answer --version.' });
     await detection.refresh('beta');
@@ -600,7 +600,7 @@ describe('model lists', () => {
     expect(detect('acme').mock.calls.at(-1)![0].file).toBe('/custom/acme');
     expect(detection.status('acme')).toBe('ready');
     expect(detection.launch('acme').file).toBe('/custom/acme');
-    expect(detection.modelList('acme')).toMatchObject({ models: [], error: 'Its models could not be read.' });
+    expect(detection.modelList('acme')).toMatchObject({ models: [], error: 'Could not read the harness\'s models.' });
   });
 
   it('tells the queue when a refresh of a Ready harness starts and ends its list read, showing Checking meanwhile', async () => {
@@ -656,7 +656,7 @@ describe('model lists', () => {
 
     expect(log).toHaveBeenCalledWith(expect.stringContaining(ACME_PATH), 'warn');
     expect(JSON.stringify(detection.states(false))).not.toContain(ACME_PATH);
-    expect(detection.states(false)[0]!.models).toMatchObject({ error: 'Its models could not be read.' });
+    expect(detection.states(false)[0]!.models).toMatchObject({ error: 'Could not read the harness\'s models.' });
   });
 
   it('does not detect again when only a model setting changes', async () => {

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec, ExecResult, Launch, ProgramFound } from '@volant/domain/contract/harness';
 import { executableDirOnPath } from './exec.js';
 import { posixResolver } from './program/posix.js';
@@ -54,12 +55,12 @@ export async function findProgram(query: ProgramQuery, env: Readonly<Record<stri
     const bare = !/[\\/]/.test(override);
 
     if (!bare && !resolver.qualified(override)) {
-      return { missing: `The path set for ${query.command} is not a full path.`, path: override };
+      return { missing: t('harness.program.notFull.error', { program: query.command }), path: override };
     }
 
     const found = bare ? await onPath(override) : await first(resolver.named(override, env));
 
-    return found === null ? { missing: bare ? `The command set for ${query.command} is not on Volant Code's PATH.` : `Nothing runnable is at the path set for ${query.command}.`, path: override } : resolve(found, 'override');
+    return found === null ? { missing: bare ? t('harness.program.notOnPath.error', { program: query.command }) : t('harness.program.nothingThere.error', { program: query.command }), path: override } : resolve(found, 'override');
   }
 
   const onPathFound = await onPath(query.command);
@@ -68,7 +69,7 @@ export async function findProgram(query: ProgramQuery, env: Readonly<Record<stri
 
   const located = await first(query.candidates(resolver.platform).filter((candidate) => resolver.qualified(candidate)));
 
-  return located === null ? { missing: `${query.command} is not on Volant Code's PATH or in a known location.` } : resolve(located, 'location');
+  return located === null ? { missing: t('harness.program.unknownPlace.error', { program: query.command }) } : resolve(located, 'location');
 }
 
 /** How long a detection probe, such as `--version`, may run. */
@@ -84,10 +85,10 @@ export function runLaunch(exec: Exec, launch: Launch, args: readonly string[], e
 
 /** Why a program did not answer `--version`, naming it. */
 export function versionFailure(name: string, result: ExecResult): string {
-  if (result.missing) return `${name} could not be run.`;
-  if (result.timedOut) return `${name} did not answer --version within ${PROBE_MS / 1000} seconds.`;
+  if (result.missing) return t('harness.program.notRun.error', { program: name });
+  if (result.timedOut) return t('harness.program.slow.error', { program: name, seconds: String(PROBE_MS / 1000) });
 
-  return `${name} did not answer --version.`;
+  return t('harness.program.noVersion.error', { program: name });
 }
 
 /** PATH under the environment's own spelling, such as Windows' `Path`. */

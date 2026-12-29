@@ -148,13 +148,13 @@ export function fieldMessage(issue: Issue): string {
     // A rule on the field's key follows the colon, as `playbooks.dev:fix: model must be …`; anything else after it stays as said.
     const key = path.slice(said.length + 1);
 
-    if (key === '' || !(rest.startsWith(`: ${key} must `) || rest === `: ${key} is required.`)) return rest.slice(2);
+    if (key === '' || !(rest.startsWith(`: ${key} must `) || rest === `: ${key} is required.`)) return rest.slice(2); // not UI text: the validator's phrases
     rest = rest.slice(key.length + 2);
   }
 
   const rule = rest.slice(1);
 
-  return rule === 'is required.' ? t('settings.valueMissing.error') : rule.startsWith('must be set to ') ? t('settings.requiredValue.error', { value: rule.slice(15) }) : rule.startsWith('must be ') ? t('settings.useValue.error', { value: rule.slice(8) }) : capital(rule.replace(/^must /, ''));
+  return rule === 'is required.' ? t('settings.valueMissing.error') : rule.startsWith('must be set to ') ? t('settings.requiredValue.error', { value: rule.slice(15) }) : rule.startsWith('must be ') ? t('settings.useValue.error', { value: rule.slice(8) }) : capital(rule.replace(/^must /, '')); // not UI text: the validator's phrases
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

@@ -14,7 +14,7 @@ const request: PermissionRequest = {
   decisions: [
     { id: '1', kind: 'allow-once', label: 'Allow once' },
     { id: '2', kind: 'allow-always', label: 'Allow `npm *` in this project' },
-    { id: '4', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+    { id: '4', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for "Deny" (optional)' } },
   ],
   more: true,
   notNow: null,
@@ -29,7 +29,7 @@ describe('answerRefusal', () => {
   });
 
   it('refuses a request that is gone or cannot be answered now, a decision not offered, words where none are taken and control characters', () => {
-    expect(answerRefusal(undefined, { decision: '1' })).toBe('This prompt has changed; answer the card again.');
+    expect(answerRefusal(undefined, { decision: '1' })).toBe('This prompt has changed. Answer the card again.');
     expect(answerRefusal({ ...request, notNow: 'Claude shows one prompt at a time.' }, { decision: '1' })).toBe('Claude shows one prompt at a time.');
     expect(answerRefusal(request, { decision: '3' })).toBe('Choose one of the offered answers.');
     expect(answerRefusal(request, { decision: '1', reason: 'because' })).toBe('Allow once takes no reason.');

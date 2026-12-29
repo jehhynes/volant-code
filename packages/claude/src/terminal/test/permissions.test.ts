@@ -456,12 +456,12 @@ describe('TerminalPermissions cards and answers', () => {
 
     const [queued, shown] = t.cards();
 
-    expect(queued).toMatchObject({ id: 'L:1', asker: { kind: 'agent', label: 'general-purpose agent' }, notNow: 'Claude shows one prompt at a time; this one comes after the one on screen.', decisions: [] });
+    expect(queued).toMatchObject({ id: 'L:1', asker: { kind: 'agent', label: 'general-purpose agent' }, notNow: 'Claude shows one prompt at a time. This prompt comes after the one on screen.', decisions: [] });
     expect(shown).toMatchObject({ id: 'L:2', tool: 'Bash', summary: 'node -e "console.log(1)"', asker: { kind: 'main' }, notNow: null, more: true });
     expect(shown!.decisions).toEqual([
       { id: expect.stringMatching(/^1:/), kind: 'allow-once', label: 'Allow once' },
       { id: expect.stringMatching(/^2:/), kind: 'allow-always', label: 'Allow `node *` in this project' },
-      { id: expect.stringMatching(/^4:/), kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+      { id: expect.stringMatching(/^4:/), kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for "Deny" (optional)' } },
     ]);
     expect(t.permissions.blocker(t.session)).toEqual({ requestId: 'L:1' });
     t.permissions.close();
@@ -472,18 +472,18 @@ describe('TerminalPermissions cards and answers', () => {
 
     t.show(MAIN_DIALOG.replace('4. No', '4. Maybe later'));
     await t.refresh();
-    expect(t.cards()[0]).toMatchObject({ notNow: 'Volant Code does not recognize this prompt; answer in the Console.', decisions: [] });
+    expect(t.cards()[0]).toMatchObject({ notNow: 'Volant Code does not recognize this prompt. Answer in the Console.', decisions: [] });
     expect(t.cards()[0]!.detail).toContain('Maybe later');
 
     const twice = cardTracker([mainAsk, mainAsk]);
 
     twice.show(MAIN_DIALOG);
     await twice.refresh();
-    expect(twice.cards().map((card) => card.notNow)).toEqual(['Two identical requests are open; answer in the Console.', 'Two identical requests are open; answer in the Console.']);
+    expect(twice.cards().map((card) => card.notNow)).toEqual(['Two identical requests are open. Answer in the Console.', 'Two identical requests are open. Answer in the Console.']);
 
     t.show(null);
     await t.refresh();
-    expect(t.cards()[0]!.notNow).toBe('The terminal cannot be read now; answer in the Console.');
+    expect(t.cards()[0]!.notNow).toBe('The terminal cannot be read now. Answer in the Console.');
     t.permissions.close();
     twice.permissions.close();
   });
@@ -540,7 +540,7 @@ describe('TerminalPermissions cards and answers', () => {
     const partial = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('deny') }, 'Phone', t.read);
 
     partial.wrote('partial');
-    expect(t.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway; finish it in the Console.");
+    expect(t.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway. Finish the answer in the Console.");
     await expect(t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow();
 
     // A claim a restart cut off, with no word of how its keys went, counts as stopped partway.
@@ -555,7 +555,7 @@ describe('TerminalPermissions cards and answers', () => {
 
     after.show(MAIN_DIALOG);
     await after.refresh();
-    expect(after.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway; finish it in the Console.");
+    expect(after.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway. Finish the answer in the Console.");
     t.permissions.close();
     after.permissions.close();
   });
@@ -565,14 +565,14 @@ describe('TerminalPermissions cards and answers', () => {
 
     cut.show(MAIN_DIALOG);
     await cut.refresh();
-    expect(cut.cards()[0]).toMatchObject({ notNow: 'Volant Code cannot tell this prompt is the request it logged; answer in the Console.', decisions: [] });
+    expect(cut.cards()[0]).toMatchObject({ notNow: 'This prompt may not be the request that Volant Code recorded. Answer in the Console.', decisions: [] });
 
     // A logged command that is only the start of the one on screen.
     const prefix = cardTracker([{ ...mainAsk, input: { command: 'node -e' } }]);
 
     prefix.show(MAIN_DIALOG);
     await prefix.refresh();
-    expect(prefix.cards()[0]!.notNow).toBe('Volant Code cannot tell this prompt is the request it logged; answer in the Console.');
+    expect(prefix.cards()[0]!.notNow).toBe('This prompt may not be the request that Volant Code recorded. Answer in the Console.');
     prefix.permissions.close();
 
     const t = cardTracker([mainAsk]);
@@ -584,10 +584,10 @@ describe('TerminalPermissions cards and answers', () => {
     const deny = t.decision('deny');
 
     t.show(MAIN_DIALOG.replace(/tab to amend · /i, ''));
-    await expect(t.permissions.answer(t.session, 'L:1', { decision: deny, reason: 'Use pnpm' }, 'Phone', t.read)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(t.permissions.answer(t.session, 'L:1', { decision: deny, reason: 'Use pnpm' }, 'Phone', t.read)).rejects.toThrow('This prompt has changed. Answer the card again.');
 
     t.show(MAIN_DIALOG.replace('node *', 'node -e *'));
-    await expect(t.permissions.answer(t.session, 'L:1', { decision: always }, 'Phone', t.read)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(t.permissions.answer(t.session, 'L:1', { decision: always }, 'Phone', t.read)).rejects.toThrow('This prompt has changed. Answer the card again.');
     cut.permissions.close();
     t.permissions.close();
   });
@@ -627,7 +627,7 @@ describe('TerminalPermissions cards and answers', () => {
     t.show(MAIN_DIALOG);
     await t.refresh();
     t.show(SUBAGENT_DIALOG);
-    await expect(t.permissions.answer(t.session, 'L:2', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(t.permissions.answer(t.session, 'L:2', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow('This prompt has changed. Answer the card again.');
     expect(t.log().some((line) => line['e'] === 'claim')).toBe(false);
     t.permissions.close();
   });

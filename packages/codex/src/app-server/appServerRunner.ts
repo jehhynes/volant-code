@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
@@ -12,7 +13,6 @@ import type { Json } from './appServer.js';
 import { codexPrompt } from '../args.js';
 import { answeredSettings, startSettings } from './threadSettings.js';
 import type { ThreadSettings } from './threadSettings.js';
-import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { threadOf, threadRecord } from '../sessions/record.js';
 import type { DeliveredInstructions } from '../sessions/record.js';
 import { STANDARD_SPEED } from '@volant/shared/models';
@@ -185,7 +185,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         state = limit !== undefined
           ? { state: 'failed', detail: 'rate_limit' }
           : turn['status'] === 'failed' || turn['status'] === 'interrupted'
-          ? { state: 'failed', detail: String(object(turn['error'])['message'] ?? (turn['status'] === 'interrupted' ? 'The turn was interrupted.' : 'The turn failed.')) }
+          ? { state: 'failed', detail: String(object(turn['error'])['message'] ?? (turn['status'] === 'interrupted' ? t('harness.turnInterrupted.note') : t('codex.turnFailed.note'))) }
           : { state: 'idle', detail: null };
       }
       if (event['id'] !== undefined && typeof event['method'] === 'string') state = { state: 'waiting', detail: event['method'].endsWith('/requestApproval') ? PERMISSION_PROMPT : null };
@@ -229,12 +229,12 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   }
 
   async start(action: StartAction): Promise<StartResult> {
-    if (!isCodexPermissionMode(action.permissionMode)) return { error: `Codex cannot use permission mode ${action.permissionMode}.` };
+    if (!isCodexPermissionMode(action.permissionMode)) return { error: t('codex.modeUnsupported.error', { mode: action.permissionMode }) };
     let threadId: string | null = null;
     let attempted = false;
     try {
       const credential = action.launchId === undefined ? undefined : this.#issue(action.sessionId, action.launchId, action.launchId);
-      if (credential === null) return { error: 'The session changed while it started; try again.' };
+      if (credential === null) return { error: t('harness.changedWhileStarting.error') };
       const dir = this.deps.artifactsDir(action.cwd, action.workItemId);
       const permissions = permissionOptions(action.permissionMode);
       const instructions = this.deps.instructions(action);
@@ -249,7 +249,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         developerInstructions: instructions,
       });
       const native = object(result['thread'])['id'];
-      if (typeof native !== 'string') throw new Error('Codex returned no thread ID.');
+      if (typeof native !== 'string') throw new Error(t('codex.noThreadId.error'));
       threadId = native;
       this.#answered(native, result);
       this.deps.created(action.sessionId, native);
@@ -277,7 +277,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
           const turns = await this.history(threadId);
           if (turns.some(turn => items(turn).some(item => item['clientId'] === `vc-start-${action.sessionId}`))) return { nativeSessionId: threadId, shortId: threadId };
         } catch { /* Keep the start pending until the daemon can confirm it. */ }
-        return { nativeSessionId: threadId, shortId: threadId, pending: 'The first Codex message is unconfirmed. Volant Code will check again; Stop session or Delete before retrying.' };
+        return { nativeSessionId: threadId, shortId: threadId, pending: t('codex.firstUnconfirmed.error') };
       }
       const system = error as NodeJS.ErrnoException | null;
 
@@ -285,10 +285,10 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       if (system?.code === 'ENOENT' || typeof system?.syscall === 'string') {
         this.deps.log?.(`Codex app-server start failed: ${String(error)}`);
 
-        return system.code === 'ENOENT' ? { error: CODEX_NOT_FOUND, missing: true } : { error: `Codex app-server start failed (${system.code ?? system.syscall}).` };
+        return system.code === 'ENOENT' ? { error: t('codex.notFound.error'), missing: true } : { error: t('codex.startFailedCode.error', { code: String(system.code ?? system.syscall) }) };
       }
 
-      return { error: `Codex app-server start failed: ${String(error)}` };
+      return { error: t('codex.startFailed.error', { why: String(error) }) };
     }
   }
 
@@ -299,7 +299,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   /** The thread's read or join, joining one in progress, with the session's count of state notifications when it began. */
   #follow(session: Session): { work: Promise<Json>; notified: number } {
     const id = session.nativeSessionId;
-    if (id === null) return { work: Promise.reject(new Error('The Codex session has no thread ID.')), notified: this.#notified.get(session.id) ?? 0 };
+    if (id === null) return { work: Promise.reject(new Error(t('codex.sessionNoThread.error'))), notified: this.#notified.get(session.id) ?? 0 };
     const pending = this.#following.get(id);
     if (pending !== undefined) return pending;
     const notified = this.#notified.get(session.id) ?? 0;
@@ -331,7 +331,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
    * terminal or a message to it). The thread's history keeps the instructions it was given, also when the daemon loads it again from disk.
    */
   async configure(session: Session, check?: () => string | null, launchId?: string): Promise<void> {
-    if (session.nativeSessionId === null) throw new Error('The Codex session has no thread ID.');
+    if (session.nativeSessionId === null) throw new Error(t('codex.sessionNoThread.error'));
     const instructions = this.deps.currentInstructions?.(session);
     const { result, generation } = await this.#resume(session, check, launchId);
     this.#answered(session.nativeSessionId, result);
@@ -351,7 +351,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   }
 
   async setPermissionMode(session: Session, mode: string, check?: () => string | null): Promise<void> {
-    if (session.nativeSessionId === null || !isCodexPermissionMode(mode)) throw new Error('Codex cannot use this permission mode.');
+    if (session.nativeSessionId === null || !isCodexPermissionMode(mode)) throw new Error(t('codex.modeNotUsed.error'));
     const { approvalPolicy, approvalsReviewer } = permissionOptions(mode);
     const artifacts = this.deps.artifactsDir(session.cwd, session.workItemId);
     const sandboxPolicy = mode === 'bypassPermissions' ? { type: 'dangerFullAccess' } : { type: 'workspaceWrite', networkAccess: networkAccess(mode), writableRoots: [artifacts] };
@@ -385,7 +385,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     const path = resolve(credentials.folder, 'codex-credential.key');
     if (!existsSync(path)) writeFileSync(path, randomBytes(32), { mode: 0o600, flag: 'wx' });
     const key = readFileSync(path);
-    if (key.length !== 32) throw new Error('Invalid Codex credential key. Remove codex-credential.key and resume the affected sessions.');
+    if (key.length !== 32) throw new Error(t('codex.badKey.error'));
 
     const value = createHmac('sha256', key).update(JSON.stringify([sessionId, launch])).digest('base64url');
     return credentials.port.issue(sessionId, expected, launch, `vsc_${value}`);
@@ -393,7 +393,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
 
   /** `check` for a request prepared for connection `generation`: refused unsent once that connection is replaced, as by a later check that found it lost. */
   #on(generation: number, check?: () => string | null): () => string | null {
-    return () => (this.deps.appServer.generation === generation ? null : 'The connection to Codex was replaced before the request was sent; try again.') ?? check?.() ?? null;
+    return () => (this.deps.appServer.generation === generation ? null : t('codex.replacedRetry.error')) ?? check?.() ?? null;
   }
 
   /** Only the first join on a connection sends the credential. A new launch waits for the resumed transition to confirm it. */
@@ -530,10 +530,10 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         if (turns.length === 0 && notMaterialized(error)) return [];
         throw error;
       }
-      if (!Array.isArray(page['data'])) throw new Error('Codex returned no history.');
+      if (!Array.isArray(page['data'])) throw new Error(t('codex.noHistory.error'));
       turns.push(...page['data'].map(object));
       cursor = typeof page['nextCursor'] === 'string' ? page['nextCursor'] : undefined;
-      if (turns.length > 10_000) throw new Error('Codex history exceeds 10,000 turns.');
+      if (turns.length > 10_000) throw new Error(t('codex.longHistory.error'));
     } while (cursor !== undefined);
     return turns;
   }
@@ -673,7 +673,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   #failure(turn: Json | null): { state: 'failed'; detail: string; limit?: LimitReading } | null {
     const limit = turn?.['status'] === 'failed' ? turnLimit(object(turn['error']), this.#resetsAt()) : null;
     if (limit !== null) return { state: 'failed', detail: 'rate_limit', limit };
-    return turn?.['status'] === 'failed' || turn?.['status'] === 'interrupted' ? { state: 'failed', detail: String(object(turn['error'])['message'] ?? 'The turn was interrupted.') } : null;
+    return turn?.['status'] === 'failed' || turn?.['status'] === 'interrupted' ? { state: 'failed', detail: String(object(turn['error'])['message'] ?? t('harness.turnInterrupted.note')) } : null;
   }
 
   /**
@@ -721,10 +721,10 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     try {
       const thread = await this.#readForStop(threadId);
       if (object(object(thread['thread'])['status'])['type'] === 'active') {
-        if (reason === 'release') return { error: 'The Codex thread started a new turn; release was canceled.', canceled: true };
+        if (reason === 'release') return { error: t('codex.releaseCanceled.error'), canceled: true };
         const turns = await this.history(threadId);
         const active = turns.filter(t => t['status'] === 'inProgress');
-        if (active.length === 0) return { error: 'Codex has not identified its running turn; try Stop session again.' };
+        if (active.length === 0) return { error: t('codex.turnUnknown.error') };
         for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] }, check);
       }
       this.#subscriptions.set(threadId, (this.#subscriptions.get(threadId) ?? 0) + 1);
@@ -734,7 +734,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       this.#joined.delete(threadId);
       this.#subscribed.delete(threadId);
       return null;
-    } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }
+    } catch (error) { return { error: t('codex.stopFailed.error', { reason, why: String(error) }) }; }
   }
 
   /** Each session's thread's count of stops and releases begun and ended, which a read that joins its sessions one by one checks as it reaches each. */
@@ -774,12 +774,12 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     for (const session of sessions) {
       // Checked as it reaches the session, as `observe` does; one a stop began for meanwhile gets no answer and stays as it is.
       if (this.#stopBegan(session, stops)) continue;
-      if (session.nativeSessionId === null) { results.push({ sessionId: session.id, failed: 'The server stopped before Codex returned its thread ID.' }); continue; }
+      if (session.nativeSessionId === null) { results.push({ sessionId: session.id, failed: t('codex.stoppedNoThread.error') }); continue; }
       try {
         await this.follow(session);
         const history = await this.history(session.nativeSessionId);
         if (session.promptless !== true && !history.some(t => items(t).some(i => i['clientId'] === `vc-start-${session.id}`))) {
-          results.push({ sessionId: session.id, pending: 'The first Codex message is unconfirmed. Stop session or Delete before retrying.' });
+          results.push({ sessionId: session.id, pending: t('codex.firstUnconfirmedStop.error') });
         } else results.push({ sessionId: session.id, started: { shortId: session.nativeSessionId, nativeSessionId: session.nativeSessionId } });
       } catch (error) { results.push({ sessionId: session.id, pending: String(error) }); }
     }
@@ -804,7 +804,7 @@ function unsent(error: unknown): AppServerError {
   const system = error as NodeJS.ErrnoException | null;
   const detail = typeof system?.syscall === 'string' ? `${system.code ?? system.syscall}` : error instanceof Error ? error.message : String(error);
 
-  return new AppServerError(`Codex could not be reached or could not rejoin the thread, so the message was not sent (${detail}); send it again.`, false, true);
+  return new AppServerError(t('codex.notRejoined.error', { why: detail }), false, true);
 }
 
 export function items(turn: Json): Json[] { return Array.isArray(turn['items']) ? turn['items'].map(object) : []; }

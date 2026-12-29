@@ -4,7 +4,6 @@ import type { Session } from '@volant/domain/model';
 import type { SessionOps, SessionTerminal } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
 import type { Reservation } from '@volant/domain/contract/conversation';
-import { SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@volant/holder';
@@ -438,7 +437,7 @@ export class HeldSessions {
     try {
       const session = this.deps.store.sessions.session(sessionId);
       // A session the server does not hold takes no typed message.
-      refused = session === null || session.state === 'ended' || !this.deps.holds(session) ? SESSION_ENDED : (session.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : null;
+      refused = session === null || session.state === 'ended' || !this.deps.holds(session) ? t('conversation.timeline.ended.note') : (session.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : null;
     } catch (error) {
       hold.release();
       throw error;

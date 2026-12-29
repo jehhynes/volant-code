@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { IMMEDIACIES, SEVERITIES } from '../model.js';
 import type { Immediacy, Severity, Harness } from '../model.js';
 import type { ClassifyResult, HarnessDeclarations } from '../contract/harness.js';
@@ -54,11 +55,11 @@ export function validateClassification(value: unknown, choices: TriageChoice[], 
   const { playbook, immediacy, severity, focus } = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
 
   if (typeof playbook !== 'string') {
-    return { error: `${harness} returned no playbook.` };
+    return { error: t('harness.triage.noPlaybook.error', { harness }) };
   }
 
   if (!choices.some((choice) => choice.name === playbook)) {
-    return { error: `Triage chose an unknown playbook: ${playbook}.` };
+    return { error: t('work.triage.unknownPlaybook.error', { playbook }) };
   }
 
   return {

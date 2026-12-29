@@ -1,3 +1,5 @@
+import { t } from '@volant/shared/language/serverTexts';
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { DecisionKind, PermissionAnswer, PermissionRequest } from '@volant/domain/contract/permission';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
@@ -10,18 +12,14 @@ type Json = Record<string, unknown>;
 export const DENIED = 'The operator denied this in Volant Code.';
 /** The message Keep planning sends. */
 export const KEEP_PLANNING = 'The operator wants to keep planning.';
-/** The note on another open card of the same tool and suggestions after the operator saved their rules. */
-export const MAY_COVER = 'The rule you just saved may cover this.';
-/** Why a request may have been asked when auto mode could not check the call itself. */
-const AUTO_UNCHECKED = 'Auto mode could not check this call.';
 /** The only tool whose request is a question to the operator rather than a permission prompt. */
 const QUESTION_TOOL = 'AskUserQuestion';
-/** Where a suggestion's destination keeps its rules, as a card's label names it; a destination not here is never offered. */
-const PLACES: Record<string, string> = {
-  localSettings: 'in this project',
-  projectSettings: "in this project's shared settings",
-  userSettings: 'in your user settings',
-  session: 'for this session',
+/** The key of where a suggestion's destination keeps its rules, as a card's label names it; a destination not here is never offered. */
+const PLACES: Record<string, PlainKey> = {
+  localSettings: 'claude.place.project.label',
+  projectSettings: 'claude.place.shared.label',
+  userSettings: 'claude.place.user.label',
+  session: 'claude.place.session.label',
 };
 
 function object(value: unknown): Json {
@@ -63,7 +61,7 @@ export function nativeRequest(request: ToolRequest, uncertain: string | null): N
     shape: 'request',
     id: request.requestId,
     ...(uncertain === null ? {} : { uncertain }),
-    title: questions.length === 1 ? 'Claude asks you' : 'Claude asks you some questions',
+    title: questions.length === 1 ? t('claude.asks.label') : t('claude.asksSome.label'),
     kind: questions.length === 0 ? 'unsupported' : 'question',
     questions: questions.map((one, index) => ({ id: `q${index}`, question: one.question, options: one.options, ...(one.multiple ? { multiple: true as const } : {}) })),
     decisions: [],
@@ -144,7 +142,7 @@ function lasting(request: ToolRequest): Lasting[] {
 /** What a suggestion keeps, as the label names it: each rule, or each folder. */
 function items(suggestion: Lasting): string[] {
   if (suggestion.type === 'addDirectories') {
-    return suggestion.directories.map((one) => `the folder ${code(one)}`);
+    return suggestion.directories.map((one) => t('claude.folder.label', { folder: code(one) }));
   }
 
   // A Bash rule is its command pattern, as Claude Code's terminal names it; another tool's rule names the tool.
@@ -153,7 +151,7 @@ function items(suggestion: Lasting): string[] {
 
 /** `a`, `a and b`, `a, b and c`. */
 function list(parts: readonly string[]): string {
-  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`;
+  return parts.length < 2 ? parts.join('') : t('common.namesAnd.label', { first: parts.slice(0, -1).join(', '), last: parts.at(-1)! });
 }
 
 /** An allow-always button: each rule and folder with where it is kept, "Allow `echo a *` in this project and the folder `C:\repo` for this session". */
@@ -162,7 +160,7 @@ function lastingLabel(suggestions: readonly Lasting[]): string {
 
   for (const one of suggestions) places.set(one.destination, [...(places.get(one.destination) ?? []), ...items(one)]);
 
-  return `Allow ${list([...places].map(([place, kept]) => `${list(kept)} ${PLACES[place]!}`))}`;
+  return t('claude.allow.label', { what: list([...places].map(([place, kept]) => `${list(kept)} ${t(PLACES[place]!)}`)) });
 }
 
 /** A request's suggestion set, so other open requests with the same tool and set are known when its rules are saved. */
@@ -176,15 +174,15 @@ export function lastingKey(request: ToolRequest): string | null {
 function decisions(request: ToolRequest): PermissionDecision[] {
   if (request.toolName === 'ExitPlanMode') {
     return [
-      { id: 'allow', kind: 'allow-once', label: 'Approve plan' },
-      { id: 'deny', kind: 'deny', label: 'Keep planning', reason: { placeholder: 'What to change in the plan (optional)' } },
+      { id: 'allow', kind: 'allow-once', label: t('claude.plan.approve.label') },
+      { id: 'deny', kind: 'deny', label: t('claude.plan.keep.label'), reason: { placeholder: t('claude.plan.change.placeholder') } },
     ];
   }
 
   const offered = lasting(request);
   const always: PermissionDecision[] = offered.length === 0 ? [] : [{ id: 'always', kind: 'allow-always', label: lastingLabel(offered) }];
 
-  return [{ id: 'allow', kind: 'allow-once', label: 'Allow once' }, ...always, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } }];
+  return [{ id: 'allow', kind: 'allow-once', label: t('harness.allowOnce.label') }, ...always, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: t('harness.denyReason.placeholder') } }];
 }
 
 /** A structured request's permission ID: unique in the session, since a launch's request IDs are never reused. */
@@ -211,12 +209,12 @@ export function permissionRequest(request: ToolRequest, launch: string, since: n
   const input = body['input'];
   const plan = request.toolName === 'ExitPlanMode' ? text(object(input)['plan']) : null;
   const agent = text(body['agent_id']);
-  const why = [body['auto_mode_unchecked'] === true ? AUTO_UNCHECKED : text(body['decision_reason']), context.covered.has(request.requestId) ? MAY_COVER : null].filter((one) => one !== null).join(' ');
+  const why = [body['auto_mode_unchecked'] === true ? t('claude.autoUncheckedCall.note') : text(body['decision_reason']), context.covered.has(request.requestId) ? t('claude.mayCover.note') : null].filter((one) => one !== null).join(' ');
 
   return {
     id: permissionId(launch, request.requestId),
     tool: text(body['display_name']) ?? (request.toolName || 'a tool'),
-    summary: request.toolName === 'ExitPlanMode' ? (plan?.split('\n').map((line) => line.replace(/^#+\s*/, '').trim()).find((line) => line !== '') ?? 'Leave plan mode') : requestSummary({ tool: request.toolName, input }),
+    summary: request.toolName === 'ExitPlanMode' ? (plan?.split('\n').map((line) => line.replace(/^#+\s*/, '').trim()).find((line) => line !== '') ?? t('claude.plan.leave.label')) : requestSummary({ tool: request.toolName, input }),
     detail: plan ?? requestDetail({ input }),
     asker: agent === null ? { kind: 'main' } : { kind: 'agent', label: context.agents.get(agent) ?? 'subagent' },
     why: why === '' ? null : why,
@@ -234,7 +232,7 @@ export function decisionKind(request: ToolRequest, decision: string): DecisionKi
   const offered = decisions(request).find((one) => one.id === decision);
 
   if (offered === undefined) {
-    throw new Error('Choose one of the offered answers.');
+    throw new Error(t('harness.chooseOfferedAnswer.error'));
   }
 
   return offered.kind;
@@ -254,14 +252,14 @@ export function answerLine(request: ToolRequest, answer: unknown): object {
   const answers: Record<string, string> = {};
 
   if (!isQuestion(request)) {
-    throw new Error('Reload the page to answer.');
+    throw new Error(t('session.reloadToAnswer.error'));
   }
 
   questionsOf(input).forEach((one, index) => {
     const value = text(given[`q${index}`]);
 
     if (value === null) {
-      throw new Error(`Answer "${one.question}" first.`);
+      throw new Error(t('conversation.answer.first.note', { question: one.question }));
     }
 
     answers[one.question] = value;

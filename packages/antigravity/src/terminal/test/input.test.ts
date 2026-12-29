@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { DeliveryOutcome, SendGuard } from '@volant/domain/contract/conversation';
 import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
-import { AgyInput, CONFIRM_MS, INPUT_BOX_WAIT_MS, interruptAgy, pasteText, UNCONFIRMED } from '../input.js';
+import { AgyInput, CONFIRM_MS, INPUT_BOX_WAIT_MS, interruptAgy, pasteText } from '../input.js';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 /** A recorded screen as the holder's snapshot data: its rows, drawn with line ends. */
@@ -85,13 +86,13 @@ describe('AgyInput', () => {
   });
 
   it('settles a message as uncertain, never typed again, when its step never shows or a write after the paste fails', async () => {
-    expect(await send(session(['idle']).input, 'hi')).toEqual({ delivery: 'uncertain', error: UNCONFIRMED });
+    expect(await send(session(['idle']).input, 'hi')).toEqual({ delivery: 'uncertain', error: t('antigravity.unconfirmed.error') });
     expect(CONFIRM_MS).toBeGreaterThan(0);
 
     let writes = 0;
     const failing = session(['idle'], { write: async () => (++writes === 2 ? Promise.reject(new Error('lost')) : { rev: 4 }) });
 
-    expect(await send(failing.input, 'hi')).toEqual({ delivery: 'uncertain', error: `${UNCONFIRMED} lost` });
+    expect(await send(failing.input, 'hi')).toEqual({ delivery: 'uncertain', error: `${t('antigravity.unconfirmed.error')} lost` });
   });
 
   it('reads the screen again after the holder refused a stale paste, and pastes on the new one', async () => {
@@ -120,7 +121,7 @@ describe('interruptAgy', () => {
 
     expect(await interruptAgy(io('running'))).toBeNull();
     expect(writes).toEqual(['\u001b']);
-    expect(await interruptAgy(io('permission'))).toBe('Antigravity shows a prompt. Answer it, or press Esc in the Console.');
+    expect(await interruptAgy(io('permission'))).toBe('Antigravity shows a prompt. Answer the prompt, or press Esc in the Console.');
     expect(await interruptAgy(io('idle'))).toBe('No turn runs.');
   });
 });

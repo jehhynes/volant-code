@@ -405,7 +405,7 @@ describe('AgyConversationAdapter', () => {
     t.subject.resolve(message('Write a 400-word story about a lighthouse keeper.\nUse three paragraphs.'), 'Write a 400-word story about a lighthouse keeper.\nUse three paragraphs.', (one) => outcomes.push(one), guard);
     t.subject.resolve(message('Never sent'), 'Never sent', (one) => outcomes.push(one), guard);
 
-    expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'uncertain', error: expect.stringContaining('could not confirm') }]);
+    expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'uncertain', error: expect.stringContaining('Could not confirm') }]);
     expect(t.messages.filter((one) => one.text.startsWith('Write a 400-word story'))).toEqual([expect.objectContaining({ clientId: 'm1' })]);
     expect(t.subject.commands()).toEqual([]);
     t.subject.close();

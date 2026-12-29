@@ -116,7 +116,7 @@ describe('readModels', () => {
       expect(cwds.every((cwd) => !existsSync(cwd))).toBe(true);
       writeFileSync(path, '{secret bad JSON');
       const exec = vi.fn<Exec>();
-      await expect(readModels(launch, path, exec, {}, 1)).rejects.toThrow('could not be read as JSON');
+      await expect(readModels(launch, path, exec, {}, 1)).rejects.toThrow(/^Could not read Claude's settings at .+ as JSON/);
       expect(exec).not.toHaveBeenCalled();
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

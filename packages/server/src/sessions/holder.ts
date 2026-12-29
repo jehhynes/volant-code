@@ -140,7 +140,7 @@ export class HolderLink {
     } catch (error) {
       const message = (error as Error).message;
 
-      return message === t('session.held.notHeld.error', { id: String(session) }) ? null : { error: message };
+      return message === `No session ${session} is held.` ? null : { error: message };
     }
   }
 

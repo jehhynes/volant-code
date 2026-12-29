@@ -1,5 +1,5 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { KEY_TRIES, runsVariant, statusModel, switchVariant } from '../switch.js';
 import { COMMAND, SWITCHED, T0, TYPED, agy, paste, rows, showing } from './agyTerminal.js';
 
@@ -39,7 +39,7 @@ describe('switchVariant', () => {
   it('presses neither Enter nor Ctrl+U once the operator types after the paste, and says to clear the command', async () => {
     const terminal = agy({ typedAt: T0 + 1 });
 
-    expect(await switchVariant('gemini-4-neon-high', terminal.io())).toBe(`Antigravity did not show gemini-4-neon-high running, so Volant Code recorded no change. Clear ${COMMAND} from the input box in the Console if it is still there.`);
+    expect(await switchVariant('gemini-4-neon-high', terminal.io())).toBe(`Antigravity did not show gemini-4-neon-high running, so Volant Code recorded no change. If ${COMMAND} is still in the input box in the Console, clear the box.`);
     expect(terminal.written).toEqual([paste(COMMAND)]);
   });
 
@@ -71,11 +71,11 @@ describe('switchVariant', () => {
     const status = (text: string) => SWITCHED.map((row, at) => (at === SWITCHED.length - 1 ? row.replace('? for shortcuts', text) : row));
     const cases: Array<[ReturnType<typeof agy>, Parameters<ReturnType<typeof agy>['io']>[0], string]> = [
       [agy({ screen: status('esc to cancel  ') }), {}, 'Antigravity is working. Switch once its turn ends.'],
-      [agy({ screen: rows('permission') }), {}, 'Antigravity shows a prompt. Answer it in the Console, then switch.'],
-      [agy({ screen: rows('draft') }), {}, 'The input box in the Console holds a draft. Send or clear it, then switch.'],
+      [agy({ screen: rows('permission') }), {}, 'Antigravity shows a prompt. Answer the prompt in the Console, then switch.'],
+      [agy({ screen: rows('draft') }), {}, 'The input box in the Console holds a draft. Send or clear the draft, then switch.'],
       [agy({ keyAt: T0 - 500 }), {}, 'A key was just typed in the terminal. Try again in a moment.'],
       [agy(), { refused: 'The session ended.' }, 'The session ended.'],
-      [agy(), { current: () => false }, SUPERSEDED],
+      [agy(), { current: () => false }, t('harness.superseded.error')],
       [agy(), { check: () => 'The page now shows another conversation.' }, 'The page now shows another conversation.'],
     ];
 
@@ -89,7 +89,7 @@ describe('switchVariant', () => {
     const permission = rows('permission');
     const terminal = agy({ pasted: () => permission });
 
-    expect(await switchVariant('gemini-4-neon-high', terminal.io())).toBe(`Antigravity did not show ${COMMAND} in its input box, so Volant Code recorded no change. Clear ${COMMAND} from the input box in the Console if it is still there.`);
+    expect(await switchVariant('gemini-4-neon-high', terminal.io())).toBe(`Antigravity did not show ${COMMAND} in its input box, so Volant Code recorded no change. If ${COMMAND} is still in the input box in the Console, clear the box.`);
     expect(terminal.written).toEqual([paste(COMMAND)]);
   });
 

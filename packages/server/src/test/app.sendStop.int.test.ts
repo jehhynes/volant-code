@@ -1,8 +1,8 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@volant/claude';
 import { Store } from '../db/store.js';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import type { SessionRunner } from '@volant/domain/contract/harness';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
@@ -103,7 +103,7 @@ describe('Stop while a message is being sent, through the page with the snapshot
     // No Enter submitted the paste and the transcript lacks it, so the message is not sent: it leaves the conversation, and the page that sent
     // it gets its draft back with why.
     expect(store.conversations.message(message.id)).toBeNull();
-    expect(await routeOf(app, SEND.path)({ pageKey: page, opId: 'send', scopeGen, sessionId: 's1', launch: 'launch-1', text: 'Hello' })).toEqual({ status: 409, body: { error: SUPERSEDED } });
+    expect(await routeOf(app, SEND.path)({ pageKey: page, opId: 'send', scopeGen, sessionId: 's1', launch: 'launch-1', text: 'Hello' })).toEqual({ status: 409, body: { error: t('harness.superseded.error') } });
     expect(writes).toEqual(['\u001b[200~Hello\u001b[201~']);
   });
 });

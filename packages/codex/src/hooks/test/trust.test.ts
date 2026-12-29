@@ -29,7 +29,7 @@ describe('trustExchange', () => {
 
   it('finishes without a write when everything is trusted, and fails when Codex lists none of the hooks or refuses', () => {
     expect(trustExchange(OURS).take({ id: 2, result: { data: [{ hooks: [{ key: 'k', command: 'node "C:/h/contract.mjs"', trustStatus: 'trusted', currentHash: 'h' }] }] } })).toEqual({ done: null });
-    expect(trustExchange(OURS).take({ id: 2, result: { data: [] } })).toEqual({ done: "Codex listed none of Volant Code's hooks, so it may read another hooks.json." });
+    expect(trustExchange(OURS).take({ id: 2, result: { data: [] } })).toEqual({ done: "Codex listed none of Volant Code's hooks, so Codex may read another hooks.json." });
     expect(trustExchange(OURS).take({ id: 1, error: { message: 'no' } })).toEqual({ done: 'no' });
     expect(trustExchange(OURS).take({ id: 3, error: {} })).toEqual({ done: 'Codex refused the request.' });
   });

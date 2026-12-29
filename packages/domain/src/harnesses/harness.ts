@@ -85,12 +85,9 @@ export function activeModes(modes: SessionModes): readonly SessionMode[] {
   return modes.run === 'together' ? SESSION_MODES : [modes.mode];
 }
 
-/** Why a session whose terminal mode is not active has no console. */
-export const NO_TERMINAL = 'This session runs structured, so it has no console.';
-
 /** Why the page has no console for a session as its harness shows it: its view's reason, or that its terminal mode is not active; null when it has one. */
 export function noConsoleOf(view: Pick<HarnessSessionView, 'noConsole' | 'modes'>): string | null {
-  return view.noConsole ?? (activeModes(view.modes).includes('terminal') ? null : NO_TERMINAL);
+  return view.noConsole ?? (activeModes(view.modes).includes('terminal') ? null : t('harness.noTerminal.note'));
 }
 
 /** Whether a session as its harness shows it runs in `mode` now. */
@@ -128,13 +125,13 @@ export function sessionViewOf(harnesses: HarnessDeclarations, session: Session, 
     }
 
     defect?.(`Harness ${session.harness} showed session ${session.id} in modes it does not declare: ${mismatch}.`);
-    const why = `${harness.label} showed this session in modes it does not declare`;
+    const why = t('harness.wrongModes.error', { harness: harness.label });
 
-    return { ...nothing(session, `${why}, so this session takes no messages here.`, `${why}, so this session has no console here.`), modes: declaredModes(harness.modes, `${why}.`), limitContinues: null };
+    return { ...nothing(session, t('harness.wrongModesMessages.note', { why }), t('harness.wrongModesConsole.note', { why })), modes: declaredModes(harness.modes, `${why}.`), limitContinues: null };
   }
 
   // No harness declares the session's modes; a session with no console and no messages runs in none the page uses.
-  return { ...nothing(session, `Volant Code has no harness ${session.harness}, so this session takes no messages here.`, `Volant Code has no harness ${session.harness}, so this session has no console here.`), modes: { run: 'only', mode: 'terminal' }, limitContinues: null };
+  return { ...nothing(session, t('harness.unknownMessages.note', { harness: session.harness }), t('harness.unknownConsole.note', { harness: session.harness })), modes: { run: 'only', mode: 'terminal' }, limitContinues: null };
 }
 
 /** A session the server can do nothing with, for why not. */
@@ -191,11 +188,4 @@ export function startMode(support: ModeSupport, values: HarnessValues, settings:
 
   return chosen ?? SESSION_MODES.find((mode) => mode === setting) ?? 'terminal';
 }
-
-/** Why a message cannot reach a session's process; `CANNOT_RESUME` where a resume cannot bring it back either. */
-export const SESSION_ENDED = 'Session ended.';
-/** Why an ended session takes no message, which cannot resume it. */
-export const CANNOT_RESUME = "Session ended; it can't be resumed.";
-/** Why an ended session cannot resume: only its work item's latest session continues the work. */
-export const NOT_LATEST = 'A newer session of this work item started; this one cannot resume.';
 

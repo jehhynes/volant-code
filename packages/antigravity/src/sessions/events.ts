@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { TranscriptCursor } from '@volant/core/transcript/jsonlFile';
 import { backgroundDetail } from '@volant/domain/list/group';
@@ -117,7 +118,7 @@ export function hookState(hooks: LaunchHooks): { state: LiveState; detail: strin
 
   if (last.e !== 'Stop') return { state: 'running', detail: null };
 
-  if (last.reason === 'ERROR') return { state: 'failed', detail: last.error ?? 'Antigravity ended the turn with an error.' };
+  if (last.reason === 'ERROR') return { state: 'failed', detail: last.error ?? t('antigravity.turnError.error') };
 
   if (last.idle === true) return { state: 'idle', detail: null };
 

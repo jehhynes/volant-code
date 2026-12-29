@@ -590,7 +590,7 @@ describe('CodeModeRunner.start', () => {
     holder.screens.set('vc-1', OFF);
     holder.failKill = 'Access is denied.';
 
-    expect(await runner().start(ACTION)).toEqual({ error: expect.stringMatching(/Starting with the ordinary tools\. Ending it failed too: Access is denied\.$/) as unknown });
+    expect(await runner().start(ACTION)).toEqual({ error: expect.stringMatching(/Starting with the ordinary tools\. The process could not be ended either: Access is denied\.$/) as unknown });
   });
 
   it('fails with the reason when the holder cannot start or refuses the spawn', async () => {
@@ -631,12 +631,12 @@ describe('CodeModeRunner.start', () => {
       holder.entries.push({ ...entry(request.session, true), cwd: volantFolder });
       return { session: request.session, pid: 100 };
     };
-    expect(await runner({ launch: () => ({ file: 'missing-claude', args: [], program: 'missing-claude' }) }).start(ACTION)).toEqual({ error: 'Claude Code was not found. Install it or set its path in Settings.' });
+    expect(await runner({ launch: () => ({ file: 'missing-claude', args: [], program: 'missing-claude' }) }).start(ACTION)).toEqual({ error: 'Claude Code was not found. Install Claude Code, or set its path in Settings.' });
   });
 
   it('names an absolute missing executable before asking the holder to spawn', async () => {
     const missing = join(volantFolder, 'missing', 'claude');
-    expect(await runner({ launch: () => ({ file: missing, args: [], program: missing }) }).start(ACTION)).toEqual({ error: 'Claude Code was not found. Install it or set its path in Settings.', missing: true });
+    expect(await runner({ launch: () => ({ file: missing, args: [], program: missing }) }).start(ACTION)).toEqual({ error: 'Claude Code was not found. Install Claude Code, or set its path in Settings.', missing: true });
   });
 
   it('generates the session ID and launch when the action names none', async () => {
@@ -916,7 +916,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     holder.entries = [{ ...entry('vc-1'), owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent', launch: 'launch-2' } }];
     // The holder's answer to a kill under a launch its program was not spawned for.
     holder.failKill = 'No session vc-1 is held under launch launch-1.';
-    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal host runs session vc-1 under another launch than launch-1, so it was not stopped.' });
+    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal host runs session vc-1 under another launch than launch-1, so the session was not stopped.' });
     // Once the other launch's program has exited, nothing of the session runs.
     holder.entries[0]!.exitedAt = 5;
     expect(await runner().stop(target, 'operator')).toBeNull();
@@ -970,7 +970,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(await runner().resumeHeld(session(), 'auto', 'label', undefined, 'C')).toEqual({ launchId: 'new-id' });
     expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'C', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
-    expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', 'label', undefined, 'C')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
+    expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', 'label', undefined, 'C')).toEqual({ error: 'The session never started, so the session cannot be resumed.' });
   });
 
   it('issues each spawn its own credential against the launch stored now, passes no inherited one, and spawns nothing when the session moved on', async () => {
@@ -979,7 +979,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(issued).toEqual(['vc-1 stored→l2', 'vc-1 l2→l3']);
     expect(holder.spawned.map((one) => one.env['VOLANT_SESSION_TOKEN'])).toEqual(['vsc_l2', 'vsc_l3']);
 
-    expect(await runner({ credentials: { issue: () => null } }).resumeHeld(session(), 'auto', 'label', 'l4', 'C')).toEqual({ error: 'The session changed while it started; try again.' });
+    expect(await runner({ credentials: { issue: () => null } }).resumeHeld(session(), 'auto', 'label', 'l4', 'C')).toEqual({ error: 'The session changed while it started. Try again.' });
     expect(holder.spawned).toHaveLength(2);
   });
 
@@ -1105,7 +1105,7 @@ describe('CodeModeRunner resume support', () => {
   });
 
   it('fails the check when the process table cannot be read', async () => {
-    expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).leftovers(TREE)).toEqual({ error: 'The process table could not be read: Access is denied.' });
+    expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).leftovers(TREE)).toEqual({ error: 'Could not read the process table: Access is denied.' });
   });
 
   it('stops the leftover program with its tree, not the session or a process it left running, and names one it could not end', async () => {
@@ -1124,7 +1124,7 @@ describe('CodeModeRunner resume support', () => {
     expect(await stop([])).toBeNull();
     expect(killed).toEqual([100]);
     expect(holder.killed).toEqual([]);
-    expect(await stop([100])).toEqual({ error: 'Process 100 could not be ended: Access is denied.' });
+    expect(await stop([100])).toEqual({ error: 'Could not end process 100: Access is denied.' });
 
     killed.length = 0;
     rows = [row(102, '135')];
@@ -1133,6 +1133,6 @@ describe('CodeModeRunner resume support', () => {
   });
 
   it('fails a leftover stop when the process table cannot be read', async () => {
-    expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).stop({ sessionId: 'vc-1', shortId: null, lastTree: TREE }, 'operator')).toEqual({ error: 'The process table could not be read: Access is denied.' });
+    expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).stop({ sessionId: 'vc-1', shortId: null, lastTree: TREE }, 'operator')).toEqual({ error: 'Could not read the process table: Access is denied.' });
   });
 });

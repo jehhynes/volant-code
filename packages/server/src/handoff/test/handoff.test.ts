@@ -12,7 +12,6 @@ import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
 import type { Config } from '../../settings/config.js';
 import { installedHarnesses } from '../../new-session/harnessList.js';
 import { Handoffs } from '../handoff.js';
-import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import { backgroundDetail } from '@volant/domain/list/group';
 
 const T0 = Date.UTC(2026, 11, 11, 10, 0);
@@ -161,7 +160,7 @@ describe('Handoffs', () => {
 
     // A turn that started, or a session whose turn runs, is not stopped by a handoff.
     sessions[0] = { ...sessions[0]!, state: 'running' };
-    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, (await subject.preview(4) as HandoffPreview).revision)).toEqual({ refused: TURN_LOCK });
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, (await subject.preview(4) as HandoffPreview).revision)).toEqual({ refused: t('harness.turnLock.note') });
     expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, fresh.revision)).toEqual({ refused: t('session.handoff.changed.error') });
     // A handoff sent before its preview answered names no revision, and stops nothing.
     expect(await subject.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: t('session.handoff.unshown.error') });

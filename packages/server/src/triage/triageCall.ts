@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessDeclaration, HarnessKind, OneShotInput, OneShotResult } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import { triageChoice } from '@volant/domain/harnesses/classifier';
@@ -23,14 +24,14 @@ export function triageCall(deps: TriageCallDeps, task: string, input: Pick<OneSh
   const settings = deps.settings();
   const { harness, preference } = triageChoice(settings, deps.harnesses.all());
   const kind = deps.harnesses.get(harness);
-  const change = 'Change Settings › Triage › Model and harness.';
+  const change = t('harness.triage.change.note');
 
   if (kind?.oneShot === undefined) {
-    return { error: `${kind === undefined ? `${harness} is not a harness.` : (kind.noTriage ?? `${kind.label} runs no one-shot call.`)} ${change}` };
+    return { error: `${kind === undefined ? t('harness.notHarness.error', { harness }) : (kind.noTriage ?? t('harness.triage.noOneShot.error', { harness: kind.label }))} ${change}` };
   }
 
   if (deps.detection.status(harness) !== 'ready') {
-    return { error: deps.detection.reason(harness) ?? `${kind.label} is not ready.` };
+    return { error: deps.detection.reason(harness) ?? t('session.harness.notReady.error', { harness: kind.label }) };
   }
 
   const list = deps.detection.modelList(harness);
@@ -42,5 +43,5 @@ export function triageCall(deps: TriageCallDeps, task: string, input: Pick<OneSh
 
   const answer = kind.oneShot({ ...input, model: choice.launched, effort: choice.effort, cwd: deps.cwd, task }, harnessValues(settings.harnesses, harness));
 
-  return { model: list?.models.find((one) => one.id === choice.launched)?.label ?? choice.launched, answer: answer.catch((error: unknown) => ({ error: `${task} failed: ${error instanceof Error ? error.message : String(error)}` })) };
+  return { model: list?.models.find((one) => one.id === choice.launched)?.label ?? choice.launched, answer: answer.catch((error: unknown) => ({ error: t('harness.triage.taskFailed.error', { task, why: error instanceof Error ? error.message : String(error) }) })) };
 }

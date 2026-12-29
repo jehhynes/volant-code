@@ -56,7 +56,7 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ((clock += 60_000), { context: 'Issue 5 text' }) }, { now: () => clock, registered: true });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage did not finish within 60 seconds: reading #5 took all of it.', context: 'Current time: 2026-11-18 09:31 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage did not finish within 60 seconds: reading #5 took all the time.', context: 'Current time: 2026-11-18 09:31 UTC\n\nIssue 5 text' }]);
     expect(t.classified).toEqual([]);
   });
 
@@ -73,7 +73,7 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Models and harnesses › Default model and harness.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not a harness. Change Settings › Models and harnesses › Default model and harness.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
   });
 
   it("classifies in the triage settings' model and effort, a followed family resolved against the harness's list", async () => {
@@ -124,7 +124,7 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { harness: 'beta' } });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toMatchObject([{ type: 'triage-failed', error: expect.stringContaining('beta is not one') }]);
+    expect(t.sent).toMatchObject([{ type: 'triage-failed', error: expect.stringContaining('beta is not a harness') }]);
     expect(t.classified).toEqual([]);
   });
 

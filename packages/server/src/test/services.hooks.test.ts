@@ -114,12 +114,12 @@ describe('Services', () => {
     const { services, activity, logs } = setup(config({ harnesses: { codex: { path: first } } }), () => T0, undefined, null);
 
     await services.startup();
-    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
+    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install Codex, or set its path in Settings.');
     expect(logs).toContain(`hooks: Codex was not found at ${first}`);
 
     services.config.apply(config({ harnesses: { codex: { path: second } } }));
     await activity.settled();
-    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
+    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install Codex, or set its path in Settings.');
     expect(logs).toContain(`hooks: Codex was not found at ${second}`);
   });
 
@@ -127,13 +127,13 @@ describe('Services', () => {
     const codex = new FakeCodex();
     const { services, activity } = setup(config(), () => T0, undefined, codex);
 
-    codex.trustError = 'Codex was not found. Install it or set its path in Settings.';
+    codex.trustError = 'Codex was not found. Install Codex, or set its path in Settings.';
     await services.startup();
     codex.trustError = null;
 
     services.config.apply(config({ concurrency: 1 }));
     await activity.settled();
-    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
+    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install Codex, or set its path in Settings.');
 
     services.config.apply(config({ harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
     await activity.settled();
@@ -173,7 +173,7 @@ describe('Services', () => {
     await new Promise((done) => setImmediate(done));
     expect(held).toHaveLength(1);
 
-    held[0]!('Codex was not found. Install it or set its path in Settings.');
+    held[0]!('Codex was not found. Install Codex, or set its path in Settings.');
     await vi.waitFor(() => expect(held).toHaveLength(2));
     held[1]!(null);
     await startup;
@@ -188,10 +188,10 @@ describe('Services', () => {
 
     mkdirSync(join(home, '.claude'), { recursive: true });
     writeFileSync(join(home, '.claude', 'settings.json'), '[]');
-    codex.trustError = 'Codex was not found. Install it or set its path in Settings.';
+    codex.trustError = 'Codex was not found. Install Codex, or set its path in Settings.';
     await services.startup();
     const both = services.snapshot().errors.hooks!;
-    const claude = both.replace(' Codex was not found. Install it or set its path in Settings.', '');
+    const claude = both.replace(' Codex was not found. Install Codex, or set its path in Settings.', '');
     expect(claude).not.toBe(both);
     expect(claude).not.toBe('');
 
@@ -309,8 +309,8 @@ describe('Services', () => {
     services.config.apply(config({ nodePath: '/opt/node/bin/node' }));
     await activity.settled();
 
-    expect(services.snapshot().errors.hooks).toContain('Claude settings.json is not valid JSON, so Volant Code did not add its hooks.');
-    expect(logs.filter((line) => line === 'hooks: Claude settings.json is not valid JSON, so Volant Code did not add its hooks.')).toHaveLength(1);
+    expect(services.snapshot().errors.hooks).toContain('Claude\'s settings.json is not valid JSON, so Volant Code did not add its hooks.');
+    expect(logs.filter((line) => line === 'hooks: Claude\'s settings.json is not valid JSON, so Volant Code did not add its hooks.')).toHaveLength(1);
   });
 
   it('shows a failed hook install instead of failing startup', async () => {
@@ -319,6 +319,6 @@ describe('Services', () => {
 
     await services.startup();
 
-    expect(services.snapshot().errors.hooks).toMatch(/^Volant Code could not add its hooks to .*settings\.json: EISDIR/);
+    expect(services.snapshot().errors.hooks).toMatch(/^Could not add Volant Code's hooks to .*settings\.json: EISDIR/);
   });
 });

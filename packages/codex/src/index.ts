@@ -2,7 +2,6 @@ export * from './args.js';
 export * from './hooks/hooks.js';
 export * from './hooks/install.js';
 export * from './triage/log.js';
-export * from './sessions/cliErrors.js';
 export * from './hooks/trust.js';
 export * from './triage/oneShot.js';
 export * from './triage/routing.js';

@@ -1,5 +1,6 @@
 // A handoff to another harness: a Claude session's user and assistant messages, read from its transcripts as the conversation reads them,
 // and its tool calls, each as one line.
+import { t } from '@volant/shared/language/serverTexts';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import type { CarriedEntry, CarriedTool } from '@volant/domain/conversation/handoff';
 import type { SubagentEntry } from '@volant/domain/conversation/subagents';
@@ -133,7 +134,7 @@ export async function exportClaude(projectsDir: string, session: Pick<Session, '
   const current = findTranscript(projectsDir, session.cwd, session.nativeSessionId)?.path;
 
   if (current === undefined) {
-    return { error: `Claude Code has no transcript of session ${session.nativeSessionId}.` };
+    return { error: t('claude.noTranscript.error', { session: session.nativeSessionId }) };
   }
 
   const paths = [...session.retiredIds.flatMap((id) => findTranscript(projectsDir, session.cwd, id)?.path ?? []), current];
@@ -145,7 +146,7 @@ export async function exportClaude(projectsDir: string, session: Pick<Session, '
       messages.push(...transcriptMessages(await readLines(path)));
     }
   } catch (error) {
-    return { error: `Claude Code's transcript could not be read: ${(error as Error).message}` };
+    return { error: t('claude.transcriptUnread.error', { why: (error as Error).message }) };
   }
 
   return messages;

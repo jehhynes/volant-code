@@ -1,5 +1,5 @@
 // A tool call an agent waits on the operator to allow, as the session's view carries it to the page and the harnesses' contract declares it.
-import { arrayOf, booleanSchema, absentOr, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '../routes/schema.js';
+import { arrayOf, booleanSchema, absentOr, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from '../routes/schema.js';
 import type { Schema } from '../routes/schema.js';
 
 /** What an answer does to one tool call. Never a change of the session's permission mode. */
@@ -35,6 +35,8 @@ export interface PermissionCard {
   more: boolean;
   /** Null while the page can answer it; else why not, such as that the terminal shows another prompt first. */
   notNow: string | null;
+  /** `notNow` says only that the terminal is being read, which the page shows late, as any read. */
+  reading?: true;
 }
 
 const DECISION_KINDS: DecisionKind[] = ['allow-once', 'allow-always', 'deny'];
@@ -62,4 +64,5 @@ export const permissionCardSchema = viewOf<PermissionCard>({
   decisions: arrayOf(decision),
   more: booleanSchema,
   notNow: nullOr(stringSchema),
+  reading: absentOr(trueSchema),
 });

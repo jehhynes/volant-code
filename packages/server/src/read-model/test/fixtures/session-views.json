@@ -625,7 +625,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal host, so the session cannot be reached.",
     "conversation": {
       "view": {
         "harness": "claude",
@@ -637,7 +637,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so the session cannot be reached.",
         "limit": null,
         "background": null,
         "modes": {
@@ -672,7 +672,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal host, so the session cannot be reached.",
     "conversation": {
       "view": {
         "harness": "claude",
@@ -684,7 +684,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so the session cannot be reached.",
         "limit": null,
         "background": null,
         "modes": {
@@ -719,7 +719,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal host, so the session cannot be reached.",
     "conversation": {
       "view": {
         "harness": "claude",
@@ -731,7 +731,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so the session cannot be reached.",
         "limit": null,
         "background": null,
         "modes": {
@@ -1255,7 +1255,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+    "console": "Volant Code did not run this session on its Codex app-server, so the session cannot be reached.",
     "conversation": {
       "view": {
         "harness": "codex",
@@ -1267,7 +1267,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "reason": "Volant Code did not run this session on its Codex app-server, so the session cannot be reached.",
         "limit": null,
         "background": null,
         "modes": {
@@ -1303,7 +1303,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+    "console": "Volant Code did not run this session on its Codex app-server, so the session cannot be reached.",
     "conversation": {
       "view": {
         "harness": "codex",
@@ -1315,7 +1315,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "reason": "Volant Code did not run this session on its Codex app-server, so the session cannot be reached.",
         "limit": null,
         "background": null,
         "modes": {

@@ -1,3 +1,4 @@
+import { t as text } from '@volant/shared/language/serverTexts';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationAdapter, PermissionRequests, Reservation } from '@volant/domain/contract/conversation';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
@@ -5,7 +6,6 @@ import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
 import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
-import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { SessionScope } from '../../access/pageScopes.js';
 import { PermissionAnswers } from '../permissions.js';
 import { settled, setupSend, useTempDir } from './conversationFixtures.js';
@@ -43,7 +43,7 @@ function setup() {
 const ok = { status: 200, body: { answered: true } };
 /** Pages that show session s1 of work item 1, as the router's scope check sees them. */
 const pageScopes = { isPage: (key: string) => key.startsWith('page-'), scope: (key: string) => ({ kind: 'page', key, folder: null, title: '', scopeGen: 1, workItemId: 1, cwd: null, sessionId: 's1' }) as unknown as PageScope };
-const stalled = { status: 409, body: { error: "Volant Code's answer stopped partway; finish it in the Console." } };
+const stalled = { status: 409, body: { error: "Volant Code's answer stopped partway. Finish the answer in the Console." } };
 
 describe('PermissionAnswers', () => {
   it("hands the harness the answer with the device that sent it and the words as typed, under the session's lane", async () => {
@@ -93,8 +93,8 @@ describe('PermissionAnswers', () => {
     const t = setup();
 
     expect(await t.answers.answer(t.scope, input({ opId: 'op-2', launch: 'old' }))).toMatchObject({ status: 409 });
-    t.answer.mockRejectedValueOnce(new Error('Already answered'));
-    expect(await t.answers.answer(t.scope, input({ opId: 'op-3' }))).toEqual({ status: 409, body: { error: 'Already answered' } });
+    t.answer.mockRejectedValueOnce(new Error('This prompt is already answered.'));
+    expect(await t.answers.answer(t.scope, input({ opId: 'op-3' }))).toEqual({ status: 409, body: { error: 'This prompt is already answered.' } });
   });
 
   it("gives the harness a check that refuses once the page shows another conversation", async () => {
@@ -133,7 +133,7 @@ describe('session permission modes', () => {
     expect(t.store.sessions.session(session.id)?.permissionMode).toBe('auto');
     // Not while a turn runs, nor for a mode the session does not offer.
     t.store.sessions.updateSession(session.id, { state: 'running' });
-    expect((await sendChoice(t, key, 'b', { permissionMode: 'bypassPermissions' })).body).toEqual({ error: TURN_LOCK });
+    expect((await sendChoice(t, key, 'b', { permissionMode: 'bypassPermissions' })).body).toEqual({ error: text('harness.turnLock.note') });
     t.store.sessions.updateSession(session.id, { state: 'idle' });
     expect((await sendChoice(t, key, 'c', { permissionMode: 'plan' })).body).toEqual({ error: 'This session does not offer that permission mode.' });
     expect(restart).toHaveBeenCalledTimes(1);
@@ -253,14 +253,14 @@ describe('session permission modes', () => {
       },
     };
     expect((await sendChoice(t, key, 'turn', { permissionMode: 'bypassPermissions' })).status).toBe(200);
-    await settled(() => expect(errors()).toEqual([TURN_LOCK]));
+    await settled(() => expect(errors()).toEqual([text('harness.turnLock.note')]));
     expect(t.store.sessions.session('s2')?.permissionMode).toBe('acceptEdits');
     t.store.sessions.updateSession('s2', { state: 'idle' });
 
     // The mode applies, the effort fails: the message comes back and the mode stays; Retry changes the effort alone.
     adapter.permissionsConfig = { switch: async () => {} };
     expect((await sendChoice(t, key, 'both', { permissionMode: 'bypassPermissions', effort: 'high' })).status).toBe(200);
-    await settled(() => expect(errors()).toEqual([TURN_LOCK, 'Claude did not take high effort.']));
+    await settled(() => expect(errors()).toEqual([text('harness.turnLock.note'), 'Claude did not take high effort.']));
     expect(t.store.sessions.session('s2')?.permissionMode).toBe('bypassPermissions');
     expect(typed).toEqual([]);
     // A repeat of the refused operation answers its refusal; Retry sends it again as a new one.

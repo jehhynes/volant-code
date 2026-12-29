@@ -1,10 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { PIPELESS } from './pipeless.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import type { HarnessEvent, SessionRunner } from '@volant/domain/contract/harness';
 import { HeldResume } from '../heldResume.js';
 import type { HeldResumePorts } from '../heldResume.js';
-import { NOT_HELD } from '../../view.js';
 import { heldRecord } from '../record.js';
 
 // The resume's mechanics are tested in core (`@volant/core/sessions/heldResume`); this tests Claude's binding of them.
@@ -53,7 +53,7 @@ describe("Claude's HeldResume", () => {
     for (const state of ['ended', 'running'] as const) {
       const h = ports(session({ state, harnessRecord: null, launchId: null }));
 
-      expect(await new HeldResume(h.ports).resume('s1')).toEqual(NOT_HELD);
+      expect(await new HeldResume(h.ports).resume('s1')).toEqual(t('harness.notHeld.note'));
       expect(h.runner.resumeHeld).not.toHaveBeenCalled();
       expect(h.events).toEqual([]);
     }

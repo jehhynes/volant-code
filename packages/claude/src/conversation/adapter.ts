@@ -24,7 +24,6 @@ import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLin
 import { launchKey, SessionConversation } from './conversation.js';
 import { isHeld, isStructured } from '../sessions/record.js';
 import type { StructuredSessions } from '../structured/live.js';
-import { CHECKING } from '../structured/live.js';
 import type { StructuredInput } from '../structured/input.js';
 import { answerLine, isQuestion, lastingKey, nativeRequest, permissionLine, permissionRequest, decisionKind } from '../structured/requests.js';
 import type { ToolRequest } from '../structured/stream.js';
@@ -69,7 +68,6 @@ interface Reader {
   readError?: string;
 }
 
-
 /** What Claude's adapter reaches of the server. */
 export interface ClaudeConversationDeps {
   store: Pick<ConversationPorts['store'], 'sessions' | 'work'> & { conversations: ConversationStore };
@@ -104,9 +102,6 @@ export interface ClaudeConversationDeps {
   modelSwitched?: ConversationPorts['modelSwitched'];
   log(line: string, level?: LogLevel): void;
 }
-
-/** Why a queued message a structured leg canceled before Claude took it was not sent (G-D). */
-export const DROPPED = 'Claude was stopped before it read this message.';
 
 /** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */
 export const SLOW_SEND_MS = 3_000;
@@ -152,14 +147,14 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         const message = deps.store.conversations.message(`m-${uuid}`);
 
         // A message its transcript line shows Claude received keeps that receipt.
-        if (message !== null && message.sessionId === sessionId && message.transcriptUuid === null) deps.undelivered?.(message.id, DROPPED);
+        if (message !== null && message.sessionId === sessionId && message.transcriptUuid === null) deps.undelivered?.(message.id, t('claude.dropped.error'));
       },
       requests: () => deps.viewChanged?.(),
       activity: (sessionId) => deps.viewChanged?.(sessionId),
       text: (sessionId, messageId, blocks, command) => this.#withReader(sessionId, (reader) => reader.conversation.stream(messageId, blocks, command)),
       finished: (sessionId, _messageId, text) => this.#withReader(sessionId, (reader) => reader.conversation.finished(text)),
       note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
-      mcpFailed: (sessionId, launch, server) => this.#withReader(sessionId, (reader) => reader.conversation.note(`Claude Code could not start the MCP server ${server}.`, null, launchKey(sessionId, launch, `mcp ${server}`))),
+      mcpFailed: (sessionId, launch, server) => this.#withReader(sessionId, (reader) => reader.conversation.note(t('claude.mcpNotStarted.note', { server }), null, launchKey(sessionId, launch, `mcp ${server}`))),
       permissionEnded: (sessionId, launch, request, end) => {
         if (!this.#closed) ended?.(sessionId, this.#card(sessionId, launch, request, null), end);
       },
@@ -235,12 +230,12 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return file === null ? null : recordCalls(file.path);
   }
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
-    if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Answer it in the terminal.');
+    if (this.deps.structured === undefined || !isStructured(session)) throw new Error(t('claude.answerInTerminal.error'));
     await this.deps.structured.input.answer(session, id, (request) => answerLine(request, answer));
   }
   /** A structured leg ends its turn with an `interrupt` control request; a terminal one with one Esc (`interruptTurn`). */
   interrupt(session: Session, guard: InterruptGuard): Promise<string | null> {
-    if (isStructured(session)) return this.deps.structured === undefined ? Promise.resolve('This session has no turn to interrupt.') : this.deps.structured.input.interrupt(session, guard);
+    if (isStructured(session)) return this.deps.structured === undefined ? Promise.resolve(t('session.noTurnToInterrupt.error')) : this.deps.structured.input.interrupt(session, guard);
     return interruptTurn(this.#keys(session, guard));
   }
   /** What writes keys to a terminal session under the server's input reservation: its screen and the holder's revision-checked write. */
@@ -262,7 +257,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
     current: (session) => this.deps.structured?.input.permissionMode(session) ?? null,
     switch: async (session, mode) => {
-      if (this.deps.structured === undefined) throw new Error('Claude is reconnecting. Try again once the session is ready.');
+      if (this.deps.structured === undefined) throw new Error(t('claude.reconnecting.error'));
       await this.deps.structured.input.setPermissionMode(session, mode);
     },
   };
@@ -280,7 +275,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     },
     switch: async (session, to, guard) => {
       if (isStructured(session)) {
-        if (this.deps.structured === undefined) throw new Error('This session switches no model here.');
+        if (this.deps.structured === undefined) throw new Error(t('session.noModelSwitch.error'));
         await this.deps.structured.input.switchModel(session, to, guard, (applied, resolved) => this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, resolved));
         return;
       }
@@ -332,11 +327,11 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         if (!isStructured(session) || this.deps.structured === undefined || session.state === 'starting' || session.state === 'ended') return true;
         const live = this.deps.structured.sessions.live(session.id);
 
-        return live !== undefined && live.launch === session.launchId && live.replayed && live.uncertain !== CHECKING;
+        return live !== undefined && live.launch === session.launchId && live.replayed && live.uncertain !== t('claude.checking.note');
       },
       answer: (session, id, answer, from, guard) => {
-        if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : this.#answerStructured(session, id, answer, from, () => guard.check());
-        return tracker === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : this.#answerTerminal(tracker, session, id, answer, from, () => guard.check());
+        if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error(t('session.noPermissionPrompts.error'))) : this.#answerStructured(session, id, answer, from, () => guard.check());
+        return tracker === undefined ? Promise.reject(new Error(t('session.noPermissionPrompts.error'))) : this.#answerTerminal(tracker, session, id, answer, from, () => guard.check());
       },
     };
   }
@@ -370,7 +365,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
     if (outcome !== 'confirmed') {
       this.deps.log(`session ${session.id}: the page's answer to permission request ${id} stopped ${outcome === 'none' ? 'before its first key' : 'partway'}`);
-      throw new Error(outcome === 'none' ? 'The terminal shows something else now. Answer there, or try again here.' : "Volant Code's answer stopped partway; finish it in the Console.");
+      throw new Error(outcome === 'none' ? t('session.prompt.changed.error') : t('harness.prompt.stalled.note'));
     }
   }
   /** Permission prompts, questions and start prompts read from the session's screen. */
@@ -706,7 +701,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
           const screen = await this.deps.screen(id, 0);
 
           if (screen === null) {
-            throw new Error('The terminal host is not connected.');
+            throw new Error(t('session.host.notConnected.error'));
           }
 
           return screen;
@@ -726,14 +721,13 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return input;
   }
 
-
   #sleep(ms: number): Promise<void> {
     return this.deps.sleep?.(ms) ?? new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   #check(id: string, launch: string | null): string | null {
     const session = this.deps.store.sessions.session(id);
-    return session === null || session.state === 'ended' ? 'The session ended.' : (session.launchId ?? null) !== launch ? 'The session was relaunched.' : null;
+    return session === null || session.state === 'ended' ? t('session.ended.error') : (session.launchId ?? null) !== launch ? t('claude.relaunched.error') : null;
   }
 }
 /** Runs `run` for each item, at most `limit` at once and each item once; once all have settled, throws the first failure. */

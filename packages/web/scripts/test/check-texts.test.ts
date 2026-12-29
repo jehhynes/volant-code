@@ -41,9 +41,10 @@ describe('check-texts', () => {
       "const pane = { id: 'no work item', key: 'Not a key' };",
       `const copy = '<button class="copy" aria-label="Copy"></button>';`,
       'const note = `<span class="note">Missing: ${name}</span>`;',
+      "if (body.note === 'Reading the file…') load();",
     ].join('\n');
 
-    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   });
 
   it('passes class names, selectors, styles, markup and texts that are looked for', () => {

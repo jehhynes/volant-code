@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { LimitReading, Session } from '@volant/domain/model';
@@ -28,12 +29,6 @@ const ACK_MS = 1_000;
 export const WAKE_MS = 3_000;
 /** How often a reply's stream copy is published at most while Claude writes it (§7). */
 export const LIVE_TEXT_MS = 250;
-/** Why requests whose fate the reattach could not learn are shown without answer buttons (§5.1 step 5). */
-export const MISSED = 'Volant Code may have missed a question from Claude.';
-/** Why a request read from the kept lines cannot be answered yet: the reattach `initialize` has not said whether it is still pending. */
-export const CHECKING = 'Volant Code is checking whether Claude still asks this.';
-/** Why an open permission request ended when its launch's process did. */
-export const PROCESS_ENDED = "The session's process ended.";
 
 /** What the stream tells the conversation: a message the CLI accepted or dropped, the requests changed, or a note for the conversation. */
 export interface StreamListener {
@@ -158,7 +153,7 @@ export class StructuredSessions {
     }
 
     if (known !== undefined && known.launch !== launch) {
-      this.drop(sessionId, 'The session was launched again.');
+      this.drop(sessionId, t('harness.launchedAgain.note'));
     }
 
     const live = known?.launch === launch ? known : new Live(sessionId, launch, holder);
@@ -168,7 +163,7 @@ export class StructuredSessions {
     // Its lines are read on after the last one read, so a launch followed before loses none of its texts or tool calls.
     if (!fresh) {
       live.reader.gap(false);
-      live.uncertain = CHECKING;
+      live.uncertain = t('claude.checking.note');
       live.recovering = true;
       live.worked ||= backgroundCounts(this.ports.session(sessionId)) !== null;
     }
@@ -254,7 +249,7 @@ export class StructuredSessions {
 
     live.tail = null;
 
-    for (const waiting of live.controls.values()) waiting.reject(new Error('The session is no longer followed.'));
+    for (const waiting of live.controls.values()) waiting.reject(new Error(t('claude.notFollowed.error')));
     live.controls.clear();
     for (const waiters of live.acceptance.values()) for (const waiter of waiters) waiter(null);
     live.acceptance.clear();
@@ -281,7 +276,7 @@ export class StructuredSessions {
     const answer = new Promise<Record<string, unknown>>((resolve, reject) => {
       const timer = this.#timer(() => {
         live.controls.delete(requestId);
-        reject(new Error(`Claude did not answer ${String(request['subtype'])} within ${deadlineMs / 1000} seconds; its outcome is unknown.`));
+        reject(new Error(t('claude.noAnswerIn.error', { request: String(request['subtype']), seconds: String(deadlineMs / 1000) })));
       }, deadlineMs);
 
       live.controls.set(requestId, {
@@ -321,7 +316,7 @@ export class StructuredSessions {
           resolve();
         } else if (this.#lives.get(live.sessionId) !== live) {
           finish();
-          reject(new Error('The session is no longer followed.'));
+          reject(new Error(t('claude.notFollowed.error')));
         }
       };
       const timer = this.#timer(() => {
@@ -634,7 +629,7 @@ export class StructuredSessions {
   }
 
   async #initialize(live: Live): Promise<void> {
-    live.uncertain = CHECKING;
+    live.uncertain = t('claude.checking.note');
     live.recovering = true;
     live.reader.recovered = null;
 
@@ -645,17 +640,17 @@ export class StructuredSessions {
       if (this.#lives.get(live.sessionId) !== live) return;
 
       if (live.reader.recovered !== true) {
-        throw new Error('Claude answered without its pending requests.');
+        throw new Error(t('claude.badAnswer.error'));
       }
 
       live.uncertain = null;
     } catch (error) {
       if (this.#lives.get(live.sessionId) !== live) return;
-      live.uncertain = MISSED;
+      live.uncertain = t('claude.missed.note');
       this.ports.log(`session ${live.sessionId}: the reattach initialize failed, so its open requests are uncertain: ${(error as Error).message}`, 'warn');
 
       if (live.reader.unsettled().length > 0 || live.reader.needsEvidence) {
-        for (const listener of this.#listeners) listener.note(live.sessionId, MISSED, null);
+        for (const listener of this.#listeners) listener.note(live.sessionId, t('claude.missed.note'), null);
       }
     }
 
@@ -731,14 +726,14 @@ export class StructuredSessions {
   #exit(live: Live, code: number | null, stderr: string): void {
     live.exited = { code, stderr };
 
-    for (const waiting of live.controls.values()) waiting.reject(new Error(`Claude exited with code ${String(code)}.`));
+    for (const waiting of live.controls.values()) waiting.reject(new Error(t('claude.exitedCode.error', { code: String(String(code)) })));
     live.controls.clear();
     live.wake();
 
     const session = this.ports.session(live.sessionId);
 
     if (this.#lives.get(live.sessionId) === live) {
-      this.drop(live.sessionId, PROCESS_ENDED);
+      this.drop(live.sessionId, t('harness.processEnded.note'));
     }
 
     if (session === null || live.expectExit || session.launchId !== live.launch || session.state === 'ended' || session.state === 'starting' || heldOf(session)?.switching !== undefined || this.ports.ending(live.sessionId)) {
@@ -746,7 +741,7 @@ export class StructuredSessions {
     }
 
     const tail = stderr.trim().split('\n').slice(-5).join('\n');
-    const cause = `Claude exited with code ${String(code)}${tail === '' ? '.' : `: ${tail}`}`;
+    const cause = t('claude.exitedCodeTail.error', { code: String(String(code)), tail: tail === '' ? '.' : `: ${tail}` });
 
     this.ports.log(`session ${live.sessionId} ended: ${cause}`);
     this.ports.send({ type: 'session-ended', sessionId: live.sessionId, launchId: live.launch, cause });

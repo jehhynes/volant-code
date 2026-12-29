@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { executableDirOnPath } from '@volant/core/exec';
@@ -5,7 +6,6 @@ import { goneFolders, missing, serverRunning, withSettingsLock } from '@volant/c
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Launch } from '@volant/domain/contract/harness';
 import { codexHookCommand, planCodexHookRemoval, planCodexHooks, SESSION_START_HOOK_SOURCE } from './hooks.js';
-import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { trustHooks } from './trust.js';
 
 export interface CodexHookDeps {
@@ -70,7 +70,7 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
       return error;
     }
   } catch (error) {
-    return `Volant Code could not add its hooks to ${hooksPath}: ${(error as Error).message}`;
+    return t('harness.hooksNotAdded.error', { file: hooksPath, why: (error as Error).message });
   }
 
   const launch = deps.launch();
@@ -79,7 +79,7 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
 
   const trusted = await trust(new Set([codexHookCommand(contractPath, nodePath)]));
 
-  if (trusted === CODEX_NOT_FOUND) {
+  if (trusted === t('codex.notFound.error')) {
     deps.log?.(`hooks: Codex was not found at ${launch.file}`, 'warn');
   }
 

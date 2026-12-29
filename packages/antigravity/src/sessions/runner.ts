@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -17,9 +18,6 @@ import { agyEnvironment, COLS, launchSettings, resumeArgs, ROWS, startArgs, writ
 /** How long a start waits for its launch's first hook, which gives the conversation's ID. */
 export const START_WAIT_MS = 20_000;
 const POLL_MS = 500;
-
-/** Why a start was not found: Antigravity's program is missing. */
-export const AGY_NOT_FOUND = 'The Antigravity CLI (agy) was not found. Install it, or set its path in Settings › Models and harnesses.';
 
 export interface AgyRunnerDeps {
   launch(): Launch;
@@ -67,12 +65,12 @@ export class AgyRunner {
 
   /** The variant to launch for a model and effort; why not when the latest list does not name it, since `agy` would silently run another (AG21). */
   variant(model: string | null, effort: string | null): { variant: string } | { error: string } {
-    if (model === null) return { error: 'No Antigravity model is chosen for the session.' };
+    if (model === null) return { error: t('antigravity.noModel.error') };
 
     const variant = variantOf(model, effort);
     const listed = this.deps.variants();
 
-    return listed === null || listed.has(variant) ? { variant } : { error: `Antigravity does not list ${variant}${effort === null ? '' : ` (${model} at ${effort} effort)`}, so the session was not started.` };
+    return listed === null || listed.has(variant) ? { variant } : { error: effort === null ? t('antigravity.notListed.error', { variant }) : t('antigravity.notListedEffort.error', { variant, model, effort }) };
   }
 
   async start(action: StartAction): Promise<StartResult> {
@@ -101,7 +99,7 @@ export class AgyRunner {
 
     if ('error' in spawned) {
       return spawned.mayRun === true
-        ? { launchId, unconfirmed: `The terminal host did not confirm the start: ${spawned.error}` }
+        ? { launchId, unconfirmed: t('harness.startUnconfirmed.error', { why: spawned.error }) }
         : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
     }
 
@@ -144,7 +142,7 @@ export class AgyRunner {
         const screen = await holder.screen(sessionId).catch(() => ({ text: '' }));
         const lines = lastLines(screen.text);
 
-        return { error: `Antigravity exited with code ${String(entry.exitCode)} before the session started${lines === '' ? '.' : `: ${lines}`}` };
+        return { error: t('antigravity.exitedBefore.error', { code: String(String(entry.exitCode)), lines: lines === '' ? '.' : `: ${lines}` }) };
       }
 
       if (this.deps.now() >= until) return { launchId, unconfirmed: NO_HOOK };
@@ -164,7 +162,7 @@ export class AgyRunner {
     launch: string | undefined,
     contract: string,
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
-    if (session.nativeSessionId === null) return { error: 'The session never reported its conversation, so it cannot be resumed.' };
+    if (session.nativeSessionId === null) return { error: t('antigravity.cannotResume.error') };
 
     const launchId = launch ?? this.newLaunchId();
     const chosen = this.variant(session.launched ?? null, session.effort ?? null);
@@ -209,7 +207,7 @@ export class AgyRunner {
   ): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
-    if (!('holder' in found)) return { error: 'error' in found ? found.error : 'The terminal host did not start.' };
+    if (!('holder' in found)) return { error: 'error' in found ? found.error : t('session.host.didNotStart.error') };
 
     const launch = this.deps.launch();
     const file = executableFile(launch.file);
@@ -217,7 +215,7 @@ export class AgyRunner {
     if (isAbsolute(file) && !existsSync(file)) {
       this.deps.log(`Antigravity was not found at ${launch.file}.`, 'warn');
 
-      return { error: AGY_NOT_FOUND, missing: true };
+      return { error: t('antigravity.notFound.error'), missing: true };
     }
 
     const artifacts = this.deps.artifactsDir(cwd, workItemId);
@@ -226,7 +224,7 @@ export class AgyRunner {
 
     const credential = expected === null ? null : this.deps.credentials.issue(sessionId, expected, launchId);
 
-    if (credential === null) return { error: 'The session changed while it started; try again.' };
+    if (credential === null) return { error: t('harness.changedWhileStarting.error') };
 
     try {
       const env = agyEnvironment(this.deps.environment ?? process.env, launch.program, this.deps.volantFolder, launchId, artifacts, credential);
@@ -345,14 +343,14 @@ export class AgyRunner {
 
     return Promise.all(
       sessions.map(async (session): Promise<Reconciled> => {
-        if (!('holder' in found)) return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'The terminal host stopped while the session was starting.' };
+        if (!('holder' in found)) return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: t('harness.hostStoppedStarting.error') };
 
         const entry = await found.holder.list().then(
           (entries) => entries.find((one) => one.session === session.id),
           () => null,
         );
 
-        if (entry === null) return { sessionId: session.id, pending: 'The terminal host did not answer.' };
+        if (entry === null) return { sessionId: session.id, pending: t('harness.hostNoAnswer.error') };
 
         const conversation = session.launchId == null ? null : this.deps.observer.hooks(session.launchId).conversation;
 
@@ -361,7 +359,7 @@ export class AgyRunner {
         if (entry === undefined || entry.exitedAt !== null)
           return {
             sessionId: session.id,
-            failed: entry === undefined ? 'The server stopped while the session was starting.' : `Antigravity exited with code ${String(entry.exitCode)} before its session hook was received.`,
+            failed: entry === undefined ? t('harness.serverStoppedStarting.error') : t('antigravity.exitedBeforeHook.error', { code: String(String(entry.exitCode)) }),
           };
 
         // A pipe that never finished startup cannot run the original prompt without the lost handshake.
@@ -371,7 +369,7 @@ export class AgyRunner {
           } catch (error) {
             return { sessionId: session.id, pending: 'Could not stop the incomplete Antigravity launch: ' + (error as Error).message };
           }
-          return { sessionId: session.id, failed: 'Antigravity startup was interrupted. Check the working folder before starting again.' };
+          return { sessionId: session.id, failed: t('antigravity.startInterrupted.error') };
         }
         return { sessionId: session.id, pending: NO_HOOK };
       }),

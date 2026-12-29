@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 
 /**
@@ -23,7 +24,7 @@ export function claudeRouting(settingsPath: string): { env: Record<string, strin
       return { env: {} };
     }
 
-    return { error: `Claude's settings at ${settingsPath} could not be read: ${(error as Error).message}` };
+    return { error: t('claude.routing.unread.error', { file: settingsPath, why: (error as Error).message }) };
   }
 
   let settings: unknown;
@@ -32,7 +33,7 @@ export function claudeRouting(settingsPath: string): { env: Record<string, strin
     settings = JSON.parse(text);
   } catch {
     // The parser's message quotes the file, which may hold credentials.
-    return { error: `Claude's settings at ${settingsPath} are not valid JSON.` };
+    return { error: t('claude.routing.notJson.error', { file: settingsPath }) };
   }
 
   const env: Record<string, string> = {};

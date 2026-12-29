@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Launch, OneShotInput, OneShotResult } from '@volant/domain/contract/harness';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
@@ -38,11 +39,11 @@ export function parseOneShotOutput(stdout: string, task: string): OneShotResult 
   try {
     output = JSON.parse(stdout);
   } catch {
-    return { error: 'Claude returned output that is not JSON.' };
+    return { error: t('claude.triage.notJson.error') };
   }
 
   if (output?.is_error === true || (output?.subtype !== undefined && output.subtype !== 'success')) {
-    return { error: `Claude did not finish ${task} (${output.subtype ?? 'error'}): ${output.result ?? ''}`.trim() };
+    return { error: t('claude.triage.unfinished.error', { task, kind: output.subtype ?? 'error', why: output.result ?? '' }).trim() };
   }
 
   return { value: output?.structured_output };

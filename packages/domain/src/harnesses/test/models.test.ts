@@ -25,7 +25,7 @@ describe('resolveChoice', () => {
   });
 
   it('refuses a start no layer names a model for, saying whether the list was read, and keeps a custom ID', () => {
-    expect(resolveChoice('acme', [null, undefined, { effort: 'high' }], list)).toEqual({ error: 'No model is chosen. Choose one in Settings › Models and harnesses, then Retry.' });
+    expect(resolveChoice('acme', [null, undefined, { effort: 'high' }], list)).toEqual({ error: 'No model is chosen. Choose a model in Settings › Models and harnesses, then retry.' });
     expect(resolveChoice('acme', [{}], null)).toEqual({ error: 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Models and harnesses.' });
     expect(resolveChoice('acme', [{ model: { id: 'custom-9' }, effort: 'high' }], list)).toMatchObject({ launched: 'custom-9', effort: 'high' });
     expect(resolveChoice('acme', [{ model: { id: 'custom-9' }, effort: 'ultra' }], list)).toMatchObject({ effort: null });
@@ -43,8 +43,8 @@ describe('resolveChoice', () => {
     expect(resolveChoice('acme', [{ model: { id: 'big' } }], list)).toMatchObject({ requested: { id: 'big' }, launched: 'big-2' });
     expect(launchedId({ follow: 'small' }, list.models)).toBe('small-3');
     expect(launchedId({ follow: 'none' }, list.models)).toBeNull();
-    expect(resolveChoice('acme', [{ model: { follow: 'none' } }], list)).toEqual({ error: 'No listed model is the newest none. Choose another model, then Retry.' });
-    expect(resolveChoice('acme', [{ model: { follow: 'big' } }], null)).toEqual({ error: 'No listed model is the newest big. Choose another model, then Retry.' });
+    expect(resolveChoice('acme', [{ model: { follow: 'none' } }], list)).toEqual({ error: 'No listed model is the newest none. Choose another model, then retry.' });
+    expect(resolveChoice('acme', [{ model: { follow: 'big' } }], null)).toEqual({ error: 'No listed model is the newest big. Choose another model, then retry.' });
     // With no list read yet, a pinned ID's effort and speed are kept unchecked.
     expect(resolveChoice('acme', [{ model: { id: 'big-1' }, effort: 'ultra', speed: 'fast' }], null)).toMatchObject({ effort: 'ultra', speed: 'fast' });
     expect(resolveChoice('acme', [{ model: { follow: 'big' }, speed: 'fast' }], list)).toMatchObject({ speed: 'fast' });
@@ -168,7 +168,7 @@ describe('switchTarget', () => {
 
   it('switches a followed family to its newest listed ID, and refuses a family the list lacks', () => {
     expect(switchTarget({ model: { follow: 'big' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { follow: 'big' }, id: 'big-2' }, speed: 'standard' });
-    expect(switchTarget({ model: { follow: 'none' } }, running, all, switchList, 'Acme')).toEqual({ error: 'No listed model is the newest none. Choose another model, then Retry.' });
+    expect(switchTarget({ model: { follow: 'none' } }, running, all, switchList, 'Acme')).toEqual({ error: 'No listed model is the newest none. Choose another model, then retry.' });
   });
 
   it('checks an effort and speed against the model they run on, and keeps a custom ID unchecked against its own entry', () => {

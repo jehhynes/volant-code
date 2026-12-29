@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
 import { isCodexPermissionMode } from '../settings.js';
 import { createHash } from 'node:crypto';
@@ -13,8 +14,7 @@ import { answerRefusal } from '@volant/domain/conversation/permissions';
 import { redactCredentials } from '@volant/domain/reports/credential';
 import type { NativeRequest, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
-import { AppServerError, CODEX_RESTARTING, CodexRestarting, object } from '../app-server/appServer.js';
+import { AppServerError, CodexRestarting, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, networkAccess, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
 import type { AppServerRunner, TurnOverrides } from '../app-server/appServerRunner.js';
@@ -28,9 +28,6 @@ const AUTO_APPROVED = /^Automatic approval review approved\b/i;
 
 /** How long an interrupt waits for Codex to report its turn completed. */
 export const INTERRUPT_MS = 30_000;
-/** Why a dispatch was refused for a hold; the message goes back to the server's queue, never shown as an error. */
-const HELD = 'A permission request holds this message.';
-const UNKNOWN = 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.';
 const COMMAND = 'item/commandExecution/requestApproval';
 const FILE_CHANGE = 'item/fileChange/requestApproval';
 /** The decisions offered when Codex sends no `availableDecisions`, as on every file change (design §6.1, open question 2 built as (a)). */
@@ -38,12 +35,6 @@ const FALLBACK = new Map<string, readonly string[]>([
   [COMMAND, ['accept', 'cancel']],
   [FILE_CHANGE, ['accept', 'acceptForSession', 'cancel']],
 ]);
-/** Why a Codex card cannot be answered after an answer whose outcome is unknown. */
-const ANSWER_UNKNOWN = 'Volant Code does not know whether Codex got the answer; answer it in the Console.';
-/** The card for an approval Codex waits on that this server never saw on its current connection. */
-const UNSEEN = 'Codex waits on an approval Volant Code cannot see since its app-server restarted. Answer it in the Console.';
-/** Why an approval ended when Volant Code's connection to Codex was lost. */
-const LOST = "Volant Code's connection to Codex was lost.";
 /** How often a Deny and stop whose turn's end was missed rereads the thread. */
 const STOP_READ_MS = 5_000;
 /** The longest note a retry or warning makes. */
@@ -60,14 +51,14 @@ function threadGone(error: unknown): boolean {
  * (`~/.codex/rules/default.rules`, measured 2026-12-12); a network amendment, whose rule's place is not known, never.
  */
 export function approvalDecision(method: string, entry: unknown): Omit<PermissionDecision, 'id'> | null {
-  if (entry === 'accept') return { kind: 'allow-once', label: 'Allow once' };
-  if (entry === 'cancel') return { kind: 'deny', label: 'Deny and stop' };
-  if (entry === 'acceptForSession' && method === FILE_CHANGE) return { kind: 'allow-always', label: 'Allow these files for this session' };
+  if (entry === 'accept') return { kind: 'allow-once', label: t('harness.allowOnce.label') };
+  if (entry === 'cancel') return { kind: 'deny', label: t('codex.denyAndStop.label') };
+  if (entry === 'acceptForSession' && method === FILE_CHANGE) return { kind: 'allow-always', label: t('codex.allowFiles.label') };
   const pattern = object(object(entry)['acceptWithExecpolicyAmendment'])['execpolicy_amendment'];
 
   // Each token is its own code span, so `["echo", "a b"]` never reads as `["echo", "a", "b"]`; a token a code span cannot show is not offered.
   if (method === COMMAND && Array.isArray(pattern) && pattern.length > 0 && pattern.every((token) => typeof token === 'string' && token !== '' && !token.includes('`'))) {
-    return { kind: 'allow-always', label: `Allow commands that start with ${pattern.map((token) => `\`${token}\``).join(' ')} (saved in Codex's rules)` };
+    return { kind: 'allow-always', label: t('codex.allowCommands.tip', { commands: pattern.map((token) => `\`${token}\``).join(' ') }) };
   }
 
   return null;
@@ -136,7 +127,6 @@ export interface CodexConversationDeps {
   /** A switch of the session's model, effort or speed went with its message's `turn/start`: the server records it. */
   modelSwitched?(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
 }
-
 
 /** A switch as a `turn/start` carries it: the model's ID, the effort, and the service tier, null for the standard one (M193). */
 export function turnOverrides(to: ModelSwitch): TurnOverrides {
@@ -236,7 +226,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? this.restarting(); }
-  restarting(): string | null { return this.deps.appServer.restarting ? CODEX_RESTARTING : null; }
+  restarting(): string | null { return this.deps.appServer.restarting ? t('codex.restarting.error') : null; }
   close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); this.#running.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   /** The tool calls the session's launch runs now, as the turn row shows them; null for none. */
@@ -274,8 +264,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.#settings.set(session.id, { model, noted: differences });
     if (differences === (before?.noted ?? '')) return;
     const text = differences === ''
-      ? "The session's Codex settings are back to those Volant Code started it with."
-      : `The session's Codex settings changed outside Volant Code: ${differences}. Every later turn uses them, messages sent from here included.`;
+      ? t('codex.settingsBack.note')
+      : t('codex.settingsChanged.note', { changes: differences });
     this.deps.log(`session ${session.id}: ${text}`);
     this.#log(session).note(text);
   }
@@ -338,7 +328,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
           if (!this.#closed) this.deps.viewChanged();
           continue;
         }
-        const message = `Codex conversation unavailable: ${String(error)}`;
+        const message = t('codex.unavailable.error', { why: String(error) });
         if (this.#errors.get(session.id) !== message) this.deps.log(message, 'warn');
         this.#errors.set(session.id, message);
       }
@@ -385,7 +375,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   /** Refuses a request once the connection is another than `generation`. */
   #onConnection(generation: number): () => string | null {
-    return () => (this.deps.appServer.generation === generation ? null : 'The connection to Codex was replaced.');
+    return () => (this.deps.appServer.generation === generation ? null : t('codex.replaced.error'));
   }
 
   async #history(session: Session, check?: () => string | null): Promise<Json[]> {
@@ -432,7 +422,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       // A commentary message is progress within the turn, which the view dims.
       this.#log(session).reply(item['id'], item['text'], time, item['phase'] === 'commentary');
     } else if (item['type'] === 'contextCompaction') {
-      this.#log(session).note('Codex compacted the context.', null, `${session.id}-${item['id']}`);
+      this.#log(session).note(t('codex.compacted.note'), null, `${session.id}-${item['id']}`);
     }
   }
 
@@ -444,7 +434,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       // A request of no session's thread, as one with no thread or a sub-agent's, is never answered: the daemon is shared, and another client,
       // such as the session's terminal, may answer it, which a refusal from Volant Code could beat. An ended session's is left for the daemon
       // to replay once a resume rejoins its thread.
-      const unshown = `${String(event['method'])} ${String(params['threadId'] ?? 'no thread')}`;
+      const unshown = `${String(event['method'])} ${String(params['threadId'] ?? t('codex.noThread.error'))}`;
       if (session === null && event['id'] !== undefined && !this.#unshown.has(unshown)) {
         this.#unshown.add(unshown);
         this.deps.log(`Codex ${detectedVersion('codex') ?? '(version unknown)'} sent request ${String(event['method'])} for ${typeof params['threadId'] === 'string' ? `thread ${params['threadId']}` : 'no thread'}, which no session shows; Volant Code leaves it to Codex's other clients`, 'warn');
@@ -454,13 +444,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
     // A retry gets one note per turn; an error that ends the turn fails it through turn/completed.
     if (event['method'] === 'error') {
       const message = object(params['error'])['message'];
-      if (params['willRetry'] === true) this.#log(session).note(redactCredentials(`Codex is retrying: ${typeof message === 'string' ? message : 'an error'}`).slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
+      if (params['willRetry'] === true) this.#log(session).note(redactCredentials(t('codex.retrying.note', { why: typeof message === 'string' ? message : t('codex.anError.label') })).slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
       return;
     }
     // A warning is noted once per launch; an approval Codex's automatic review gave is not a warning, so it leaves no note.
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
       if (event['method'] === 'guardianWarning' && AUTO_APPROVED.test(params['message'])) return;
-      this.#log(session).note(redactCredentials(`Codex warns: ${params['message']}`).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
+      this.#log(session).note(redactCredentials(t('codex.warns.note', { text: params['message'] })).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
       return;
     }
     if (event['method'] === 'thread/settings/updated') {
@@ -515,7 +505,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const question = method === 'item/tool/requestUserInput';
       const questions = Array.isArray(params['questions']) ? params['questions'].map(object).map(q => ({ id: String(q['id']), question: String(q['question'] ?? q['header'] ?? ''), options: Array.isArray(q['options']) ? q['options'].map(o => String(object(o)['label'] ?? '')) : [], ...(q['isSecret'] === true ? { secret: true } : {}) })) : [];
       // Any other request, `item/permissions/requestApproval` too, shows what it asks and is answered in the terminal.
-      const title = [String(params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), params['permissions'] === undefined ? '' : JSON.stringify(params['permissions'])].filter(Boolean).join('\n\n');
+      const title = [String(params['reason'] ?? (question ? t('codex.hasQuestion.note') : t('codex.needsPermission.note'))), params['permissions'] === undefined ? '' : JSON.stringify(params['permissions'])].filter(Boolean).join('\n\n');
       this.#requests.set(id, { sessionId: session.id, connection, nativeId: event['id'], view: { shape: 'request', id, kind: question ? 'question' : 'unsupported', title, questions, decisions: [] } });
       this.deps.viewChanged();
     }
@@ -549,7 +539,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       decisions,
       // Choices left out, `decline` aside, which Codex's terminal shows as its No.
       more: [...entries.values()].some(entry => entry !== 'decline' && approvalDecision(method, entry) === null),
-      notNow: decisions.length === 0 ? 'Volant Code cannot answer this approval; answer it in the Console.' : null,
+      notNow: decisions.length === 0 ? t('codex.cannotAnswer.note') : null,
     };
     const approval: Approval = { sessionId: session.id, launch: session.launchId ?? null, connection, nativeId, method, params, entries, card, claimed: false, answered: false, ended: false };
 
@@ -568,7 +558,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       // An answer being sent is settled by its send's outcome; this server's own answer was noted where it was sent.
       if (approval.sessionId !== session.id || approval.nativeId !== nativeId || approval.connection !== connection || approval.claimed) continue;
       if (approval.answered) this.#approvals.delete(approval.card.id);
-      else this.#end(approval, { how: 'answered-elsewhere', where: 'another client' });
+      else this.#end(approval, { how: 'answered-elsewhere', where: t('codex.otherClient.label') });
     }
   }
 
@@ -593,7 +583,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     for (const approval of [...this.#approvals.values()]) {
       if (approval.claimed) continue;
       if (approval.answered) this.#approvals.delete(approval.card.id);
-      else this.#end(approval, { how: 'gone', why: LOST });
+      else this.#end(approval, { how: 'gone', why: t('codex.lost.error') });
     }
 
     // The new connection starts each file change again with its approval; a call running on the lost one is not heard to end.
@@ -619,7 +609,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
       if (approval.claimed || (session !== null && session.state !== 'ended' && (session.launchId ?? null) === approval.launch)) continue;
       if (approval.answered) this.#approvals.delete(approval.card.id);
-      else this.#end(approval, { how: 'gone', why: session === null || session.state === 'ended' ? 'The session ended.' : 'The session was launched again.' });
+      else this.#end(approval, { how: 'gone', why: session === null || session.state === 'ended' ? t('session.ended.error') : t('harness.launchedAgain.note') });
     }
   }
 
@@ -635,7 +625,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     const unseen = session.state === 'waiting' && session.stateDetail === PERMISSION_PROMPT && (connection === '' || this.#seen.get(session.id) !== connection);
 
     return open.length === 0 && unseen
-      ? [{ id: `unseen:${session.launchId ?? ''}:${session.stateAt}`, tool: 'Approval', summary: 'An approval Volant Code cannot see', detail: null, asker: { kind: 'main' }, why: null, since: session.stateAt, expires: null, decisions: [], more: false, notNow: UNSEEN }]
+      ? [{ id: `unseen:${session.launchId ?? ''}:${session.stateAt}`, tool: 'Approval', summary: t('codex.unseenApproval.label'), detail: null, asker: { kind: 'main' }, why: null, since: session.stateAt, expires: null, decisions: [], more: false, notNow: t('codex.unseen.note') }]
       : open;
   }
 
@@ -692,8 +682,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: AnswerGuard): Promise<void> {
     const approval = this.#approvals.get(id);
 
-    if (approval === undefined || approval.sessionId !== session.id || approval.launch !== (session.launchId ?? null) || approval.connection !== this.deps.appServer.connection) throw new Error('This prompt has changed; answer the card again.');
-    if (approval.claimed || approval.answered) throw new Error('Already answered');
+    if (approval === undefined || approval.sessionId !== session.id || approval.launch !== (session.launchId ?? null) || approval.connection !== this.deps.appServer.connection) throw new Error(t('conversation.answer.promptChanged.error'));
+    if (approval.claimed || approval.answered) throw new Error(t('harness.alreadyAnswered.error'));
     const refusal = answerRefusal(approval.card, answer) ?? guard.check();
 
     if (refusal !== null) throw new Error(refusal);
@@ -714,8 +704,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
       approval.claimed = false;
       if (unsent && this.#stopping.get(session.id) === stop) this.#stopping.delete(session.id);
-      if (approval.connection !== this.deps.appServer.connection) this.#end(approval, { how: 'gone', why: LOST });
-      else if (!unsent) approval.card = { ...approval.card, decisions: [], notNow: ANSWER_UNKNOWN };
+      if (approval.connection !== this.deps.appServer.connection) this.#end(approval, { how: 'gone', why: t('codex.lost.error') });
+      else if (!unsent) approval.card = { ...approval.card, decisions: [], notNow: t('codex.answerUnknown.error') };
       this.deps.viewChanged();
       throw error;
     }
@@ -730,14 +720,14 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     // A page of an older build answers an approval as a request; this build answers it only through its permission card.
-    if (this.#approvals.has(id) || [...this.#approvals.values()].some(approval => approval.sessionId === session.id && id.endsWith(`:${String(approval.nativeId)}`))) throw new Error('Reload the page to answer.');
+    if (this.#approvals.has(id) || [...this.#approvals.values()].some(approval => approval.sessionId === session.id && id.endsWith(`:${String(approval.nativeId)}`))) throw new Error(t('session.reloadToAnswer.error'));
     const request = this.#requests.get(id);
-    if (request === undefined || request.sessionId !== session.id || request.connection !== this.deps.appServer.connection) throw new Error('This Codex request is no longer pending.');
+    if (request === undefined || request.sessionId !== session.id || request.connection !== this.deps.appServer.connection) throw new Error(t('codex.requestGone.error'));
     if (request.view.kind === 'question') {
       const answers = object(answer);
-      if (request.view.questions.some(q => typeof answers[q.id] !== 'string' || String(answers[q.id]).trim() === '')) throw new Error('Answer every question.');
+      if (request.view.questions.some(q => typeof answers[q.id] !== 'string' || String(answers[q.id]).trim() === '')) throw new Error(t('codex.answerAll.error'));
       await this.deps.appServer.respond(request.nativeId, { answers: Object.fromEntries(request.view.questions.map(q => [q.id, { answers: [answers[q.id]] }])) });
-    } else throw new Error('Answer this Codex request in its terminal.');
+    } else throw new Error(t('codex.answerInTerminal.error'));
     this.#requests.delete(id);
   }
 
@@ -751,17 +741,17 @@ export class CodexConversationAdapter implements ConversationAdapter {
     try { reservation = await guard.reserve(); } catch (error) { return String(error); }
     if ('refused' in reservation) return reservation.refused;
     try {
-      const why = (reservation.current() ? null : SUPERSEDED) ?? guard.check();
+      const why = (reservation.current() ? null : t('harness.superseded.error')) ?? guard.check();
       if (why !== null) return why;
       const threadId = session.nativeSessionId;
-      if (threadId === null) return 'The session has no Codex thread yet.';
+      if (threadId === null) return t('codex.noThreadYet.error');
       const active = (await this.deps.runner.history(threadId)).filter((turn) => turn['status'] === 'inProgress');
-      if (active.length === 0) return 'No turn runs.';
+      if (active.length === 0) return t('session.noTurnRuns.error');
       const ended = active.map((turn) => new Promise<void>((resolve) => this.#interrupts.set(`${threadId} ${String(turn['id'])}`, resolve)));
       try {
-        for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] }, () => (reservation.current() ? null : SUPERSEDED) ?? guard.check());
+        for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] }, () => (reservation.current() ? null : t('harness.superseded.error')) ?? guard.check());
         let timer: NodeJS.Timeout | undefined;
-        const late = new Promise<string>((resolve) => { timer = setTimeout(() => resolve(`Codex did not end the turn within ${INTERRUPT_MS / 1000} seconds; whether it was interrupted is unknown.`), INTERRUPT_MS); });
+        const late = new Promise<string>((resolve) => { timer = setTimeout(() => resolve(t('codex.interruptSlow.error', { seconds: String(INTERRUPT_MS / 1000) })), INTERRUPT_MS); });
         const answer = await Promise.race([Promise.all(ended).then(() => null), late]);
         clearTimeout(timer);
         return answer;
@@ -769,7 +759,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
         for (const turn of active) this.#interrupts.delete(`${threadId} ${String(turn['id'])}`);
       }
     } catch (error) {
-      return `Codex interrupt failed: ${String(error)}`;
+      return t('codex.interruptFailed.error', { why: String(error) });
     } finally { reservation.release(); }
   }
 
@@ -781,10 +771,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
       if ('refused' in reservation) { done({ delivery: 'not-sent', error: reservation.refused }); return; }
       const held = reservation;
       // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch, or a Stop take the lane.
-      const refused = (): string | null => (held.current() ? null : SUPERSEDED) ?? guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
+      const refused = (): string | null => (held.current() ? null : t('harness.superseded.error')) ?? guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? t('codex.releasing.error') : null);
       // An open approval, or a turn its Deny and stop canceled that has not ended, holds the message, checked again at each dispatch.
       const holding: { hold: MessageHold | null } = { hold: null };
-      const check = (): string | null => refused() ?? ((holding.hold = guard.blocked?.() ?? null) === null ? null : HELD);
+      const check = (): string | null => refused() ?? ((holding.hold = guard.blocked?.() ?? null) === null ? null : t('codex.held.note'));
       try {
         const why = check();
         if (holding.hold !== null) { done({ delivery: 'held', hold: holding.hold }); return; }
@@ -800,13 +790,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
           const name = /^\/([^\s]+)/.exec(text)?.[1] ?? '';
           // A resumed session's first poll may not have listed its skills yet, so the list loads before the name is resolved.
           if (!this.#skillPaths.has(session.id)) {
-            try { await this.#skills(session); } catch (error) { done({ delivery: 'not-sent', error: `Codex did not list its skills for /${name}: ${String(error)}` }); return; }
+            try { await this.#skills(session); } catch (error) { done({ delivery: 'not-sent', error: t('codex.skillsUnread.error', { command: name, why: String(error) }) }); return; }
             const late = check();
             if (holding.hold !== null) { done({ delivery: 'held', hold: holding.hold }); return; }
             if (late !== null) { done({ delivery: 'not-sent', error: late }); return; }
           }
           const path = this.#skillPaths.get(session.id)?.get(name);
-          if (path === undefined) { done({ delivery: 'not-sent', error: `Codex does not offer /${name} here.` }); return; }
+          if (path === undefined) { done({ delivery: 'not-sent', error: t('codex.noCommand.error', { command: name }) }); return; }
           attachments.push({ type: 'skill', name, path });
           text = `$${text.slice(1)}`;
         }
@@ -814,9 +804,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
         // The operator's switch goes with this message's turn. The thread is the one stored now, as a message sent while the session started was
         // given it before its thread ID was known.
         const current = this.deps.store.sessions.session(session.id) ?? session;
-        if (current.nativeSessionId === null) { done({ delivery: 'not-sent', error: 'The session has not started its Codex thread yet.' }); return; }
+        if (current.nativeSessionId === null) { done({ delivery: 'not-sent', error: t('codex.notStarted.error') }); return; }
         // Codex takes no null effort (M193).
-        if (guard.switch?.effort === null) { done({ delivery: 'not-sent', error: 'Codex cannot clear the effort here; pick an effort.' }); return; }
+        if (guard.switch?.effort === null) { done({ delivery: 'not-sent', error: t('codex.cannotClearEffort.error') }); return; }
         await this.deps.runner.send(current.nativeSessionId, message.id, text, attachments, undefined, check, ...(guard.switch === undefined ? [] : [turnOverrides(guard.switch)]));
         if (guard.switch !== undefined) {
           this.deps.modelSwitched?.(session.id, current.launchId ?? null, guard.switch, null);
@@ -835,7 +825,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   resolve(message: ConversationMessage, _text: string, done: (outcome: DeliveryOutcome) => void, _guard: ResolveGuard): void {
-    if (message.pastedAt === null && message.delivery !== 'uncertain') { done({ delivery: 'not-sent', error: 'The server restarted before sending the message.' }); return; }
+    if (message.pastedAt === null && message.delivery !== 'uncertain') { done({ delivery: 'not-sent', error: t('codex.restartedUnsent.error') }); return; }
     void this.#settle(message, done);
   }
   async #settle(message: ConversationMessage, done: (outcome: DeliveryOutcome) => void): Promise<void> {
@@ -846,13 +836,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
         if (this.deps.store.conversations.message(message.id)?.delivery === 'sent') { done({ delivery: 'sent' }); return; }
       }
     } catch (error) { this.deps.log(`Codex delivery check failed: ${String(error)}`, 'warn'); }
-    done({ delivery: 'uncertain', error: UNKNOWN });
+    done({ delivery: 'uncertain', error: t('codex.deliveryUnknown.error') });
   }
 
   async #skills(session: Session): Promise<void> {
     const result = await this.deps.appServer.request('skills/list', { cwds: [session.cwd] });
     const skills = Array.isArray(result['data']) ? result['data'].flatMap(entry => Array.isArray(object(entry)['skills']) ? (object(entry)['skills'] as unknown[]).map(object) : []) : [];
     this.#skillPaths.set(session.id, new Map(skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string' && typeof s['path'] === 'string').map(s => [String(s['name']), String(s['path'])])));
-    this.#commands.set(session.id, [{ name: 'compact', description: 'Compact the conversation' }, ...skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string').map(s => ({ name: String(s['name']), description: String(s['description'] ?? '') }))]);
+    this.#commands.set(session.id, [{ name: 'compact', description: t('codex.compact.help') }, ...skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string').map(s => ({ name: String(s['name']), description: String(s['description'] ?? '') }))]);
   }
 }

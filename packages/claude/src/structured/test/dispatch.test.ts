@@ -87,7 +87,7 @@ describe("Claude's runner for both modes", () => {
   it('answers for a terminal runner that cannot resume, read activity or check leftovers', async () => {
     const { claude } = dispatcher();
 
-    expect(await claude.resumeHeld(terminalSession, 'auto', 'Task 1', 'L2', 'C')).toEqual({ error: 'The Code Mode runner cannot resume sessions.' });
+    expect(await claude.resumeHeld(terminalSession, 'auto', 'Task 1', 'L2', 'C')).toEqual({ error: 'This harness cannot resume sessions.' });
     expect(await claude.heldActivity('s2')).toEqual({ clients: 0, lastInputAt: null });
     expect(await claude.leftovers([{ pid: 900, created: '7' }])).toEqual([]);
 

@@ -123,7 +123,7 @@ describe('a structured start (§4, §5)', () => {
     const stuck = runnerOf({}, { access: { kill: async () => Promise.reject(new Error('The terminal host did not answer.')) } });
 
     stuck.holder.writeError = new HolderError('The terminal host refused it.', true);
-    expect(await stuck.runner.start(ACTION)).toEqual({ error: 'The first message did not reach Claude: The terminal host refused it. Ending it failed too: The terminal host did not answer.' });
+    expect(await stuck.runner.start(ACTION)).toEqual({ error: 'The first message did not reach Claude: The terminal host refused it. The process could not be ended either: The terminal host did not answer.' });
   });
 
   it('ends the leg when its stdout cannot be followed', async () => {
@@ -192,11 +192,11 @@ describe('a structured resume (§10.2, §10.3)', () => {
   it('refuses a session that never started, and one another Claude process runs or whose roster cannot be read, before spawning', async () => {
     const one = runnerOf({ roster: async () => [{ sessionId: 'native-1', pid: 31 }, { sessionId: 'other', pid: 32 }] });
 
-    expect(await resume(one, { nativeSessionId: null })).toEqual({ error: 'The session never started, so it cannot be resumed.' });
-    expect(await resume(one)).toEqual({ error: 'Another Claude process (pid 31) runs this session; close it first.' });
-    expect(await resume(runnerOf({ roster: async () => [{ sessionId: 'native-1' }] }))).toEqual({ error: 'Another Claude process runs this session; close it first.' });
-    expect(await resume(runnerOf({ roster: async () => ({ error: 'claude agents failed' }) }))).toEqual({ error: 'Volant Code could not check that no other Claude process runs this session: claude agents failed' });
-    expect(await resume(runnerOf({ roster: async () => Promise.reject(new Error('spawn claude ENOENT')) }))).toEqual({ error: 'Volant Code could not check that no other Claude process runs this session: spawn claude ENOENT' });
+    expect(await resume(one, { nativeSessionId: null })).toEqual({ error: 'The session never started, so the session cannot be resumed.' });
+    expect(await resume(one)).toEqual({ error: 'Another Claude process (pid 31) runs this session. Close that process first.' });
+    expect(await resume(runnerOf({ roster: async () => [{ sessionId: 'native-1' }] }))).toEqual({ error: 'Another Claude process runs this session. Close that process first.' });
+    expect(await resume(runnerOf({ roster: async () => ({ error: 'claude agents failed' }) }))).toEqual({ error: 'Could not check that no other Claude process runs this session: claude agents failed' });
+    expect(await resume(runnerOf({ roster: async () => Promise.reject(new Error('spawn claude ENOENT')) }))).toEqual({ error: 'Could not check that no other Claude process runs this session: spawn claude ENOENT' });
     expect(one.spawn).not.toHaveBeenCalled();
   });
 
@@ -242,7 +242,7 @@ describe('a structured session a stopped server left starting (revision 12)', ()
   it('fails and ends a session whose first message nothing shows, never sending it again', async () => {
     const one = leftStarting([]);
 
-    expect(await one.runner.reconcile(session({ state: 'starting' }))).toEqual({ sessionId: 's1', failed: 'The server stopped before the first message reached Claude, so the session was ended; start it again.' });
+    expect(await one.runner.reconcile(session({ state: 'starting' }))).toEqual({ sessionId: 's1', failed: 'The server stopped before the first message reached Claude, so the session was ended. Start the session again.' });
     expect(one.holder.exited).not.toBeNull();
     expect(one.types()).toEqual(['control_request']);
   });
@@ -253,10 +253,10 @@ describe('a structured session a stopped server left starting (revision 12)', ()
     const one = leftStarting([], { transcriptHas: () => arrived }, { access: { kill: async () => (++kills === 1 ? Promise.reject(new Error('The terminal host did not answer.')) : 0) } });
     const starting = session({ state: 'starting' });
 
-    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', pending: 'Volant Code could not tell that the first message reached Claude, nor end the session; it tries again. Ending it failed too: The terminal host did not answer.', attention: true });
+    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', pending: 'Volant Code could not tell that the first message reached Claude, nor end the session; it tries again. The process could not be ended either: The terminal host did not answer.', attention: true });
     // The first kill may still take effect, so the session is ended rather than taken as started.
     arrived = true;
-    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', failed: 'The server stopped before the first message reached Claude, so the session was ended; start it again.' });
+    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', failed: 'The server stopped before the first message reached Claude, so the session was ended. Start the session again.' });
     expect(kills).toBe(2);
     expect(one.types()).toEqual(['control_request']);
   });

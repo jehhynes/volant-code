@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
@@ -17,7 +18,7 @@ import { readMarkers, scriptPaths } from '../hooks/install.js';
 import { createPermissionLog } from '../terminal/permissions.js';
 import { createToolsLog } from '../terminal/tools.js';
 import type { TerminalPermissions } from '../terminal/permissions.js';
-import { CLAUDE_NOT_FOUND, failureOf } from '../exec.js';
+import { failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
 import { START_PROMPT } from '../view.js';
 import { heldOf } from './record.js';
@@ -37,9 +38,6 @@ export const CODE_MODE_IDLE_MS = 60 * 60_000;
 const POLL_MS = 1_000;
 const COLS = 120;
 const ROWS = 40;
-
-/** Why a structured leg does not start on a terminal host of protocol 3, which has no pipe programs (§13.2). */
-export const NO_PIPES = 'Structured sessions start once the terminal host restarts, after its last session ends.';
 
 /** The credential variables only Code Mode must drop. */
 const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY)$/i;
@@ -332,7 +330,7 @@ export interface CodeModeRunnerDeps {
 async function end(holder: HolderAccess, session: string, launch: string | null | undefined): Promise<string> {
   return holder.kill(session, launch ?? undefined).then(
     () => '',
-    (error: Error) => ` Ending it failed too: ${error.message}`,
+    (error: Error) => ` ${t('claude.endFailedToo.error', { why: error.message })}`,
   );
 }
 
@@ -406,7 +404,7 @@ export class CodeModeRunner implements SessionRunner {
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
     const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, { launchId, expected: launchId }, artifacts, codeMode);
     // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
-    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
+    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: t('harness.startUnconfirmed.error', { why }) });
 
     if ('error' in spawned) {
       return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
@@ -435,7 +433,7 @@ export class CodeModeRunner implements SessionRunner {
     fresh?: { name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
-      return { error: 'The session never started, so it cannot be resumed.' };
+      return { error: t('claude.neverStarted.error') };
     }
 
     const launchId = launch ?? this.newId();
@@ -477,11 +475,11 @@ export class CodeModeRunner implements SessionRunner {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
-      return { error: 'error' in found ? found.error : 'The terminal host did not start.' };
+      return { error: 'error' in found ? found.error : t('session.host.didNotStart.error') };
     }
 
     if (io === 'pipe' && !found.holder.pipes()) {
-      return { error: NO_PIPES };
+      return { error: t('claude.noPipes.error') };
     }
 
     const launch = this.deps.launch();
@@ -490,7 +488,7 @@ export class CodeModeRunner implements SessionRunner {
     if (isAbsolute(file) && !existsSync(file)) {
       this.deps.log?.(`Claude Code was not found at ${launch.file}.`, 'warn');
 
-      return { error: CLAUDE_NOT_FOUND, missing: true };
+      return { error: t('claude.notFound.error'), missing: true };
     }
 
     (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
@@ -510,7 +508,7 @@ export class CodeModeRunner implements SessionRunner {
     const credential = expected === null ? null : this.deps.credentials.issue(owner.session, expected, launchId);
 
     if (credential === null) {
-      return { error: 'The session changed while it started; try again.' };
+      return { error: t('harness.changedWhileStarting.error') };
     }
 
     try {
@@ -554,7 +552,7 @@ export class CodeModeRunner implements SessionRunner {
       if (this.deps.now() - startedAt >= CODE_MODE_START_MS) {
         const ended = await end(holder, sessionId, launchId);
 
-        return { error: `The session did not start within ${CODE_MODE_START_MS / 1000} seconds${unread === null ? '.' : `: ${unread}`}${ended}` };
+        return { error: `${unread === null ? t('claude.codeModeSlow.error', { seconds: CODE_MODE_START_MS / 1000 }) : t('claude.codeModeSlowWhy.error', { seconds: CODE_MODE_START_MS / 1000, why: unread })}${ended}` };
       }
 
       await this.deps.sleep(POLL_MS);
@@ -600,7 +598,7 @@ export class CodeModeRunner implements SessionRunner {
         return { error: failureOf({ code: entry.exitCode, stdout: '', stderr: lines, missing: true, timedOut: false }, 0, { cwd: entry.cwd }) };
       }
 
-      return { error: `Claude exited with code ${String(entry?.exitCode ?? null)} before the session started${lines === '' ? '.' : `: ${lines}`}` };
+      return { error: lines === '' ? t('claude.exitedBefore.error', { code: String(entry?.exitCode ?? null) }) : t('claude.exitedBeforeTail.error', { code: String(entry?.exitCode ?? null), tail: lines }) };
     }
 
     const marked = ownMarker(this.markerMap(), session) !== undefined;
@@ -612,7 +610,7 @@ export class CodeModeRunner implements SessionRunner {
     if (marked) {
       // The banner is drawn before the first hook runs; one more look covers output still on its way.
       if (markedAt !== null && this.deps.now() - markedAt >= POLL_MS) {
-        return { error: `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.${await end(holder, sessionId, session.launchId)}` };
+        return { error: `${t('claude.noCodeMode.error', { line: CODE_MODE_ON })}${await end(holder, sessionId, session.launchId)}` };
       }
 
       return { marked: true };
@@ -719,7 +717,7 @@ export class CodeModeRunner implements SessionRunner {
         if (evidence === null || 'off' in evidence) {
           const ended = await end(found.holder, session.id, session.launchId);
 
-          observed.push({ sessionId: session.id, state: 'failed', detail: `${evidence === null ? `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.` : evidence.off}${ended}`, ...tree });
+          observed.push({ sessionId: session.id, state: 'failed', detail: `${evidence === null ? t('claude.noCodeMode.error', { line: CODE_MODE_ON }) : evidence.off}${ended}`, ...tree });
           continue;
         }
       }
@@ -792,7 +790,7 @@ export class CodeModeRunner implements SessionRunner {
     const rows = await (this.deps.processes ?? (() => this.#processes.table()))();
 
     if (!Array.isArray(rows)) {
-      return { error: `The process table could not be read: ${rows.error}` };
+      return { error: t('claude.processesUnread.error', { why: rows.error }) };
     }
 
     return rows.some((row) => row.pid === program.pid && row.created === program.created) ? [program] : [];
@@ -821,7 +819,7 @@ export class CodeModeRunner implements SessionRunner {
 
     const failure = await (this.deps.killTree ?? ((pid: number) => this.#processes.killTree(pid)))(left[0]!.pid);
 
-    return failure === null ? null : { error: `Process ${left[0]!.pid} could not be ended: ${failure.error}` };
+    return failure === null ? null : { error: t('claude.processNotEnded.error', { pid: String(left[0]!.pid), why: failure.error }) };
   }
 
   /** A session a stopped server left starting is checked once with the holder; one it no longer holds failed to start. */
@@ -831,17 +829,17 @@ export class CodeModeRunner implements SessionRunner {
     return Promise.all(
       sessions.map(async (session): Promise<Reconciled> => {
         if (!('holder' in found)) {
-          return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'The server stopped while the session was starting.' };
+          return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: t('harness.serverStoppedStarting.error') };
         }
 
         const held = await found.holder.list().then((entries) => entries.some((one) => one.session === session.id), () => null);
 
         if (held === null) {
-          return { sessionId: session.id, pending: 'The terminal host did not answer.' };
+          return { sessionId: session.id, pending: t('harness.hostNoAnswer.error') };
         }
 
         if (!held || session.nativeSessionId === null || session.launchId == null) {
-          return { sessionId: session.id, failed: 'The server stopped while the session was starting.' };
+          return { sessionId: session.id, failed: t('harness.serverStoppedStarting.error') };
         }
 
         // The banner came long before a restarted server looks, so a marker without the evidence fails at once.
@@ -852,7 +850,7 @@ export class CodeModeRunner implements SessionRunner {
         }
 
         if (verdict === null || 'marked' in verdict) {
-          return { sessionId: session.id, pending: 'The session is still starting.' };
+          return { sessionId: session.id, pending: t('harness.stillStarting.error') };
         }
 
         if ('error' in verdict) {

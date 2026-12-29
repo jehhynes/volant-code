@@ -36,7 +36,7 @@ export function AnswersBubble({ text, answered }: { text: string; answered: read
       const asked = one === undefined ? null : plain(one.question.text).replace(/\s+/g, ' ');
       const split = asked !== null && rest.startsWith(`${asked} → `) ? asked.length : rest.indexOf(' → ');
       const said = split === -1 ? '' : rest.slice(split + 3);
-      const dismissed = said === 'No answer (dismissed)';
+      const dismissed = said === 'No answer (dismissed)'; // not UI text: the words of the answers' message
       const question = one === undefined ? (split === -1 ? rest : rest.slice(0, split)) : plain(questionBrief(one.question));
       const other = said.search(/(?:^|; )Comment: /);
       const picks = other === -1 ? said : said.slice(0, other);

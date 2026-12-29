@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
-import { CODEX_TERMINAL, NOT_THREAD, threadRecord } from '@volant/codex';
-import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@volant/claude';
+import { CODEX_TERMINAL, threadRecord } from '@volant/codex';
+import { CLAUDE_TERMINAL, heldRecord } from '@volant/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
@@ -221,11 +221,11 @@ describe('the page console stream', () => {
     expect(codex.events).toEqual([['unavailable', { reason: 'This Codex session has no thread yet, so it has no console.' }]]);
     expect(codex.ended()).toBe(1);
     expect(t.views).toEqual([]);
-    expect(noConsole(held({ harness: 'codex', harnessRecord: null }))).toBe(NOT_THREAD);
+    expect(noConsole(held({ harness: 'codex', harnessRecord: null }))).toBe(text('codex.notThread.note'));
     expect(noConsole(held())).toBeNull();
     // A Claude session Volant Code did not hold, such as one an earlier server ran in the background, has none, ended or not.
-    expect(noConsole(held({ harnessRecord: null, state: 'ended', harness: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
-    expect(noConsole(held({ harnessRecord: null, state: 'idle', harness: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
+    expect(noConsole(held({ harnessRecord: null, state: 'ended', harness: 'claude', nativeSessionId: 'n1' }))).toBe(text('harness.notHeld.note'));
+    expect(noConsole(held({ harnessRecord: null, state: 'idle', harness: 'claude', nativeSessionId: 'n1' }))).toBe(text('harness.notHeld.note'));
 
     // A Codex app-server session with a thread has its console: the view starts its Codex terminal.
     t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: 'thread-1' }));

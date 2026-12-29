@@ -1,7 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { appendFileSync } from 'node:fs';
 import { KEY_TRIES, commandOutput, typeCommands } from '../command.js';
 import type { CommandStep } from '../command.js';
@@ -90,11 +90,11 @@ describe('typeCommands', () => {
     const working = readFileSync(join(import.meta.dirname, 'fixtures', 'screens', 'focus-working.txt'), 'utf8').split(/\r?\n/);
     const cases: Array<[ReturnType<typeof commandTerminal>, Parameters<typeof io>[1], string]> = [
       [commandTerminal({ screen: working }), {}, 'Claude is working. Switch once its turn ends.'],
-      [commandTerminal({ screen: ASKS }), {}, 'Claude Code shows a prompt. Answer it in the Console, then switch.'],
-      [commandTerminal({ screen: idleWith('half typed') }), {}, 'The input box in the Console holds a draft. Send or clear it, then switch.'],
+      [commandTerminal({ screen: ASKS }), {}, 'Claude Code shows a prompt. Answer the prompt in the Console, then switch.'],
+      [commandTerminal({ screen: idleWith('half typed') }), {}, 'The input box in the Console holds a draft. Send or clear the draft, then switch.'],
       [commandTerminal({ keyAt: T0 - 500 }), {}, 'A key was just typed in the terminal. Try again in a moment.'],
       [commandTerminal(), { refused: 'The session ended.' }, 'The session ended.'],
-      [commandTerminal(), { lost: true }, SUPERSEDED],
+      [commandTerminal(), { lost: true }, t('harness.superseded.error')],
       [commandTerminal(), { check: () => 'The page now shows another conversation.' }, 'The page now shows another conversation.'],
     ];
 
@@ -192,7 +192,7 @@ describe('typeCommands', () => {
     const snapshot = terminal.snapshot;
     const ports = io(terminal, { current: () => reads < 2 }).io;
 
-    expect(await typeCommands([EFFORT], { ...ports, snapshot: () => (reads++, snapshot()) }, terminal.transcript)).toEqual({ took: 0, why: SUPERSEDED });
+    expect(await typeCommands([EFFORT], { ...ports, snapshot: () => (reads++, snapshot()) }, terminal.transcript)).toEqual({ took: 0, why: t('harness.superseded.error') });
     expect(terminal.written).toEqual([]);
   });
 });

@@ -533,8 +533,8 @@ describe('Code Mode resume and the resume guard', () => {
 
     h.guarded.add(id);
     h.act({ type: 'stop', workItemId: 1 });
-    h.act({ type: 'stop-failed', sessionId: id, reason: 'operator', message: 'Process 100 could not be ended: Access is denied.', shortId: `${id}-short`, leftovers: true });
-    expect(h.item(1).error).toBe('Stop failed: Process 100 could not be ended: Access is denied.');
+    h.act({ type: 'stop-failed', sessionId: id, reason: 'operator', message: 'Could not end process 100: Access is denied.', shortId: `${id}-short`, leftovers: true });
+    expect(h.item(1).error).toBe('Stop failed: Could not end process 100: Access is denied.');
     expect(h.store.sessions.session(id)!.lastTree).toEqual(TREE);
   });
 

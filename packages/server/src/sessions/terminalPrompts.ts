@@ -2,7 +2,7 @@ import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HeldInput, PromptKey, PromptScreen, TerminalPrompts } from '@volant/domain/contract/conversation';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
+import { NotWritten, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
 import { PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import type { PromptKeyPress } from '@volant/shared/routes/sessionInputRoutes';
@@ -130,7 +130,7 @@ export class PagePrompts {
     // Each key goes only while the press still holds the session's lane: a Stop can take it while the screen is read.
     const write = async (data: string, rev: number): Promise<void> => {
       if (!reservation.current()) {
-        throw new NotWritten(SUPERSEDED);
+        throw new NotWritten(t('harness.superseded.error'));
       }
 
       await this.deps.input.write(sessionId, data, rev);

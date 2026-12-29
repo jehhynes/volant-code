@@ -203,7 +203,7 @@ describe('HeldResume resume', () => {
 
     const none = ports(session());
 
-    expect(await new HeldResume({ ...none.ports, runner: { stop: none.runner.stop } }).resume('s1')).toBe('The runner cannot resume sessions.');
+    expect(await new HeldResume({ ...none.ports, runner: { stop: none.runner.stop } }).resume('s1')).toBe('This harness cannot resume sessions.');
   });
 
   it('refuses a session still running that the holder no longer lists, and reads the roster once the resume has left its lane', async () => {
@@ -213,7 +213,7 @@ describe('HeldResume resume', () => {
     });
     const h = ports(session({ state: 'running' }), { readRoster });
 
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending; try again in a moment.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending. Try again in a moment.');
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
     expect(readRoster).toHaveBeenCalledTimes(1);
     expect(await new HeldResume(h.ports).resume('s1')).toBeNull();
@@ -223,7 +223,7 @@ describe('HeldResume resume', () => {
   it('refuses a session the holder no longer lists even when the roster read after it fails', async () => {
     const h = ports(session({ state: 'starting' }), { readRoster: async () => Promise.reject(new Error('no roster')) });
 
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still starting; try again in a moment.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still starting. Try again in a moment.');
     await vi.waitFor(() => expect(h.logs).toContain('session s1: reading the roster after its resume was refused failed: no roster'));
   });
 
@@ -231,7 +231,7 @@ describe('HeldResume resume', () => {
     const readRoster = vi.fn(() => new Promise<void>(() => {}));
     const h = ports(session({ state: 'running' }), { readRoster });
 
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending; try again in a moment.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending. Try again in a moment.');
     expect(readRoster).toHaveBeenCalledTimes(1);
   });
 
@@ -239,10 +239,10 @@ describe('HeldResume resume', () => {
     const h = ports(session());
 
     h.runner.leftovers.mockResolvedValueOnce([{ pid: 100, created: 'a' }, { pid: 101, created: 'b' }]);
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 still has 2 processes from its previous run (pids 100, 101). Stop them or wait for them to end.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 still has 2 processes from its previous run (pids 100, 101). Stop the processes or wait for the processes to end.');
     expect(h.guarded.get('s1')).toEqual([100, 101]);
     h.runner.leftovers.mockResolvedValueOnce([{ pid: 100, created: 'a' }]);
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 still has 1 process from its previous run (pid 100). Stop them or wait for them to end.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 still has 1 process from its previous run (pid 100). Stop the process or wait for the process to end.');
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
   });
 
@@ -269,7 +269,7 @@ describe('HeldResume resume', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
 
     h.runner.leftovers.mockImplementationOnce(async () => (h.expire(), await held, []));
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds; try again.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds. Try again.');
     release();
     await new Promise((resolve) => setImmediate(resolve));
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('HeldResume resume', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
 
     h.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => (h.expire(), await held, { launchId: launchId! }));
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds; it may still start. Try again in a moment.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds. The session may still start. Try again in a moment.');
     // Unconfirmed, so the roster read that finds the process confirms its credential.
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2', confirmed: false }]);
     release();
@@ -316,7 +316,7 @@ describe('HeldResume resume', () => {
       newer.sessions.set('s1', session({ state: 'idle', launchId: 'launch-9' }));
       return { launchId: launchId! };
     });
-    expect(await new HeldResume(newer.ports).resume('s1')).toEqual('Session native-1 changed while it resumed; try again.');
+    expect(await new HeldResume(newer.ports).resume('s1')).toEqual('Session native-1 changed while it resumed. Try again.');
     expect(newer.runner.stop).not.toHaveBeenCalled();
     expect(newer.logs).toContain('session s1 finished resuming after it changed; its resume was ignored');
   });

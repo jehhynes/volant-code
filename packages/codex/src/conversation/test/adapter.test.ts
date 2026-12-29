@@ -339,7 +339,7 @@ describe("Codex's conversation adapter", () => {
     const named = card('item/fileChange/requestApproval', [{ acceptForSession: { scope: 'a' } }, 'toString', 'cancel'], 7);
 
     expect(named.decisions.map((one) => one.id)).toEqual(['d2']);
-    expect(card('item/fileChange/requestApproval', {}, 8)).toMatchObject({ decisions: [], notNow: 'Volant Code cannot answer this approval; answer it in the Console.' });
+    expect(card('item/fileChange/requestApproval', {}, 8)).toMatchObject({ decisions: [], notNow: 'Volant Code cannot answer this approval. Answer in the Console.' });
     expect(c.appServer.respond).not.toHaveBeenCalled();
   });
 
@@ -447,15 +447,15 @@ describe("Codex's conversation adapter", () => {
     c.reconnect('c2');
     expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([
       ['c1:1', { how: 'answered', kind: 'deny', from: 'Phone' }],
-      ['c1:2', { how: 'gone', why: "Volant Code's connection to Codex was lost." }],
+      ['c1:2', { how: 'gone', why: "The connection to Codex was lost." }],
     ]);
 
     // Codex still waits on the file change, which this server can no longer see.
     const unseen = `unseen:launch-1:${String(waiting.stateAt)}`;
 
-    expect(c.permissions.open(waiting)).toEqual([expect.objectContaining({ id: unseen, decisions: [], notNow: 'Codex waits on an approval Volant Code cannot see since its app-server restarted. Answer it in the Console.' })]);
+    expect(c.permissions.open(waiting)).toEqual([expect.objectContaining({ id: unseen, decisions: [], notNow: 'Codex waits on an approval that Volant Code cannot see since the Codex app-server restarted. Answer the approval in the Console.' })]);
     expect(c.permissions.blocker(waiting)).toEqual({ requestId: unseen });
-    await expect(c.permissions.answer(waiting, unseen, { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(c.permissions.answer(waiting, unseen, { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed. Answer the card again.');
 
     // The new connection's request 2 is another request.
     c.emit(approvals.fileChange);
@@ -543,7 +543,7 @@ describe("Codex's conversation adapter", () => {
     c.stored.set('s1', thread({ launchId: 'launch-2' }));
     expect(c.permissions.open(thread({ launchId: 'launch-2' }))).toEqual([]);
     expect(c.permissions.blocker(thread({ launchId: 'launch-2' }))).toBeNull();
-    await expect(c.permissions.answer(thread({ launchId: 'launch-2' }), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await expect(c.permissions.answer(thread({ launchId: 'launch-2' }), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed. Answer the card again.');
     await c.adapter.poll([thread({ launchId: 'launch-2' })]);
     expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([['c1:0', { how: 'gone', why: 'The session was launched again.' }]]);
     await c.adapter.poll([thread({ launchId: 'launch-2' })]);
@@ -585,14 +585,14 @@ describe("Codex's conversation adapter", () => {
     const c = setup();
 
     c.emit(approvals.command);
-    c.appServer.respond.mockRejectedValueOnce(new AppServerError('Codex disconnected; reopen the pending request.', false, true));
+    c.appServer.respond.mockRejectedValueOnce(new AppServerError('Codex disconnected. Open the pending request again.', false, true));
     await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('Codex disconnected');
     expect(c.permissions.open(thread())[0]).toMatchObject({ notNow: null, decisions: expect.arrayContaining([expect.objectContaining({ id: 'd0' })]) });
 
     c.appServer.respond.mockRejectedValueOnce(new Error('socket hung up'));
     await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('socket hung up');
-    expect(c.permissions.open(thread())[0]).toMatchObject({ decisions: [], notNow: 'Volant Code does not know whether Codex got the answer; answer it in the Console.' });
-    await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', { ...guard })).rejects.toThrow('Volant Code does not know whether Codex got the answer');
+    expect(c.permissions.open(thread())[0]).toMatchObject({ decisions: [], notNow: 'It is not known whether Codex got the answer. Answer in the Console.' });
+    await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', { ...guard })).rejects.toThrow('It is not known whether Codex got the answer');
     expect(c.ended).toEqual([]);
   });
 
@@ -631,7 +631,7 @@ describe("Codex's conversation adapter", () => {
     c.emit(settings('gpt-a'));
 
     expect(c.written).toEqual([
-      's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
+      's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses the changed settings, also for messages you send here.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',
     ]);
   });
@@ -667,7 +667,7 @@ describe("Codex's conversation adapter", () => {
     expect(await c.send(thread(), c.message('m4'), '/nope', { command: true })).toEqual({ delivery: 'not-sent', error: 'Codex does not offer /nope here.' });
     expect(await c.send(thread(), c.message('m5'), 'hi', { check: () => 'Session ended.' })).toEqual({ delivery: 'not-sent', error: 'Session ended.' });
     c.stored.set('s1', thread({ releasing: true }));
-    expect(await c.send(thread(), c.message('m6'), 'hi')).toEqual({ delivery: 'not-sent', error: 'This session is being released. Open it again before sending.' });
+    expect(await c.send(thread(), c.message('m6'), 'hi')).toEqual({ delivery: 'not-sent', error: 'This session is being released. Open the session again before you send.' });
     expect(c.runner.send).toHaveBeenCalledTimes(2);
   });
 
@@ -713,7 +713,7 @@ describe("Codex's conversation adapter", () => {
     const c = setup();
     const models = c.adapter.models;
 
-    expect(await c.send(thread(), c.message('m1'), 'hello', { switch: { effort: null } })).toEqual({ delivery: 'not-sent', error: 'Codex cannot clear the effort here; pick an effort.' });
+    expect(await c.send(thread(), c.message('m1'), 'hello', { switch: { effort: null } })).toEqual({ delivery: 'not-sent', error: 'Codex cannot clear the effort here. Choose an effort.' });
     expect(c.runner.send).not.toHaveBeenCalled();
     expect(models.running(thread())).toMatchObject({ model: 'gpt-a', effort: null });
     c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { model: 'gpt-b', effort: 'high', serviceTier: 'default', approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } } } });
@@ -756,7 +756,7 @@ describe("Codex's conversation adapter", () => {
     expect(c.written).toEqual([`s1 message native-message m2 ${(userItem['content'] as Json[])[0]!['text'] as string}`]);
 
     c.runner.send.mockRejectedValueOnce(new Error('lost connection'));
-    expect(await c.send(thread(), c.message('m3'), 'hello')).toEqual({ delivery: 'uncertain', error: 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.' });
+    expect(await c.send(thread(), c.message('m3'), 'hello')).toEqual({ delivery: 'uncertain', error: 'Codex did not confirm the message. Volant Code will check Codex\'s history. Check the terminal before you send the message again.' });
 
     // A message a stopped server left before writing it was never sent; one it may have written is settled the same way.
     const restarted = await new Promise<DeliveryOutcome>((done) => c.adapter.resolve(c.message('m4'), 'x', done, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) }));

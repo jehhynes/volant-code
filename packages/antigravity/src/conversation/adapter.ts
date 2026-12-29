@@ -1,5 +1,7 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { fromAnotherSession } from '@volant/domain/conversation/conversation';
 import type {
@@ -25,7 +27,7 @@ import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
 import { auditShape } from '@volant/core/shapes';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import type { InterruptIo } from '@volant/core/terminal/escape';
-import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
+import { AgyInput, interruptAgy, pasteText } from '../terminal/input.js';
 import { runsVariant, switchVariant } from '../terminal/switch.js';
 import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
 import { AgyPermissions } from '../sessions/permissions.js';
@@ -78,16 +80,10 @@ interface Read {
   noted: Set<keyof TranscriptSigns>;
 }
 
-/** Why a structured session does not switch into or out of Bypass permissions in place. */
-const BYPASS_RESTARTS = 'Antigravity enters or leaves Bypass permissions only by restarting the session.';
-
-/** The note after a reply an interrupt canceled partway. */
-const CUT = 'Interrupted: the reply above was cut off.';
-
-/** The notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */
-const NOTES: Record<keyof TranscriptSigns, string> = {
-  unrecognized: 'Unrecognized Antigravity transcript format: some steps could not be read; the Console shows them.',
-  split: 'Another Antigravity window is writing this conversation; its history may be split.',
+/** The keys of the notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */
+const NOTES: Record<keyof TranscriptSigns, PlainKey> = {
+  unrecognized: 'antigravity.transcript.unrecognized.note',
+  split: 'antigravity.transcript.split.note',
 };
 
 /**
@@ -115,7 +111,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
    * Console still reaches the session from its hooks.
    */
   readonly models: ModelSwitching = {
-    switches: (session) => (session.nativeSessionId === null ? { readOnly: 'The session has not reported its conversation yet.' } : { model: true, effort: true, speed: false }),
+    switches: (session) => (session.nativeSessionId === null ? { readOnly: t('antigravity.notReported.note') } : { model: true, effort: true, speed: false }),
     running: (session) => {
       if (structured(session)) {
         const variant = this.deps.observer.acp(session.launchId)?.variant;
@@ -128,7 +124,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
     switch: async (session, to, guard) => {
       const current = this.models.running(session);
       const model = to.model?.id ?? current?.model ?? session.launched;
-      if (!model) throw new Error('Choose a model.');
+      if (!model) throw new Error(t('harness.chooseModel.error'));
       const effort = to.effort === undefined ? (current?.effort ?? session.effort ?? null) : to.effort;
       const variant = variantOf(model, effort);
 
@@ -168,14 +164,14 @@ export class AgyConversationAdapter implements ConversationAdapter {
     },
     restarts: (session, mode) => (mode === 'bypassPermissions') !== (session.permissionMode === 'bypassPermissions'),
     switch: async (session, mode) => {
-      if (this.permissionsConfig.restarts!(session, mode)) throw new Error(BYPASS_RESTARTS);
+      if (this.permissionsConfig.restarts!(session, mode)) throw new Error(t('antigravity.bypassRestarts.note'));
       await this.#pipe(session).setPermissionMode(agyMode(mode));
     },
   };
 
   #pipe(session: Session) {
     const pipe = this.deps.observer.acp(session.launchId);
-    if (!pipe || pipe.conversation !== session.nativeSessionId) throw new Error('Antigravity is reconnecting. Try again once the session is ready.');
+    if (!pipe || pipe.conversation !== session.nativeSessionId) throw new Error(t('antigravity.reconnecting.error'));
     return pipe;
   }
 
@@ -184,7 +180,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
     if ('refused' in lane) throw new Error(lane.refused);
     try {
       const reason = guard.check();
-      if (reason !== null || !lane.current()) throw new Error(reason ?? 'The session changed.');
+      if (reason !== null || !lane.current()) throw new Error(reason ?? t('harness.sessionChanged.error'));
       await run();
     } finally {
       lane.release();
@@ -400,7 +396,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
       } else if (item?.kind === 'reply') {
         sink.reply(stepId(conversation, step.index), item.text, step.at, item.aside);
         // Each note is written once, however often the transcript is read.
-        if (item.cut === true) sink.note(CUT, null, `${session.id}-${stepId(conversation, step.index)}-cut`);
+        if (item.cut === true) sink.note(t('antigravity.cut.note'), null, `${session.id}-${stepId(conversation, step.index)}-cut`);
       } else if (item?.kind === 'note') {
         sink.note(item.text, null, `${session.id}-${stepId(conversation, step.index)}`);
       } else if (item?.kind === 'compaction') {
@@ -412,15 +408,15 @@ export class AgyConversationAdapter implements ConversationAdapter {
         const before = read.steps[nth - 1];
         const typed = before === undefined ? null : stepItem(before);
 
-        sink.note(`Antigravity compacted the context${typed?.kind === 'message' && /^\/compact\b/.test(typed.text) ? ' at your request' : ''}.`, null, `${session.id}-${stepId(conversation, step.index)}`);
+        sink.note(t(typed?.kind === 'message' && /^\/compact\b/.test(typed.text) ? 'antigravity.compactedAsked.note' : 'antigravity.compacted.note'), null, `${session.id}-${stepId(conversation, step.index)}`);
       }
     }
 
     for (const sign of ['unrecognized', 'split'] as const) {
       if (read.signs[sign] !== false && read.signs[sign] !== 0 && !read.noted.has(sign)) {
         read.noted.add(sign);
-        sink.note(NOTES[sign]);
-        this.ports.log(`session ${session.id}: ${NOTES[sign]}`, 'warn');
+        sink.note(t(NOTES[sign]));
+        this.ports.log(`session ${session.id}: ${t(NOTES[sign])}`, 'warn');
       }
     }
   }
@@ -494,7 +490,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
         }
         const pipe = this.#pipe(session);
         if (pipe.questions().length || pipe.cards().length || (guard.fromSession && pipe.marker()?.observed?.state === 'running')) {
-          outcome = { delivery: 'held', hold: { on: 'session', reason: 'Antigravity is busy' } };
+          outcome = { delivery: 'held', hold: { on: 'session', reason: t('antigravity.busy.status') } };
           return;
         }
         const at = this.ports.now();
@@ -515,7 +511,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
         mkdirSync(this.deps.messages, { recursive: true });
         writeFileSync(join(this.deps.messages, `${message.id}.md`), full);
       } catch (error) {
-        done({ delivery: 'not-sent', error: `Volant Code could not write the message for Antigravity to read: ${String(error)}` });
+        done({ delivery: 'not-sent', error: t('antigravity.messageNotWritten.error', { why: String(error) }) });
         return;
       }
     }
@@ -561,7 +557,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
       return;
     }
 
-    done({ delivery: 'uncertain', error: UNCONFIRMED });
+    done({ delivery: 'uncertain', error: t('antigravity.unconfirmed.error') });
   }
 
   commands(): [] {
@@ -569,7 +565,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   cannotSend(session: Session): string | null {
-    return session.nativeSessionId === null && session.state !== 'starting' ? 'The session never reported its conversation, so it takes no messages.' : null;
+    return session.nativeSessionId === null && session.state !== 'starting' ? t('antigravity.noMessages.note') : null;
   }
 
   interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {

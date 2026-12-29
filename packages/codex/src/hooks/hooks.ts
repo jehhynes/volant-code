@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { isNodeCommand } from '@volant/domain/settings/settings';
 import { sameScript, scriptFolder } from '@volant/core/folders/hookFolders';
 
@@ -82,17 +83,17 @@ function readHooks(text: string | null): { root: Record<string, unknown>; hooks:
       const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
 
       if (!isRecord(parsed)) {
-        return { error: 'Codex hooks.json is not a JSON object, so Volant Code left it alone.' };
+        return { error: t('codex.hooks.notObject.error') };
       }
 
       root = parsed;
     } catch {
-      return { error: 'Codex hooks.json is not valid JSON, so Volant Code left it alone.' };
+      return { error: t('codex.hooks.notJson.error') };
     }
   }
 
   if (root['hooks'] !== undefined && !isRecord(root['hooks'])) {
-    return { error: 'The hooks entry of Codex hooks.json is not an object, so Volant Code left it alone.' };
+    return { error: t('codex.hooks.badHooks.error') };
   }
 
   const hooks: Record<string, unknown> = { ...((root['hooks'] as Record<string, unknown> | undefined) ?? {}) };
@@ -102,7 +103,7 @@ function readHooks(text: string | null): { root: Record<string, unknown>; hooks:
     return !Array.isArray(groups) || !groups.every((group) => isRecord(group) && Array.isArray(group['hooks']));
   });
 
-  return odd === undefined ? { root, hooks } : { error: `The ${odd} entry of Codex hooks.json is not a list of hook groups, so Volant Code left it alone.` };
+  return odd === undefined ? { root, hooks } : { error: t('codex.hooks.badGroups.error', { entry: odd }) };
 }
 
 /** Removes each entry `remove` picks from `hooks`, with its group when nothing else is left in it and its event when no group is; whether any did. */
@@ -166,7 +167,7 @@ export function planCodexHooks(
     const groups = hooks[event] === undefined ? [] : hooks[event];
 
     if (!Array.isArray(groups)) {
-      return { error: `The ${event} entry of Codex hooks.json is not a list, so Volant Code left it alone.` };
+      return { error: t('codex.hooks.badList.error', { entry: event }) };
     }
 
     const entry = hookEntry(command, timeout);

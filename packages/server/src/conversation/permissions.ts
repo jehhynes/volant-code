@@ -1,7 +1,6 @@
 import { t } from '@volant/shared/language/serverTexts';
 import type { ConversationAdapter, HeldInput } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
@@ -72,7 +71,7 @@ export class PermissionAnswers {
       const check = (): string | null => {
         const now = this.deps.session(session.id);
 
-        return !reservation.current() ? SUPERSEDED : scope.recheck() !== null ? t('session.pageMoved.error') : now === null || now.state === 'ended' ? t('session.ended.error') : (now.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : null;
+        return !reservation.current() ? t('harness.superseded.error') : scope.recheck() !== null ? t('session.pageMoved.error') : now === null || now.state === 'ended' ? t('session.ended.error') : (now.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : null;
       };
       try {
         await permissions.answer(session, requestId, { decision, ...(reason === undefined || reason.trim() === '' ? {} : { reason }) }, this.deps.device(scope.key), { check });

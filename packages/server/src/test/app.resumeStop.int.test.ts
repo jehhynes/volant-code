@@ -186,7 +186,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
     await vi.waitFor(async () => expect(await offers()).not.toContain('stop'), withinTest());
 
     if (phase === 'an end in progress') {
-      expect(await resume()).toEqual({ status: 409, body: { error: 'Session s1-short still has 1 process from its previous run (pid 77). Stop them or wait for them to end.' } });
+      expect(await resume()).toEqual({ status: 409, body: { error: 'Session s1-short still has 1 process from its previous run (pid 77). Stop the process or wait for the process to end.' } });
       await vi.waitFor(async () => expect(await offers()).toContain('stop'), withinTest());
       expect(await pressStop()).toEqual({ status: 200, body: { done: true } });
     } else {

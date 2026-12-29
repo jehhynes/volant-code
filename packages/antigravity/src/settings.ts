@@ -25,11 +25,8 @@ export function sharedMode(native: string): string {
   return native === 'accept-edits' ? 'acceptEdits' : native;
 }
 
-/** What the On switch adds off Windows, where launches carry no report rule (`launchSettings`). */
-export const REPORT_PROMPT_NOTE = 'Reports can ask for permission. Windows terminal sessions include an allow rule for their own reports.';
-
 export function agySettings(platform: string | undefined = hostPlatform()): HarnessSettings {
-  const program = programFields('Antigravity CLI').map((field) => (platform === 'win32' || field.key !== ENABLED_KEY ? field : { ...field, help: `${field.help} ${REPORT_PROMPT_NOTE}` }));
+  const program = programFields('Antigravity CLI').map((field) => (platform === 'win32' || field.key !== ENABLED_KEY ? field : { ...field, help: `${field.help} ${t('settings.antigravity.enabled.reports.help')}` }));
 
   return {
     fields: [

@@ -617,7 +617,7 @@ describe('ConversationService', () => {
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.', context: null }], items: [] });
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so the session takes no messages here.', context: null }], items: [] });
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
     expect(await sendVia(service, { ...body, launch: null, text: 'Hello' })).toMatchObject({ status: 409 });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);

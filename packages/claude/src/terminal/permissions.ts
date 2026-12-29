@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { closeSync, constants, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LiveState } from '@volant/domain/contract/harness';
@@ -85,15 +86,31 @@ export type LeftHow = 'answered' | 'answered-elsewhere' | 'withdrawn' | 'gone';
 
 /** Why a card cannot be answered from the page now (design §5.2). */
 export const NOT_NOW = {
-  later: 'Claude shows one prompt at a time; this one comes after the one on screen.',
-  unrecognized: 'Volant Code does not recognize this prompt; answer in the Console.',
-  twice: 'Two identical requests are open; answer in the Console.',
-  unreadable: 'The terminal cannot be read now; answer in the Console.',
-  reading: 'Reading the terminal…',
-  answering: 'Volant Code is answering this prompt.',
-  stalled: "Volant Code's answer stopped partway; finish it in the Console.",
-  unmatched: 'Volant Code cannot tell this prompt is the request it logged; answer in the Console.',
-} as const;
+  get later() {
+    return t('claude.prompt.later.note');
+  },
+  get unrecognized() {
+    return t('harness.prompt.unrecognized.note');
+  },
+  get twice() {
+    return t('claude.prompt.twice.note');
+  },
+  get unreadable() {
+    return t('harness.prompt.unreadable.note');
+  },
+  get reading() {
+    return t('claude.prompt.reading.status');
+  },
+  get answering() {
+    return t('harness.prompt.answering.status');
+  },
+  get stalled() {
+    return t('harness.prompt.stalled.note');
+  },
+  get unmatched() {
+    return t('claude.prompt.unmatched.note');
+  },
+};
 
 /** A permission request of a terminal launch, from its `ask` line. */
 export interface TrackedRequest {
@@ -175,7 +192,7 @@ export function launchPermissions(launch: string, sessionId: string | null, line
         at: time(line['at']),
         current,
         status: current ? 'open' : 'ended',
-        end: current ? null : { how: 'gone', why: 'The conversation was cleared.' },
+        end: current ? null : { how: 'gone', why: t('claude.cleared.note') },
         noted: false,
         claimed: false,
         stalled: false,
@@ -197,7 +214,7 @@ export function launchPermissions(launch: string, sessionId: string | null, line
     if (line['e'] === 'release') request.claimed = false;
     if (line['e'] === 'stalled') [request.claimed, request.stalled] = [false, true];
     if (line['e'] === 'noted') request.noted = true;
-    if (line['e'] === 'sent') [request.claimed, request.sent] = [false, { kind: decisionKind(line['kind']), from: text(line['from']) ?? 'Volant Code', at: time(line['at']) }];
+    if (line['e'] === 'sent') [request.claimed, request.sent] = [false, { kind: decisionKind(line['kind']), from: text(line['from']) ?? t('common.product.label'), at: time(line['at']) }];
   }
 
   for (const line of lines.filter((one) => one['e'] === 'left')) {
@@ -210,12 +227,12 @@ export function launchPermissions(launch: string, sessionId: string | null, line
       request.claimed = false;
       request.end =
         how === 'answered'
-          ? { how: 'answered', kind: decisionKind(line['kind']), from: text(line['from']) ?? 'Volant Code' }
+          ? { how: 'answered', kind: decisionKind(line['kind']), from: text(line['from']) ?? t('common.product.label') }
           : how === 'answered-elsewhere'
-            ? { how: 'answered-elsewhere', where: 'the Console' }
+            ? { how: 'answered-elsewhere', where: t('harness.theConsole.note') }
             : how === 'withdrawn'
-              ? { how: 'withdrawn', why: 'The agent was stopped.' }
-              : { how: 'gone', why: 'The prompt left the terminal.' };
+              ? { how: 'withdrawn', why: t('claude.agentStopped.note') }
+              : { how: 'gone', why: t('claude.promptLeft.note') };
 
       if (line['idle'] === true) {
         idleSince = Math.max(idleSince ?? 0, time(line['at']));
@@ -372,7 +389,7 @@ export function requestCard(request: TrackedRequest, answerable: { dialog: ReadD
       kind: option.kind === 'deny-field' ? ('deny' as const) : option.kind,
       label: option.label,
       // A Deny's words go through a field: Tab-amend on a plain No.
-      ...(option.kind === 'deny-field' || (option.kind === 'deny' && dialog?.amend === true) ? { reason: { placeholder: 'Reason for Deny (optional)' } } : {}),
+      ...(option.kind === 'deny-field' || (option.kind === 'deny' && dialog?.amend === true) ? { reason: { placeholder: t('harness.denyReason.placeholder') } } : {}),
     }],
   );
 
@@ -381,7 +398,7 @@ export function requestCard(request: TrackedRequest, answerable: { dialog: ReadD
     tool: request.tool,
     summary: requestSummary(request),
     detail: 'dialog' in answerable ? requestDetail(request) : (answerable.screen ?? requestDetail(request)),
-    asker: request.agent === null ? { kind: 'main' } : { kind: 'agent', label: `${request.agentType || 'background'} agent` },
+    asker: request.agent === null ? { kind: 'main' } : { kind: 'agent', label: t('claude.agent.label', { type: request.agentType || 'background' }) },
     why: null,
     since: request.at,
     expires: dialog?.expires ?? null,
@@ -575,7 +592,7 @@ export class TerminalPermissions {
 
       if (request.stalled) return requestCard(request, { notNow: NOT_NOW.stalled, screen: lines });
       if (request.claimed || request.sent !== null) return requestCard(request, { notNow: NOT_NOW.answering });
-      if (screen === undefined) return requestCard(request, { notNow: NOT_NOW.reading });
+      if (screen === undefined) return { ...requestCard(request, { notNow: NOT_NOW.reading }), reading: true };
       if (screen === 'unreadable') return requestCard(request, { notNow: NOT_NOW.unreadable });
       if (!shownBy.includes(request)) return requestCard(request, { notNow: NOT_NOW.later });
       if (shownBy.length > 1) return requestCard(request, { notNow: NOT_NOW.twice, screen: lines });
@@ -603,7 +620,7 @@ export class TerminalPermissions {
     const request = this.view(session)?.requests.find((one) => one.id === id);
 
     if (launch == null || request === undefined || request.status !== 'open') {
-      throw new Error(request === undefined ? 'This prompt has changed; answer the card again.' : 'Already answered');
+      throw new Error(request === undefined ? t('conversation.answer.promptChanged.error') : t('harness.alreadyAnswered.error'));
     }
 
     const refusal = answerRefusal(this.cards(session).find((one) => one.id === id), answer);
@@ -624,11 +641,11 @@ export class TerminalPermissions {
       open.filter((one) => shows(dialog, one)).map((one) => one.id).join() !== id ||
       !identifies(dialog, request)
     ) {
-      throw new Error('This prompt has changed; answer the card again.');
+      throw new Error(t('conversation.answer.promptChanged.error'));
     }
 
     if (this.#claims.has(id) || !appendLine(permissionLogPath(this.ports.volantFolder, launch), { e: 'claim', id })) {
-      throw new Error('Volant Code could not claim this prompt; answer it in the Console.');
+      throw new Error(t('claude.prompt.notClaimed.error'));
     }
 
     this.#claims.add(id);

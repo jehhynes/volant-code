@@ -12,7 +12,6 @@ import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
-import { SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
@@ -160,7 +159,7 @@ describe('Code Mode sessions', () => {
 
       context.entries.splice(0, 1);
       // Roster reads leave a session out while its resume runs in the lane, so the refused resume reads the roster once it has left the lane.
-      expect(await resumeOf(context, 's1')).toEqual('Session s1-short is still ending; try again in a moment.');
+      expect(await resumeOf(context, 's1')).toEqual('Session s1-short is still ending. Try again in a moment.');
       expect(codeMode.resumes).toEqual([]);
       await vi.waitFor(() => expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended' }));
       expect(await resumeOf(context, 's1')).toBeNull();
@@ -170,7 +169,7 @@ describe('Code Mode sessions', () => {
       const other = await holding(still);
 
       other.entries.splice(0, 1);
-      expect(await resumeOf(other, 's1')).toEqual('Session s1-short is still ending; try again in a moment.');
+      expect(await resumeOf(other, 's1')).toEqual('Session s1-short is still ending. Try again in a moment.');
       expect(still.resumes).toEqual([]);
       // Joins the read the refusal started and repeats it; the roster still lists the session live, so neither ends it.
       await other.services.roster.read();
@@ -485,14 +484,14 @@ describe('Code Mode sessions', () => {
 
       endIt(context);
       context.store.sessions.updateSession('s1', { lastTree: [{ pid: 100, created: '1' }, { pid: 101, created: '2' }, { pid: 102, created: '3' }] });
-      expect(await resumeOf(context, 's1')).toEqual('Session s1-short still has 2 processes from its previous run (pids 100, 101). Stop them or wait for them to end.');
+      expect(await resumeOf(context, 's1')).toEqual('Session s1-short still has 2 processes from its previous run (pids 100, 101). Stop the processes or wait for the processes to end.');
       expect(trees).toEqual([[{ pid: 100, created: '1' }, { pid: 101, created: '2' }, { pid: 102, created: '3' }]]);
 
       left = [{ pid: 100, created: '1' }];
-      expect(await resumeOf(context, 's1')).toEqual('Session s1-short still has 1 process from its previous run (pid 100). Stop them or wait for them to end.');
+      expect(await resumeOf(context, 's1')).toEqual('Session s1-short still has 1 process from its previous run (pid 100). Stop the process or wait for the process to end.');
 
-      left = { error: 'The process table could not be read: Access is denied.' };
-      expect(await resumeOf(context, 's1')).toEqual('The process table could not be read: Access is denied.');
+      left = { error: 'Could not read the process table: Access is denied.' };
+      expect(await resumeOf(context, 's1')).toEqual('Could not read the process table: Access is denied.');
 
       left = [];
       expect(await resumeOf(context, 's1')).toBeNull();
@@ -686,7 +685,7 @@ describe('Code Mode sessions', () => {
       };
       endIt(context);
 
-      expect(await resumeOf(context, 's1')).toEqual('The resume did not finish within 0.005 seconds; it may still start. Try again in a moment.');
+      expect(await resumeOf(context, 's1')).toEqual('The resume did not finish within 0.005 seconds. The session may still start. Try again in a moment.');
       // Recorded as uncertain: held again under the launch stored before the spawn, for the next roster read to decide.
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
       expect(context.logs).toContain('session s1: The resume did not finish within 0.005 seconds, so the next roster read decides whether it runs');
@@ -781,7 +780,7 @@ describe('Code Mode sessions', () => {
 
       expect(codeMode.stops).toEqual(['s1']);
       endIt(context);
-      expect(await context.services.held.reserve('s1', 'launch-1', 'send')).toEqual({ refused: SESSION_ENDED });
+      expect(await context.services.held.reserve('s1', 'launch-1', 'send')).toEqual({ refused: t('conversation.timeline.ended.note') });
       context.services.stop();
     });
 
@@ -810,7 +809,7 @@ describe('Code Mode sessions', () => {
       await vi.waitFor(() => expect(order).toEqual([]));
       ended();
 
-      expect(await reserving).toEqual({ refused: SESSION_ENDED });
+      expect(await reserving).toEqual({ refused: t('conversation.timeline.ended.note') });
       expect(order).toEqual(['stop s1', 'reserved']);
       context.services.stop();
     });

@@ -58,13 +58,13 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => {
 
   it('reports a server that refuses, exits or does not answer as a trust failure', async () => {
     expect(await trustHooks(NODE, OURS, {}, 10_000, [server({ initialize: { error: { message: 'no' } } })])).toBe("Codex did not trust Volant Code's hooks: no");
-    expect(await trustHooks(NODE, OURS, {}, 10_000, [server({ initialize: 'exit' })])).toBe("Codex did not trust Volant Code's hooks: Codex stopped before it answered the hook trust request.");
+    expect(await trustHooks(NODE, OURS, {}, 10_000, [server({ initialize: 'exit' })])).toBe("Codex did not trust Volant Code's hooks: Codex stopped before answering the hook trust request.");
     expect(await trustHooks(NODE, OURS, {}, 300, [server({ initialize: 'silent' })])).toBe("Codex did not trust Volant Code's hooks: Codex did not answer the hook trust request within 0.3 seconds.");
   });
 
   it('reports a Codex CLI that is not found as missing, not as a trust failure', async () => {
     const missing = join(dir, 'missing.exe');
 
-    expect(await trustHooks({ file: missing, args: [], program: missing }, OURS, {}, 10_000)).toBe('Codex was not found. Install it or set its path in Settings.');
+    expect(await trustHooks({ file: missing, args: [], program: missing }, OURS, {}, 10_000)).toBe('Codex was not found. Install Codex, or set its path in Settings.');
   });
 });

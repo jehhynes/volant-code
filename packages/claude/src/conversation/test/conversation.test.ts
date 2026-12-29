@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationChange } from '@volant/domain/contract/conversation';
-import { COPIED_HEAD_BYTES, SessionConversation, TAKEN_BACK, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
+import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, typedTogether } from '../conversation.js';
 import type { SessionConversationDeps } from '../conversation.js';
 import { TranscriptFile } from '../../transcript/file.js';
 import type { ScreenRead } from '../../terminal/screen.js';
@@ -815,7 +816,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     append(user('u1', T0, 'Go'), boundary('c1', { trigger: 'auto', preTokens: 341_900, postTokens: 30_100 }), boundary('c2', { trigger: 'manual', preTokens: 41_023 }), boundary('c3'), boundary('c4', { trigger: 'auto' }, { isSidechain: true }));
     conversation.readTranscript(fileOf(path));
-    const expected = ['Claude compacted the context automatically, from 342k to 30k tokens.', 'Claude compacted the context at your request, from 41k tokens.', 'Claude compacted the context.'];
+    const expected = ['Claude compacted the context automatically. Before: 342k tokens, after: 30k tokens.', 'Claude compacted the context at your request. Before: 41k tokens.', 'Claude compacted the context.'];
 
     expect(notes()).toEqual(expected);
     reader(store, 's1', 7, { now: () => T0, newId: () => 'x', onChange: () => {}, log: () => {} }).conversation.readTranscript(fileOf(path));
@@ -870,8 +871,8 @@ it('confirms messages typed as one by their shared line, each in order with its 
     conversation.readTranscript(fileOf(path));
     append(popAll(T0 + 200, 'From the page\nAnd this'));
     conversation.readTranscript(fileOf(path));
-    expect(store.message('m-typed')).toMatchObject({ delivery: 'unconfirmed', error: TAKEN_BACK, provisional: false });
-    expect(store.message('m-other')).toMatchObject({ delivery: 'unconfirmed', error: TAKEN_BACK });
+    expect(store.message('m-typed')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.takenBack.error'), provisional: false });
+    expect(store.message('m-other')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.takenBack.error') });
   });
 
   it('never shows the stopped-agents notice an earlier run queued and exited with, and answers the next run\'s message with its reply', () => {
@@ -1561,7 +1562,7 @@ describe('a typed message no transcript line confirms', () => {
 
     clock.t = T0 + TYPED_LATE_MS + 1;
     conversation.tick(false);
-    expect(store.message('m-shots')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED, provisional: false, transcriptUuid: null });
+    expect(store.message('m-shots')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.unconfirmed.error'), provisional: false, transcriptUuid: null });
     // It keeps the place where it was sent, before the terminal message and the reply that came after it.
     expect(items().map((item) => [item.type, item.type === 'message' ? item.origin : null])).toEqual([['message', 'typed'], ['message', 'terminal'], ['reply', null]]);
     expect(changes.filter((change) => change.type === 'message' && change.message.id === 'm-shots').at(-1)).toMatchObject({ message: { delivery: 'unconfirmed' } });
@@ -1651,14 +1652,14 @@ describe('a typed message no transcript line confirms', () => {
 
     writeFileSync(next, `${user('u1', T0 + 1000, 'Something else')}\n`);
     conversation.readTranscript(fileOf(next));
-    expect(store.message('m-gone')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED, pastedAt: null });
+    expect(store.message('m-gone')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.unconfirmed.error'), pastedAt: null });
     expect(changes.some((change) => change.type === 'message' && change.message.id === 'm-gone' && change.message.delivery === 'unconfirmed')).toBe(true);
     // One still being typed keeps its paste time: its typing counts it sent, and with no line it is unconfirmed in time.
     expect(store.message('m-open')).toMatchObject({ delivery: 'open', pastedAt: T0 });
     store.updateMessage('m-open', { delivery: 'sent' });
     clock.t = T0 + TYPED_LATE_MS + 1;
     conversation.tick(false);
-    expect(store.message('m-open')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED });
+    expect(store.message('m-open')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.unconfirmed.error') });
   });
 });
 

@@ -85,11 +85,11 @@ describe("a structured session's timeline", () => {
   });
 
   it("draws the card's field for a decision that takes the operator's words, with that decision's placeholder", () => {
-    const request: NativeRequest = { shape: 'request', id: 'L1:r3', title: 'Bash: npm publish', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' }] };
+    const request: NativeRequest = { shape: 'request', id: 'L1:r3', title: 'Bash: npm publish', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for "Deny" (optional)' }] };
     const { host, actions } = drawn(session({ state: 'waiting', waitingFor: 'permission', interactions: [request], modes: STRUCTURED }), new Map([['L1:r3:reason', 'Not yet.']]));
     const field = host.querySelector<HTMLInputElement>('.request .request-field[data-field="L1:r3:reason"]')!;
 
-    expect(field.placeholder).toBe('Reason for Deny (optional)');
+    expect(field.placeholder).toBe('Reason for "Deny" (optional)');
     expect(field.value).toBe('Not yet.');
     field.value = 'Not yet, run the tests.';
     field.dispatchEvent(new Event('input', { bubbles: true }));

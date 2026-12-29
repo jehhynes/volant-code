@@ -9,7 +9,7 @@ import type { Store } from '../db/store.js';
 import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, RecordCall, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
-import { activeModes, CANNOT_RESUME, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import { activeModes, runsIn } from '@volant/domain/harnesses/harness';
 import { CONVERSATION_RETENTION, countsUnread, fromAnotherSession, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
 import { shownName, VOLANT_LINE } from '@volant/domain/conversation/sender';
@@ -18,7 +18,6 @@ import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
 import { continuesAfterLimit, timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { BackgroundCounts, EarlierReply, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, WaitingSession, COMMANDS } from '@volant/shared/routes/sessionRoutes';
@@ -39,7 +38,7 @@ import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessi
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
-import { inTurn, switchTarget, TURN_LOCK } from '@volant/domain/harnesses/models';
+import { inTurn, switchTarget } from '@volant/domain/harnesses/models';
 import type { HarnessModels, SessionChoice, SwitchFields } from '@volant/shared/models';
 import { ignorePaused, Paused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -136,7 +135,7 @@ export function sessionView(session: Session, shown: HarnessSessionView, current
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session resumes it first, unless its start never gave it an ID or its harness cannot resume it (`messageResumes`).
-  const reason = shown.noMessages ?? (session.state !== 'ended' ? null : session.nativeSessionId === null ? t('session.neverStarted.error') : shown.messageResumes ? null : CANNOT_RESUME);
+  const reason = shown.noMessages ?? (session.state !== 'ended' ? null : session.nativeSessionId === null ? t('session.neverStarted.error') : shown.messageResumes ? null : t('harness.cannotResume.note'));
   const conversation = reason === null ? 'full' : 'none';
 
   return {
@@ -483,7 +482,7 @@ export class ConversationService {
         this.#delivered(message.id, { delivery: 'not-sent', error: t('session.restartedUntyped.error') });
       } else if (session === null) {
         this.#restored.add(message.id);
-        this.#delivered(message.id, { delivery: 'not-sent', error: SESSION_ENDED });
+        this.#delivered(message.id, { delivery: 'not-sent', error: t('conversation.timeline.ended.note') });
       } else {
         this.#restored.add(message.id);
         this.#dispatch(session, message, { command: message.queued?.command === true, restored: true });
@@ -811,7 +810,7 @@ export class ConversationService {
   #turnRefusal(sessionId: string): string | null {
     const session = this.deps.sessions.session(sessionId);
 
-    return session !== null && inTurn(session.state, backgroundCounts(session) !== null) ? TURN_LOCK : null;
+    return session !== null && inTurn(session.state, backgroundCounts(session) !== null) ? t('harness.turnLock.note') : null;
   }
 
   /**
@@ -875,7 +874,7 @@ export class ConversationService {
   async #applyChoice(sessionId: string, launch: string | null, planned: PlannedChoice, check: () => string | null): Promise<{ launch: string | null; carry: ModelSwitch | null } | { error: string }> {
     const recheck = (): string | null => check() ?? this.#turnRefusal(sessionId);
     const session = this.deps.sessions.session(sessionId);
-    const refused = session === null ? SESSION_ENDED : (session.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : recheck();
+    const refused = session === null ? t('conversation.timeline.ended.note') : (session.launchId ?? null) !== launch ? t('session.restartedWhileTyping.error') : recheck();
 
     if (refused !== null) return { error: refused };
 
@@ -922,7 +921,7 @@ export class ConversationService {
 
     if ('refused' in lane) return lane.refused;
 
-    const guarded = (): string | null => (lane.current() ? check() : SUPERSEDED);
+    const guarded = (): string | null => (lane.current() ? check() : t('harness.superseded.error'));
 
     try {
       const reason = guarded();
@@ -954,7 +953,7 @@ export class ConversationService {
   refusesMessages(session: Session): string | null {
     const view = this.#view(session);
 
-    return view.conversation === 'full' ? null : (view.reason ?? CANNOT_RESUME);
+    return view.conversation === 'full' ? null : (view.reason ?? t('harness.cannotResume.note'));
   }
 
   /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
@@ -973,7 +972,7 @@ export class ConversationService {
       const moved = scope.recheck();
       if (moved !== null) return moved;
       // A Stop that took the lane meanwhile ends the session, so the answer is not dispatched.
-      if (!reservation.current()) return { status: 409, body: { error: SUPERSEDED } };
+      if (!reservation.current()) return { status: 409, body: { error: t('harness.superseded.error') } };
       await adapter.answer(session, requestId, answer);
       this.sessionsChanged();
       return { status: 200, body: { answered: true } };
@@ -1754,7 +1753,7 @@ export class ConversationService {
 
     // The continue text never resumes an ended session, as a message does.
     if (session === null || session.state === 'ended') {
-      return SESSION_ENDED;
+      return t('conversation.timeline.ended.note');
     }
 
     const refusesMessages = this.refusesMessages(session);
@@ -1788,7 +1787,7 @@ export class ConversationService {
     }
 
     const session = this.deps.sessions.session(message.sessionId);
-    const refused = session === null ? SESSION_ENDED : this.refusesTyped(session);
+    const refused = session === null ? t('conversation.timeline.ended.note') : this.refusesTyped(session);
 
     if (refused !== null) {
       this.#delivered(messageId, { delivery: 'not-sent', error: refused });
@@ -1929,11 +1928,11 @@ export class ConversationService {
             } else {
               // An ended session resumes under a new launch, which the message is then sent to; its harness waits until the resumed session
               // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
-              void (this.deps.resume?.(sessionId) ?? Promise.resolve(CANNOT_RESUME)).then((refused) => {
+              void (this.deps.resume?.(sessionId) ?? Promise.resolve(t('harness.cannotResume.note'))).then((refused) => {
                 const resumed = this.deps.sessions.session(sessionId);
 
                 if (refused !== null || resumed === null || resumed.state === 'ended') {
-                  this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? CANNOT_RESUME });
+                  this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? t('harness.cannotResume.note') });
                   return;
                 }
 
@@ -1972,7 +1971,7 @@ export class ConversationService {
               const now = this.deps.sessions.session(sessionId);
 
               if ('error' in applied || now === null) {
-                this.#delivered(message.id, { delivery: 'not-sent', error: 'error' in applied ? applied.error : SESSION_ENDED });
+                this.#delivered(message.id, { delivery: 'not-sent', error: 'error' in applied ? applied.error : t('conversation.timeline.ended.note') });
                 return;
               }
 
@@ -2239,7 +2238,7 @@ export class ConversationService {
     const session = this.deps.sessions.session(sessionId);
 
     if (session === null || session.state === 'ended') {
-      return SESSION_ENDED;
+      return t('conversation.timeline.ended.note');
     }
 
     if ((session.launchId ?? null) !== launch) {

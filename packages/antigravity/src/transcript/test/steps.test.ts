@@ -137,7 +137,7 @@ describe('transcript steps', () => {
     const read = readSteps(transcript([step(0, 'USER_INPUT'), '{"type":"PLANNER_RESPONSE"}', step(0, 'PLANNER_RESPONSE'), '{"step_index":1,'].join('\n')));
 
     expect('signs' in read && read.signs).toEqual({ unrecognized: 1, split: true });
-    expect(readSteps(join(tmpdir(), 'volant-no-such', 'transcript_full.jsonl'))).toMatchObject({ error: expect.stringContaining('could not be read') });
+    expect(readSteps(join(tmpdir(), 'volant-no-such', 'transcript_full.jsonl'))).toMatchObject({ error: expect.stringContaining('Could not read') });
   });
 
   it('exports a session’s conversation, none before it reported one, and an error for an unreadable transcript, never an empty history', () => {

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import type { AnswerGuard } from '@volant/domain/contract/conversation';
 import type { DecisionKind, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
@@ -17,11 +18,19 @@ export const PERMISSION_READ_MS = 1_000;
 
 /** Why a card cannot be answered from the page now. */
 export const NOT_NOW = {
-  unrecognized: 'Volant Code does not recognize this prompt; answer in the Console.',
-  unreadable: 'The terminal cannot be read now; answer in the Console.',
-  answering: 'Volant Code is answering this prompt.',
-  stalled: "Volant Code's answer stopped partway; finish it in the Console.",
-} as const;
+  get unrecognized() {
+    return t('harness.prompt.unrecognized.note');
+  },
+  get unreadable() {
+    return t('harness.prompt.unreadable.note');
+  },
+  get answering() {
+    return t('harness.prompt.answering.status');
+  },
+  get stalled() {
+    return t('harness.prompt.stalled.note');
+  },
+};
 
 /** Ctrl+K, which approves a subagent's panel (AG26). */
 const APPROVE = '\u000b';
@@ -31,9 +40,9 @@ function decisionOf(label: string): { kind: DecisionKind; label: string } | null
   const conversation = /^Yes, and always allow in this conversation for commands that start with '(.+)'$/.exec(label);
   const saved = /^Yes, and always allow for commands that start with '(.+)' \(Persist to settings\.json\)$/.exec(label);
 
-  if (label === 'Yes, run command') return { kind: 'allow-once', label: 'Allow once' };
-  if (conversation !== null) return { kind: 'allow-always', label: `Allow commands starting with \`${conversation[1]}\` in this conversation` };
-  if (saved !== null) return { kind: 'allow-always', label: `Always allow commands starting with \`${saved[1]}\` (saved in Antigravity's settings.json)` };
+  if (label === 'Yes, run command') return { kind: 'allow-once', label: t('harness.allowOnce.label') };
+  if (conversation !== null) return { kind: 'allow-always', label: t('antigravity.allowCommands.tip', { command: conversation[1]! }) };
+  if (saved !== null) return { kind: 'allow-always', label: t('antigravity.alwaysAllowCommands.tip', { command: saved[1]! }) };
   if (label === 'No, cancel') return { kind: 'deny', label: 'Deny' };
 
   return null;
@@ -104,7 +113,7 @@ export class AgyPermissions {
     for (const [id, tracked] of this.#tracked) {
       const session = sessions.find((one) => one.id === id);
 
-      if (session === undefined || session.launchId !== tracked.launch) this.#end(id, tracked, { how: 'gone', why: "The session's process ended." });
+      if (session === undefined || session.launchId !== tracked.launch) this.#end(id, tracked, { how: 'gone', why: t('harness.processEnded.note') });
     }
 
     for (const id of this.#readAt.keys()) if (!sessions.some((one) => one.id === id)) this.#readAt.delete(id);
@@ -178,10 +187,10 @@ export class AgyPermissions {
 
   #endOf(tracked: Tracked, read: Read): PermissionEnd {
     if (tracked.sent !== null) return { how: 'answered', kind: tracked.sent.kind, from: tracked.sent.from };
-    if (read.keyAt !== null && read.keyAt >= tracked.request.since) return { how: 'answered-elsewhere', where: 'the Console' };
-    if (read.interrupted) return { how: 'withdrawn', why: 'The turn was interrupted.' };
+    if (read.keyAt !== null && read.keyAt >= tracked.request.since) return { how: 'answered-elsewhere', where: t('harness.theConsole.note') };
+    if (read.interrupted) return { how: 'withdrawn', why: t('harness.turnInterrupted.note') };
 
-    return { how: 'gone', why: 'It left the terminal without an answer Volant Code saw.' };
+    return { how: 'gone', why: t('antigravity.promptLeft.note') };
   }
 
   #track(session: Session, prompt: AgyPrompt, asked: HookEvent | null, now: number): void {
@@ -287,7 +296,7 @@ export class AgyPermissions {
       this.#notNow(own, outcome === 'confirmed' ? NOT_NOW.answering : outcome === 'partial' ? NOT_NOW.stalled : null);
     }
 
-    if (outcome === 'none') throw new Error('The terminal shows something else now. Answer there, or try again here.');
+    if (outcome === 'none') throw new Error(t('session.prompt.changed.error'));
     if (outcome === 'partial') throw new Error(NOT_NOW.stalled);
   }
 }

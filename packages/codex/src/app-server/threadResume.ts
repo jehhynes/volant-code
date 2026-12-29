@@ -1,5 +1,5 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
-import { CANNOT_RESUME, NOT_LATEST } from '@volant/domain/harnesses/harness';
 import type { HarnessEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
@@ -51,13 +51,13 @@ export class ThreadResume {
         // Its own hook comes while it runs, or not at all, so one heard after it ended is another client's.
         return this.#join(sessionId, operation, () => stopped, join).finally(() => this.#forget(sessionId, join));
       }, (deadlineMs) => {
-        const why = `Codex did not resume the session within ${deadlineMs / 1000} seconds`;
+        const why = t('codex.resumeSlow.error', { seconds: String(deadlineMs / 1000) });
 
         this.ports.log(`session ${sessionId}: ${why}`, 'warn');
-        return `${why}; try again.`;
+        return t('harness.tryAgain.error', { why });
       }, () => {
         stopped = true;
-        return `Session ${sessionId} was stopped while it resumed.`;
+        return t('harness.stoppedWhileResuming.error', { session: sessionId });
       }),
     );
   }
@@ -92,11 +92,11 @@ export class ThreadResume {
     const session = this.ports.session(sessionId);
 
     if (session === null) {
-      return `No session ${sessionId}.`;
+      return t('harness.noSession.error', { id: String(sessionId) });
     }
 
     if (!isThread(session) || session.nativeSessionId === null) {
-      return CANNOT_RESUME;
+      return t('harness.cannotResume.note');
     }
 
     if (session.state !== 'ended') {
@@ -104,7 +104,7 @@ export class ThreadResume {
     }
 
     if (!this.ports.latest(session)) {
-      return NOT_LATEST;
+      return t('harness.notLatest.note');
     }
 
     let written = false;
@@ -113,7 +113,7 @@ export class ThreadResume {
     // Each write of the join, its resume and its instructions, goes only while it holds the lane, so a join a Stop or a later operation took the
     // lane from writes nothing more; the first one written registers the join for its SessionStart hook.
     const check = (): string | null => {
-      if (!operation.current()) return `Session ${sessionId} was stopped while it resumed.`;
+      if (!operation.current()) return t('harness.stoppedWhileResuming.error', { session: sessionId });
       if (!written) this.#joins.set(sessionId, [...(this.#joins.get(sessionId) ?? []), join]);
       written = true;
       return null;
@@ -129,12 +129,12 @@ export class ThreadResume {
         // shuts down drops it itself, and may exit before it answers.
         if (written && !(error instanceof CodexRestarting)) await this.#leave(sessionId, session.nativeSessionId, 'release', session.launchId ?? null);
 
-        return `Codex could not resume the session: ${String(error)}`;
+        return t('codex.resumeFailed.error', { why: String(error) });
       }
 
       // A join that lost the lane before its resume was written left nothing to undo; one that lost it after leaves the thread below.
       if (!written) {
-        return `Session ${sessionId} changed while it resumed; try again.`;
+        return t('harness.changedWhileResuming.error', { session: sessionId });
       }
     }
 
@@ -143,7 +143,7 @@ export class ThreadResume {
     // Delete during the join had no thread to leave, since the session was ended.
     if (after === null) {
       await this.#leave(sessionId, session.nativeSessionId, stopped() ? 'operator' : 'release');
-      return `No session ${sessionId}.`;
+      return t('harness.noSession.error', { id: String(sessionId) });
     }
 
     // A newer session that started meanwhile, as by Approve, continues the work, and a later operation past this one's deadline decided the
@@ -155,7 +155,7 @@ export class ThreadResume {
         await this.#leave(sessionId, after.nativeSessionId, stopped() ? 'operator' : 'release', after.launchId ?? null);
       }
 
-      return this.ports.latest(after) ? `Session ${sessionId} changed while it resumed; try again.` : NOT_LATEST;
+      return this.ports.latest(after) ? t('harness.changedWhileResuming.error', { session: sessionId }) : t('harness.notLatest.note');
     }
 
     // A roster read may have held it again meanwhile, after a turn the operator started in its terminal.

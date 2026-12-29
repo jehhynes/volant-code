@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { parse } from 'smol-toml';
 
@@ -15,7 +16,7 @@ export function codexRouting(configPath: string): { args: string[] } | { error: 
       return { args: [] };
     }
 
-    return { error: `Codex's config at ${configPath} could not be read: ${(error as Error).message}` };
+    return { error: t('codex.routing.unread.error', { file: configPath, why: (error as Error).message }) };
   }
 
   let config: Record<string, unknown>;
@@ -25,7 +26,7 @@ export function codexRouting(configPath: string): { args: string[] } | { error: 
     config = parse(text, { integersAsBigInt: true });
   } catch {
     // The parser's message quotes the file, which may hold credentials.
-    return { error: `Codex's config at ${configPath} is not valid TOML.` };
+    return { error: t('codex.routing.notToml.error', { file: configPath }) };
   }
 
   const args: string[] = [];

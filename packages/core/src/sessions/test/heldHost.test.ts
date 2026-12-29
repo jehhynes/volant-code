@@ -22,7 +22,7 @@ describe('stopHeld', () => {
   it('fails while another launch runs the session, and not once it has exited', async () => {
     const other = () => Promise.reject(new Error('No session s1 is held under launch L1.'));
 
-    expect(await stopHeld({ holder: host(other, [entry()]) }, { sessionId: 's1', launchId: 'L1' })).toEqual({ error: 'The terminal host runs session s1 under another launch than L1, so it was not stopped.' });
+    expect(await stopHeld({ holder: host(other, [entry()]) }, { sessionId: 's1', launchId: 'L1' })).toEqual({ error: 'The terminal host runs session s1 under another launch than L1, so the session was not stopped.' });
     expect(await stopHeld({ holder: host(other, [entry({ exitedAt: 5 })]) }, { sessionId: 's1', launchId: 'L1' })).toBeNull();
     expect(await stopHeld({ holder: host(() => Promise.reject(new Error('lost'))) }, { sessionId: 's1' })).toEqual({ error: 'lost' });
   });

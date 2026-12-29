@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { constants } from 'node:fs';
 import { access, readFile, stat } from 'node:fs/promises';
 import { win32 } from 'node:path';
@@ -69,13 +70,13 @@ export function windowsResolver(files: ProgramFiles = windowsFiles): ProgramReso
       const script = relative === null ? null : win32.join(dir, relative);
 
       if (script === null || !inside(dir, script) || !(await files.runnable(script))) {
-        return { error: `${command}'s command script cannot be run without a shell. Set the path of its .exe instead.` };
+        return { error: t('harness.program.script.error', { program: command }) };
       }
 
       const beside = win32.join(dir, 'node.exe');
       const node = (await files.runnable(beside)) ? beside : await onPath('node');
 
-      return node === null || isShim(node) ? { error: `${command}'s command script runs Node.js, which is not on Volant Code's PATH.` } : { launch: { file: node, args: [script], program: found } };
+      return node === null || isShim(node) ? { error: t('harness.program.scriptNode.error', { program: command }) } : { launch: { file: node, args: [script], program: found } };
     },
   };
 }

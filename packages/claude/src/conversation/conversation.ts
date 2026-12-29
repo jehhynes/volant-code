@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import { auditShape } from '@volant/core/shapes';
 import type { ConversationMessage, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
@@ -52,12 +53,6 @@ export const TYPED_LATE_MS = 120_000;
 function confirms(at: number, message: ConversationMessage): boolean {
   return message.pastedAt !== null && at >= message.pastedAt - TYPED_SLACK_MS && (message.delivery === 'sent' || message.delivery === 'unconfirmed' || at <= message.pastedAt + TYPED_LATE_MS);
 }
-
-/** Why a typed message taken back into Claude Code's input box is `unconfirmed`. */
-export const TAKEN_BACK = 'You took this message back in the terminal, so Claude did not get it. Send it again here or in the terminal.';
-
-/** Why a typed message is `unconfirmed`. */
-export const UNCONFIRMED = "The session's record does not show this message. Check the terminal, and send it again if Claude did not get it.";
 
 /**
  * Whether `text` is these messages typed as one (`joinMessages`): each pasted alone, in order, a blank line between, a message after the first
@@ -351,7 +346,7 @@ export class SessionConversation {
           // A sent one changes in the server's one write, so a stop between two writes never leaves it sent with no paste time to match.
           if (message.delivery === 'sent') {
             this.#logUnconfirmed(message, 'its session moved to another transcript');
-            this.deps.delivery([message.id], { kind: 'unconfirmed', error: UNCONFIRMED, moved: true });
+            this.deps.delivery([message.id], { kind: 'unconfirmed', error: t('claude.unconfirmed.error'), moved: true });
           } else {
             this.deps.store.updateMessage(message.id, { pastedAt: null, provisional: false });
           }
@@ -360,7 +355,7 @@ export class SessionConversation {
 
       if (copied) {
         offset = file.end();
-        this.#log.note('Continued from an earlier session.');
+        this.#log.note(t('claude.continued.note'));
       }
 
       this.deps.log(`session ${this.sessionId} transcript moved to ${path}${copied ? ', after copied history' : ''}`);
@@ -547,7 +542,7 @@ export class SessionConversation {
   #unconfirm(messages: ConversationMessage[], why: string): void {
     for (const message of messages.filter((one) => one.delivery === 'sent' && !this.#accepted.has(one.id))) {
       this.#logUnconfirmed(message, why);
-      this.deps.delivery([message.id], { kind: 'unconfirmed', error: UNCONFIRMED });
+      this.deps.delivery([message.id], { kind: 'unconfirmed', error: t('claude.unconfirmed.error') });
     }
   }
 
@@ -762,7 +757,7 @@ export class SessionConversation {
 
       for (const message of this.#typed(one, at)) {
         this.#queued.delete(message.id);
-        this.deps.delivery([message.id], { kind: 'unconfirmed', error: TAKEN_BACK });
+        this.deps.delivery([message.id], { kind: 'unconfirmed', error: t('claude.takenBack.error') });
       }
     }
   }

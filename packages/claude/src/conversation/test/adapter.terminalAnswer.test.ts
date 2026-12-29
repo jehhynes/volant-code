@@ -100,7 +100,7 @@ describe("a terminal permission answer through Claude's adapter (design §6.2)",
   it('stops once the server check refuses after a key, writing no more, and reports it partial once', async () => {
     const t = answering({ refuseAfter: 1 });
 
-    await expect(t.adapter.permissions!.answer(session, 'L:1', { decision: 'd1' }, 'Phone', t.guard)).rejects.toThrow("Volant Code's answer stopped partway; finish it in the Console.");
+    await expect(t.adapter.permissions!.answer(session, 'L:1', { decision: 'd1' }, 'Phone', t.guard)).rejects.toThrow("Volant Code's answer stopped partway. Finish the answer in the Console.");
     expect(t.written).toEqual([['a', 3]]);
     expect(t.wrote.mock.calls).toEqual([['partial']]);
   });
@@ -108,12 +108,12 @@ describe("a terminal permission answer through Claude's adapter (design §6.2)",
   it('refuses with why when the keys stopped partway or never started, and reports that outcome', async () => {
     const stalled = answering({ stall: true });
 
-    await expect(stalled.adapter.permissions!.answer(session, 'L:1', { decision: 'd1' }, 'Phone', stalled.guard)).rejects.toThrow("Volant Code's answer stopped partway; finish it in the Console.");
+    await expect(stalled.adapter.permissions!.answer(session, 'L:1', { decision: 'd1' }, 'Phone', stalled.guard)).rejects.toThrow("Volant Code's answer stopped partway. Finish the answer in the Console.");
     expect(stalled.wrote.mock.calls).toEqual([['partial']]);
 
     const elsewhere = answering({ prompt: 'Q' });
 
-    await expect(elsewhere.adapter.permissions!.answer(session, 'L:1', { decision: 'd1' }, 'Phone', elsewhere.guard)).rejects.toThrow('The terminal shows something else now. Answer there, or try again here.');
+    await expect(elsewhere.adapter.permissions!.answer(session, 'L:1', { decision: 'd1' }, 'Phone', elsewhere.guard)).rejects.toThrow('The terminal now shows something else. Answer in the terminal, or try again here.');
     expect(elsewhere.written).toEqual([]);
     expect(elsewhere.wrote.mock.calls).toEqual([['none']]);
   });

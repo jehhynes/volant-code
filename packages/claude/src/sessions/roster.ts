@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Exec } from '../exec.js';
 import type { Launch } from '@volant/domain/contract/harness';
 import { claudeEnvironment, failureOf } from '../exec.js';
@@ -30,8 +31,8 @@ export async function readRoster(launch: Launch, exec: Exec): Promise<RosterResu
       return typeof one === 'object' && one !== null && typeof one.sessionId === 'string' && (one.pid === undefined || typeof one.pid === 'number');
     };
 
-    return Array.isArray(entries) && entries.every(valid) ? { entries } : { error: 'claude agents returned an unexpected response.' };
+    return Array.isArray(entries) && entries.every(valid) ? { entries } : { error: t('claude.agents.badShape.error') };
   } catch {
-    return { error: 'claude agents returned output that is not JSON.' };
+    return { error: t('claude.agents.notJson.error') };
   }
 }

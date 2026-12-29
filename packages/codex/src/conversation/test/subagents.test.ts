@@ -1,10 +1,11 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { Subagent } from '@volant/domain/conversation/subagents';
-import { CodexSubagents, NO_BOUNDARY, UNREADABLE_TASK } from '../subagents.js';
+import { CodexSubagents } from '../subagents.js';
 
 const FIXTURES = join(import.meta.dirname, '../../test/fixtures/subagents');
 const P = '01a30000-0000-7000-8000-000000000001';
@@ -112,7 +113,7 @@ describe('CodexSubagents.subagents', () => {
         state: 'running',
       }),
     ).toEqual({
-      error: expect.stringMatching(/^Codex has no rollout of thread 01a30000-0000-7000-8000-0000000000ff; it may have been deleted\. Look for it under /),
+      error: expect.stringMatching(/^Codex has no rollout of thread 01a30000-0000-7000-8000-0000000000ff, which may have been deleted\. Look for the rollout under /),
     });
   });
 
@@ -149,20 +150,20 @@ describe('CodexSubagents.conversation', () => {
       subagent: expect.objectContaining({ id: A, label: 'Kepler · worker' }),
       identity: expect.any(String),
       entries: [
-        { role: 'user', text: `New task from /root:\n\n${UNREADABLE_TASK}`, at: Date.parse('2026-12-17T16:00:27.000Z') },
+        { role: 'user', text: `New task from /root:\n\n${t('codex.unreadableTask.note')}`, at: Date.parse('2026-12-17T16:00:27.000Z') },
         { role: 'assistant', text: 'I will read the diff.', at: Date.parse('2026-12-17T16:00:28.000Z') },
         { role: 'tool', text: 'Subagent: /root/review/check', at: Date.parse('2026-12-17T16:00:30.000Z') },
         { role: 'tool', text: 'Shell: git diff upload.ts', at: Date.parse('2026-12-17T16:00:31.000Z') },
         { role: 'assistant', text: 'The diff looks right.', at: Date.parse('2026-12-17T16:00:33.000Z') },
-        { role: 'user', text: `Message from /root:\n\n${UNREADABLE_TASK}`, at: Date.parse('2026-12-17T16:00:36.000Z') },
-        { role: 'user', text: `Message from /root/lint:\n\n${UNREADABLE_TASK}`, at: Date.parse('2026-12-17T16:00:37.000Z') },
+        { role: 'user', text: `Message from /root:\n\n${t('codex.unreadableTask.note')}`, at: Date.parse('2026-12-17T16:00:36.000Z') },
+        { role: 'user', text: `Message from /root/lint:\n\n${t('codex.unreadableTask.note')}`, at: Date.parse('2026-12-17T16:00:37.000Z') },
         { role: 'assistant', text: 'The tests pass.', at: Date.parse('2026-12-17T16:00:38.000Z') },
       ],
     });
     expect(JSON.stringify(read)).not.toContain('Inherited');
     expect(await readers.conversation(live, N)).toMatchObject({
       entries: [
-        { role: 'user', text: `New task from /root/review:\n\n${UNREADABLE_TASK}` },
+        { role: 'user', text: `New task from /root/review:\n\n${t('codex.unreadableTask.note')}` },
         { role: 'assistant', text: 'Checked the tests.' },
       ],
     });
@@ -223,7 +224,7 @@ describe('CodexSubagents.conversation', () => {
     );
 
     expect(await readers.conversation(live, A)).toEqual({
-      error: NO_BOUNDARY,
+      error: t('codex.noBoundary.error'),
     });
     // Its inherited history starts nothing of its own: the nested thread is not listed under it.
     expect((await list(live)).map((one) => one.id)).toEqual([A, B]);

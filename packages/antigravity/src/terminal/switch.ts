@@ -1,5 +1,6 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { screenLines } from '@volant/core/terminal/screenLines';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
+import { NotWritten, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 import type { InterruptIo } from '@volant/core/terminal/escape';
 import { splitVariant } from '../models.js';
 import { belowBox, boxText, readScreen } from './screen.js';
@@ -60,7 +61,7 @@ export async function switchVariant(variant: string, io: InterruptIo): Promise<s
   const began = io.now();
   let last: Screen | null = null;
   let written = 0;
-  const check = (): string | null => (reservation.current() ? io.check() : SUPERSEDED);
+  const check = (): string | null => (reservation.current() ? io.check() : t('harness.superseded.error'));
   const read = async (): Promise<Screen | null> => {
     const snapshot = await io.snapshot().catch(() => null);
     const rows = snapshot === null ? null : (await screenLines(snapshot)).drawn;
@@ -70,15 +71,15 @@ export async function switchVariant(variant: string, io: InterruptIo): Promise<s
   const typed = (screen: Screen): boolean => screen.keyAt !== null && (screen.keyAt >= began || io.now() - screen.keyAt < TYPING_PAUSE_MS);
   const blocked = (screen: Screen): string | null =>
     screen.agy.waits !== null
-      ? 'Antigravity shows a prompt. Answer it in the Console, then switch.'
+      ? t('antigravity.switchPrompt.error')
       : screen.agy.turn
-        ? 'Antigravity is working. Switch once its turn ends.'
+        ? t('antigravity.switchWorking.error')
         : screen.agy.draft !== ''
-          ? 'The input box in the Console holds a draft. Send or clear it, then switch.'
+          ? t('harness.switchDraft.error')
           : !screen.agy.box || !screen.agy.ready
-            ? 'Antigravity has not shown an empty input box yet.'
+            ? t('antigravity.noBoxYet.error')
             : typed(screen)
-              ? 'A key was just typed in the terminal. Try again in a moment.'
+              ? t('session.prompt.keyTyped.error')
               : null;
   /** `agy`'s completion row for the variant under the box ("> Gemini Hydrogen (Medium)  gemini-4-hydrogen-medium"), which says "esc to cancel" too. */
   const completes = (screen: Screen): boolean => belowBox(screen.rows).some((row) => /^>\s.*\S\s{2,}(\S+)\s*$/.exec(row.trimEnd())?.[1] === variant);
@@ -92,9 +93,9 @@ export async function switchVariant(variant: string, io: InterruptIo): Promise<s
 
     const screen = await read();
 
-    if (screen !== null && boxText(screen.rows) === '') return `${what}, so Volant Code recorded no change. Check the Console for its answer to ${command}.`;
-    if (screen !== null && (await press(CLEAR_LINE, holds, (now) => boxText(now.rows) === '', PASTE_WAIT_MS))) return `${what}, so Volant Code recorded no change and cleared ${command} from the input box. Check the Console.`;
-    return check() ?? `${what}, so Volant Code recorded no change. Clear ${command} from the input box in the Console if it is still there.`;
+    if (screen !== null && boxText(screen.rows) === '') return t('antigravity.switchNoAnswer.error', { what, command });
+    if (screen !== null && (await press(CLEAR_LINE, holds, (now) => boxText(now.rows) === '', PASTE_WAIT_MS))) return t('antigravity.switchCleared.error', { what, command });
+    return check() ?? t('antigravity.switchClear.error', { what, command });
   };
   /** Writes `data` on the screen last read, or on a fresh one after a redraw, while `ready` accepts it; then waits up to `ms` for `took`. */
   const press = async (data: string, ready: (screen: Screen) => boolean, took: (screen: Screen) => boolean, ms: number): Promise<boolean> => {
@@ -124,19 +125,19 @@ export async function switchVariant(variant: string, io: InterruptIo): Promise<s
   try {
     const first = await read();
 
-    if (first === null) return check() ?? 'The terminal host did not show the screen. Try again.';
+    if (first === null) return check() ?? t('harness.noScreenRetry.error');
 
     const refused = check() ?? blocked(first);
 
     if (refused !== null) return refused;
     if (!(await press(`\u001b[200~${command}\u001b[201~`, (screen) => blocked(screen) === null, holds, PASTE_WAIT_MS))) {
-      return written === 0 ? (check() ?? `The terminal changed before ${command} was typed. Try again.`) : await failed(`Antigravity did not show ${command} in its input box`);
+      return written === 0 ? (check() ?? t('harness.changedBeforeTyped.error', { command })) : await failed(t('antigravity.commandNotShown.error', { command }));
     }
 
     // Counted only on an idle, empty input box, so a redraw without one is never taken for the switch.
     if (await press('\r', holds, (screen) => screen.agy.box && screen.agy.ready && runsVariant(screen.rows, variant), SWITCH_WAIT_MS)) return null;
 
-    return await failed(`Antigravity did not show ${variant} running`);
+    return await failed(t('antigravity.modelNotShown.error', { model: variant }));
   } finally {
     reservation.release();
   }

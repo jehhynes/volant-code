@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { HeldResume } from '@volant/core/sessions/heldResume';
@@ -34,9 +35,6 @@ export const AGY_INSTRUCTIONS: HarnessInstructions = {
   view: '- Never use the ask_question tool: it holds the session in its terminal. Ask in your reply instead.',
 };
 
-/** Why triage does not run in Antigravity yet. */
-export const NO_TRIAGE = 'Antigravity does not triage yet. Choose Claude or Codex for triage.';
-
 const isAgy = (session: Pick<Session, 'harness' | 'harnessRecord'>) => agyOf(session, ANTIGRAVITY_ID) !== null;
 
 /** The Antigravity CLI as the server knows it before running it: structured and terminal sessions. */
@@ -45,12 +43,16 @@ export const ANTIGRAVITY: HarnessDeclaration = {
   icon: ICON,
   color: { dark: '#8AB4F8', light: '#1A73E8' },
   program: AGY_PROGRAM,
-  settings: agySettings(),
+  get settings() {
+    return agySettings();
+  },
   ownsModel: agyOwnsModel,
   view: (session) => agyView(session, ANTIGRAVITY_ID),
   modes: { run: 'switch' },
   ownProvider: GOOGLE,
-  noTriage: NO_TRIAGE,
+  get noTriage() {
+    return t('antigravity.noTriage.note');
+  },
   removeHooks: ({ volantFolder, osHome }, log) => removeAgyHooks(volantFolder, osHome, log),
 };
 
@@ -116,7 +118,7 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
   });
   const held = new HeldResume({
     held: isAgy,
-    notHeld: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.',
+    notHeld: t('harness.notHeld.note'),
     holder: ports.holder,
     session: sessions.session,
     launch: ports.resumeLaunch,

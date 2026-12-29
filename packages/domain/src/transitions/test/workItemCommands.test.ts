@@ -384,7 +384,7 @@ describe('a reply in an earlier session (pick-session)', () => {
     }
 
     expect(pickSession(records({ sessions: [{ ...old, kind: 'setup' }, current] }), PICK, 100)).toEqual({ refused: t('work.setupReadOnly.error') });
-    expect(pickSession(records({ refusesMessages: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.' }), PICK, 100)).toEqual({ refused: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.' });
+    expect(pickSession(records({ refusesMessages: 'Volant Code did not hold this session in its terminal host, so the session cannot be reached.' }), PICK, 100)).toEqual({ refused: 'Volant Code did not hold this session in its terminal host, so the session cannot be reached.' });
     expect(pickSession(records({ sessions: [current] }), PICK, 100)).toEqual({ refused: 'Session old is not a session of the work item.' });
     expect(pickSession(records({ item: null }), PICK, 100)).toEqual({ refused: 'Unknown work item 4.' });
     // A done work item takes the reply, and stays done.

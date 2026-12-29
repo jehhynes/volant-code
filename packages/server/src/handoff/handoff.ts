@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import { inTurn, launchedId, pickable, TURN_LOCK } from '@volant/domain/harnesses/models';
+import { inTurn, launchedId, pickable } from '@volant/domain/harnesses/models';
 import { backgroundCounts } from '@volant/domain/list/group';
 import { shownName } from '@volant/domain/conversation/sender';
 import type { Session, SessionMode } from '@volant/domain/model';
@@ -57,7 +57,7 @@ const budgetFor = (window: number, note: number): number => Math.max(0, readBudg
  * idle one and one whose background work alone runs may stop.
  */
 function busy(sessions: readonly Session[]): string | null {
-  return sessions.some((one) => one.state !== 'ended' && inTurn(one.state, backgroundCounts(one) !== null)) ? TURN_LOCK : null;
+  return sessions.some((one) => one.state !== 'ended' && inTurn(one.state, backgroundCounts(one) !== null)) ? t('harness.turnLock.note') : null;
 }
 
 /** The file name of a handoff written at `at`, such as `handoff-2026-12-11-1020.md`, and `handoff-2026-12-11-1020-2.md` for its second `copy`. */

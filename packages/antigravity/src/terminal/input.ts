@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { bracketedPaste, screenLines } from '@volant/core/terminal/screenLines';
 import { escapeOnce } from '@volant/core/terminal/escape';
 import type { InterruptIo } from '@volant/core/terminal/escape';
 import type { DeliveryOutcome, Reservation, SendGuard } from '@volant/domain/contract/conversation';
 import type { MessageHold } from '@volant/domain/contract/permission';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
+import { NotWritten, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { readScreen } from './screen.js';
 import type { AgyScreen } from './screen.js';
@@ -16,9 +17,6 @@ export const PASTE_SETTLE_MS = 100;
 export const CONFIRM_MS = 15_000;
 /** How long the first message to a launch waits for `agy` to draw its input box, as a resumed process draws it only once it reads input. */
 export const INPUT_BOX_WAIT_MS = 60_000;
-
-/** A typed message whose step never showed: it may have reached `agy`, so it is not typed again. */
-export const UNCONFIRMED = 'Volant Code could not confirm that Antigravity received the message. Check the Console before sending it again.';
 
 /**
  * The text as it is pasted: line breaks kept, other control characters removed, so no character of it is taken as a key. Bracketed paste keeps
@@ -34,15 +32,15 @@ export function pasteText(text: string): string {
 
 /** Why typing holds back a message for the operator, from the screen: a prompt open, or a draft in the input box; null when neither. */
 export function operatorHold(screen: AgyScreen): string | null {
-  return screen.waits !== null ? 'a prompt is open in the terminal' : screen.draft !== '' ? "the terminal's input box holds a draft" : null;
+  return screen.waits !== null ? t('harness.wait.promptOpen.status') : screen.draft !== '' ? t('harness.wait.draft.status') : null;
 }
 
 /** Why typing waits now: a turn runs, or the input box is not ready for a message; null when it may paste. */
 export function notReady(screen: AgyScreen, keyAt: number | null, now: number): string | null {
-  if (screen.turn) return 'Antigravity is in its turn';
-  if (!screen.box || !screen.ready) return 'Antigravity has not shown an empty input box';
+  if (screen.turn) return t('antigravity.inTurn.status');
+  if (!screen.box || !screen.ready) return t('antigravity.noInputBox.status');
 
-  return keyAt !== null && now - keyAt < TYPING_PAUSE_MS ? 'a key was typed in a terminal' : null;
+  return keyAt !== null && now - keyAt < TYPING_PAUSE_MS ? t('harness.wait.keyTyped.status') : null;
 }
 
 export interface AgyInputDeps {
@@ -103,14 +101,14 @@ export class AgyInput {
 
       const read = await this.#read().catch(() => null);
 
-      if (read === null) return { delivery: 'not-sent', error: 'The terminal host did not show the screen, so the message was not typed.' };
+      if (read === null) return { delivery: 'not-sent', error: t('harness.noScreenNotTyped.error') };
 
       const operator = operatorHold(read.screen);
 
       if (operator !== null) return hold({ on: 'session', reason: operator });
 
       // A turn holds the message back for the server's queue, which sends it again; mid-turn typing is not measured yet.
-      if (read.screen.turn) return hold({ on: 'session', reason: 'Antigravity is in its turn' });
+      if (read.screen.turn) return hold({ on: 'session', reason: t('antigravity.inTurn.status') });
 
       const waits = notReady(read.screen, read.keyAt, this.deps.now());
 
@@ -131,7 +129,7 @@ export class AgyInput {
         logged = waits;
 
         if (this.deps.now() - since >= INPUT_BOX_WAIT_MS) {
-          return { delivery: 'not-sent', error: `Antigravity did not show an empty input box within ${INPUT_BOX_WAIT_MS / 1000} seconds, so the message was not sent. Check the Console and send it again.` };
+          return { delivery: 'not-sent', error: t('antigravity.noBoxInTime.error', { seconds: String(INPUT_BOX_WAIT_MS / 1000) }) };
         }
       }
 
@@ -141,7 +139,7 @@ export class AgyInput {
 
   /** Under the reservation: reads the screen again and pastes only on it; null to wait again, when the screen changed or holds back the message. */
   async #under(reservation: Exclude<Reservation, { refused: string }>, text: string, guard: Pick<SendGuard, 'check' | 'pasting' | 'blocked'>): Promise<DeliveryOutcome | null> {
-    const check = () => (reservation.current() ? guard.check() : SUPERSEDED);
+    const check = () => (reservation.current() ? guard.check() : t('harness.superseded.error'));
     const read = await this.#read().catch(() => null);
     const why = check();
 
@@ -160,7 +158,7 @@ export class AgyInput {
     } catch (error) {
       if (error instanceof NotWritten) return null;
 
-      return { delivery: 'uncertain', error: `${UNCONFIRMED} ${(error as Error).message}` };
+      return { delivery: 'uncertain', error: `${t('antigravity.unconfirmed.error')} ${(error as Error).message}` };
     }
 
     try {
@@ -169,11 +167,11 @@ export class AgyInput {
       const after = check();
 
       // The paste is in the input box but the session can no longer take it; it is not submitted.
-      if (after !== null) return { delivery: 'uncertain', error: `${UNCONFIRMED} ${after}` };
+      if (after !== null) return { delivery: 'uncertain', error: `${t('antigravity.unconfirmed.error')} ${after}` };
 
       await this.deps.write('\r');
     } catch (error) {
-      return { delivery: 'uncertain', error: `${UNCONFIRMED} ${(error as Error).message}` };
+      return { delivery: 'uncertain', error: `${t('antigravity.unconfirmed.error')} ${(error as Error).message}` };
     }
 
     for (const until = this.deps.now() + CONFIRM_MS; this.deps.now() < until; ) {
@@ -186,7 +184,7 @@ export class AgyInput {
 
     this.deps.log(`session ${this.sessionId}: a typed message has no USER_INPUT step after ${CONFIRM_MS / 1000} seconds`, 'warn');
 
-    return { delivery: 'uncertain', error: UNCONFIRMED };
+    return { delivery: 'uncertain', error: t('antigravity.unconfirmed.error') };
   }
 }
 
@@ -199,7 +197,7 @@ export function interruptAgy(io: InterruptIo): Promise<string | null> {
     program: 'Antigravity',
     runningText: 'esc to cancel',
     read: async (snapshot) => readScreen((await screenLines(snapshot)).drawn),
-    refusal: (screen) => (screen.waits !== null ? 'Antigravity shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : null),
+    refusal: (screen) => (screen.waits !== null ? t('antigravity.escPrompt.error') : !screen.turn ? t('session.noTurnRuns.error') : null),
     running: (screen) => screen.turn && screen.waits === null,
   });
 }

@@ -455,9 +455,9 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    expect(store.work.triage(1)).toMatchObject({ error: 'Reading #7 failed: socket hang up', context: null });
+    expect(store.work.triage(1)).toMatchObject({ error: 'Could not read #7: socket hang up', context: null });
     expect(store.work.triage(1)?.endedAt).not.toBeNull();
-    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Reading #7 failed: socket hang up' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Could not read #7: socket hang up' });
     expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
     expect(busyWith(activity)).toEqual([]);
   });
@@ -544,7 +544,7 @@ describe('Services', () => {
 
     expect(timeouts).toEqual([120_000]);
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
-    expect(store.work.workItem(2)).toMatchObject({ status: 'failed', error: 'Triage did not finish within 180 seconds: reading #8 took all of it.' });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'failed', error: 'Triage did not finish within 180 seconds: reading #8 took all the time.' });
   });
 
   it("observes markers and the holder's list, keeps a held session after its turn, and ends a session whose process exits", async () => {

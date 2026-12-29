@@ -3,7 +3,6 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { noConsoleOf } from '@volant/domain/harnesses/harness';
 import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConsoleInput } from '@volant/shared/routes/sessionInputRoutes';
@@ -219,7 +218,7 @@ export class PageConsole {
 
     // The page may have moved to another conversation while the reservation waited, or while the session was resized; a Stop may have taken the
     // session's lane.
-    const refused = (): Refusal | null => (reservation.current() ? (scope.recheck() ?? this.#refused(sessionId, launch)) : { status: 409, body: { error: SUPERSEDED } });
+    const refused = (): Refusal | null => (reservation.current() ? (scope.recheck() ?? this.#refused(sessionId, launch)) : { status: 409, body: { error: t('harness.superseded.error') } });
 
     try {
       const reserved = refused();

@@ -163,7 +163,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(shown()).toMatchObject({ conversation: 'full', earlier: 'running' });
     // A session Volant Code cannot reach stays read-only, with why.
     store.sessions.updateSession('e1', { state: 'ended', harnessRecord: null });
-    expect(shown()).toMatchObject({ conversation: 'none', earlier: 'read-only', reason: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.', interactions: [] });
+    expect(shown()).toMatchObject({ conversation: 'none', earlier: 'read-only', reason: 'Volant Code did not hold this session in its terminal host, so the session cannot be reached.', interactions: [] });
     // The current session shown says nothing of a reply.
     scopes.select(key, 2);
     expect(shown()).not.toHaveProperty('earlier');
@@ -702,12 +702,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('gives the message back with why when the resume is refused, typing nothing', async () => {
-      const { service, held, open, body, store, go } = resumable('Session n2 still has 1 process from its previous run (pid 42). Stop them or wait for them to end.');
+      const { service, held, open, body, store, go } = resumable('Session n2 still has 1 process from its previous run (pid 42). Stop the process or wait for the process to end.');
       const mine = open(2);
 
       expect(await sendVia(service, body(mine.key))).toMatchObject({ status: 200 });
       go();
-      await settled(() => expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', delivery: 'not-sent', error: 'Session n2 still has 1 process from its previous run (pid 42). Stop them or wait for them to end.' } }));
+      await settled(() => expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', delivery: 'not-sent', error: 'Session n2 still has 1 process from its previous run (pid 42). Stop the process or wait for the process to end.' } }));
       expect(store.conversations.message('m-1')).toBeNull();
       expect(held.writes).toEqual([]);
     });
@@ -943,7 +943,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.reservations.at(-1)).toEqual({ sessionId: 's2', launch: 'launch-1' });
     expect(given(frames)).toMatchObject([
       { id: 'm-untyped', delivery: 'not-sent', error: 'The server restarted before typing the message. Send the message again.', giveBack: true },
-      { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Volant Code cleared it from the input box. Send it again.', giveBack: true },
+      { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Volant Code cleared the message from the input box. Send the message again.', giveBack: true },
     ]);
     expect(logs).toContain('session s2: message m-held left open by a stopped server is settled from the transcript and the screen');
 
@@ -1007,7 +1007,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
     expect(logs).toContain('session s2: messages m-first, m-second left open by a stopped server are settled from the transcript and the screen');
-    expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Volant Code cleared it'))).toHaveLength(2);
+    expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Volant Code cleared the message'))).toHaveLength(2);
   });
 
   it("settles another harness's messages a stopped server left open one by one, whatever their paste time", async () => {

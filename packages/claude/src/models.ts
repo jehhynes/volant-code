@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +12,6 @@ import { failureOf } from './exec.js';
 
 export const ANTHROPIC: ModelProvider = { id: 'anthropic', label: 'Anthropic' };
 const INPUT = JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }) + '\n';
-const SHAPE = 'Claude Code answered the model request in a form Volant Code does not read.';
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
@@ -23,21 +23,21 @@ export function parseModels(stdout: string, at: number): HarnessModels {
     if (!object(message) || message['type'] !== 'control_response' || !object(message['response'])) continue;
     const response = message['response'];
     if (response['request_id'] !== 'models') continue;
-    if (response['subtype'] !== 'success') throw new Error(endSentence(`Claude Code refused the model request: ${text(response['error']) ? response['error'] : 'no reason given'}`));
+    if (response['subtype'] !== 'success') throw new Error(endSentence(t('claude.models.refused.error', { why: text(response['error']) ? response['error'] : t('claude.noReason.error') })));
     const answer = response['response'];
-    if (!object(answer) || !Array.isArray(answer['models'])) throw new Error(SHAPE);
+    if (!object(answer) || !Array.isArray(answer['models'])) throw new Error(t('claude.models.badShape.error'));
     const models: HarnessModel[] = [];
     const customTargets = new Set<string>();
     for (const entry of answer['models']) {
-      if (!object(entry) || !text(entry['value']) || !text(entry['displayName'])) throw new Error(SHAPE);
+      if (!object(entry) || !text(entry['value']) || !text(entry['displayName'])) throw new Error(t('claude.models.badShape.error'));
       if (entry['value'] === 'default') continue;
       const id = entry['resolvedModel'] ?? entry['value'];
-      if (!text(id)) throw new Error(SHAPE);
+      if (!text(id)) throw new Error(t('claude.models.badShape.error'));
       const match = /^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/.exec(id);
       const family = match?.[1] ?? (id !== entry['value'] ? entry['value'] : undefined);
       const generation = match === null ? undefined : [match[2], match[3]].filter((part) => part !== undefined).join('.');
       const levels = entry['supportedEffortLevels'];
-      if (levels !== undefined && (!Array.isArray(levels) || !levels.every(text))) throw new Error(SHAPE);
+      if (levels !== undefined && (!Array.isArray(levels) || !levels.every(text))) throw new Error(t('claude.models.badShape.error'));
       const efforts = entry['supportsEffort'] === false ? [] : (levels as string[] | undefined) ?? [];
       const window = claudeModel(id)?.window;
       const model: HarnessModel = {
@@ -60,17 +60,17 @@ export function parseModels(stdout: string, at: number): HarnessModels {
     if (marked !== undefined) marked.isDefault = true;
     return { from: 'listed', at, models: ordered, providers: [ANTHROPIC] };
   }
-  throw new Error('Claude Code did not answer the model request.');
+  throw new Error(t('claude.models.noAnswer.error'));
 }
 
 /** User routing and model selection settings only; the discovery process must not load hooks or plugins. */
 function modelSettings(path: string, codeMode: boolean): { settings: string; env: Record<string, string> } {
   let settings: unknown;
   try { settings = JSON.parse(readFileSync(path, 'utf8')); } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`Claude's settings at ${path} could not be read as JSON.`);
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(t('claude.models.settingsUnread.error', { file: path }));
     settings = {};
   }
-  if (!object(settings)) throw new Error(`Claude's settings at ${path} must be an object.`);
+  if (!object(settings)) throw new Error(t('claude.models.settingsShape.error', { file: path }));
   const mode = JSON.parse(codeModeSettings(codeMode)) as { env?: Record<string, string> };
   const selection = Object.fromEntries(['availableModels', 'modelOverrides'].filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]));
   const env = Object.fromEntries(Object.entries(object(settings['env']) ? settings['env'] : {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));

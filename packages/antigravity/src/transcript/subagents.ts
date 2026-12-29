@@ -1,5 +1,6 @@
 // A session's Antigravity subagents (AG37): listed from the `invoke_subagent` calls in its conversation's transcript, each paired with the
 // "Created the following subagent" step that names the subagent's own conversation, and read from that conversation's transcript.
+import { t } from '@volant/shared/language/serverTexts';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
@@ -200,23 +201,23 @@ export class AgySubagents {
     try {
       return (await this.#list(session.nativeSessionId, running)).map((one) => one.subagent);
     } catch (error) {
-      return { error: `The Antigravity transcript could not be read: ${(error as Error).message}` };
+      return { error: t('antigravity.transcript.unread.error', { why: (error as Error).message }) };
     }
   }
 
   /** One of the session's subagents now, with its whole conversation from its index's steps, read only past what the index already read. */
   async conversation(session: Pick<Session, 'nativeSessionId'>, id: string, running: ReadonlySet<string>): Promise<SubagentRead | { error: string }> {
-    if (!isSubagentId(id) || session.nativeSessionId === null) return { error: `No subagent ${String(id).slice(0, 128)} in this session.` };
+    if (!isSubagentId(id) || session.nativeSessionId === null) return { error: t('harness.noSubagentNamed.error', { id: String(id).slice(0, 128) }) };
 
     let listed: { subagent: Subagent; prompt: string } | undefined;
 
     try {
       listed = (await this.#list(session.nativeSessionId, running)).find((one) => one.subagent.id === id);
     } catch (error) {
-      return { error: `The Antigravity transcript could not be read: ${(error as Error).message}` };
+      return { error: t('antigravity.transcript.unread.error', { why: (error as Error).message }) };
     }
 
-    if (listed === undefined) return { error: `No subagent ${id} in this session.` };
+    if (listed === undefined) return { error: t('harness.noSubagentNamed.error', { id }) };
 
     // Null while its transcript is not written yet: its prompt alone, under an identity its first read replaces.
     const own = await this.#index(id);

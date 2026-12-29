@@ -24,7 +24,7 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, routeOf, temp, closers, noCli, fakeHarnesses, writeSettings, start, runningSession, promptRow } from './appFixtures.js';
-import { heldRecord, NOT_HELD } from '@volant/claude';
+import { heldRecord } from '@volant/claude';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -301,7 +301,7 @@ describe('createServerApp', () => {
 
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
-    expect(await routeOf(app, RESUME.path)({ pageKey: page, opId: 'r', scopeGen, sessionId: 'u1' })).toEqual({ status: 409, body: { error: NOT_HELD } });
+    expect(await routeOf(app, RESUME.path)({ pageKey: page, opId: 'r', scopeGen, sessionId: 'u1' })).toEqual({ status: 409, body: { error: t('harness.notHeld.note') } });
   });
 
   it("takes the page console's keys on the page's routes, refusing a session its harness shows no console for", async () => {
@@ -323,7 +323,7 @@ describe('createServerApp', () => {
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
     expect(app.routes.some((one) => one.route.path === CONSOLE_INPUT.path)).toBe(true);
-    expect(await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'k', scopeGen, sessionId: 'u1', launch: null, data: 'x' })).toEqual({ status: 409, body: { error: NOT_HELD } });
+    expect(await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'k', scopeGen, sessionId: 'u1', launch: null, data: 'x' })).toEqual({ status: 409, body: { error: t('harness.notHeld.note') } });
   });
 
   it("opens the console on an earlier held session the page shows and types its keys into it, not the current one's", async () => {

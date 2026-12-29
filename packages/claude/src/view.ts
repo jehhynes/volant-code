@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { CLAUDE_TERMINAL } from './sessions/terminal.js';
 import type { Session } from '@volant/domain/model';
 import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
@@ -8,12 +9,6 @@ export const START_PROMPT = 'start-prompt';
 
 /** The state detail of a `waiting` session that waits on a permission prompt for a tool call, not on a question. */
 export const PERMISSION_PROMPT = 'permission-prompt';
-
-/** Why a Claude session an earlier server ran outside the terminal holder takes no messages and has no console. */
-export const NOT_HELD = 'Volant Code did not hold this session in its terminal host, so it cannot reach it.';
-
-/** Who continues a Claude session after a usage limit Claude Code waits for itself. */
-const CONTINUES = 'Claude Code continues on its own';
 
 /**
  * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder, where the page's
@@ -36,13 +31,13 @@ export function claudeView(session: Session): HarnessSessionView {
     messageResumes: held && session.nativeSessionId !== null,
     waitsOn,
     // A structured leg's requests are cards from its stream, not prompts on a screen.
-    pending: waitsOn === null || structured ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Claude asks for permission' : 'Claude asks you', asks: asks(waitsOn, mode) }],
+    pending: waitsOn === null || structured ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? t('claude.asksPermission.label') : t('claude.asks.label'), asks: asks(waitsOn, mode) }],
     held,
-    noMessages: held ? null : NOT_HELD,
-    noConsole: held ? null : NOT_HELD,
+    noMessages: held ? null : t('harness.notHeld.note'),
+    noConsole: held ? null : t('harness.notHeld.note'),
     modes: { run: 'switch', mode: record?.mode ?? 'terminal', switchRefusal: switchRefusal(session) },
     // A structured leg reports `cli: false` until Claude Code is seen waiting out a limit by itself in `-p` (D2, gate G-L).
-    limitContinues: structured ? null : CONTINUES,
+    limitContinues: structured ? null : t('claude.continuesItself.note'),
   };
 }
 
@@ -54,23 +49,23 @@ export function switchRefusal(session: Session): string | null {
   const record = heldOf(session);
 
   if (record === null) {
-    return NOT_HELD;
+    return t('harness.notHeld.note');
   }
 
   if (record.switching !== undefined) {
-    return 'The session is switching modes.';
+    return t('claude.switching.note');
   }
 
   switch (session.state) {
     case 'starting':
-      return 'The session is starting.';
+      return t('claude.starting.note');
     case 'ended':
-      return 'The session has ended; send a message to start it first.';
+      return t('harness.endedSendFirst.error');
     case 'running':
       // The page asks before a switch ends the running turn or the background work after it.
       return null;
     case 'waiting':
-      return record.mode === 'structured' ? 'Claude waits on a request; answer it first.' : 'Claude waits on a prompt in its terminal; answer it first.';
+      return record.mode === 'structured' ? t('claude.requestFirst.error') : t('claude.promptFirst.error');
     default:
       return null;
   }
@@ -88,10 +83,10 @@ function waitOf(session: Session): WaitKind | null {
 function asks(waitsOn: WaitKind, mode: string | null): string {
   switch (waitsOn) {
     case 'start-prompt':
-      return mode !== null ? `Claude asks before the ${mode} session starts, such as to trust the folder.` : "Claude asks before the session starts, such as to approve the project's MCP servers.";
+      return mode !== null ? t('claude.asksStartMode.note', { mode }) : t('claude.asksStart.note');
     case 'permission':
-      return `Claude asks to approve a tool call${mode !== null ? ` in the ${mode} session` : ''}.`;
+      return mode === null ? t('claude.asksTool.note') : t('claude.asksToolMode.note', { mode });
     case 'question':
-      return `Claude asks you a question${mode !== null ? ` in the ${mode} session` : ''}.`;
+      return mode === null ? t('claude.asksQuestion.note') : t('claude.asksQuestionMode.note', { mode });
   }
 }

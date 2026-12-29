@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { createHash } from 'node:crypto';
 import headless from '@xterm/headless';
 import type { PromptKey } from '@volant/domain/contract/conversation';
@@ -257,10 +258,10 @@ function optionOf(shown: string): { kind: DialogOptionKind; label: string } | nu
   const rule = /^Yes, and don[’']t ask again for: (.+)$/.exec(shown);
   const host = /^Yes, and don[’']t ask again for (\S+)$/.exec(shown);
 
-  if (shown === 'Yes') return { kind: 'allow-once', label: 'Allow once' };
-  if (rule !== null) return { kind: 'allow-always', label: `Allow \`${rule[1]}\` in this project` };
-  if (/^Yes, and don[’']t ask again for this tool in this project$/.test(shown)) return { kind: 'allow-always', label: 'Allow this tool in this project' };
-  if (host !== null) return { kind: 'allow-always', label: `Allow fetches from \`${host[1]}\` in this project` };
+  if (shown === 'Yes') return { kind: 'allow-once', label: t('harness.allowOnce.label') };
+  if (rule !== null) return { kind: 'allow-always', label: t('claude.allowRule.label', { rule: rule[1]! }) };
+  if (/^Yes, and don[’']t ask again for this tool in this project$/.test(shown)) return { kind: 'allow-always', label: t('claude.allowTool.label') };
+  if (host !== null) return { kind: 'allow-always', label: t('claude.allowFetch.label', { host: host[1]! }) };
   // Where Claude keeps the folder is not measured, and the others change the session's mode.
   if (/^Yes, and always allow access to .+ from this project$/.test(shown) || /^Yes, allow reading from .+ during this session$/.test(shown) || /^Yes, and switch to (auto mode|accept edits)\b/.test(shown)) return { kind: 'left-out', label: '' };
   if (shown === 'No') return { kind: 'deny', label: 'Deny' };

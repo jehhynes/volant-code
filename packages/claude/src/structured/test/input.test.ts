@@ -55,7 +55,7 @@ describe('a message to a structured leg (§6)', () => {
     expect(outcomes).toEqual([
       { delivery: 'not-sent', error: 'Another message is being sent.' },
       { delivery: 'not-sent', error: 'Session ended.' },
-      { delivery: 'not-sent', error: 'Volant Code is not following this session yet; send it again in a moment.' },
+      { delivery: 'not-sent', error: 'Volant Code is not following this session yet. Send the message again in a moment.' },
     ]);
     expect(one.holder.writes.filter((line) => line['type'] === 'user')).toEqual([]);
   });
@@ -66,7 +66,7 @@ describe('a message to a structured leg (§6)', () => {
 
     one.holder.writeError = new HolderError('The terminal host did not answer.');
     await one.input.send(one.stored(), message('m-1'), 'hi', (outcome) => outcomes.push(outcome), guard());
-    expect(outcomes).toEqual([{ delivery: 'uncertain', error: 'The terminal host did not confirm the message: The terminal host did not answer. Check whether Claude has it before sending it again.' }]);
+    expect(outcomes).toEqual([{ delivery: 'uncertain', error: 'The terminal host did not confirm the message: The terminal host did not answer. Check whether Claude has the message before you send it again.' }]);
   });
 
   it('left open by a stopped server is sent when the stream shows Claude took it, uncertain when not, and not sent when never written', async () => {
@@ -80,8 +80,8 @@ describe('a message to a structured leg (§6)', () => {
     one.input.resolve(message('m-00000000-0000-4000-8000-000000000009'), (outcome) => outcomes.push(outcome));
     expect(outcomes).toEqual([
       { delivery: 'sent' },
-      { delivery: 'uncertain', error: 'The server restarted while the message was being sent: check whether Claude has it before sending it again.' },
-      { delivery: 'not-sent', error: 'The server restarted before sending the message. Send it again.' },
+      { delivery: 'uncertain', error: 'The server restarted while sending the message. Check whether Claude has the message before you send it again.' },
+      { delivery: 'not-sent', error: 'The server restarted before sending the message. Send the message again.' },
     ]);
   });
 });
@@ -121,7 +121,7 @@ describe("the operator's answer to a structured request (§8)", () => {
     lost.holder.writeError = new HolderError('The terminal host did not answer.');
     await expect(lost.input.answer(lost.stored(), lost.card.id, answer('allow'))).rejects.toThrow('The terminal host did not answer.');
     lost.holder.writeError = null;
-    await expect(lost.input.answer(lost.stored(), lost.card.id, answer('allow'))).rejects.toThrow('Volant Code does not know whether Claude got the answer: The terminal host did not answer.');
+    await expect(lost.input.answer(lost.stored(), lost.card.id, answer('allow'))).rejects.toThrow('Could not tell whether Claude got the answer: The terminal host did not answer.');
   });
 });
 
@@ -133,7 +133,7 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     expect(await one.input.interrupt(one.stored(), guard(null, 'A message is being sent.'))).toBe('A message is being sent.');
     expect(await one.input.interrupt(one.stored(), guard('Session ended.'))).toBe('Session ended.');
     one.setStored({ launchId: 'L2' });
-    expect(await one.input.interrupt(one.stored(), guard())).toBe('Volant Code is not following this session yet; send it again in a moment.');
+    expect(await one.input.interrupt(one.stored(), guard())).toBe('Volant Code is not following this session yet. Send the message again in a moment.');
     one.setStored({ launchId: 'L1' });
 
     await one.send(`m-${recordedUuid('interrupt', 0)}`, 'Count from 1 to 400');
@@ -141,7 +141,7 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     const first = one.input.interrupt(one.stored(), guard());
 
     await tick();
-    expect(await one.input.interrupt(one.stored(), guard())).toBe('An interrupt is already on its way.');
+    expect(await one.input.interrupt(one.stored(), guard())).toBe('An interrupt is already in progress.');
     one.fire(CONTROL_MS);
     expect(await first).toBe('Claude did not answer interrupt within 10 seconds; its outcome is unknown.');
     expect(one.live.reader.interrupt).toBeNull();
@@ -176,7 +176,7 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     });
 
     // Claude's recorded answer to the interrupt names that message, the third, as still queued.
-    expect(await one.input.interrupt(one.stored(), { ...guard(), returns: () => true })).toBe('The turn stopped, but Claude kept your waiting message and runs it now.');
+    expect(await one.input.interrupt(one.stored(), { ...guard(), returns: () => true })).toBe('The turn stopped, but Claude kept your waiting message and now runs the message.');
     expect(one.heard.filter((event) => event[0] === 'dropped')).toEqual([['dropped', 's1', one.ids[1]!.slice(2)]]);
   });
 });
@@ -215,8 +215,8 @@ describe("a structured leg's idle release (D4)", () => {
   it('waits while the launch is not followed or the stream shows work', async () => {
     const one = await followed('multiturn');
 
-    expect(await one.input.releaseRefusal('s1', 'L2')).toBe('Volant Code is not following the session, so it cannot tell that it is idle.');
-    expect(await one.input.releaseRefusal('s2', 'L1')).toBe('Volant Code is not following the session, so it cannot tell that it is idle.');
+    expect(await one.input.releaseRefusal('s1', 'L2')).toBe('Volant Code is not following the session, so it is not known whether the session is idle.');
+    expect(await one.input.releaseRefusal('s2', 'L1')).toBe('Volant Code is not following the session, so it is not known whether the session is idle.');
     one.holder.emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
     expect(await one.input.releaseRefusal('s1', 'L1')).toBe('A turn runs.');
   });
@@ -227,7 +227,7 @@ describe("a structured leg's idle release (D4)", () => {
       [{ response: idle, pending_permission_requests: [] }, null],
       [{ response: { ...idle, session_state: 'running' }, pending_permission_requests: [] }, 'A turn runs.'],
       [{ response: idle, pending_permission_requests: [{ request_id: 'r1' }] }, 'A turn runs.'],
-      [{ response: { ...idle, work_in_flight: { background_tasks: 2, session_crons: 1 } }, pending_permission_requests: [] }, '2 background task(s) and 1 wakeup(s) run'],
+      [{ response: { ...idle, work_in_flight: { background_tasks: 2, session_crons: 1 } }, pending_permission_requests: [] }, '2 background tasks run and 1 wakeup is scheduled'],
       [{ response: idle }, 'Claude did not say what it is doing.'],
     ];
 

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { IdentityChange, MarkerReading, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopFailure, StopReason } from '@volant/domain/contract/harness';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import { heldOf, isStructured } from '../sessions/record.js';
@@ -89,7 +90,7 @@ export class ClaudeRunner implements SessionRunner {
       return this.structured.runner.resumeHeld(session, permissionMode, label, launch ?? this.newLaunchId(), contract, fresh);
     }
 
-    return this.terminal.resumeHeld?.(session, permissionMode, label, launch, contract, fresh) ?? Promise.resolve({ error: 'The Code Mode runner cannot resume sessions.' });
+    return this.terminal.resumeHeld?.(session, permissionMode, label, launch, contract, fresh) ?? Promise.resolve({ error: t('harness.noResume.error') });
   }
 
   newLaunchId(): string {

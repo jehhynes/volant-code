@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,10 +7,9 @@ import { heldRecord } from '../../sessions/record.js';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { ClaudeRunner } from '../dispatch.js';
 import { backgroundDetail, BACKGROUND_DETAIL } from '@volant/domain/list/group';
-import { LIVE_TEXT_MS, MISSED, PROCESS_ENDED, WAKE_MS } from '../live.js';
-import { MAY_COVER, permissionLine, permissionRequest } from '../requests.js';
+import { LIVE_TEXT_MS, WAKE_MS } from '../live.js';
+import { permissionLine, permissionRequest } from '../requests.js';
 import type { Live } from '../live.js';
-import { WITHDRAWN } from '../stream.js';
 import { recorded } from './fixtures.js';
 import { recordedUuid, session, setup, tick } from './leg.js';
 
@@ -92,7 +92,7 @@ describe('a structured leg followed through the holder', () => {
     await input.answer(stored(), id, (request) => permissionLine(request, { decision: 'deny' }));
     expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([{ type: 'control_response', response: { subtype: 'success', request_id: id, response: { behavior: 'deny', message: 'The operator denied this in Volant Code.' } } }]);
     expect(live.reader.open()).toEqual([]);
-    await expect(input.answer(stored(), id, (request) => permissionLine(request, { decision: 'allow' }))).rejects.toThrow('Claude no longer asks this.');
+    await expect(input.answer(stored(), id, (request) => permissionLine(request, { decision: 'allow' }))).rejects.toThrow('Claude no longer asks this question.');
   });
 
   it('settles an interrupt on its answer, the turn result and the canceled command, keeping a queued message to run as its own turn (D3)', async () => {
@@ -315,7 +315,7 @@ describe("a structured child's background work", () => {
     const { sessions, fire, stored } = await reattached();
 
     fire(10_000);
-    await vi.waitFor(() => expect(sessions.live('s1')!.uncertain).toBe(MISSED));
+    await vi.waitFor(() => expect(sessions.live('s1')!.uncertain).toBe(t('claude.missed.note')));
     fire(WAKE_MS);
     expect(stored()).toMatchObject({ state: 'idle', stateDetail: null });
   });
@@ -379,9 +379,9 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
     const quiet = await two.sessions.follow('s1', 'L1', { ...silent.holder.access(), writePipe: async (_s: string, _l: string, data: string) => void writes.push(data) } as never, false);
 
     two.fire(10_000);
-    await vi.waitFor(() => expect(quiet.uncertain).toBe(MISSED));
-    expect(card(quiet)).toMatchObject({ notNow: MISSED, decisions: [] });
-    expect(two.heard).toContainEqual(['note', 's1', MISSED, null]);
+    await vi.waitFor(() => expect(quiet.uncertain).toBe(t('claude.missed.note')));
+    expect(card(quiet)).toMatchObject({ notNow: t('claude.missed.note'), decisions: [] });
+    expect(two.heard).toContainEqual(['note', 's1', t('claude.missed.note'), null]);
     expect(writes.every((line) => !line.includes('control_response'))).toBe(true);
   });
 

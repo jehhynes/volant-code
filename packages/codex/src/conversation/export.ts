@@ -1,5 +1,6 @@
 // A handoff to another harness: a Codex thread's user and assistant messages and its tool calls, read from its rollout file, and a model's
 // context window from Codex's own model cache.
+import { t } from '@volant/shared/language/serverTexts';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
@@ -172,13 +173,13 @@ export async function exportCodex(codexHome: string, session: Pick<Session, 'nat
   const path = await findRollout(codexHome, session.nativeSessionId);
 
   if (path === null) {
-    return { error: `Codex has no rollout of thread ${session.nativeSessionId}.` };
+    return { error: t('codex.noRollout.error', { thread: session.nativeSessionId }) };
   }
 
   try {
     return await rolloutMessages(await readFile(path, 'utf8'));
   } catch (error) {
-    return { error: `Codex's rollout could not be read: ${(error as Error).message}` };
+    return { error: t('codex.rolloutUnread.error', { why: (error as Error).message }) };
   }
 }
 

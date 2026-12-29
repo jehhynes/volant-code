@@ -1,5 +1,5 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it, vi } from 'vitest';
-import { CANNOT_RESUME, NOT_LATEST } from '@volant/domain/harnesses/harness';
 import type { HarnessEvent } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { ThreadResume } from '../threadResume.js';
@@ -111,11 +111,11 @@ describe('ThreadResume', () => {
 
   it('refuses a missing session, a session with no thread and one a newer session replaced, without joining a thread', async () => {
     expect(await new ThreadResume(ports(null).ports).resume('s1')).toBe('No session s1.');
-    expect(await new ThreadResume(ports(session({ nativeSessionId: null })).ports).resume('s1')).toBe(CANNOT_RESUME);
+    expect(await new ThreadResume(ports(session({ nativeSessionId: null })).ports).resume('s1')).toBe(t('harness.cannotResume.note'));
 
     const older = ports(session(), { latest: () => false });
 
-    expect(await new ThreadResume(older.ports).resume('s1')).toBe(NOT_LATEST);
+    expect(await new ThreadResume(older.ports).resume('s1')).toBe(t('harness.notLatest.note'));
     expect(older.runner.resumeThread).not.toHaveBeenCalled();
   });
 
@@ -155,7 +155,7 @@ describe('ThreadResume', () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(h.runner.resumeThread).not.toHaveBeenCalled();
     finish();
-    expect(await resumed).toBe(NOT_LATEST);
+    expect(await resumed).toBe(t('harness.notLatest.note'));
     expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
     expect(h.events).toEqual([]);
     expect(h.resuming.has('s1')).toBe(false);
@@ -191,7 +191,7 @@ describe('ThreadResume', () => {
     h.runner.resumeThread.mockImplementation(async () => {
       h.state.current = false;
     });
-    expect(await new ThreadResume(h.ports).resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(await new ThreadResume(h.ports).resume('s1')).toBe('Session s1 changed while it resumed. Try again.');
     expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
     expect(h.events).toEqual([]);
   });
@@ -209,7 +209,7 @@ describe('ThreadResume', () => {
       if (why !== null) throw new Error(why);
       injected.push('instructions');
     });
-    expect(await new ThreadResume(h.ports).resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(await new ThreadResume(h.ports).resume('s1')).toBe('Session s1 changed while it resumed. Try again.');
     expect(injected).toEqual([]);
     expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
     expect(h.logs).toEqual([]);
@@ -247,7 +247,7 @@ describe('ThreadResume', () => {
   it('ends the thread a Stop took the lane from as a stop, which also ends a turn started meanwhile, and logs when leaving it fails', async () => {
     const { h, threads, answered } = stoppable(async (h) => void h.runner.stop.mockResolvedValueOnce({ error: 'Codex operator failed: unsubscribe refused' } as never));
 
-    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed. Try again.');
     expect(answered).toEqual(['Session s1 was stopped while it resumed.']);
     expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator');
     expect(h.logs).toContain('session s1 changed while it resumed, and leaving its Codex thread failed, so Volant Code may still follow it: Codex operator failed: unsubscribe refused');
@@ -259,7 +259,7 @@ describe('ThreadResume', () => {
       h.ports.lanes.resuming = () => true;
     });
 
-    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed. Try again.');
     expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator');
   });
 
@@ -273,7 +273,7 @@ describe('ThreadResume', () => {
   it("ignores the SessionStart hook of a join a Stop took the lane from, which is not another client's resume", async () => {
     const { h, threads } = stoppable(async (_h, threads) => threads.resumedElsewhere('s1'));
 
-    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed. Try again.');
     expect(h.tracked).toEqual([]);
     expect(h.runner.resumeThread).toHaveBeenCalledTimes(1);
     expect(h.sessions.get('s1')).toMatchObject({ state: 'ended' });
@@ -323,7 +323,7 @@ describe('ThreadResume', () => {
     expect(h.events).toEqual([{ type: 'resumed', sessionId: 's1', launchId: expect.any(String) }]);
     expect(h.sessions.get('s1')).toMatchObject({ state: 'idle' });
     answer();
-    expect(await first).toBe('Session s1 changed while it resumed; try again.');
+    expect(await first).toBe('Session s1 changed while it resumed. Try again.');
     // The session runs under the other client's resume, so the old join leaves its thread alone.
     expect(h.runner.stop).not.toHaveBeenCalled();
   });
@@ -339,7 +339,7 @@ describe('ThreadResume', () => {
 
       if (why !== null) throw new Error(why);
     });
-    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed. Try again.');
     expect(h.logs).toEqual([]);
     expect(h.runner.stop).not.toHaveBeenCalled();
     h.state.current = true;

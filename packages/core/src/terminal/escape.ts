@@ -1,5 +1,6 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Reservation } from '@volant/domain/contract/conversation';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
+import { NotWritten, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 
 /** How long an interrupt waits for the program to show its turn ended after its Esc. */
 export const INTERRUPT_WAIT_MS = 10_000;
@@ -46,10 +47,10 @@ export async function escapeOnce<S>(io: InterruptIo, rules: EscapeRules<S>): Pro
   }
 
   const read = async (): Promise<{ refused: string } | { rev: number; keyAt: number | null; screen: S }> => {
-    const why = reservation.current() ? io.check() : SUPERSEDED;
+    const why = reservation.current() ? io.check() : t('harness.superseded.error');
     const snapshot = why === null ? await io.snapshot() : null;
 
-    return why !== null ? { refused: why } : snapshot === null ? { refused: 'The terminal host did not show the screen. Press Esc in the Console.' } : { rev: snapshot.rev, keyAt: snapshot.keyAt, screen: await rules.read(snapshot) };
+    return why !== null ? { refused: why } : snapshot === null ? { refused: t('harness.esc.noScreen.error') } : { rev: snapshot.rev, keyAt: snapshot.keyAt, screen: await rules.read(snapshot) };
   };
 
   try {
@@ -60,14 +61,14 @@ export async function escapeOnce<S>(io: InterruptIo, rules: EscapeRules<S>): Pro
         return found.refused;
       }
 
-      const why = rules.refusal(found.screen) ?? (found.keyAt !== null && io.now() - found.keyAt < TYPING_PAUSE_MS ? 'A key was just typed in the terminal. Try again in a moment.' : null);
+      const why = rules.refusal(found.screen) ?? (found.keyAt !== null && io.now() - found.keyAt < TYPING_PAUSE_MS ? t('session.prompt.keyTyped.error') : null);
 
       if (why !== null) {
         return why;
       }
 
       // A Stop may have taken the lane, or the session ended, while the screen was read.
-      const now = reservation.current() ? io.check() : SUPERSEDED;
+      const now = reservation.current() ? io.check() : t('harness.superseded.error');
 
       if (now !== null) {
         return now;
@@ -78,11 +79,11 @@ export async function escapeOnce<S>(io: InterruptIo, rules: EscapeRules<S>): Pro
         break;
       } catch (error) {
         if (!(error instanceof NotWritten)) {
-          return `Whether ${rules.program} got the Esc is unknown: ${(error as Error).message}`;
+          return t('harness.esc.unknown.error', { program: rules.program, why: (error as Error).message });
         }
 
         if (tries >= INTERRUPT_TRIES) {
-          return `${rules.program} kept redrawing its screen, so no Esc was sent. Press Esc in the Console.`;
+          return t('harness.esc.redrawing.error', { program: rules.program });
         }
       }
     }
@@ -101,7 +102,7 @@ export async function escapeOnce<S>(io: InterruptIo, rules: EscapeRules<S>): Pro
       }
     }
 
-    return `${rules.program} still said "${rules.runningText}" ${INTERRUPT_WAIT_MS / 1000} seconds after the Esc. Check the Console.`;
+    return t('harness.esc.stillRuns.error', { program: rules.program, text: rules.runningText, seconds: String(INTERRUPT_WAIT_MS / 1000) });
   } finally {
     reservation.release();
   }

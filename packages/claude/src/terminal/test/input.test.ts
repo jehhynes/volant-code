@@ -1,9 +1,10 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
-import { NotWritten, SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
-import { CLEAR_LINE, IN_TURN, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, INTERRUPT_TRIES, INTERRUPT_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, interruptTurn, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
+import { CLEAR_LINE, inputBoxMissing, INPUT_BOX_WAIT_MS, INTERRUPT_TRIES, INTERRUPT_WAIT_MS, SessionInput, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, interruptTurn, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptLine } from '../../transcript/file.js';
 import type { CursorStart, TranscriptConsumer, TranscriptCursor, TranscriptFile } from '../../transcript/file.js';
 
@@ -332,7 +333,7 @@ describe('SessionInput', () => {
     const outcomes: InputOutcome[] = [];
 
     await new SessionInput('s1', deps).send('[from parent Codex session s9]\nReview the diff.', (outcome) => outcomes.push(outcome), { fromSession: true });
-    expect([outcomes, session.writes]).toEqual([[{ delivery: 'held', hold: { on: 'session', reason: IN_TURN } }], []]);
+    expect([outcomes, session.writes]).toEqual([[{ delivery: 'held', hold: { on: 'session', reason: t('claude.inTurn.status') } }], []]);
   });
 
   it("holds another session's message while Claude is in its turn, never typing it into Claude Code's queue, types the operator's, and types it once the turn ends", async () => {
@@ -345,7 +346,7 @@ describe('SessionInput', () => {
     const outcomes: InputOutcome[] = [];
 
     await input.send('[from parent Codex session s9]\nReview the diff.', (outcome) => outcomes.push(outcome), { fromSession: true });
-    expect([outcomes, session.writes]).toEqual([[{ delivery: 'held', hold: { on: 'session', reason: IN_TURN } }], []]);
+    expect([outcomes, session.writes]).toEqual([[{ delivery: 'held', hold: { on: 'session', reason: t('claude.inTurn.status') } }], []]);
 
     await input.send('Also check the tests', (outcome) => outcomes.push(outcome));
     expect(outcomes.at(-1)).toEqual({ delivery: 'sent' });
@@ -387,7 +388,7 @@ describe('SessionInput', () => {
     await new SessionInput('s1', deps).send('Fix the build', (outcome) => outcomes.push(outcome));
 
     expect(session.writes.filter((data) => data === '\r')).toEqual([]);
-    expect(outcomes).toEqual([{ delivery: 'not-sent', error: SUPERSEDED }]);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: t('harness.superseded.error') }]);
   });
 
   it('leaves a message not sent when a Stop took the lane before its Enter, whatever the input box shows', async () => {
@@ -412,9 +413,9 @@ describe('SessionInput', () => {
 
     expect(session.writes.filter((data) => data === '\r')).toEqual([]);
     expect(outcomes).toEqual([
-      { delivery: 'not-sent', error: SUPERSEDED },
-      { delivery: 'not-sent', error: SUPERSEDED },
-      { delivery: 'not-sent', error: SUPERSEDED },
+      { delivery: 'not-sent', error: t('harness.superseded.error') },
+      { delivery: 'not-sent', error: t('harness.superseded.error') },
+      { delivery: 'not-sent', error: t('harness.superseded.error') },
     ]);
   });
 
@@ -665,7 +666,7 @@ describe('SessionInput', () => {
       // The menu goes, and the box never shows.
       session.menu = false;
       await input.send('Fix the build', (outcome) => outcomes.push(outcome));
-      expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: INPUT_BOX_MISSING });
+      expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: inputBoxMissing() });
       expect(session.writes).toEqual([]);
       expect(state.blankReads).toBeGreaterThan(0);
       expect(session.clock).toBeGreaterThanOrEqual(T0 + INPUT_BOX_WAIT_MS);
@@ -723,7 +724,7 @@ describe('SessionInput', () => {
 
     stuck.dropEnters = 99;
     await new SessionInput('s1', stuckDeps.deps).send('Hello\nthere', (outcome) => stuckOutcomes.push(outcome));
-    expect(stuckOutcomes).toEqual([{ delivery: 'not-sent', error: NOT_TAKEN }]);
+    expect(stuckOutcomes).toEqual([{ delivery: 'not-sent', error: t('claude.notTaken.error') }]);
     expect(stuck.writes).toEqual(['\u001b[200~Hello\nthere\u001b[201~', '\r', '\r', '\r', '\r', CLEAR_LINE, CLEAR_LINE, CLEAR_LINE]);
     expect(stuck.box).toBe('');
     expect(stuckDeps.reservations).toEqual({ taken: 1, released: 1 });
@@ -736,7 +737,7 @@ describe('SessionInput', () => {
     fixed.dropEnters = 99;
     fixed.clears = false;
     await new SessionInput('s1', fixed.deps().deps).send('Hello', (outcome) => fixedOutcomes.push(outcome));
-    expect(fixedOutcomes).toEqual([{ delivery: 'not-sent', error: NOT_CLEARED }]);
+    expect(fixedOutcomes).toEqual([{ delivery: 'not-sent', error: t('claude.notCleared.error') }]);
     expect(fixed.writes.filter((data) => data === CLEAR_LINE)).toHaveLength(4);
   });
 
@@ -786,7 +787,7 @@ describe('SessionInput', () => {
     });
 
     await new SessionInput('s1', deps).send(message, (outcome) => outcomes.push(outcome));
-    expect(outcomes).toEqual([{ delivery: 'not-sent', error: NOT_CLEARED }]);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: t('claude.notCleared.error') }]);
     expect(session.box).toBe(box);
     expect(session.writes.filter((data) => data === CLEAR_LINE)).toHaveLength(clears);
   });
@@ -1151,7 +1152,7 @@ describe('SessionInput joining queued messages', () => {
 
     stuck.dropEnters = 10;
     await Promise.all(['one', 'two'].map((text) => stuckInput.send(text, (outcome) => stuckOutcomes.push(outcome), { combine: 'L1' })));
-    expect(stuckOutcomes).toEqual([{ delivery: 'not-sent', error: NOT_TAKEN }, { delivery: 'not-sent', error: NOT_TAKEN }]);
+    expect(stuckOutcomes).toEqual([{ delivery: 'not-sent', error: t('claude.notTaken.error') }, { delivery: 'not-sent', error: t('claude.notTaken.error') }]);
     expect(stuck.box).toBe('');
   });
 });
@@ -1182,7 +1183,7 @@ describe('SessionInput.resolve', () => {
     const reserved: string[] = [];
 
     held.box = 'Hello';
-    await new SessionInput('s1', held.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, {
+    await new SessionInput('s1', held.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), t('claude.unreadable.error'), {
       check: () => 'The session restarted while you typed. Send the message again.',
       reserve: async () => (reserved.push('launch-1'), { current: () => true, release: () => undefined }),
     });
@@ -1198,19 +1199,19 @@ describe('SessionInput.resolve', () => {
     const confirmed = new FakeSession();
 
     confirmed.transcript.append(`${user('Hello', T0 + 10)}\n`);
-    await new SessionInput('s1', confirmed.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, ANY_LAUNCH);
+    await new SessionInput('s1', confirmed.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), t('claude.unreadable.error'), ANY_LAUNCH);
 
     const empty = new FakeSession();
 
-    await new SessionInput('s1', empty.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, ANY_LAUNCH);
+    await new SessionInput('s1', empty.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), t('claude.unreadable.error'), ANY_LAUNCH);
 
     const held = new FakeSession();
     const heldDeps = held.deps();
 
     held.box = 'Hello';
-    await new SessionInput('s1', heldDeps.deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, { check: heldDeps.deps.check, reserve: heldDeps.deps.reserve });
+    await new SessionInput('s1', heldDeps.deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), t('claude.unreadable.error'), { check: heldDeps.deps.check, reserve: heldDeps.deps.reserve });
 
-    expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'sent' }, { delivery: 'not-sent', error: NOT_TAKEN }]);
+    expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'sent' }, { delivery: 'not-sent', error: t('claude.notTaken.error') }]);
     expect([confirmed.writes, empty.writes, held.writes]).toEqual([[], [], [CLEAR_LINE]]);
     expect(heldDeps.reservations).toEqual({ taken: 1, released: 1 });
   });
@@ -1222,13 +1223,13 @@ describe('SessionInput.resolve', () => {
     const lateDeps = late.deps();
 
     late.box = 'Hello';
-    await new SessionInput('s1', { ...lateDeps.deps, snapshot: async () => (++reads < 3 ? Promise.reject(new Error('The terminal host is not connected.')) : lateDeps.deps.snapshot()) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, ANY_LAUNCH);
+    await new SessionInput('s1', { ...lateDeps.deps, snapshot: async () => (++reads < 3 ? Promise.reject(new Error('The terminal host is not connected.')) : lateDeps.deps.snapshot()) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), t('claude.unreadable.error'), ANY_LAUNCH);
 
     const never = new FakeSession();
 
     await new SessionInput('s1', { ...never.deps().deps, snapshot: async () => Promise.reject(new Error('The terminal host is not connected.')) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), 'Restarted.', ANY_LAUNCH, 1_000);
 
-    expect(outcomes).toEqual([{ delivery: 'not-sent', error: NOT_TAKEN }, { delivery: 'not-sent', error: 'Restarted.' }]);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: t('claude.notTaken.error') }, { delivery: 'not-sent', error: 'Restarted.' }]);
     expect(never.writes).toEqual([]);
   });
 });
@@ -1389,9 +1390,9 @@ describe('interruptTurn', () => {
     const draft = working.replace('❯\u00a0\r\n', '❯ half typed\r\n');
     const cases: Array<[ReturnType<typeof terminal>, string]> = [
       [terminal(ended), 'No turn runs.'],
-      [terminal(prompt), 'Claude Code shows a prompt. Answer it, or press Esc in the Console.'],
-      [terminal(working, ended, { lost: true }), SUPERSEDED],
-      [terminal(draft), 'The input box in the Console holds a draft. Press Esc there.'],
+      [terminal(prompt), 'Claude Code shows a prompt. Answer the prompt, or press Esc in the Console.'],
+      [terminal(working, ended, { lost: true }), t('harness.superseded.error')],
+      [terminal(draft), 'The input box in the Console holds a draft. Press Esc in the Console.'],
       [terminal(working, ended, { keyAt: T0 - 1_000 }), 'A key was just typed in the terminal. Try again in a moment.'],
       [terminal(working, ended, { reserve: { refused: 'The session ended.' } }), 'The session ended.'],
       [terminal(working, ended, { redraws: INTERRUPT_TRIES }), 'Claude Code kept redrawing its screen, so no Esc was sent. Press Esc in the Console.'],

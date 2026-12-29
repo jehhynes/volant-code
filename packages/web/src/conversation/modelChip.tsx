@@ -9,7 +9,7 @@
 import type { ComponentChildren, ComponentProps } from 'preact';
 import type { BackgroundCounts, SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { ModelPreference, ModelRef, SessionChoice, ShownModel, SwitchRequest } from '@volant/shared/models';
-import { inTurn, TURN_LOCK } from '@volant/domain/harnesses/models';
+import { inTurn } from '@volant/domain/harnesses/models';
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { Handoff, HandoffPreview, HandoffStop } from '@volant/shared/routes/handoffRoutes';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
@@ -33,7 +33,6 @@ import { SEND_RETRY_MS } from './messageSends.js';
 import { harnessPermission, listedMode, permissionLabel, sessionPermission } from './permissionMode.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-export { TURN_LOCK };
 
 /**
  * The choice waiting in the chip for the session shown until Send does it: one harness's model, effort, speed and permission mode, the
@@ -568,7 +567,7 @@ export function modelChip(
         extremeEffort: answer?.extremeEffort === true,
         disabled: !connection.connected(),
         ...(earlier ? { readOnly: label } : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
-        ...(earlier ? {} : turn ? { frozen: TURN_LOCK } : op?.state === 'lost' ? { frozen: t('conversation.model.noAnswer.error') } : op !== null ? { frozen: t('conversation.model.onItsWay.note') } : {}),
+        ...(earlier ? {} : turn ? { frozen: t('harness.turnLock.note') } : op?.state === 'lost' ? { frozen: t('conversation.model.noAnswer.error') } : op !== null ? { frozen: t('conversation.model.onItsWay.note') } : {}),
         ...(running === null ? { unresolved: t('conversation.model.notReported.status') } : {}),
         ...(lost === null ? {} : { warning: lost }),
         held: differs(shown) !== null && !turn,

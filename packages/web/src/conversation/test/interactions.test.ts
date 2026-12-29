@@ -292,7 +292,7 @@ describe('the interactions slice (interactions.ts)', () => {
       expect(await feature.answerPermission('r', 'no', 'c2')).toBeNull();
       expect(calls).toEqual([{ route: PERMISSION_ANSWER, input: expect.objectContaining({ sessionId: 'c2', launch: 'launch-c2', requestId: 'r', decision: 'no', reason: 'Not now.' }) }]);
       // The session shown has no such card itself.
-      expect(await feature.answerPermission('r', 'no')).toBe('This prompt has changed; answer the card again.');
+      expect(await feature.answerPermission('r', 'no')).toBe('This prompt has changed. Answer the card again.');
     });
 
     it("answers a session's question form, and drops what was typed once the form ends or the page leaves a secret one", async () => {

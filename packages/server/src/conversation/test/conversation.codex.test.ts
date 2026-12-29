@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,7 +6,6 @@ import { join } from 'node:path';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { AppServerError, CodexConversationAdapter, CodexRestarting, threadRecord } from '@volant/codex';
 import type { AppServer, AppServerRunner, Json } from '@volant/codex';
-import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import { Activity } from '../../activity.js';
 import { sessionView } from '../conversation.js';
@@ -18,7 +18,6 @@ import { ChildResults } from '../childResults.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
 import { pageEventsOf } from './conversationFixtures.js';
-import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import { limitAttempted } from '@volant/domain/transitions/observation';
 import { LimitContinue } from '../../sessions/limitContinue.js';
 import type { HarnessModels } from '@volant/shared/models';
@@ -115,7 +114,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(resume).toHaveBeenCalledWith('s1');
     expect(p.store.conversations.message(id)?.delivery).toBe('sent');
 
-    p.store.sessions.updateSession('s1',{state:'ended',endedAt:2_000,released:true});refuse='A newer session of this work item started; this one cannot resume.';
+    p.store.sessions.updateSession('s1',{state:'ended',endedAt:2_000,released:true});refuse='A newer session of this work item started, so this session cannot resume.';
     const refused=await sendVia(p.service, {...p.body,launch:'launch-2',opId:'op-2'});
     const gone=(refused.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.conversations.message(gone)).toBeNull());
@@ -128,7 +127,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const list={providers:[],models:[{harness:'codex',id:'gpt-b',label:'GPT B',coding:null,efforts:['low','high'],speeds:[],isDefault:true,from:'catalog',hidden:false,via:'sign-in'}]} as unknown as HarnessModels;
     const p=setup(undefined,undefined,{models:()=>({label:'Codex',list})});await p.service.poll();
     p.store.sessions.updateSession('s1',{state:'running'});
-    expect((await sendVia(p.service,{...p.body,choice:{effort:'high'}})).body).toEqual({error:TURN_LOCK});
+    expect((await sendVia(p.service,{...p.body,choice:{effort:'high'}})).body).toEqual({error:t('harness.turnLock.note')});
     p.store.sessions.updateSession('s1',{state:'idle'});
     const result=await sendVia(p.service,{...p.body,opId:'op-2',choice:{model:{id:'gpt-b'},effort:'high'}});expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
@@ -291,7 +290,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(new Error('lost connection'));
     const result=await sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.conversations.message(id)?.delivery).toBe('uncertain'));
-    expect(p.store.conversations.message(id)?.error).toContain('before resending');
+    expect(p.store.conversations.message(id)?.error).toContain('before you send the message again');
     const user=structuredClone((recorded.user['params'] as Json)['item']) as Json;user['clientId']=id;
     p.turns([{items:[user]}]);p.advance();++p.appServer.generation;await p.service.poll();
     expect(p.store.conversations.message(id)).toMatchObject({delivery:'sent',error:null,provisional:false});
@@ -390,7 +389,7 @@ describe('Codex conversation adapter and shared service',()=>{
 
   it('dispatches no answer once a Stop took the lane from it',async()=>{
     const p=setup(undefined,async()=>({current:()=>false,release:()=>{}}));await p.service.poll();p.emit(recorded.question);
-    expect(await answerVia(p.service,{...p.body,requestId:'1:0',answer:{color:'Red'}})).toMatchObject({status:409,body:{error:SUPERSEDED}});
+    expect(await answerVia(p.service,{...p.body,requestId:'1:0',answer:{color:'Red'}})).toMatchObject({status:409,body:{error:t('harness.superseded.error')}});
     expect(p.appServer.respond).not.toHaveBeenCalled();
   });
 
@@ -471,16 +470,16 @@ describe("Codex settings changed outside Volant Code",()=>{
     p.emit(update());
     expect(notes(p)).toEqual([]);
     p.emit(update({model:'gpt-b'}));
-    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a). Every later turn uses them, messages sent from here included."]);
+    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a). Every later turn uses the changed settings, also for messages you send here."]);
     p.emit(update({model:'gpt-b'}));
     expect(notes(p)).toHaveLength(1);
     p.emit(update({model:'gpt-b',sandboxPolicy:{type:'workspaceWrite'},approvalPolicy:'on-request',collaborationMode:{mode:'plan',settings:{}}}));
-    expect(notes(p).at(-1)).toBe("The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a); approvals on-request, reviewed by user (started with never, reviewed by user); sandbox workspace-write (started with danger-full-access); Plan mode. Every later turn uses them, messages sent from here included.");
+    expect(notes(p).at(-1)).toBe("The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a); approvals on-request, reviewed by user (started with never, reviewed by user); sandbox workspace-write (started with danger-full-access); Plan mode. Every later turn uses the changed settings, also for messages you send here.");
     p.emit(update());
     expect(notes(p).at(-1)).toBe("The session's Codex settings are back to those Volant Code started it with.");
     // Another session's thread is noted in its own conversation only; an ended session and a runner that cannot tell the start's settings note nothing.
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-2',threadSettings:{model:'gpt-z',approvalPolicy:'untrusted',sandboxPolicy:{type:'dangerFullAccess'}}}});
-    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Volant Code: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses them, messages sent from here included."]);
+    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Volant Code: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses the changed settings, also for messages you send here."]);
     expect(notes(p)).toHaveLength(3);
     p.start(null);
     p.emit(update({sandboxPolicy:{type:'readOnly'}}));
@@ -494,6 +493,6 @@ describe("Codex settings changed outside Volant Code",()=>{
     const p=setup();await p.service.poll();
     p.start({model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
     p.emit(update({model:'gpt-c'}));
-    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-c (started with gpt-a). Every later turn uses them, messages sent from here included."]);
+    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-c (started with gpt-a). Every later turn uses the changed settings, also for messages you send here."]);
   });
 });

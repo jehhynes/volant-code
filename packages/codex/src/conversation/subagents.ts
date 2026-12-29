@@ -1,5 +1,6 @@
 // A Codex session's subagent threads (`spawn_agent`), read from rollouts on demand: the session's own rollout lists them by its
 // `SubAgentActivity` items, and each child's rollout holds its own conversation after the parent history a fork copies in (M206).
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -28,12 +29,6 @@ const ROLLOUT_FOLDERS = ['sessions', 'archived_sessions'];
 
 /** How long a rollout's reader is kept after its last read. */
 export const READER_IDLE_MS = 10 * 60_000;
-
-/** Why a forked child's conversation cannot be shown: its rollout has no line that starts its own part (M206). */
-export const NO_BOUNDARY = "Codex's record does not show where this subagent's own work starts.";
-
-/** A task's message, which Codex records encrypted in the child's rollout and in its parent's call alike (M206). */
-export const UNREADABLE_TASK = 'Task not readable: Codex recorded it encrypted.';
 
 /** What one rollout says, from its lines in order; a forked child's lines count only from its own part's start. */
 class RolloutScan {
@@ -129,11 +124,11 @@ class RolloutScan {
     const header = (Array.isArray(payload['content']) ? payload['content'] : []).map(object).find((part) => part['type'] === 'input_text');
     const head = String(header?.['text'] ?? '');
     const kind = /Message Type: (\S+)/.exec(head)?.[1] ?? 'MESSAGE';
-    const sender = /Sender: (\S+)/.exec(head)?.[1] ?? String(payload['author'] ?? 'its parent');
+    const sender = /Sender: (\S+)/.exec(head)?.[1] ?? String(payload['author'] ?? t('codex.itsParent.label'));
 
-    const what = kind === 'NEW_TASK' ? 'New task' : kind === 'MESSAGE' ? 'Message' : kind;
+    const what = kind === 'NEW_TASK' ? t('codex.newTask.label') : kind === 'MESSAGE' ? 'Message' : kind;
 
-    this.entries.push({ role: 'user', text: `${what} from ${sender}:\n\n${UNREADABLE_TASK}`, ...timeOf(raw) });
+    this.entries.push({ role: 'user', text: `${what} from ${sender}:\n\n${t('codex.unreadableTask.note')}`, ...timeOf(raw) });
   }
 
   #activity(item: Json, raw: Json): void {
@@ -186,7 +181,7 @@ export class CodexSubagents {
 
   /** One of the session's subagent threads now, with its own part's entries as its reader holds them. */
   async conversation(session: Pick<Session, 'nativeSessionId' | 'state'>, id: string): Promise<SubagentRead | { error: string }> {
-    if (!isSubagentId(id)) return { error: 'No such subagent.' };
+    if (!isSubagentId(id)) return { error: t('harness.noSubagent.error') };
 
     const found = await this.#walk(session);
 
@@ -194,9 +189,9 @@ export class CodexSubagents {
 
     const one = found.find((each) => each.subagent.id === id);
 
-    if (one === undefined) return { error: 'No such subagent.' };
+    if (one === undefined) return { error: t('harness.noSubagent.error') };
 
-    if (!one.scan.own && one.scan.spawn?.forked !== false) return { error: NO_BOUNDARY };
+    if (!one.scan.own && one.scan.spawn?.forked !== false) return { error: t('codex.noBoundary.error') };
 
     // A copy: the reader goes on adding to its own.
     return { subagent: one.subagent, identity: one.identity, entries: [...one.scan.entries] };
@@ -226,7 +221,7 @@ export class CodexSubagents {
 
     if (rootScan === null)
       return {
-        error: `Codex has no rollout of thread ${session.nativeSessionId}; it may have been deleted. Look for it under ${join(this.codexHome, 'sessions')} or ${join(this.codexHome, 'archived_sessions')}.`,
+        error: t('codex.rolloutGone.error', { thread: session.nativeSessionId, folder: join(this.codexHome, 'sessions'), archived: join(this.codexHome, 'archived_sessions') }),
       };
 
     const live = session.state !== 'ended' && session.state !== 'failed';

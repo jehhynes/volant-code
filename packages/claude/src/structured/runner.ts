@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { Reconciled, StartAction, StartResult } from '@volant/domain/contract/harness';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import type { HolderAccess, HolderLookup } from '@volant/holder';
@@ -40,12 +41,12 @@ export async function rosterRefusal(roster: Roster, nativeSessionId: string, own
   const read = await roster().catch((error: Error) => ({ error: error.message }));
 
   if (!Array.isArray(read)) {
-    return `Volant Code could not check that no other Claude process runs this session: ${read.error}`;
+    return t('claude.rosterUnread.error', { why: read.error });
   }
 
   const other = read.find((entry) => entry.sessionId === nativeSessionId && (own === null || entry.pid !== own));
 
-  return other === undefined ? null : `Another Claude process${other.pid === undefined ? '' : ` (pid ${other.pid})`} runs this session; close it first.`;
+  return other === undefined ? null : other.pid === undefined ? t('claude.otherProcess.error') : t('claude.otherProcessPid.error', { pid: String(other.pid) });
 }
 
 /**
@@ -64,7 +65,7 @@ export class StructuredRunner {
     const codeMode = heldOf(action)?.codeMode !== false;
     const artifacts = this.ports.held.artifactsDir(action.cwd, action.workItemId);
     const spawned = await this.ports.held.spawn(this.ports.held.owner(action.sessionId, action.workItemId, nativeSessionId), `${action.name} ${nativeSessionId}`, structuredStartArgs({ ...action, artifacts }, nativeSessionId, codeMode), action.cwd, { launchId, expected: launchId }, artifacts, codeMode, 'pipe');
-    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
+    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: t('harness.startUnconfirmed.error', { why }) });
 
     if ('error' in spawned) {
       return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
@@ -89,7 +90,7 @@ export class StructuredRunner {
     fresh?: { name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
-      return { error: 'The session never started, so it cannot be resumed.' };
+      return { error: t('claude.neverStarted.error') };
     }
 
     const refused = await rosterRefusal(this.ports.roster, session.nativeSessionId);
@@ -123,21 +124,21 @@ export class StructuredRunner {
     const found = await this.ports.holder(false);
 
     if (!('holder' in found)) {
-      return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'The server stopped while the session was starting.' };
+      return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: t('harness.serverStoppedStarting.error') };
     }
 
     const entry = await found.holder.list().then((entries) => entries.find((one) => one.session === session.id && one.exitedAt === null), () => null);
 
     if (entry === null) {
-      return { sessionId: session.id, pending: 'The terminal host did not answer.' };
+      return { sessionId: session.id, pending: t('harness.hostNoAnswer.error') };
     }
 
     if (entry === undefined || session.nativeSessionId === null || session.launchId == null) {
-      return { sessionId: session.id, failed: 'The server stopped while the session was starting.' };
+      return { sessionId: session.id, failed: t('harness.serverStoppedStarting.error') };
     }
 
     if (entry.starting) {
-      return { sessionId: session.id, pending: 'The session is still starting.' };
+      return { sessionId: session.id, pending: t('harness.stillStarting.error') };
     }
 
     const nativeSessionId = session.nativeSessionId;
@@ -145,7 +146,7 @@ export class StructuredRunner {
 
     try {
       live = await this.ports.sessions.follow(session.id, session.launchId, found.holder, false);
-      await this.ports.sessions.until(live, () => live.replayed && live.reader.pid !== null, STRUCTURED_START_MS, 'Claude did not answer its initialize request.');
+      await this.ports.sessions.until(live, () => live.replayed && live.reader.pid !== null, STRUCTURED_START_MS, t('claude.noInitialize.error'));
     } catch (error) {
       return { sessionId: session.id, pending: (error as Error).message };
     }
@@ -160,11 +161,11 @@ export class StructuredRunner {
 
       if (unended !== '') {
         // The leg may still run, so it is not reported ended: the next reconcile tries to end it again.
-        return { sessionId: session.id, pending: `Volant Code could not tell that the first message reached Claude, nor end the session; it tries again.${unended}`, attention: true };
+        return { sessionId: session.id, pending: t('claude.firstMessageUnknown.error', { unended }), attention: true };
       }
 
       this.#ending.delete(key);
-      return { sessionId: session.id, failed: 'The server stopped before the first message reached Claude, so the session was ended; start it again.' };
+      return { sessionId: session.id, failed: t('claude.firstMessageStopped.error') };
     }
 
     return { sessionId: session.id, started: { shortId: nativeSessionId.slice(0, 8), nativeSessionId } };
@@ -192,7 +193,7 @@ export class StructuredRunner {
       } catch (error) {
         answer.catch(() => undefined);
 
-        return { error: `The first message did not reach Claude: ${(error as Error).message}${await this.#end(holder, sessionId, launch)}` };
+        return { error: `${t('claude.firstMessageFailed.error', { why: (error as Error).message })}${await this.#end(holder, sessionId, launch)}` };
       }
     }
 
@@ -204,7 +205,7 @@ export class StructuredRunner {
       if (exited !== null) {
         const tail = exited.stderr.trim().split('\n').slice(-5).join('\n');
 
-        return { error: `Claude exited with code ${String(exited.code)} before the session started${tail === '' ? '.' : `: ${tail}`}` };
+        return { error: tail === '' ? t('claude.exitedBefore.error', { code: String(exited.code) }) : t('claude.exitedBeforeTail.error', { code: String(exited.code), tail }) };
       }
 
       return { error: `${(error as Error).message}${await this.#end(holder, sessionId, launch)}` };
@@ -219,7 +220,7 @@ export class StructuredRunner {
 
     return holder.kill(sessionId, launch).then(
       () => '',
-      (error: Error) => ` Ending it failed too: ${error.message}`,
+      (error: Error) => ` ${t('claude.endFailedToo.error', { why: error.message })}`,
     );
   }
 }

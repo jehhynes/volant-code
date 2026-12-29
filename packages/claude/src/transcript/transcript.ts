@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { stripVTControlCharacters } from 'node:util';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
 import { redactCredentials } from '@volant/domain/reports/credential';
@@ -277,17 +278,17 @@ function noteOf(raw: Json, message: Json | null): LineNote | null {
     const status = isObject(raw['error']) && typeof raw['error']['status'] === 'number' ? ` (${raw['error']['status']})` : '';
     const attempt = typeof raw['retryAttempt'] === 'number' && typeof raw['maxRetries'] === 'number' ? `: attempt ${raw['retryAttempt']} of ${raw['maxRetries']}` : '';
 
-    return { text: `Claude Code is retrying after an API error${status}${attempt}.`, retry: true };
+    return { text: t('claude.apiRetry.note', { status, attempt }), retry: true };
   }
 
   if (raw['type'] === 'assistant' && raw['isApiErrorMessage'] === true && raw['error'] !== 'rate_limit') {
     const text = message === null ? null : contentText(message['content']);
 
-    return { text: (text?.trim() || 'Claude Code reported an API error.').slice(0, NOTE_CHARS) };
+    return { text: (text?.trim() || t('claude.apiError.note')).slice(0, NOTE_CHARS) };
   }
 
   if (raw['type'] === 'system' && raw['subtype'] === 'informational' && raw['level'] === 'warning' && typeof raw['content'] === 'string' && raw['content'].trim() !== '') {
-    return { text: `Claude Code warns: ${raw['content'].trim()}`.slice(0, NOTE_CHARS) };
+    return { text: t('claude.warns.note', { text: raw['content'].trim() }).slice(0, NOTE_CHARS) };
   }
 
   if (raw['type'] === 'system' && raw['subtype'] === 'compact_boundary') {
@@ -316,7 +317,7 @@ function hookNote(hook: Json): LineNote {
   const said = String(hook['stderr'] ?? '').replace(/^Failed with non-blocking status code: /, '').replace(/^No stderr output$/, '').trim();
   const code = typeof hook['exitCode'] === 'number' ? ` (exit code ${hook['exitCode']})` : '';
 
-  return { text: redactCredentials(`Claude Code's ${name} hook failed${code}: ${said || command}`).slice(0, NOTE_CHARS), perLaunch: `hook ${name} ${command}` };
+  return { text: redactCredentials(t('claude.hookFailed.note', { hook: name, code, why: said || command })).slice(0, NOTE_CHARS), perLaunch: `hook ${name} ${command}` };
 }
 
 /**
@@ -330,10 +331,10 @@ function refusalNote(kind: unknown, message: Json | null): LineNote | null {
   const said = typeof result?.['content'] === 'string' ? result['content'] : (contentText(result?.['content']) ?? '');
   const call = typeof result?.['tool_use_id'] === 'string' ? { call: result['tool_use_id'] } : {};
   const why = (reason: string | undefined): string => (reason === undefined ? '' : ` (${reason})`);
-  const notRun = (reason: string | undefined): LineNote => ({ text: `Claude's auto mode could not check a tool call, so it did not run${why(reason)}`, ...call });
+  const notRun = (reason: string | undefined): LineNote => ({ text: t('claude.autoUnchecked.note', { why: why(reason) }), ...call });
   const unchecked = NOT_CHECKED.exec(said);
 
-  if (kind === 'automode-blocked') return { text: `Claude's auto mode refused a tool call${why(/Reason: \[([^\]]+)\]/.exec(said)?.[1])}`, ...call };
+  if (kind === 'automode-blocked') return { text: t('claude.autoRefused.note', { why: why(/Reason: \[([^\]]+)\]/.exec(said)?.[1]) }), ...call };
   if (kind === 'automode-unavailable') return notRun(/gave no verdict \(([^)]+)\)/.exec(said)?.[1]);
 
   return unchecked === null ? null : notRun(unchecked[1]);
@@ -341,12 +342,12 @@ function refusalNote(kind: unknown, message: Json | null): LineNote | null {
 
 /** A compaction's note: what started it and the tokens before and after, each where the line has it. */
 function compactionNote(meta: Json): string {
-  const how = meta['trigger'] === 'auto' ? ' automatically' : meta['trigger'] === 'manual' ? ' at your request' : '';
+  const what = t(meta['trigger'] === 'auto' ? 'claude.compactedAuto.note' : meta['trigger'] === 'manual' ? 'claude.compactedAsked.note' : 'claude.compacted.note');
   const size = (value: unknown): string | null => (typeof value !== 'number' || value <= 0 ? null : value < 1_000 ? String(value) : `${Math.round(value / 1_000)}k`);
   const before = size(meta['preTokens']);
   const after = size(meta['postTokens']);
 
-  return `Claude compacted the context${how}${before === null ? '' : after === null ? `, from ${before} tokens` : `, from ${before} to ${after} tokens`}.`;
+  return before === null ? what : after === null ? t('claude.compactedFrom.note', { what, before }) : t('claude.compactedFromTo.note', { what, before, after });
 }
 
 /** The longest skill description the command list keeps. */

@@ -166,7 +166,7 @@ describe("Approve's prompt, which the flow stores as the operator's next message
 
     store.sessions.updateSession('s2', { harness: 'retired' });
     service.dispatch(approved(store, { id: 'm-approve-2-1' }));
-    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-1', delivery: 'not-sent', error: 'Volant Code has no harness retired, so this session takes no messages here.' }]);
+    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-1', delivery: 'not-sent', error: 'Volant Code has no harness retired, so the session takes no messages here.' }]);
     expect(store.conversations.message('m-approve-2-1')).toBeNull();
 
     // Its input cannot type, which Approve asks before it stores the prompt.

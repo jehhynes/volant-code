@@ -118,7 +118,7 @@ describe('AgyPermissions', () => {
     await expect(t.subject.answer(session(), card.id, { decision: 'nine' }, 'phone', guard)).rejects.toThrow('Choose one of the offered answers.');
 
     t.show(screen('permissionLong'));
-    await expect(t.subject.answer(session(), card.id, { decision: card.decisions[0]!.id }, 'phone', guard)).rejects.toThrow('The terminal shows something else now');
+    await expect(t.subject.answer(session(), card.id, { decision: card.decisions[0]!.id }, 'phone', guard)).rejects.toThrow('The terminal now shows something else');
     expect(t.writes).toEqual([]);
     // Nothing was written, so the card is open again until the next read sees the new prompt.
     expect(t.subject.cards(session())[0]!.notNow).toBeNull();

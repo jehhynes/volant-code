@@ -154,8 +154,8 @@ describe('a reply in an earlier session (pick-session)', () => {
     const { setup, first, second } = replaced(h);
 
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: setup }).refused).toBe(t('work.setupReadOnly.error'));
-    h.noMessages.set(first, 'Volant Code did not hold this session in its terminal host, so it cannot reach it.');
-    expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: first }).refused).toBe('Volant Code did not hold this session in its terminal host, so it cannot reach it.');
+    h.noMessages.set(first, 'Volant Code did not hold this session in its terminal host, so the session cannot be reached.');
+    expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: first }).refused).toBe('Volant Code did not hold this session in its terminal host, so the session cannot be reached.');
     h.noMessages.clear();
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: second }).refused).toBeNull();
     expect(h.store.ticketHistory(1)!.events.at(-1)?.fact?.type).not.toBe('session-picked');

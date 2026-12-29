@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessModel, HarnessModels, ModelProvider } from '@volant/shared/models';
 import type { Exec, Launch } from '@volant/domain/contract/harness';
 import { executableDirOnPath } from '@volant/core/exec';
@@ -125,7 +126,7 @@ export async function antigravityModels(exec: Exec, launch: Launch, at: number):
   const variants = result.code === 0 ? parseVariants(result.stdout) : [];
 
   if (variants.length === 0) {
-    throw new Error(`agy models listed no models${result.code === 0 ? '' : ` (exit code ${String(result.code)})`}.`);
+    throw new Error(result.code === 0 ? t('antigravity.models.none.error') : t('antigravity.models.exited.error', { code: String(result.code) }));
   }
 
   const models = normalize(variants);

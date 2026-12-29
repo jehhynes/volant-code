@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,8 +7,8 @@ import type { ConversationPorts } from '@volant/domain/contract/conversation';
 import type { ExecResult, HarnessEvent, HarnessPorts } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HolderLookup } from '@volant/holder';
-import { agyStopTarget, antigravity, ANTIGRAVITY, NO_TRIAGE, pruneLaunches } from '../harness.js';
-import { agySettings, REPORT_PROMPT_NOTE } from '../settings.js';
+import { agyStopTarget, antigravity, ANTIGRAVITY, pruneLaunches } from '../harness.js';
+import { agySettings } from '../settings.js';
 import { agyRecord } from '../view.js';
 
 const dirs: string[] = [];
@@ -21,7 +22,7 @@ const held = (patch: Partial<Session> = {}): Session =>
 
 describe('Antigravity’s declaration and view', () => {
   it('offers structured and terminal sessions, does not triage, and serves Google’s models by its own sign-in', () => {
-    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'switch' }, ownProvider: 'google', noTriage: NO_TRIAGE });
+    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'switch' }, ownProvider: 'google', noTriage: t('antigravity.noTriage.note') });
     expect(ANTIGRAVITY).not.toHaveProperty('environment');
     expect(ANTIGRAVITY.ownsModel('gemini-4-neon')).toBe(true);
     expect(ANTIGRAVITY.ownsModel('claude-opus-5-5')).toBe(false);
@@ -39,8 +40,8 @@ describe('Antigravity’s declaration and view', () => {
     const help = (platform: string) => agySettings(platform).fields.find((field) => field.key === 'enabled')?.help;
 
     expect(help('win32')).toBe('Offer Antigravity CLI for new work when it is installed.');
-    expect(help('linux')).toBe(`Offer Antigravity CLI for new work when it is installed. ${REPORT_PROMPT_NOTE}`);
-    expect(help('darwin')).toContain(REPORT_PROMPT_NOTE);
+    expect(help('linux')).toBe(`Offer Antigravity CLI for new work when it is installed. ${t('settings.antigravity.enabled.reports.help')}`);
+    expect(help('darwin')).toContain(t('settings.antigravity.enabled.reports.help'));
   });
 
   it('shows a held session with its Console, its waits answered there, and one it did not hold with nothing', () => {

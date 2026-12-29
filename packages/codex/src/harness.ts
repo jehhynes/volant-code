@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { join } from 'node:path';
 import { observeRunners } from '@volant/domain/harnesses/runner';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
@@ -46,7 +47,7 @@ export function codexStopTarget(session: Session): StopTarget | null {
 export async function codexReconcile(sessions: Session[], thread: Pick<SessionRunner, 'reconcile'>): Promise<Reconciled[]> {
   const starting = sessions.filter((one) => one.state === 'starting');
   const threads = starting.filter(isThread);
-  const exec = starting.filter((one) => !isThread(one)).map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }));
+  const exec = starting.filter((one) => !isThread(one)).map((one) => ({ sessionId: one.id, failed: t('harness.serverStoppedStarting.error') }));
 
   return [...exec, ...(threads.length === 0 ? [] : await thread.reconcile(threads))];
 }

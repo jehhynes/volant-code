@@ -168,7 +168,7 @@ describe("New session in this work item… in a work item", () => {
 
     h.act({ type: 'state-observed', sessionId: running, state: 'running', detail: null });
     h.modelLists.set('claude', { from: 'catalog', at: 0, providers: [], models: [] });
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', model: { follow: 'mythos' } })).toEqual({ actions: [], refused: 'No listed model is the newest mythos. Choose another model, then Retry.' });
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', model: { follow: 'mythos' } })).toEqual({ actions: [], refused: 'No listed model is the newest mythos. Choose another model, then retry.' });
     expect(h.store.sessions.session(running)!.state).toBe('running');
   });
 

@@ -72,9 +72,9 @@ describe('planCodexHooks', () => {
   });
 
   it('leaves a file it cannot read as hooks alone', () => {
-    expect(planCodexHooks('{ not json', CONTRACT, 'node')).toEqual({ error: 'Codex hooks.json is not valid JSON, so Volant Code left it alone.' });
-    expect(planCodexHooks('[]', CONTRACT, 'node')).toEqual({ error: 'Codex hooks.json is not a JSON object, so Volant Code left it alone.' });
-    expect(planCodexHooks('{"hooks": 3}', CONTRACT, 'node')).toEqual({ error: 'The hooks entry of Codex hooks.json is not an object, so Volant Code left it alone.' });
-    expect(planCodexHooks('{"hooks": {"SessionStart": {}}}', CONTRACT, 'node')).toEqual({ error: 'The SessionStart entry of Codex hooks.json is not a list of hook groups, so Volant Code left it alone.' });
+    expect(planCodexHooks('{ not json', CONTRACT, 'node')).toEqual({ error: 'Codex\'s hooks.json is not valid JSON, so Volant Code did not change the file.' });
+    expect(planCodexHooks('[]', CONTRACT, 'node')).toEqual({ error: 'Codex\'s hooks.json is not a JSON object, so Volant Code did not change the file.' });
+    expect(planCodexHooks('{"hooks": 3}', CONTRACT, 'node')).toEqual({ error: 'The hooks entry of Codex\'s hooks.json is not an object, so Volant Code did not change the file.' });
+    expect(planCodexHooks('{"hooks": {"SessionStart": {}}}', CONTRACT, 'node')).toEqual({ error: 'The SessionStart entry of Codex\'s hooks.json is not a list of hook groups, so Volant Code did not change the file.' });
   });
 });

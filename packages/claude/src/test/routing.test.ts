@@ -35,7 +35,7 @@ describe('claudeRouting', () => {
   });
 
   it('fails when the file cannot be read or is not JSON, without quoting its contents', () => {
-    expect(claudeRouting(dir)).toEqual({ error: expect.stringMatching(/^Claude's settings at .+ could not be read/) });
+    expect(claudeRouting(dir)).toEqual({ error: expect.stringMatching(/^Could not read Claude's settings at /) });
     const result = claudeRouting(settingsWith('{ "env": { "ANTHROPIC_AUTH_TOKEN": sk-secret-value } }'));
     expect(result).toEqual({ error: expect.stringMatching(/^Claude's settings at .+ are not valid JSON\.$/) });
     expect(JSON.stringify(result)).not.toContain('sk-secret');

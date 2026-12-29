@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import { isStageReport, isVolantCommand, toolLabel } from '@volant/domain/conversation/tools';
@@ -87,7 +88,7 @@ export function stepItem(step: Step): { kind: 'message'; text: string } | { kind
   }
 
   if (step.type === 'ERROR_MESSAGE') {
-    return { kind: 'note', text: (step.content.trim() === '' ? 'Antigravity reported an error.' : `Antigravity reported an error: ${step.content.trim()}`).slice(0, NOTE_CHARS) };
+    return { kind: 'note', text: (step.content.trim() === '' ? t('antigravity.error.note') : t('antigravity.errorWhy.note', { why: step.content.trim() })).slice(0, NOTE_CHARS) };
   }
 
   return step.type === 'CHECKPOINT' ? { kind: 'compaction' } : null;
@@ -192,7 +193,7 @@ export function readSteps(transcriptPath: string): { steps: Step[]; signs: Trans
   try {
     text = readFileSync(transcriptPath, 'utf8');
   } catch (error) {
-    return { error: `The Antigravity transcript could not be read: ${(error as Error).message}` };
+    return { error: t('antigravity.transcript.unread.error', { why: (error as Error).message }) };
   }
 
   const steps = new Map<number, Step>();

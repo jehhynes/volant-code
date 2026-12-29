@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Exec, ModeSupport, HarnessEvent, HarnessDeclaration, HarnessValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
@@ -258,7 +259,7 @@ export function claudeHarness(deps: {
       try {
         return await installHooks(holder.volantFolder, deps.settingsPath, nodePath(), undefined, hooksLog);
       } catch (error) {
-        return `Volant Code could not add its hooks to ${deps.settingsPath}: ${(error as Error).message}`;
+        return t('harness.hooksNotAdded.error', { file: deps.settingsPath, why: (error as Error).message });
       }
     },
     instructions: CLAUDE_INSTRUCTIONS,

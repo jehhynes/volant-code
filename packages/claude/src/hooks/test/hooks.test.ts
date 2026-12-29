@@ -98,9 +98,9 @@ describe('planHooks', () => {
   });
 
   it('refuses malformed settings', () => {
-    expect(planHooks('{ "hooks": ', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json is not valid JSON, so Volant Code did not add its hooks.' });
-    expect(planHooks('{ "hooks": [] }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json has an unexpected shape, so Volant Code did not add its hooks.' });
-    expect(planHooks('{ "hooks": { "Stop": {} } }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json has an unexpected hooks.Stop, so Volant Code did not add its hooks.' });
+    expect(planHooks('{ "hooks": ', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude\'s settings.json is not valid JSON, so Volant Code did not add its hooks.' });
+    expect(planHooks('{ "hooks": [] }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude\'s settings.json has an unexpected shape, so Volant Code did not add its hooks.' });
+    expect(planHooks('{ "hooks": { "Stop": {} } }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude\'s settings.json has an unexpected hooks.Stop, so Volant Code did not add its hooks.' });
   });
 });
 

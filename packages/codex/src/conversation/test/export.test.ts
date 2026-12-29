@@ -55,7 +55,7 @@ describe('exportCodex', () => {
   it('says why when the rollout cannot be read', async () => {
     mkdirSync(join(home, 'sessions', '2026', '12', '11', `rollout-2026-12-11T06-20-20-${THREAD}.jsonl`), { recursive: true });
 
-    expect(await exportCodex(home, { nativeSessionId: THREAD })).toEqual({ error: expect.stringMatching(/^Codex's rollout could not be read: .*EISDIR/) as unknown });
+    expect(await exportCodex(home, { nativeSessionId: THREAD })).toEqual({ error: expect.stringMatching(/^Could not read Codex's rollout: .*EISDIR/) as unknown });
   });
 });
 
