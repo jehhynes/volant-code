@@ -1119,7 +1119,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.message .box.command').join(' ')).not.toContain('font-size');
   });
 
-  it("makes the list a drawer with its icon strip outside the phone's layout where #root.drawers says it is unpinned, while a work item is open, sliding in and hiding at once", () => {
+  it("makes the list a drawer with its icon strip outside the phone's layout where #root.drawers says it is unpinned, while a work item is open, sliding in and out", () => {
     expect(declarationsOf((selector) => selector === '.header > .list-toggle')).toEqual([]);
     // No fixed width decides it: a phone never gets the drawer, and outside the phone's layout only the class the layout sets does.
     expect(css).not.toMatch(/@media \(\d+px <= width < /);
@@ -1138,9 +1138,11 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side')).toEqual(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side'));
     expect(css).toMatch(/:where\(html:not\(\.phone\)\) #root\.drawers:not\(\.listing\) > \.side, :where\(html:not\(\.phone\)\) #root\.wide\.maximized:not\(\.listing\) > \.side \{[^}]*position: fixed;[^}]*left: calc\(48px \+ env\(safe-area-inset-left\)\);[^}]*visibility: hidden; transform: translateX\(-100%\);/);
     expect(declarationsOf((selector) => selector === '.drawer-backdrop').join(' ')).toContain('left: calc(48px + env(safe-area-inset-left));');
-    // Only the shown drawer has a transition, so it slides in and hides at once.
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side').join(' ')).not.toContain('transition');
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side').join(' ')).toContain('transition: transform 0.15s ease-out');
+    // The hidden drawer has a transition too, so it slides out and stays visible until it is out, but takes no press meanwhile.
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side').join(' ')).toMatch(/transition: transform [^,;]+, visibility /);
+    // Settings and Server show the column while the list is unpinned, so its navigation takes presses again.
+    expect(css).toMatch(/#root\.drawers:is\(\.settings-open, \.server-open\) > \.side \{[^}]*pointer-events: auto;/);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side').join(' ')).toMatch(/transition: transform [^;]+;/);
     expect(declarationsOf((selector) => selector === '.icon-strip').join(' ')).toMatch(/position: relative; z-index: var\(--vc-z-icon-strip\);.*width: 48px;/);
     expect(declarationsOf((selector) => selector === '.icon-strip-button.active::before')).toEqual([]);
     expect(declarationsOf((selector) => selector === '.bottom-bar-button.active::before')).toEqual([]);

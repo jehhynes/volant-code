@@ -92,9 +92,9 @@
 }
 /* A thumbnail outside a link is the button that opens the reply's pictures (lightbox.tsx): a zoom mark at its top right on hover and focus,
    over a dark chip so it reads on any picture. */
-.reply .body .picture.thumb:not(.broken) { cursor: zoom-in; transition: border-color 0.12s, box-shadow 0.12s;
-  & > img { outline: none; transition: filter 0.12s; }
-  &::after { content: "\eb81"; /* codicon zoom-in */ position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--vc-radius-control); background: var(--vc-picture-mark); color: var(--vc-picture-mark-foreground); font: var(--vc-icon)/1 codicon; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.reply .body .picture.thumb:not(.broken) { cursor: zoom-in; transition: border-color var(--vc-motion-fast), box-shadow var(--vc-motion-fast);
+  & > img { outline: none; transition: filter var(--vc-motion-fast); }
+  &::after { content: "\eb81"; /* codicon zoom-in */ position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--vc-radius-control); background: var(--vc-picture-mark); color: var(--vc-picture-mark-foreground); font: var(--vc-icon)/1 codicon; opacity: 0; transition: opacity var(--vc-motion-fast); pointer-events: none; }
   @media (hover: hover) {
     &:hover { border-color: var(--vc-muted); box-shadow: var(--vc-shadow-popover);
       & > img { filter: brightness(1.04); }

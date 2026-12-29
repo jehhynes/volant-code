@@ -42,7 +42,7 @@
 #panel.settings-pane { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .settings-main { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--vc-content); color: var(--vc-foreground); }
 /* Outside a phone, opening Settings or Server shows .side as a column even while the work-item list is unpinned; leaving restores the drawer. */
-:where(html:not(.phone)) #root.drawers:is(.settings-open, .server-open) > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; box-shadow: none; }
+:where(html:not(.phone)) #root.drawers:is(.settings-open, .server-open) > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; pointer-events: auto; transition: none; box-shadow: none; }
 :where(html:not(.phone)) #root.drawers:is(.settings-open, .server-open) > .side-sash { display: block; }
 .settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
   @media (hover: none), (pointer: coarse) {
@@ -222,8 +222,8 @@
   &:has(input:disabled) { cursor: default; }
 }
 /* Off, the track's edge is 60% of the text color, 3:1 or more on the row in both themes, so an off switch reads as one. */
-.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); pointer-events: none; transition: background-color 0.12s;
-  &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform 0.12s; }
+.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); pointer-events: none; transition: background-color var(--vc-motion-fast);
+  &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform var(--vc-motion-fast); }
 }
 .settings-text { box-sizing: border-box; width: 300px; max-width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control);
   /* A number field fits a value of a few digits, its default the placeholder; its unit follows it. */

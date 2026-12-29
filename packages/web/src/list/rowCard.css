@@ -1,8 +1,7 @@
 /* The list row's card (rowCard.tsx): the row's work item whole on the menus' glass, fixed beside the list over the page, its notch at the row's
    middle (--rc-notch); every part reads from the left, and its links open on a click. Its parts are capped so it never scrolls. */
-#row-card { position: fixed; z-index: var(--vc-z-tip); box-sizing: border-box; width: 360px; max-width: calc(100vw - 16px); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3.5); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); font-weight: normal; line-height: 1.4; text-align: start; overflow-wrap: anywhere; animation: vc-tip-in 0.1s ease-out;
+#row-card { position: fixed; z-index: var(--vc-z-tip); box-sizing: border-box; width: 360px; max-width: calc(100vw - 16px); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3.5); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); font-weight: normal; line-height: 1.4; text-align: start; overflow-wrap: anywhere; animation: vc-tip-in var(--vc-motion-fast) ease-out;
   &[hidden] { display: none; }
-  @media (prefers-reduced-motion: reduce) { animation: none; }
   &::before { content: ''; position: absolute; left: -6px; top: calc(var(--rc-notch, 24px) - 5px); width: 10px; height: 10px; transform: rotate(45deg); background: var(--vc-raised); border-left: 1px solid var(--vc-menu-border); border-bottom: 1px solid var(--vc-menu-border); }
   /* Its content stops at the window, inside the padding, whatever the parts' caps leave. */
   & .rc-body { max-height: calc(100vh - 16px - var(--vc-space) * 6); overflow: hidden; }

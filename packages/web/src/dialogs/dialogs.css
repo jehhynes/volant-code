@@ -19,10 +19,10 @@ select.dialog-select { appearance: none; padding-inline-end: calc(var(--vc-space
 /* The dialogs over the page (modalFrame.tsx), drawn as Settings is: a card on the editor's background, the
    side bar's title bar and footer, and a body that alone scrolls, so the title and the buttons stay in view. A group of choices is one of
    Settings' cards, rows between hairlines. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(calc(var(--vc-space) * 4), var(--vc-top)) max(calc(var(--vc-space) * 4), env(safe-area-inset-right)) max(calc(var(--vc-space) * 4), env(safe-area-inset-bottom)) max(calc(var(--vc-space) * 4), env(safe-area-inset-left)); background: var(--vc-backdrop); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(calc(var(--vc-space) * 4), var(--vc-top)) max(calc(var(--vc-space) * 4), env(safe-area-inset-right)) max(calc(var(--vc-space) * 4), env(safe-area-inset-bottom)) max(calc(var(--vc-space) * 4), env(safe-area-inset-left)); background: var(--vc-backdrop); animation: vc-tip-in var(--vc-motion) ease-out; }
 /* Two dialog widths: 480 px for a question or a form, and --vc-dialog-wide for a list, a log or Settings. */
 :root { --vc-dialog-wide: 960px; }
-.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: var(--vc-shadow-dialog); background: var(--vc-content); color: var(--vc-foreground);
+.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: var(--vc-shadow-dialog); background: var(--vc-content); color: var(--vc-foreground); animation: vc-dialog-in var(--vc-motion) ease-out;
   & textarea, & input[type="date"] { box-sizing: border-box; min-height: var(--vc-control-height-large); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
   & :is(textarea, input, select):focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   /* A dialog's text boxes grow with their text, from three lines or, tall ones, six, up to their max-height, then scroll. */
@@ -80,9 +80,11 @@ select.dialog-select { appearance: none; padding-inline-end: calc(var(--vc-space
 .dialog-button.primary.danger { background: var(--vc-danger); border-color: var(--vc-danger); color: var(--vc-danger-foreground);
   @media (hover: hover) { &:hover { background: var(--vc-danger-hover); border-color: var(--vc-danger-hover); } }
 }
-/* On a phone a dialog spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset. */
+@keyframes vc-dialog-in { from { transform: translateY(var(--vc-dialog-rise, 8px)); } }
+/* On a phone a dialog spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset.
+   It rises only a little way in, as a field that takes the focus must not be off the screen. */
 :where(html.phone) .dialog-backdrop { align-items: flex-end; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-:where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) 0 0;
+:where(html.phone) .dialog { --vc-dialog-rise: 24px; width: 100%; border-bottom: none; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) 0 0;
   & > .dialog-foot { padding-bottom: calc(var(--vc-space) * 2 + env(safe-area-inset-bottom)); min-height: calc(var(--vc-action-bar-height) + env(safe-area-inset-bottom)); }
   & > .dialog-body:last-child { padding-bottom: calc(var(--vc-dialog-padding-x) + env(safe-area-inset-bottom)); }
 }

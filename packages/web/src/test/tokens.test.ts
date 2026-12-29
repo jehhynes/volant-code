@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const TOKENS = readFileSync(join(__dirname, '../tokens.css'), 'utf8');
 const BASES = ['--vc-font', '--vc-code-font', '--vc-font-size', '--vc-space', '--vc-roundness', '--vc-hairline'];
-// The touch targets are fixed on purpose: a denser theme never shrinks them.
-const FIXED = ['--vc-target', '--vc-target-small'];
+// The touch targets are fixed on purpose: a denser theme never shrinks them. Durations are not lengths.
+const FIXED = ['--vc-target', '--vc-target-small', '--vc-motion-fast', '--vc-motion'];
 // Relative sizes (em) follow the text around them, and weights are not lengths.
 const relative = (value: string) => /^[\d.]+(em)?$/.test(value);
 const declared = new Map([...TOKENS.matchAll(/(--vc-[\w-]+): ([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()]));

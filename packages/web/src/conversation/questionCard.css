@@ -20,7 +20,7 @@
 .qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; margin: calc(-1 * var(--vc-card-padding-y)) calc(-1 * var(--vc-card-padding-x)) 0; padding: 0 calc(var(--vc-space) * 1.5) 0 var(--vc-card-padding-x); border-bottom: 1px solid var(--qc-border); font-size: var(--vc-em-secondary); line-height: 1.5; }
 .qc-tabs { display: flex; flex: 1; gap: calc(var(--vc-space) * 4); min-width: 0; }
 /* The shown question's tab keeps its name while there is room; the others give theirs up first, down to a few letters. */
-.qc-tab { display: inline-flex; flex: 0 1000 auto; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: calc(var(--vc-icon) + var(--vc-gap-icon) + 5ch); min-height: var(--vc-target, auto); margin: 0 0 calc(-1 * var(--vc-hairline)); padding: calc(var(--vc-space) * 2) 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; touch-action: manipulation;
+.qc-tab { display: inline-flex; flex: 0 1000 auto; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: calc(var(--vc-icon) + var(--vc-gap-icon) + 5ch); min-height: var(--vc-target, auto); margin: 0 0 calc(-1 * var(--vc-hairline)); padding: calc(var(--vc-space) * 2) 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; touch-action: manipulation; transition: color var(--vc-motion-fast), border-color var(--vc-motion-fast);
   & .codicon { flex: none; font-size: var(--vc-icon); }
   &[aria-current] { flex-shrink: 1; border-bottom-color: var(--qc-accent); color: var(--vc-foreground); }
   @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
@@ -52,7 +52,7 @@
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
-.qc-mark { position: relative; flex: none; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc((1lh - var(--vc-icon-large)) / 2); border: 1.5px solid color-mix(in srgb, var(--vc-foreground) 45%, transparent); background: transparent; }
+.qc-mark { position: relative; flex: none; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc((1lh - var(--vc-icon-large)) / 2); border: 1.5px solid color-mix(in srgb, var(--vc-foreground) 45%, transparent); background: transparent; transition: border-color var(--vc-motion-fast), background-color var(--vc-motion-fast), box-shadow var(--vc-motion-fast); }
 .qc-mark-radio { border-radius: 50%; }
 .qc-mark-checkbox { border-radius: var(--vc-radius-mark); }
 .qc-selected .qc-mark { border-color: var(--qc-accent); }

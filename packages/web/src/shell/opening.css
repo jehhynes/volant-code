@@ -1,5 +1,7 @@
 /* A work item being opened (opening.tsx): its head, a placeholder, or why it could not be opened, in place of the conversation shown before. */
 button.picker.opening-title { background: transparent; cursor: default; font-weight: var(--vc-weight-strong); }
+/* The placeholder shows only after a moment, so a work item that opens fast shows none. */
+.opening { animation: vc-tip-in var(--vc-motion) ease-out 0.15s backwards; }
 .opening-note { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); margin: 0; color: var(--vc-muted); }
 /* The conversation's placeholder takes the timeline's rows (opening.tsx): each line of a reply one line of text tall, a message's bubble one line. */
 .opening-lines { display: flex; flex-direction: column; }

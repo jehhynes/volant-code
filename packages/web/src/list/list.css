@@ -39,9 +39,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .auto-start-track { position: relative; display: block; box-sizing: border-box; width: 34px; height: 18px; border-radius: var(--vc-radius-capsule); background: var(--vc-selected); }
 .auto-start-knob.codicon { position: absolute; top: 2px; left: 18px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--vc-on-accent); color: var(--vc-button); font-size: var(--vc-text-badge); line-height: 1; }
 /* The knob slides and the track's color fades as it turns; at once where motion is reduced. */
-.auto-start-track { transition: background-color 0.15s ease-out, box-shadow 0.15s ease-out; }
-.auto-start-knob.codicon { transition: left 0.15s ease-out, background-color 0.15s ease-out, color 0.15s ease-out; }
-@media (prefers-reduced-motion: reduce) { .auto-start-track, .auto-start-knob.codicon { transition: none; } }
+.auto-start-track { transition: background-color var(--vc-motion) ease-out, box-shadow var(--vc-motion) ease-out; }
+.auto-start-knob.codicon { transition: left var(--vc-motion) ease-out, background-color var(--vc-motion) ease-out, color var(--vc-motion) ease-out; }
 .auto-start[aria-checked="false"] {
   & .auto-start-track { background: color-mix(in srgb, var(--vc-muted) 16%, transparent); box-shadow: inset 0 0 0 1px var(--vc-muted); }
   & .auto-start-knob.codicon { left: 2px; background: var(--vc-muted); color: var(--vc-content); }
@@ -374,9 +373,10 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .icon-strip-badge.attention, .needs-you { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
 /* A pinned work item's needs-you dot: no count, since what matters is that it needs the operator. */
 .needs-you-dot { flex: none; width: 8px; height: 8px; border-radius: var(--vc-radius-pill); pointer-events: none; }
-:where(html:not(.phone)) #root.drawers:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
+:where(html:not(.phone)) #root.drawers:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); pointer-events: none; transition: transform var(--vc-motion-fast) ease-in, visibility var(--vc-motion-fast); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side-sash { display: none; }
-:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: var(--vc-shadow-flyout); }
+/* It opens on an exponential ease-out, most of the way in the first frames, so it pops out rather than slides (operator decision 2026-12-29). */
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side { visibility: visible; transform: none; pointer-events: auto; transition: transform calc(var(--vc-motion) * 5 / 3) cubic-bezier(0.16, 1, 0.3, 1); box-shadow: var(--vc-shadow-flyout); }
 /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
@@ -405,14 +405,13 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); font-weight: var(--vc-weight-strong); }
 }
 .bottom-bar-label { font-size: var(--vc-text-badge); line-height: 1.2; white-space: nowrap; }
-.drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }
+.drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); animation: vc-tip-in var(--vc-motion) ease-out; }
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .drawer-backdrop { display: block; }
 .side { position: relative;
   & > .drawer-sash { position: absolute; top: 0; bottom: 0; right: 0; margin: 0; }
 }
 /* The pin at the list header's end, outside the phone's layout, where the list is its own view. */
 :where(html.phone) .list-header > .list-pin { display: none; }
-@media (prefers-reduced-motion: reduce) { #root.drawers.drawer-open:not(.listing) > .side, #root.wide.maximized.drawer-open:not(.listing) > .side { transition: none; } }
 /* With a mouse, the group headers can be more compact. */
 @media (pointer: fine) {
   :where(html:not(.phone)) .group { --group-head-height: calc(var(--vc-space) * 8); }

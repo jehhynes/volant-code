@@ -212,6 +212,8 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* The questions-waiting chip and the folder list share the glass without its class, since an open .glass layer hides
    embedded website frames. */
 .glass, .question-waiting, .folder-menu { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
+/* A menu or panel fades in; it does not move or scale, as placeMenus (menuPlace.ts) measures it as it opens. */
+.glass:is(.menu, .changes-menu, .tree-menu) { animation: vc-tip-in var(--vc-motion-fast) ease-out; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting, .folder-menu { background: var(--glass-fill); } }
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
 .scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end));

@@ -178,7 +178,7 @@
    (operator decision 2026-12-22). The chevron marks nothing else in the conversation (operator decision 2026-12-19). */
 .fold > summary { display: flex; align-items: center; gap: var(--vc-gap-icon); cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); list-style: none;
   &::-webkit-details-marker { display: none; }
-  & .fold-chevron { flex: none; font-size: var(--vc-icon); transition: transform 0.12s; }
+  & .fold-chevron { flex: none; font-size: var(--vc-icon); transition: transform var(--vc-motion-fast); }
 }
 .fold[open] > summary .fold-chevron { transform: rotate(90deg); }
 /* A turn's fold (timeline.tsx TurnFoldRow): its line, as tall as a session message's and in the text's color, then its chapters: each

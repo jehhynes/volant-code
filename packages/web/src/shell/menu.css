@@ -45,6 +45,12 @@
 :is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(:disabled, .primary, .menu-row, .tab) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
 /* Its chevron, which points down, points up while what it opens shows: the glyph of codicon-chevron-up, so the chevron keeps its box. */
 :is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "\eab7"; }
+/* The chevron of a control that opens what is under it: right while closed, turned down while open. Its glyph turns, not its box, so a chevron
+   that is a touch target of its own keeps the target's shape. */
+button[aria-expanded]:not([aria-haspopup], .fold-row):is(.codicon-chevron-right, .codicon-chevron-down)::before,
+button[aria-expanded]:not([aria-haspopup], .fold-row) :is(.codicon-chevron-right, .codicon-chevron-down)::before { content: "\eab6"; display: inline-block; transition: transform var(--vc-motion-fast); }
+button[aria-expanded="true"]:not([aria-haspopup], .fold-row).codicon-chevron-down::before,
+button[aria-expanded="true"]:not([aria-haspopup], .fold-row) .codicon-chevron-down::before { transform: rotate(90deg); }
 @media (hover: hover) { .quiet-chip:hover { background: var(--vc-toolbar-hover); } }
 /* A label of a main part and a smaller muted secondary part, such as "Opus 5.5" and "High · Fast": on one line while both fit whole, else the
    secondary part wraps under the main one, as the header's session picker shows the session under the work item's title. The " · " that

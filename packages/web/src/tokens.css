@@ -177,3 +177,10 @@
   --vc-radius-capsule: calc(var(--vc-roundness) * 250);
   --vc-radius-bubble: calc(var(--vc-roundness) * 3);
 }
+/*
+ * Durations. Under reduced motion both are 0, so what uses them needs no rule of its own.
+ * - motion-fast: a small part that changes or shows: a chevron, a switch, a tooltip, a menu.
+ * - motion: a surface that fades or moves in: a dialog, the drawer.
+ */
+:root { --vc-motion-fast: 0.12s; --vc-motion: 0.15s; }
+@media (prefers-reduced-motion: reduce) { :root { --vc-motion-fast: 0s; --vc-motion: 0s; } }

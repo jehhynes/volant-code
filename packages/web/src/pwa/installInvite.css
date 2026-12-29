@@ -5,8 +5,7 @@
 }
 /* Outside the phone's layout the list is a column at the side, so the card centers on the window rather than on that column. */
 :where(html:not(.phone)) #install-invite { position: fixed; bottom: max(calc(var(--vc-space) * 2), env(safe-area-inset-bottom)); }
-.install-invite { position: relative; box-sizing: border-box; width: 100%; max-width: 440px; padding: calc(var(--vc-space) * 3.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-bubble); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.4; box-shadow: var(--vc-shadow-notice); pointer-events: auto; animation: vc-invite-in 0.15s ease-out;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
+.install-invite { position: relative; box-sizing: border-box; width: 100%; max-width: 440px; padding: calc(var(--vc-space) * 3.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-bubble); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.4; box-shadow: var(--vc-shadow-notice); pointer-events: auto; animation: vc-invite-in var(--vc-motion) ease-out;
 }
 .install-invite-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); padding-right: calc(var(--vc-space) * 8); }
 .install-invite-icon { flex: none; width: 40px; height: 40px; }

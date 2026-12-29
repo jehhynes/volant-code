@@ -20,8 +20,7 @@
   &.mp-held { background: var(--vc-selected-background); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } }
   @media (hover: hover) { &.mp-held:hover:not(:disabled) { background: var(--vc-selected-background); } }
 }
-.mp-reading { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; color: var(--vc-muted); animation: mp-fade-in 0.16s ease-out;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
+.mp-reading { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; color: var(--vc-muted); animation: mp-fade-in var(--vc-motion) ease-out;
 }
 @keyframes mp-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .mp-warn { flex: none; color: var(--vc-warning); }
