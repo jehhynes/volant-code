@@ -1,6 +1,7 @@
 // Local file links: a reply's or a status's link to a file on this computer, relative to the session's working
 // folder or a file: URI, often with #L<line>, opens in a closable file tab of its own, drawn by the file viewer (fileView.tsx) as an artifact's
 // tab is; a link to a folder opens the Files tab's explorer at that folder instead.
+import { t } from '../language/pageTexts.js';
 import { FileIcon } from './fileIcons.js';
 
 export { linkTarget, localFileUrl } from './localLinks.js';
@@ -58,7 +59,7 @@ export function localTabName(tab: LocalTab): string {
 export function FileTab({ attrs = {}, open, close, onOpen, onClose, path, label, title, selected, unread = false, className = '' }: { attrs?: Record<string, string>; open: Record<string, string>; close: Record<string, string>; onOpen: () => void; onClose: () => void; path: string; label: string; title: string; selected: boolean; unread?: boolean; className?: string }) {
   return (
     <span class={`tab file-tab ${className}${selected ? ' selected' : ''}`} role="presentation" {...attrs} onClick={onOpen}>
-      <button class="tab-open" type="button" role="tab" {...open} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={title} aria-label={unread ? `${label}, unread` : label}>
+      <button class="tab-open" type="button" role="tab" {...open} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={title} aria-label={unread ? t('common.unreadItem.label', { name: label }) : label}>
         <FileIcon path={path} />
         {unread ? <span class="unread-dot" aria-hidden="true"></span> : null}
         <span class="tab-label">{label}</span>
@@ -67,8 +68,8 @@ export function FileTab({ attrs = {}, open, close, onOpen, onClose, path, label,
         class="tab-close"
         type="button"
         {...close}
-        aria-label={`Close ${label}`}
-        data-tip="Close"
+        aria-label={t('common.closeItem.label', { name: label })}
+        data-tip={t('common.close.label')}
         tabindex={selected ? 0 : -1}
         onClick={(event) => {
           // The close mark is in the tab's cell, whose click opens it.
@@ -93,7 +94,7 @@ export function LocalTabButton({ tab, selected, open, close }: { tab: LocalTab; 
 /** What the file tab says in place of the file: a read on its way, why it failed, a binary file or one too large. */
 export function localNote(entry: LocalEntry): string | null {
   if (entry.state === 'loading') {
-    return 'Reading the file…';
+    return t('files.reading.status');
   }
 
   if (entry.state === 'error') {
@@ -101,10 +102,10 @@ export function localNote(entry: LocalEntry): string | null {
   }
 
   if (entry.data.kind === 'binary') {
-    return 'Binary file not shown.';
+    return t('changes.diff.binary.note');
   }
 
-  return entry.data.tooLarge ? 'This file is too large to show here.' : null;
+  return entry.data.tooLarge ? t('files.tooLarge.note') : null;
 }
 
 /** Adds the `fileTabs` slice, whose writer only `LocalFiles` holds. */
@@ -300,7 +301,7 @@ export class LocalFiles {
 
     if (key === null) {
       if (!again) {
-        this.#update(id, { entry: { state: 'error', error: 'The page is not connected to the server.' } });
+        this.#update(id, { entry: { state: 'error', error: t('files.notConnected.error') } });
       }
 
       return;
@@ -435,7 +436,7 @@ export class LocalFiles {
 }
 
 /** The renderer of each kind of file the server reads: Markdown, code and text, a picture, a PDF, a recording or a video, else none but a note. */
-const LOCAL_RENDERERS: Readonly<Record<LocalKind, ViewKind>> = { markdown: 'markdown', text: 'code', image: 'image', pdf: 'pdf', audio: 'audio', video: 'video', binary: 'none', dir: 'none' };
+const LOCAL_RENDERERS: Readonly<Record<LocalKind, ViewKind>> = { markdown: 'markdown', text: 'code', image: 'image', pdf: 'pdf', audio: 'audio', video: 'video', binary: 'none', dir: 'none' }; // not UI text: the kinds of renderer
 
 /** How the viewer shows a file the server read; code while it is read. */
 export function viewKind(data: LocalFileData | null): ViewKind {

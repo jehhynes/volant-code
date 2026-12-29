@@ -8,5 +8,5 @@ let reads = 0;
  */
 export function nextReadVersion(): string {
   reads += 1;
-  return `read ${reads}`;
+  return `read ${reads}`; // not UI text: a version
 }

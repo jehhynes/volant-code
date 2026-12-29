@@ -4,6 +4,7 @@ import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { Ref, VNode } from 'preact';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
+import { t } from '../language/pageTexts.js';
 import { MachineIcon } from '../connection/machineIcon.js';
 import type { Machine } from '../connection/machineIcon.js';
 import { leafName, isOpen } from './repositoryModel.js';
@@ -28,7 +29,7 @@ export function useWorktreeChoice(): WorktreeChoice | null {
 }
 
 /** What a row's second part names: its branch, or HEAD's commit when detached. */
-export const branchOf = (row: Pick<WorktreeRow, 'branch' | 'head'>): string => row.branch ?? (row.head === null ? 'detached' : `detached at ${row.head.slice(0, 7)}`);
+export const branchOf = (row: Pick<WorktreeRow, 'branch' | 'head'>): string => row.branch ?? (row.head === null ? t('files.tree.detached.label') : t('files.tree.detachedAt.label', { commit: row.head.slice(0, 7) }));
 
 /** {@link AheadBehind} as text: `↑2 ↓1`, `no upstream`, or empty. */
 export function aheadBehind(row: { branch: string | null; upstream: string | null; ahead: number | null; behind: number | null }): string {
@@ -37,7 +38,7 @@ export function aheadBehind(row: { branch: string | null; upstream: string | nul
   }
 
   if (row.upstream === null) {
-    return 'no upstream';
+    return t('files.repositories.noUpstream.note');
   }
 
   return [(row.ahead ?? 0) > 0 ? `↑${row.ahead}` : null, (row.behind ?? 0) > 0 ? `↓${row.behind}` : null].filter((one) => one !== null).join(' ');
@@ -55,7 +56,7 @@ export function AheadBehind({ row }: { row: { branch: string | null; upstream: s
   if (row.upstream === null) {
     return (
       <span class="ab">
-        no upstream
+        {t('files.repositories.noUpstream.note')}
       </span>
     );
   }
@@ -67,10 +68,10 @@ export function AheadBehind({ row }: { row: { branch: string | null; upstream: s
     return null;
   }
 
-  const title = [ahead > 0 ? `${ahead} ${ahead === 1 ? 'commit' : 'commits'} not pushed to ${row.upstream}` : null, behind > 0 ? `${behind} ${behind === 1 ? 'commit' : 'commits'} on ${row.upstream} not here` : null].filter((one) => one !== null).join('\n');
+  const title = [ahead > 0 ? t('files.repositories.notPushed.tip', { commits: t('changes.commits.label', { count: ahead }), branch: row.upstream }) : null, behind > 0 ? t('files.repositories.notHere.tip', { commits: t('changes.commits.label', { count: behind }), branch: row.upstream }) : null].filter((one) => one !== null).join('\n');
 
   return (
-    <span class="ab" data-tip={`${title}\nAs of the last fetch`}>
+    <span class="ab" data-tip={`${title}\n${t('files.repositories.lastFetch.tip')}`}>
       {ahead > 0 ? <span class="up">↑{ahead}</span> : null}
       {ahead > 0 && behind > 0 ? ' ' : null}
       {behind > 0 ? <span class="down">↓{behind}</span> : null}
@@ -95,7 +96,7 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
       label={
         <>
           <span class="worktree-name">{row.name}</span>
-          {row.fresh ? <span class="worktree-dot" role="img" aria-label="New changes since you last looked"></span> : null}
+          {row.fresh ? <span class="worktree-dot" role="img" aria-label={t('files.repositories.fresh.label')}></span> : null}
           <span class="worktree-branch">
             <span class="codicon codicon-git-branch" aria-hidden="true"></span>
             <span class="worktree-branch-name">{branchOf(row)}</span>
@@ -106,15 +107,15 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
     >
       <AheadBehind row={row} />
       {row.session ? (
-        <span class="worktree-tag" data-tip="The session's folder">
-          session
+        <span class="worktree-tag" data-tip={t('files.repositories.session.tip')}>
+          {t('files.repositories.session.label')}
         </span>
       ) : row.child !== undefined ? (
-        <span class="worktree-tag" data-tip="A child session's worktree">
+        <span class="worktree-tag" data-tip={t('files.repositories.child.tip')}>
           {row.child}
         </span>
       ) : row.changed !== null && row.changed > 0 ? (
-        <span class="worktree-count" data-tip="Uncommitted changes">
+        <span class="worktree-count" data-tip={t('files.repositories.uncommitted.tip')}>
           {row.changed}
         </span>
       ) : null}
@@ -141,11 +142,11 @@ export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | 
           open={open}
           label={
             choice.machine == null ? (
-              'REPOSITORIES'
+              t('common.repositories.label').toUpperCase()
             ) : (
               <>
-                REPOSITORIES
-                <span class="repos-machine" data-tip={`On ${choice.machine.name}`}>
+                {t('common.repositories.label').toUpperCase()}
+                <span class="repos-machine" data-tip={t('files.repositories.on.tip', { environment: choice.machine.name })}>
                   <MachineIcon icon={choice.machine.icon} />
                   {choice.machine.name}
                 </span>
@@ -157,7 +158,7 @@ export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | 
         />
       </div>
       {!open ? null : (
-        <div class="tree-section repos-section" role="group" aria-label="Repositories">
+        <div class="tree-section repos-section" role="group" aria-label={t('common.repositories.label')}>
           {choice.rows.map((row) => (
             <WorktreeRowView key={row.path} row={row} depth={1} selected={row.path === choice.selected} onChoose={choice.choose} />
           ))}
@@ -175,14 +176,14 @@ export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | 
  */
 export function WorktreeChip({ choice, folder, canPin, pressed, onClick, buttonRef }: { choice: WorktreeChoice | null; folder: string; canPin: boolean; pressed: boolean; onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }): VNode {
   const shown = choice?.rows.find((row) => row.path === folder) ?? choice?.rows.find((row) => row.path === choice.selected) ?? null;
-  const name = shown?.name ?? (leafName(folder) || 'Worktree');
+  const name = shown?.name ?? (leafName(folder) || t('files.repositories.worktree.label'));
   const where = shown === null ? folder : shown.branch === null && shown.head === null ? shown.path : `${shown.path}\n${branchOf(shown)}`;
 
   return (
-    <button {...(buttonRef === undefined ? {} : { ref: buttonRef })} class="bar-dropdown worktree-chip" type="button" data-action="tree-flyout" aria-pressed={pressed} data-tip={`${where === '' ? name : where}\nShow or hide the tree (${canPin ? 'Ctrl+B pins it' : 'Ctrl+B'})`} aria-label={`Show the tree and worktrees, worktree ${name}`} onClick={onClick}>
+    <button {...(buttonRef === undefined ? {} : { ref: buttonRef })} class="bar-dropdown worktree-chip" type="button" data-action="tree-flyout" aria-pressed={pressed} data-tip={`${where === '' ? name : where}\n${t(canPin ? 'files.repositories.showTreePin.tip' : 'files.repositories.showTree.tip')}`} aria-label={t('files.repositories.showTree.label', { worktree: name })} onClick={onClick}>
       <span class="codicon codicon-repo" aria-hidden="true"></span>
       <span class="bar-dropdown-label worktree-chip-name">{name}</span>
-      {choice !== null && choice.rows.length >= 2 && freshElsewhere(choice, shown?.path ?? choice.selected) ? <span class="worktree-dot" role="img" aria-label="Another worktree has new changes"></span> : null}
+      {choice !== null && choice.rows.length >= 2 && freshElsewhere(choice, shown?.path ?? choice.selected) ? <span class="worktree-dot" role="img" aria-label={t('files.repositories.freshOther.label')}></span> : null}
       <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
     </button>
   );

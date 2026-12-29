@@ -1,5 +1,6 @@
 // What the Changes and Files tabs draw the conversation's repository with: the trees' reads and
 // choices, ranges, the file view's file, and the plain functions over them. The reads themselves are the repository slice's (repository.ts).
+import { t } from '../language/pageTexts.js';
 import type { ReadAnswer } from '../connection/call.js';
 import type { Range, FileData, ChangesList, SearchData, StackData, TreeData } from '@volant/shared/routes/changeRoutes';
 
@@ -228,20 +229,20 @@ export function fileAt(list: ChangesList | null, side: 'disk' | 'base'): string 
   return point === 'worktree'
     ? null
     : point === 'base' && list.base === null
-      ? ' at HEAD'
+      ? ` ${t('files.at.commit.label', { commit: 'HEAD' })}`
       : point === 'base' || point === list.base
-        ? ' at the base'
+        ? ` ${t('files.at.base.label')}`
         : point === 'HEAD'
-          ? ' at HEAD'
+          ? ` ${t('files.at.commit.label', { commit: 'HEAD' })}`
           : point === 'upstream'
-            ? ` at ${short(list.start)}, where it parted from ${list.upstream?.ref ?? 'the upstream'}`
-            : ` at ${short(point)}`;
+            ? ` ${t('files.at.upstream.label', { commit: short(list.start), branch: list.upstream?.ref ?? t('files.at.theUpstream.label') })}`
+            : ` ${t('files.at.commit.label', { commit: short(point) })}`;
 }
 
 /** What the file view says in place of the file: a read on its way, why it failed, a binary file or one too large; a picture, PDF, recording or video shows. */
 export function fileNote(entry: FileEntry): string | null {
   if (entry.state === 'loading') {
-    return 'Reading the file…';
+    return t('files.reading.status');
   }
 
   if (entry.state === 'error') {
@@ -254,7 +255,7 @@ export function fileNote(entry: FileEntry): string | null {
     return null;
   }
 
-  return entry.data.binary ? 'Binary file not shown.' : entry.data.tooLarge ? 'This file is too large to show here.' : null;
+  return entry.data.binary ? t('changes.diff.binary.note') : entry.data.tooLarge ? t('files.tooLarge.note') : null;
 }
 
 export const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from === b.from && a.to === b.to;
@@ -266,11 +267,11 @@ export const short = (sha: string): string => sha.slice(0, 7);
 /** A point of a range as a quote names it: on disk, the base, HEAD, the upstream or a commit, by short ID. */
 export function pointName(point: string, list: ChangesList | null): string {
   return point === 'worktree'
-    ? 'on disk'
+    ? 'on disk' // not UI text: part of the message
     : point === 'base'
       ? list?.base == null
         ? 'HEAD'
-        : `base ${short(list.base)}`
+        : `base ${short(list.base)}` // not UI text: part of the message
       : point === 'HEAD'
         ? `HEAD ${short(list?.head ?? '')}`
         : point === 'upstream'

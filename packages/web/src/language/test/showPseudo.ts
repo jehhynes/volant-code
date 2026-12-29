@@ -19,7 +19,12 @@ export function untranslated(root: Element, data: string): string[] {
   const shown: string[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 
-  while (walker.nextNode()) if (walker.currentNode.parentElement!.closest(data) === null) shown.push(walker.currentNode.textContent!);
+  while (walker.nextNode()) {
+    const parent = walker.currentNode.parentElement!;
+
+    // A text around a bold or code part is read whole.
+    if (parent.closest(data) === null) shown.push(parent.querySelector(':scope > :is(b, strong, code)') === null ? walker.currentNode.textContent! : parent.textContent!);
+  }
   for (const element of root.querySelectorAll('*')) {
     if (element.closest(data) === null) for (const name of ['aria-label', 'data-tip', 'placeholder', 'title', 'alt']) shown.push(element.getAttribute(name) ?? '');
   }

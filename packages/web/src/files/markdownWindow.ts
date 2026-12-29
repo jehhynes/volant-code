@@ -59,8 +59,8 @@ export function openMarkdownWindow(button: HTMLElement): void {
 
   meta({ charset: 'utf-8' });
   // At the device's width, so a phone draws it at the page's text size rather than zoomed out.
-  meta({ name: 'viewport', content: 'width=device-width, initial-scale=1' });
-  meta({ name: 'referrer', content: 'no-referrer' });
+  meta({ name: 'viewport', content: 'width=device-width, initial-scale=1' }); // not UI text: markup
+  meta({ name: 'referrer', content: 'no-referrer' }); // not UI text: markup
 
   for (const sheet of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
     if (!/^\/page\/(?:theme|codicon|page|appearance)-[0-9a-f]{16}\.css$/.test(new URL(sheet.href).pathname)) continue;

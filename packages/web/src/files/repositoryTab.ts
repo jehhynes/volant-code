@@ -248,7 +248,7 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       const end = Math.max(selection.range.start, selection.range.end);
       const list = deps.repository.get().list;
       const contents = file?.entry.state === 'ok' ? (file.entry.data.contents ?? '') : '';
-      const revision = file === null ? null : onDisk(file) ? 'on disk' : file.side === 'base' ? pointName(file.range.from, list) : pointName(file.range.to, list);
+      const revision = file === null ? null : onDisk(file) ? 'on disk' : file.side === 'base' ? pointName(file.range.from, list) : pointName(file.range.to, list); // not UI text: part of the message
 
       deps.quote?.(quoteText(file?.path ?? selection.path, start, end, null, revision, contents.split('\n').slice(start - 1, end)));
     },

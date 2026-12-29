@@ -2,6 +2,7 @@
 // and the Compare picker, which files are collapsed, the file the diffs go to next, and the commands its controls run, with the diff reads
 // that outlast a mount of the viewer. Only this module writes the slice; the tab's components draw it (changesPane.tsx) and mount the diff
 // viewer over it (changesDiffs.tsx), and the Viewed ticks (viewedTicks.ts) collapse files through its commands.
+import { t } from '../language/pageTexts.js';
 import { largeReason } from './changesWindow.js';
 import { DiffScheduler } from './diffScheduler.js';
 import { patchLines } from './changes.js';
@@ -486,7 +487,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
           return;
         }
 
-        repository.fail('These two points cannot be compared: the end must be a commit on this branch after the start.');
+        repository.fail(t('changes.compare.invalid.error'));
       }
 
     },

@@ -8,6 +8,7 @@ import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
 import { onThemeChange, themeTokens } from '../shell/appearance.js';
+import type { Texts } from '@volant/shared/language/texts';
 import type { DiffData, FileData, Intent, MovedBlock } from '@volant/shared/routes/changeRoutes';
 import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, IntentsMount, IntentsMountOptions, LineRange, RowContent } from './types.js';
 
@@ -312,10 +313,10 @@ export function placeholderPatch(row: Pick<ChangesRowInput, 'path' | 'from' | 's
   const from = row.from === undefined || row.from === row.path ? path : 'from';
   const head =
     row.status === 'A' || row.status === 'U'
-      ? ['new file mode 100644', '--- /dev/null', `+++ b/${path}`, `@@ -0,0 +1,${lines} @@`]
+      ? ['new file mode 100644', '--- /dev/null', `+++ b/${path}`, `@@ -0,0 +1,${lines} @@`] // not UI text: git's patch format
       : row.status === 'D'
-        ? ['deleted file mode 100644', `--- a/${path}`, '+++ /dev/null', `@@ -1,${lines} +0,0 @@`]
-        : [...(from === path ? [] : ['similarity index 50%', `rename from ${from}`, `rename to ${path}`]), `--- a/${from}`, `+++ b/${path}`, `@@ -1,${lines} +1,${lines} @@`];
+        ? ['deleted file mode 100644', `--- a/${path}`, '+++ /dev/null', `@@ -1,${lines} +0,0 @@`] // not UI text: git's patch format
+        : [...(from === path ? [] : ['similarity index 50%', `rename from ${from}`, `rename to ${path}`]), `--- a/${from}`, `+++ b/${path}`, `@@ -1,${lines} +1,${lines} @@`]; // not UI text: git's patch format
   const mark = row.status === 'A' || row.status === 'U' ? '+' : row.status === 'D' ? '-' : ' ';
 
   return [`diff --git a/${from} b/${path}`, ...head, ...Array.from({ length: lines }, () => mark), ''].join('\n');
@@ -335,7 +336,7 @@ export type ItemKind =
  * The row that opens a moved block, which Pierre draws under the line before it (line 0 is above the file's first hunk): where the block came
  * from or went, the path and lines a button that goes there (`go`).
  */
-function moveRow(move: MovedBlock, go: (path: string, line: number, side: 'additions' | 'deletions') => void): HTMLElement {
+function moveRow(t: Texts['t'], move: MovedBlock, go: (path: string, line: number, side: 'additions' | 'deletions') => void): HTMLElement {
   const row = document.createElement('div');
   const icon = document.createElement('span');
   const link = document.createElement('button');
@@ -348,10 +349,10 @@ function moveRow(move: MovedBlock, go: (path: string, line: number, side: 'addit
   link.type = 'button';
   link.className = 'diff-move-link';
   link.dataset.action = 'diff-move';
-  link.dataset.tip = move.side === 'additions' ? 'Go to where these lines were deleted' : 'Go to where these lines were added';
+  link.dataset.tip = t(move.side === 'additions' ? 'changes.diff.movedFrom.tip' : 'changes.diff.movedTo.tip');
   link.textContent = `${move.to.path}:${lines}`;
   link.addEventListener('click', () => go(move.to.path, move.to.start, other));
-  row.append(icon, move.side === 'additions' ? 'Moved from ' : 'Moved to ', link);
+  row.append(icon, `${t(move.side === 'additions' ? 'changes.diff.movedFrom.label' : 'changes.diff.movedTo.label')} `, link);
   return row;
 }
 
@@ -440,8 +441,9 @@ const CHANGES_CSS = `
 :host([data-vc-item="note"]) [data-line-type] { background: transparent !important; font-style: italic; color: var(--diffs-fg-number, inherit); font-family: var(--diffs-header-font-family, inherit); }
 `;
 
-/** What a collapsed unread file says it is, briefly, so its name keeps the header's room; its tooltip says expanding reads it. */
-const LARGE_SAYS = { binary: null, generated: 'generated', large: 'large' } as const;
+/** The keys of what a collapsed unread file says it is, briefly, so its name keeps the header's room, and of its tooltip, which says expanding reads it. */
+const LARGE_SAYS = { binary: null, generated: 'changes.diff.generated.note', large: 'changes.diff.large.note' } as const;
+const LARGE_TIPS = { binary: 'changes.diff.binary.tip', generated: 'changes.diff.generated.tip', large: 'changes.diff.large.tip' } as const;
 
 /** How many lines a diff's moved blocks hold, on both sides. */
 export function movedLines(moves: readonly MovedBlock[]): number {
@@ -453,7 +455,7 @@ export function movedLines(moves: readonly MovedBlock[]): number {
  * which its blank lines do not have, then that it is loading, or, collapsed and so not read, nothing more unless it is a binary, generated or
  * large file, which says so.
  */
-function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>): Element | null {
+function headerSuffix(t: Texts['t'], fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>): Element | null {
   const kind = kinds.get(fileDiff);
   const span = document.createElement('span');
 
@@ -461,8 +463,8 @@ function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>
     const lines = movedLines(kind.moves);
 
     span.className = 'vc-moved';
-    span.dataset.tip = `${lines} ${lines === 1 ? 'line' : 'lines'} moved, within this file or from or to another`;
-    span.textContent = `⇄ ${lines} moved`;
+    span.dataset.tip = t('changes.diff.moved.tip', { count: lines });
+    span.textContent = `⇄ ${t('changes.diff.moved.label', { lines })}`;
     return span;
   }
 
@@ -475,21 +477,21 @@ function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>
 
   if (kind.kind === 'note') {
     span.className = 'vc-loading';
-    span.textContent = [...counts, 'Formatting only'].join(' · ');
+    span.textContent = [...counts, t('changes.diff.formatting.note')].join(' · ');
     return span;
   }
 
   const reason = largeReason(kind.row);
   const said = reason === null ? null : LARGE_SAYS[reason];
-  const state = collapsed.has(kind.path) ? (said === null ? [] : [said]) : ['Loading…'];
+  const state = collapsed.has(kind.path) ? (said === null ? [] : [t(said)]) : [t('common.loading.status')];
 
   span.className = 'vc-loading';
 
   if (reason !== null && collapsed.has(kind.path)) {
-    span.dataset.tip = `${reason === 'large' ? 'More than 1,500 changed lines' : reason === 'generated' ? 'A generated file' : 'A binary file'}: expand it to read its diff.`;
+    span.dataset.tip = t(LARGE_TIPS[reason]);
   }
 
-  const shown = [...(binary ? ['binary'] : counts), ...state];
+  const shown = [...(binary ? [t('changes.binary.label')] : counts), ...state];
 
   span.textContent = shown.join(' · ');
 
@@ -553,7 +555,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
           const data = path === undefined ? null : await loadSides(path);
 
           if (data === null || data.patch === null || (data.old === null && data.new === null)) {
-            throw new Error(`The whole of ${path ?? fileDiff.name} could not be read.`);
+            throw new Error(`The whole of ${path ?? fileDiff.name} could not be read.`); // not UI text: an error the diff library catches
           }
 
           const newFile = { name: data.path, contents: lf(data.new ?? '', data.patch) };
@@ -566,12 +568,12 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       ...options(host, layout, wrap, itemMetrics),
       unsafeCSS: BACKGROUND_CSS + CHANGES_CSS,
       ...(loadDiffFiles === undefined ? {} : { loadDiffFiles }),
-      renderHeaderFilenameSuffix: (fileDiff: FileDiffMetadata) => headerSuffix(fileDiff, collapsed),
+      renderHeaderFilenameSuffix: (fileDiff: FileDiffMetadata) => headerSuffix(mount.t, fileDiff, collapsed),
       renderAnnotation: (annotation: { side: 'additions' | 'deletions'; lineNumber: number }, fileDiff: FileDiffMetadata) => {
         const kind = kinds.get(fileDiff);
         const move = kind?.kind === 'diff' ? kind.moves?.find((one) => one.side === annotation.side && one.start - 1 === annotation.lineNumber) : undefined;
 
-        return move === undefined ? undefined : moveRow(move, (path, line, side) => mount.onMove?.(path, line, side));
+        return move === undefined ? undefined : moveRow(mount.t, move, (path, line, side) => mount.onMove?.(path, line, side));
       },
       renderHeaderPrefix: (fileDiff: FileDiffMetadata) => {
         const path = kinds.get(fileDiff)?.path;
@@ -623,7 +625,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
   const headerClick = (event: Event): void => {
     const trail = event.composedPath();
 
-    if (trail.some((one) => one instanceof Element && one.matches('label, input, button, a')) || !trail.some((one) => one instanceof Element && one.hasAttribute('data-diffs-header'))) {
+    if (trail.some((one) => one instanceof Element && one.matches('label, input, button, a')) || !trail.some((one) => one instanceof Element && one.hasAttribute('data-diffs-header'))) { // not UI text: a selector
       return;
     }
 
@@ -691,7 +693,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
 
         item =
           read === null
-            ? syntheticItem(row, 'note', "git's patch for this file could not be read.", 1, version)
+            ? syntheticItem(row, 'note', mount.t('changes.diff.patchUnread.error'), 1, version)
             : { ...read, id: path, version, ...(moves.length === 0 ? {} : { annotations: moves.map((move) => ({ side: move.side, lineNumber: move.start - 1 })) }) };
       }
 
@@ -793,10 +795,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
 }
 
 /** The view's ID of an intent's heading, or of its part of a file. */
-const intentItemId = (intent: number, path?: string): string => (path === undefined ? `intent ${intent}` : `intent ${intent} ${path}`);
-
-/** The texts an intent's heading line says for Not grouped, whose summary is not the model's. */
-const NOT_GROUPED = 'Changes that came since the grouping, or that its answer left out. Regroup places them.';
+const intentItemId = (intent: number, path?: string): string => (path === undefined ? `intent ${intent}` : `intent ${intent} ${path}`); // not UI text: an ID
 
 /**
  * Draws a grouping's intents into `host` as one scrolling view (operator decision 2026-12-15): each intent's heading, its title as the item's
@@ -808,7 +807,7 @@ export function mountIntents(host: HTMLElement, intents: readonly Intent[], moun
   let wrap = mount.wrap;
   const row = (path: string, part?: Intent['parts'][number]): ChangesRowInput => ({ path, ...(part?.from === undefined ? {} : { from: part.from }), status: 'M', additions: part?.additions ?? null, deletions: part?.deletions ?? null, binary: part?.patch === null });
   const items = intents.flatMap((intent) => {
-    const heading = syntheticItem(row(intent.title), 'note', intent.id === 0 ? NOT_GROUPED : intent.summary === '' ? ' ' : intent.summary, 1, ++lastVersion);
+    const heading = syntheticItem(row(intent.title), 'note', intent.id === 0 ? mount.t('changes.intent.notGrouped.note') : intent.summary === '' ? ' ' : intent.summary, 1, ++lastVersion);
 
     if (heading !== null) {
       kinds.set(heading.fileDiff, { kind: 'intent', path: intent.title, intent });
@@ -821,12 +820,12 @@ export function mountIntents(host: HTMLElement, intents: readonly Intent[], moun
         let fileDiff: FileDiffMetadata | undefined;
 
         try {
-          fileDiff = part.patch === null ? undefined : processFile(part.patch, { isGitDiff: true, cacheKey: `part ${intent.id} ${part.path} ${++lastVersion}` });
+          fileDiff = part.patch === null ? undefined : processFile(part.patch, { isGitDiff: true, cacheKey: `part ${intent.id} ${part.path} ${++lastVersion}` }); // not UI text: a cache key
         } catch {
           fileDiff = undefined;
         }
 
-        const item = fileDiff === undefined ? syntheticItem(row(part.path, part), 'note', part.patch === null ? 'A binary file, or a rename with no changed line.' : "This part's patch could not be read.", 1, ++lastVersion) : ({ id: '', type: 'diff', fileDiff } as CodeViewDiffItem<undefined>);
+        const item = fileDiff === undefined ? syntheticItem(row(part.path, part), 'note', part.patch === null ? mount.t('changes.intent.partNoLines.note') : mount.t('changes.intent.partUnread.error'), 1, ++lastVersion) : ({ id: '', type: 'diff', fileDiff } as CodeViewDiffItem<undefined>);
 
         if (fileDiff !== undefined) kinds.set(fileDiff, { kind: 'diff', path: part.path });
         if (item !== null) item.id = intentItemId(intent.id, part.path);
@@ -841,7 +840,7 @@ export function mountIntents(host: HTMLElement, intents: readonly Intent[], moun
       renderHeaderMetadata: (fileDiff: FileDiffMetadata) => {
         const kind = kinds.get(fileDiff);
 
-        return kind?.kind === 'intent' && (kind.intent.risk === 'high' || kind.intent.risk === 'medium') ? riskBadge(kind.intent.risk) : null;
+        return kind?.kind === 'intent' && (kind.intent.risk === 'high' || kind.intent.risk === 'medium') ? riskBadge(mount.t, kind.intent.risk) : null;
       },
       onPostRender: (node: HTMLElement, instance: { fileDiff?: FileDiffMetadata }) => node.setAttribute('data-vc-item', (instance.fileDiff === undefined ? undefined : kinds.get(instance.fileDiff)?.kind) ?? 'diff'),
       onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }, context: { item: { fileDiff?: FileDiffMetadata } }) => {
@@ -874,11 +873,11 @@ export function mountIntents(host: HTMLElement, intents: readonly Intent[], moun
 }
 
 /** A Medium or High intent's badge in its heading, in the warning or error color. */
-function riskBadge(risk: 'medium' | 'high'): HTMLElement {
+function riskBadge(t: Texts['t'], risk: 'medium' | 'high'): HTMLElement {
   const badge = document.createElement('span');
 
   badge.className = `intent-risk ${risk}`;
-  badge.dataset.tip = 'The model rated it';
-  badge.textContent = risk === 'high' ? 'High' : 'Medium';
+  badge.dataset.tip = t('changes.intent.risk.tip');
+  badge.textContent = t(risk === 'high' ? 'changes.intent.high.label' : 'changes.intent.medium.label');
   return badge;
 }

@@ -3,6 +3,7 @@
 // store, which it hands to their owners and keeps no further.
 import { MARK_VIEWED } from '@volant/shared/routes/changeRoutes';
 import { WORKTREE_BASE } from '@volant/shared/routes/worktreeRoutes';
+import { t } from '../language/pageTexts.js';
 import { changesSlice } from '../changes/changesSlice.js';
 import { intentsSlice } from '../changes/intents.js';
 import { changesKind } from '../changes/changesTabs.js';
@@ -179,7 +180,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       repo.rebased(null);
       void call(ports.post, WORKTREE_BASE, { scopeGen: scope.scopeGen, opId: ports.newOp(), workItemId: scope.workItemId, path: wt, base }).then(async (answered) => {
         await rebase();
-        if ('failed' in answered) repo.fail(String(answered.failed.body['error'] ?? 'Volant Code could not change the base. Try again.'));
+        if ('failed' in answered) repo.fail(String(answered.failed.body['error'] ?? t('files.baseFailed.error')));
       });
     },
   });
@@ -437,7 +438,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       const root = folder !== '' && path.replace(/\/$/, '').toLowerCase() === folder.toLowerCase();
 
       if (!root && relative === path) {
-        showToast('Outside this worktree.', 'default');
+        showToast(t('changes.link.outside.error'), 'default');
         return;
       }
 

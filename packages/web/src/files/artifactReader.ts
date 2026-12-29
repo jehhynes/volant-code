@@ -5,6 +5,7 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import { t } from '../language/pageTexts.js';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
 import type { LinkAnswer, Markup } from '../markdown/markdown.js';
 import type { ArtifactsSlice } from '../documents/artifactsSlice.js';
@@ -149,7 +150,7 @@ export function artifactReader(
       if (chosen !== undefined && key !== null && read(chosen) && !current) void fill(key, chosen);
     });
     useScrollPlace(
-      chosen === undefined || key === null || workItemId === null || asCode ? null : `${workItemId} artifact:${chosen.path}`,
+      chosen === undefined || key === null || workItemId === null || asCode ? null : `${workItemId} artifact:${chosen.path}`, // not UI text: the key a scroll place is stored by
       () => box.querySelector<HTMLElement>('.artifact-doc') ?? box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body'),
       chosen !== undefined && !asCode && (!read(chosen) || (current && doc?.html !== undefined)),
     );
@@ -159,7 +160,7 @@ export function artifactReader(
     }
 
     if (key === null) {
-      return h('p', { class: 'empty' }, 'Connecting to the server…');
+      return h('p', { class: 'empty' }, t('app.connection.connecting.status'));
     }
 
     return h(FileViewer, {

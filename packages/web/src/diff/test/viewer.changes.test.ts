@@ -1,3 +1,4 @@
+import { t } from '../../language/pageTexts.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CodeViewDiffItem } from '@pierre/diffs';
 import type { Intent, IntentPart } from '@volant/shared/routes/changeRoutes';
@@ -131,7 +132,7 @@ describe('mountChanges', () => {
     const headerPrefix = (path: string) => Object.assign(document.createElement('span'), { textContent: `prefix ${path}` });
     const loadSides = vi.fn(async (path: string) => ({ path, status: 'M', patch, old: 'one\ntwo\nthree\n', new: 'one\nTWO\nthree\n', binary: false, tooLarge: null }));
     const onLine = vi.fn();
-    const mount = mountChanges(host, rows, { layout: 'split', wrap: false, loadSides, onLine, onHeader, headerPrefix });
+    const mount = mountChanges(host, rows, { t, layout: 'split', wrap: false, loadSides, onLine, onHeader, headerPrefix });
 
     return { mount, view: views.at(-1)!, loadSides, onLine, onHeader, host };
   };
@@ -367,7 +368,7 @@ describe('mountChanges', () => {
 
   it("opens each moved block with a row that goes to its other end, and counts the moved lines in the file's header", () => {
     const onMove = vi.fn();
-    const mount = mountChanges(document.createElement('div'), [row('b.ts'), row('c.ts')], { layout: 'split', wrap: false, loadSides: async () => null, onMove });
+    const mount = mountChanges(document.createElement('div'), [row('b.ts'), row('c.ts')], { t, layout: 'split', wrap: false, loadSides: async () => null, onMove });
     const view = views.at(-1)!;
     const moves = [
       { side: 'additions' as const, start: 1, end: 3, to: { path: 'a.ts', start: 10, end: 12 } },
@@ -477,6 +478,7 @@ describe('mountIntents', () => {
   it("draws every intent in one view, each heading with its summary and risk before its parts, a binary file's part as a note", () => {
     const lines: unknown[] = [];
     const mount = mountIntents(document.createElement('div'), [intent(1, 'Read states', 'high', [part('b.ts', patch), part('img.png', null)]), intent(2, 'Color links', 'low', [part('b.ts', patch)])], {
+      t,
       layout: 'stacked',
       wrap: true,
       onLine: (...args) => lines.push(args),

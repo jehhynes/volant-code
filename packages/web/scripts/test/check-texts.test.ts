@@ -39,15 +39,19 @@ describe('check-texts', () => {
       "toast.show('set the field to mode=\"off\" first');",
       'const name = `environment ${id}`;',
       "const pane = { id: 'no work item', key: 'Not a key' };",
+      `const copy = '<button class="copy" aria-label="Copy"></button>';`,
+      'const note = `<span class="note">Missing: ${name}</span>`;',
     ].join('\n');
 
-    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(codeTexts('a.ts', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   });
 
   it('passes class names, selectors, styles, markup and texts that are looked for', () => {
     const text = [
       '<p class={open ? "row is open" : "row"} style="display: flex" />;',
       "host.querySelector('.settings-nav button.current, .settings-nav-entry');",
+      "badge.className = 'codicon codicon-loading';",
+      "const ref = at === 'HEAD' ? `HEAD ${id}` : 'HEAD';",
       'const html = `<a class="card link" href="${url}">`;',
       "const color = `--harness: light-dark(${light}, ${dark})`;",
       '<input type="radio" name={`field-${at}`} class={`menu glass ${menu}`.trim()} />;',

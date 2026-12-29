@@ -1,4 +1,5 @@
 // The Changes kind of tab, whose pane the Changes tab's component draws (changesPane.tsx).
+import { t } from '../language/pageTexts.js';
 import { changesTab, changesUnviewed } from './changes.js';
 import type { ChangesView } from './changes.js';
 import { useLayoutEffect } from 'preact/hooks';
@@ -29,7 +30,7 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
           closable: false,
           subject: '',
           tab: () => changesTab(shown, selected, open),
-          row: () => <MenuRow note="" action="diff-tab" onClick={open} icon="diff-multiple" label="Changes" unread={unread} />,
+          row: () => <MenuRow note="" action="diff-tab" onClick={open} icon="diff-multiple" label={t('common.tab.changes.label')} unread={unread} />,
         },
       ];
     },
@@ -66,7 +67,7 @@ export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: (
           return (
             <div class="diff-view">
               <div class="diff-host">
-                <p class="empty">No worktree. Changes and files show here once this work item has one.</p>
+                <p class="empty">{t('changes.noWorktree.empty')}</p>
               </div>
             </div>
           );

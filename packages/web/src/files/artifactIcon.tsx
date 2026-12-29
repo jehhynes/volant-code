@@ -2,13 +2,14 @@
 // type icon, the same in its tab, More, its head and its card.
 import type { VNode } from 'preact';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import { t } from '../language/pageTexts.js';
 import { artifactKind } from './artifactFiles.js';
 import { FileIcon } from './fileIcons.js';
 import { rendererOf } from './fileRenderers.js';
 
 /** An artifact's type as the page names it: its renderer's label (`FileRenderer`). */
 export function artifactType(artifact: ArtifactView): { name: string } {
-  return { name: rendererOf(artifactKind(artifact)).label };
+  return { name: t(rendererOf(artifactKind(artifact)).label) };
 }
 
 /** The path an artifact's file type icon is picked by: an external artifact's real path, else its place in the artifact folder. */

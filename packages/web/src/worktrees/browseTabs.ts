@@ -1,5 +1,6 @@
 // The worktree browser's Changes and Files tabs: the same slices and panes a work item's tabs use, in a store of their own, so the work item's
 // tabs keep their state, reading through the `browse/…` routes, which keep no Viewed ticks and need no work item.
+import { t } from '../language/pageTexts.js';
 import { changesSlice } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
 import { viewedTicks } from '../changes/viewedTicks.js';
@@ -88,7 +89,7 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
     repository: repo,
     changes,
     scope: () => ({ pageKey: null, scopeGen: -1 }),
-    markViewed: async () => ({ failed: { status: 409, body: { error: 'Tick files viewed in the work item.' } } }),
+    markViewed: async () => ({ failed: { status: 409, body: { error: t('worktrees.tickInWorkItem.error') } } }),
     workItemId: () => null,
     tickKey: () => null,
   });

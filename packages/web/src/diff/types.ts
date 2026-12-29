@@ -1,5 +1,6 @@
 // What the page hands the diff viewer and gets back; shared by the page and the viewer's own bundle.
 
+import type { Texts } from '@volant/shared/language/texts';
 import type { DiffData, FileData, Intent } from '@volant/shared/routes/changeRoutes';
 
 /** Lines selected in a view: from `start` to `end`, on the new side (`additions`) or the old one (`deletions`) of a diff. */
@@ -61,6 +62,8 @@ export interface ChangesRowInput {
 export type RowContent = { data: DiffData } | { note: string; formatting?: true } | null;
 
 export interface ChangesMountOptions {
+  /** The page's texts: the viewer's own script holds no language. */
+  t: Texts['t'];
   layout: 'split' | 'stacked';
   wrap: boolean;
   /** Reads a file's diff with both sides, when an unchanged region of its patch-only diff is expanded; null when it cannot be read. Without it nothing expands. */
@@ -106,6 +109,7 @@ export interface ChangesMount {
 }
 
 export interface IntentsMountOptions {
+  t: Texts['t'];
   layout: 'split' | 'stacked';
   wrap: boolean;
   onLine?(path: string, side: 'old' | 'new', line: number): void;

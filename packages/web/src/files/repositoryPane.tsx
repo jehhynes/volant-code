@@ -3,6 +3,7 @@
 // over that while a file shows, with the tree's keys; a press outside the flyout closes it.
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { device } from '../shell/deviceStorage.js';
 import type { DiffModule } from '../diff/types.js';
 import { FileOverlay } from './repositoryFileView.js';
@@ -408,12 +409,12 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       ref={element}
       onKeyDown={(event) => !event.defaultPrevented && key(event) && event.preventDefault()}
     >
-      <aside class="changes-tree" aria-label={mode === 'files' ? 'Files' : 'Changes and commits'} ref={treeRef}>
+      <aside class="changes-tree" aria-label={t(mode === 'files' ? 'files.tab.label' : 'files.tree.changes.label')} ref={treeRef}>
         <WorktreeChoiceContext.Provider value={choice}>
           <TreeHandlersContext.Provider value={treeHandlers}>{props.tree(pinned, canPin)}</TreeHandlersContext.Provider>
         </WorktreeChoiceContext.Provider>
       </aside>
-      <div class="tree-splitter" role="separator" aria-orientation="vertical" aria-label="Resize the tree" onPointerDown={drag}></div>
+      <div class="tree-splitter" role="separator" aria-orientation="vertical" aria-label={t('files.tree.resize.label')} onPointerDown={drag}></div>
       <div class="changes-bar">
         {props.bar(shown, chip)}
       </div>

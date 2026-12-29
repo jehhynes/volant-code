@@ -3,6 +3,7 @@
 // the `files` slice; the tab's component draws it and its controls run the commands below.
 import type { VNode } from 'preact';
 import { useReducer } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { RepositoryTree, ExplorerHandlersContext } from './repositoryTree.js';
 import { DiffButton, OpenTabButton, RepositoryFileHead } from './repositoryFileView.js';
 import { RepositoryPane } from './repositoryPane.js';
@@ -260,8 +261,8 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
               </>
             }
             menu={[
-              ...(diskDiff(repository, view.file.path) === null ? [] : [{ action: 'file-diff', icon: 'diff', label: 'Show diff', phone: true, run: files.openDiff }]),
-              ...(files.opensTabs ? [{ action: 'file-open-tab', icon: 'go-to-file', label: 'Open in tab', run: files.openInTab }] : []),
+              ...(diskDiff(repository, view.file.path) === null ? [] : [{ action: 'file-diff', icon: 'diff', label: t('changes.showDiff.label'), phone: true, run: files.openDiff }]),
+              ...(files.opensTabs ? [{ action: 'file-open-tab', icon: 'go-to-file', label: t('conversation.pictures.openTab.label'), run: files.openInTab }] : []),
             ]}
             wrapped={shown.wrap}
             place={ports.place()}
@@ -288,7 +289,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
       drawn={reveal}
       host={() => (
         <div class="diff-host">
-          <p class="empty">No file open.</p>
+          <p class="empty">{t('files.noneOpen.empty')}</p>
         </div>
       )}
     />
@@ -297,7 +298,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
 
 /** Files, beside Changes. */
 export const filesStrip: StripKind = {
-  tabs: (context) => [fixedTab('files', 'Files', 'files', context, FIT_REST)],
+  tabs: (context) => [fixedTab('files', t('files.tab.label'), 'files', context, FIT_REST)],
 };
 
 /**

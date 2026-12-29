@@ -16,7 +16,7 @@ import { branchName, commitCount } from './rangeModel.js';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
-import { timeAgo as ago } from '../language/pageTexts.js';
+import { t, timeAgo as ago } from '../language/pageTexts.js';
 
 const short = (sha: string): string => sha.slice(0, 7);
 
@@ -56,6 +56,12 @@ function RangeLink({ range, title, disabled }: { range: TreeRange; title: string
   );
 }
 
+/** The key of each state of a pull request. */
+const PULL_KEYS = { open: 'changes.pull.open.label', merged: 'changes.pull.merged.label', closed: 'changes.pull.closed.label', queued: 'changes.pull.queued.label' } as const;
+
+/** When this clone last fetched. */
+const fetchedText = (at: number | null, now: number): string => (at === null ? t('changes.tree.neverFetched.note') : t('changes.tree.fetched.note', { time: ago(at, now) }));
+
 function BranchIcon(): VNode {
   return <span class="codicon codicon-git-branch tree-branch-icon" aria-hidden="true"></span>;
 }
@@ -71,10 +77,10 @@ function PointMenu({ point, close }: { point: string; close: () => void }): VNod
   return (
     <div class="glass tree-menu" role="menu">
       <button type="button" role="menuitem" data-action="tree-range" data-from={point} data-to="worktree" onClick={then(() => handlers.range({ from: point, to: 'worktree' }))}>
-        Changes since this
+        {t('changes.tree.since.label')}
       </button>
       <button type="button" role="menuitem" data-action="tree-compare" data-point={point} onClick={then(() => handlers.compare(point))}>
-        Compare with…
+        {t('changes.tree.compareWith.label')}
       </button>
     </div>
   );
@@ -85,7 +91,7 @@ const inRow = (): void => undefined;
 
 function PointMore({ point, label }: { point: string; label: string }): VNode {
   return (
-    <MenuButton as="span" anchor="tree-more" place={inRow} closeOn={point} look="icon" class="tree-link" action="tree-menu" data={{ 'data-point': point }} name={`More for ${label}`} title="More" icon="ellipsis">
+    <MenuButton as="span" anchor="tree-more" place={inRow} closeOn={point} look="icon" class="tree-link" action="tree-menu" data={{ 'data-point': point }} name={t('changes.tree.more.label', { point: label })} title={t('changes.tree.more.tip')} icon="ellipsis">
       {(close) => <PointMenu point={point} close={close} />}
     </MenuButton>
   );
@@ -119,8 +125,8 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
         data={{ key, sha, from: range.from, to: range.to }}
         open={open}
         label={subject}
-        sub={info === undefined ? '' : `${info.merge === true ? 'merge · ' : ''}${ago(commitTime(info, useCommitterDate), now)}`}
-        title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}${info.merge === true ? '\nA merge: shows only what it changed itself' : ''}`}
+        sub={info === undefined ? '' : `${info.merge === true ? `${t('changes.tree.merge.note')} · ` : ''}${ago(commitTime(info, useCommitterDate), now)}`}
+        title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}${info.merge === true ? `\n${t('changes.tree.merge.tip')}` : ''}`}
         selected={chosen}
         current={chosen && !childSelected}
         className="commit"
@@ -131,7 +137,7 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
       </TreeRow>
       {!open ? null : peek === undefined || peek === 'loading' ? (
         <DelayedRead class="tree-note" style={`--depth: ${depth + 1}`}>
-          Reading the commit…
+          {t('changes.tree.readingCommit.status')}
         </DelayedRead>
       ) : 'error' in peek ? (
         <p class="tree-note error" style={`--depth: ${depth + 1}`}>
@@ -175,17 +181,17 @@ function linkFacts(link: StackLink): LinkFact[] {
   const parts: LinkFact[] = [];
 
   if (link.relation === 'above') {
-    parts.push(link.lacks == null ? 'not measured' : `lacks ${link.lacks} of this branch's commits`);
+    parts.push(link.lacks == null ? t('changes.tree.notMeasured.note') : t('changes.tree.lacks.note', { lacks: link.lacks }));
   } else {
-    parts.push(`${link.commitIds.length}${link.more ? '+' : ''} ${link.commitIds.length === 1 && !link.more ? 'commit' : 'commits'}`);
+    parts.push(commitCount(link.commitIds.length, link.more));
 
     if (link.behind !== null && link.behind > 0) {
-      parts.push(`behind ${link.behind}`);
+      parts.push(t('changes.tree.behind.note', { behind: link.behind }));
     }
   }
 
   if (link.pr !== undefined) {
-    parts.push(`#${link.pr.number}${link.pr.state === 'open' ? '' : ` ${link.pr.state}`}`);
+    parts.push(`#${link.pr.number}${link.pr.state === 'open' ? '' : ` ${t(PULL_KEYS[link.pr.state])}`}`);
   }
 
   if (link.workItem !== undefined) {
@@ -193,17 +199,17 @@ function linkFacts(link: StackLink): LinkFact[] {
   }
 
   if (link.notInClone) {
-    parts.push('not in this clone');
+    parts.push(t('changes.tree.notInClone.note'));
   } else if (link.branchDeleted) {
-    parts.push('branch deleted');
+    parts.push(t('changes.tree.branchDeleted.note'));
   }
 
   if (link.localDiffers) {
-    parts.push('local branch differs');
+    parts.push(t('changes.tree.localDiffers.note'));
   }
 
   if (link.upstreamMissing) {
-    parts.push('upstream missing');
+    parts.push(t('changes.tree.upstreamMissing.note'));
   }
 
   parts.push(...link.labels);
@@ -237,27 +243,27 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
     <>
       <div class="tree-section-head">
         {outline === undefined ? (
-          <ToggleRow depth={0} rowKey="files" open={filesOpen} label="CHANGES" sub={String(changed)} className="section">
-            <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title="Show the uncommitted changes" />
+          <ToggleRow depth={0} rowKey="files" open={filesOpen} label={t('common.tab.changes.label').toUpperCase()} sub={String(changed)} className="section">
+            <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title={t('changes.tree.showUncommitted.tip')} />
           </ToggleRow>
         ) : (
-          <ToggleRow depth={0} rowKey="files" open={filesOpen} label="INTENTS" className="section" />
+          <ToggleRow depth={0} rowKey="files" open={filesOpen} label={t('changes.tree.intents.label').toUpperCase()} className="section" />
         )}
       </div>
       {!filesOpen ? null : (outline ?? <ChangedFiles state={state} shown={shown} selectedPath={selectedPath} />)}
       <div class="tree-section-head">
-        <ToggleRow depth={0} rowKey="commits" open={commitsOpen} label="COMMITS" className="section" />
+        <ToggleRow depth={0} rowKey="commits" open={commitsOpen} label={t('changes.tree.commits.label').toUpperCase()} className="section" />
       </div>
       {!commitsOpen ? null : (
-        <div class="tree-section" role="group" aria-label="Commits">
+        <div class="tree-section" role="group" aria-label={t('changes.tree.commits.label')}>
           {state.stackError !== null ? <p style="--depth: 1" class="tree-note error">{state.stackError}</p> : null}
           {above.map((link) => (
             <UpperRow link={link} />
           ))}
-          {!stacked ? null : <ToggleRow depth={1} rowKey="branch" open={isOpen(state, 'branch')} label={stack?.branch ?? (stack === null ? 'This branch' : 'Detached HEAD')} sub={`this branch · ${own.length}${stack?.more === true ? '+' : ''} ${own.length === 1 ? 'commit' : 'commits'}${stack?.pr === undefined ? '' : ` · #${stack.pr.number} ${stack.pr.state}`}`} className="branch current" before={<BranchIcon />} />}
+          {!stacked ? null : <ToggleRow depth={1} rowKey="branch" open={isOpen(state, 'branch')} label={stack?.branch ?? t(stack === null ? 'changes.tree.branch.label' : 'changes.tree.detached.label')} sub={`${t('changes.tree.branch.note')} · ${commitCount(own.length, stack?.more === true)}${stack?.pr === undefined ? '' : ` · #${stack.pr.number} ${t(PULL_KEYS[stack.pr.state])}`}`} className="branch current" before={<BranchIcon />} />}
           {stacked && !isOpen(state, 'branch') ? null : own.length === 0 && (stack?.upstream == null || stack.upstream.state === 'gone') ? (
             <p class="tree-note" style={`--depth: ${ownDepth}`}>
-              No commits on this branch yet. They appear here when the session commits.
+              {t('changes.tree.noCommits.empty')}
             </p>
           ) : stack?.upstream == null || stack.upstream.state === 'gone' ? (
             own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)
@@ -265,20 +271,20 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
             <PushGroups stack={stack} own={own} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           )}
           {stack?.upstream?.state === 'gone' ? (
-            <p class="tree-note" style={`--depth: ${ownDepth}`} data-tip="It was deleted from the remote, as of the last fetch.">{stack.upstream.ref} is gone</p>
+            <p class="tree-note" style={`--depth: ${ownDepth}`} data-tip={t('changes.tree.upstreamGone.tip')}>{t('changes.tree.upstreamGone.note', { branch: stack.upstream.ref })}</p>
           ) : null}
           {below.map((link) => (
             <LinkRows link={link} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
-          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note">Stack incomplete. A base could not be found or measured, so the stack ends at the default branch.</p> : null}
+          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note">{t('changes.tree.incomplete.note')}</p> : null}
           {stack?.notice != null ? (
             <p style="--depth: 1" class="tree-note">
               {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}. ${stack.notice.title}`}
             </p>
           ) : null}
           {!(stacked || stack?.upstream?.state === 'none' || stack?.upstream?.state === 'base') || stack?.main.ref == null ? null : (
-            <TreeRow depth={1} action="tree-noop" label={branchName(stack.main.ref, stack.refs.local)} sub={[stack.main.behind === null ? null : `behind ${stack.main.behind}`, stack.main.fetchedAt === null ? 'never fetched here' : `last fetch here ${ago(stack.main.fetchedAt, now)}`].filter((one) => one !== null).join(' · ')} className="branch default-branch" before={<BranchIcon />}>
-              <RangeLink range={{ from: 'base', to: 'worktree' }} title="Show every change since the default branch" />
+            <TreeRow depth={1} action="tree-noop" label={branchName(stack.main.ref, stack.refs.local)} sub={[stack.main.behind === null ? null : t('changes.tree.behind.note', { behind: stack.main.behind }), fetchedText(stack.main.fetchedAt, now)].filter((one) => one !== null).join(' · ')} className="branch default-branch" before={<BranchIcon />}>
+              <RangeLink range={{ from: 'base', to: 'worktree' }} title={t('changes.tree.sinceDefault.tip')} />
             </TreeRow>
           )}
         </div>
@@ -298,7 +304,7 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
   const out = own.filter((sha) => unpushed.has(sha));
   const pushed = own.filter((sha) => !unpushed.has(sha));
   const never = upstream.state === 'none' || upstream.state === 'base';
-  const base = stack.main.ref === null ? 'the base' : branchName(stack.main.ref, stack.refs.local);
+  const base = stack.main.ref === null ? t('changes.base.the.label') : branchName(stack.main.ref, stack.refs.local);
   const grouped = upstream.unpushed !== null && out.length > 0;
   const group = (key: string, label: string, ids: readonly string[], icon: string, sub: string | undefined) => {
     const open = isOpen(state, key);
@@ -319,9 +325,9 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
   return (
     <>
       {grouped ? null : own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)}
-      {grouped ? group('push:out', 'Outgoing', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined) : null}
-      {grouped ? group('push:in', 'Pushed', pushed, 'cloud', undefined) : null}
-      {!never ? <UpstreamRow upstream={upstream} depth={depth} now={now} /> : own.length === 0 ? <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>Nothing to push: no commits since {base}.</p> : null}
+      {grouped ? group('push:out', t('changes.range.outgoing.label'), out, 'cloud-upload', upstream.state === 'none' ? t('changes.tree.noUpstream.note') : upstream.state === 'base' ? t('changes.tree.tracks.note', { branch: upstream.ref }) : undefined) : null}
+      {grouped ? group('push:in', t('changes.tree.pushed.label'), pushed, 'cloud', undefined) : null}
+      {!never ? <UpstreamRow upstream={upstream} depth={depth} now={now} /> : own.length === 0 ? <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>{t('changes.tree.nothingToPush.empty', { base })}</p> : null}
     </>
   );
 }
@@ -330,19 +336,19 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
 export function upstreamInfo(upstream: StackUpstream, now: number): VNode {
   const ahead = upstream.ahead ?? 0;
   const behind = upstream.behind ?? 0;
-  const counts = upstream.ahead === null ? 'not measured' : ahead === 0 && behind === 0 ? 'up to date' : null;
+  const counts = upstream.ahead === null ? t('changes.tree.notMeasured.note') : ahead === 0 && behind === 0 ? t('changes.tree.upToDate.note') : null;
 
   return (
     <>
-      {upstream.state === 'untracked' ? 'not tracked · ' : null}
+      {upstream.state === 'untracked' ? `${t('changes.tree.notTracked.note')} · ` : null}
       {counts ?? (
         <>
-          {ahead > 0 ? `ahead ${ahead}` : null}
+          {ahead > 0 ? t('changes.tree.ahead.note', { ahead }) : null}
           {ahead > 0 && behind > 0 ? ' · ' : null}
-          {behind > 0 ? <span class="warn">behind {behind}</span> : null}
+          {behind > 0 ? <span class="warn">{t('changes.tree.behind.note', { behind })}</span> : null}
         </>
       )}
-      {` · ${upstream.fetchedAt === null ? 'never fetched here' : `last fetch here ${ago(upstream.fetchedAt, now)}`}`}
+      {` · ${fetchedText(upstream.fetchedAt, now)}`}
     </>
   );
 }
@@ -350,16 +356,16 @@ export function upstreamInfo(upstream: StackUpstream, now: number): VNode {
 /** The upstream's row, with the way to Outgoing; a diverged upstream's own commits show only as its count, with a note. */
 function UpstreamRow({ upstream, depth, now }: { upstream: StackUpstream; depth: number; now: number }): VNode {
   const behind = upstream.behind ?? 0;
-  const title = `${upstream.ref}${upstream.state === 'untracked' ? ', not tracked: pushed without setting it as the upstream' : ''}\nCounts are as of the last fetch or push; nothing is fetched here.`;
+  const title = `${upstream.state === 'untracked' ? t('changes.tree.notTracked.tip', { branch: upstream.ref }) : upstream.ref}\n${t('changes.tree.counts.tip')}`;
 
   return (
     <>
       <TreeRow depth={depth} action="tree-noop" label={upstream.ref} sub={upstreamInfo(upstream, now)} title={title} className="upstream" before={<span class="codicon codicon-cloud up-icon" aria-hidden="true"></span>}>
-        <RangeLink range={{ from: 'upstream', to: 'worktree' }} title={`Show the changes not on ${upstream.ref}`} />
+        <RangeLink range={{ from: 'upstream', to: 'worktree' }} title={t('changes.tree.notOnUpstream.tip', { branch: upstream.ref })} />
       </TreeRow>
       {behind > 0 && (upstream.ahead ?? 0) > 0 ? (
         <p class="tree-note outgoing-note" style={`--depth: ${depth + 1}`}>
-          {upstream.ref} has {commitCount(behind)} this branch lacks, as of the last fetch. Outgoing shows this side's changes since they parted.
+          {t('changes.tree.diverged.note', { branch: upstream.ref, commits: commitCount(behind) })}
         </p>
       ) : null}
     </>
@@ -372,15 +378,15 @@ function ChangedFiles({ state, shown, selectedPath }: { state: TreeState; shown:
   const inUncommitted = sameRange(shown, UNCOMMITTED);
 
   if (state.uncommitted === null) {
-    return <DelayedRead class="tree-note">Reading the changes…</DelayedRead>;
+    return <DelayedRead class="tree-note">{t('changes.reading.status')}</DelayedRead>;
   }
 
   if (state.uncommitted.rows.length === 0) {
-    return <p class="tree-note">No uncommitted changes.</p>;
+    return <p class="tree-note">{t('changes.none.uncommitted.empty')}</p>;
   }
 
   return (
-    <div class="tree-section" role="group" aria-label="Uncommitted files">
+    <div class="tree-section" role="group" aria-label={t('changes.tree.files.label')}>
       {rows.map((row: ChangeRow) => (
         <TreeRow
           depth={1}
@@ -395,8 +401,8 @@ function ChangedFiles({ state, shown, selectedPath }: { state: TreeState; shown:
           className={`file status-${row.status}${row.viewed === true ? ' viewed' : ''}`}
           before={
             row.viewed === undefined ? undefined : (
-              <label class="tree-viewed" data-tip={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
-                <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
+              <label class="tree-viewed" data-tip={t(row.viewed === true ? 'changes.viewedTick.tip' : 'changes.viewedTick.mark.tip')}>
+                <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={t('changes.viewedTick.file.label', { file: row.path })} onClick={() => handlers.viewed(row.path)} />
               </label>
             )
           }
@@ -425,7 +431,7 @@ function LinkRows({ link, state, now, shown, selectedPath, commits, useCommitter
       {open ? link.commitIds.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={2} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />) : null}
       {open && link.more ? (
         <p class="tree-note" style="--depth: 2">
-          Only the latest {link.commitIds.length} commits are listed.
+          {t('changes.tree.latest.note', { commits: commitCount(link.commitIds.length) })}
         </p>
       ) : null}
     </>
@@ -436,10 +442,10 @@ function LinkRows({ link, state, now, shown, selectedPath, commits, useCommitter
 function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNode {
   return (
     <>
-      {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={`Show every change since ${link.name}`} disabled={!link.actions.diffSince} />}
+      {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={t('changes.tree.sinceBranch.tip', { branch: link.name })} disabled={!link.actions.diffSince} />}
       {link.forkPoint === null ? null : <PointMore point={link.forkPoint} label={link.name} />}
       {link.pr === undefined ? null : (
-        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request, ${link.pr.state}`}>
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={t('changes.pull.tip', { state: t(PULL_KEYS[link.pr.state]) })}>
           #{link.pr.number}
         </a>
       )}
@@ -450,9 +456,9 @@ function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNod
 /** A branch stacked on this one in a GitHub stack: a summary that links out, with no comparison, since its commits are not on this branch. */
 function UpperRow({ link }: { link: StackLink }): VNode {
   return (
-    <TreeRow depth={1} action="tree-noop" label={link.name} sub={<LinkInfo link={link} />} title={`${link.name}, stacked on this branch`} className="branch above" before={<BranchIcon />}>
+    <TreeRow depth={1} action="tree-noop" label={link.name} sub={<LinkInfo link={link} />} title={t('changes.tree.stackedAbove.tip', { branch: link.name })} className="branch above" before={<BranchIcon />}>
       {link.pr === undefined ? null : (
-        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request, ${link.pr.state}`}>
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={t('changes.pull.tip', { state: t(PULL_KEYS[link.pr.state]) })}>
           #{link.pr.number}
         </a>
       )}

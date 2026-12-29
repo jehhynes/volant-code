@@ -2,6 +2,7 @@
 // menus, and the diffs under it (changesDiffs.tsx); it draws the `changes` slice (changesSlice.ts) and its controls run that slice's commands.
 import type { VNode } from 'preact';
 import { useReducer, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { ChangesBar, ChangesBarHandlersContext } from './changes.js';
 import type { ChangesBarHandlers } from './changes.js';
 import { ChangesDiffs } from './changesDiffs.js';
@@ -87,7 +88,7 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
                   rootPath={repository.reads.stack?.root ?? ''}
                   quoteSelected={view.selection?.in === 'file'}
                   extra={file.rowPath == null ? null : <FileToggle onDiff={changes.fileDiff} />}
-                  menu={file.rowPath == null ? [] : [{ action: 'file-diff', icon: 'diff', label: 'Show diff', phone: true, run: changes.fileDiff }]}
+                  menu={file.rowPath == null ? [] : [{ action: 'file-diff', icon: 'diff', label: t('changes.showDiff.label'), phone: true, run: changes.fileDiff }]}
                   wrapped={shown.wrap}
                   place={ports.place()}
                   handlers={{ quote: changes.quote, source: changes.toggleSource, wrap: choose(() => changes.wrap(shown)) }}

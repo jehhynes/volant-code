@@ -1,4 +1,5 @@
 // An open artifact, in the tab strip or the column right of the conversation, as the file viewer (fileView.tsx) draws it.
+import { t } from '../language/pageTexts.js';
 import type { Markup } from '../markdown/markdown.js';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
 import { versioned } from './localLinks.js';
@@ -31,7 +32,7 @@ export function artifactFileSpec(key: PageKey, artifact: ArtifactView, doc: { ht
     contents: doc?.text ?? null,
     markdown: kind === 'markdown' ? doc?.html : undefined,
     ...(read ? {} : { rawUrl: url }),
-    note: kind !== 'code' ? null : doc === undefined ? 'Loading…' : doc.text == null ? 'This artifact could not be read.' : null,
+    note: kind !== 'code' ? null : doc === undefined ? t('common.loading.status') : doc.text == null ? t('files.artifactUnread.error') : null,
     open: artifact.type === 'markdown' ? 'window' : { href: url },
     artifact: artifact.path,
   };

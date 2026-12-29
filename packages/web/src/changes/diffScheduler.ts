@@ -1,6 +1,7 @@
 // The Changes tab's diff reads: which files' diffs are read and held for the viewer, through the
 // window changesWindow.ts sets, each read against the list's range and dropped when the range, the list's row or the conversation changes.
 // The viewer's component gives it the rows in view at each pump, and draws each answer it announces and a placeholder for each diff given up.
+import { t } from '../language/pageTexts.js';
 import { DIFF_BUDGET, evictions, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './changesWindow.js';
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
@@ -17,7 +18,7 @@ export type DiffEntry = { state: 'loading' } | { state: 'ok'; data: DiffData; ve
 /** What the Changes tab says in place of a file's diff: a binary file, one too large, pointing to VS Code on this computer's page (`local`) only, a read on its way or why it failed. */
 export function diffNote(entry: DiffEntry | undefined, local = true): string | null {
   if (entry === undefined || entry.state === 'loading') {
-    return 'Reading the diff…';
+    return t('changes.diff.reading.status');
   }
 
   if (entry.state === 'error') {
@@ -25,14 +26,14 @@ export function diffNote(entry: DiffEntry | undefined, local = true): string | n
   }
 
   if (entry.data.binary) {
-    return 'Binary file not shown.';
+    return t('changes.diff.binary.note');
   }
 
   if (entry.data.same === true) {
-    return 'Only whitespace or blank lines change.';
+    return t('changes.diff.same.note');
   }
 
-  return entry.data.tooLarge === 'patch' || entry.data.patch === null ? `This change is too large to show here.${local ? ' Open it in VS Code.' : ''}` : null;
+  return entry.data.tooLarge === 'patch' || entry.data.patch === null ? t(local ? 'changes.diff.tooLargeLocal.note' : 'changes.diff.tooLarge.note') : null;
 }
 
 /**

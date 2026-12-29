@@ -4,7 +4,7 @@ import type { VNode } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { GROUP_INTENTS, INTENTS } from '@volant/shared/routes/changeRoutes';
 import type { Intent, IntentsView } from '@volant/shared/routes/changeRoutes';
-import { timeAgo } from '../language/pageTexts.js';
+import { t, timeAgo } from '../language/pageTexts.js';
 import { call, read } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { PageKey } from '../connection/environment.js';
@@ -72,7 +72,7 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
 
     const answered = await read(deps.requests, INTENTS, at.key, at.input);
 
-    'unchanged' in answered || take(reading, at.owner, answered, 'Volant Code could not read the grouping.');
+    'unchanged' in answered || take(reading, at.owner, answered, t('changes.intent.unread.error'));
   };
   const act = async (what: 'group' | 'cancel'): Promise<void> => {
     const at = where();
@@ -80,7 +80,7 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
     if (at === null) return;
     const reading = ++reads;
 
-    take(reading, at.owner, await call(deps.post, GROUP_INTENTS, { ...at.input, act: what }), 'Volant Code could not group the changes.');
+    take(reading, at.owner, await call(deps.post, GROUP_INTENTS, { ...at.input, act: what }), t('changes.intent.groupFailed.error'));
   };
 
   return {
@@ -112,7 +112,7 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
 export type IntentsSlice = ReturnType<typeof intentsSlice>;
 
 /** The model's name as the texts say it, or `Volant Code` for a range of one change, which needed no call. */
-const byModel = (model: string): string => (model === '' ? 'Volant Code' : model);
+const byModel = (model: string): string => (model === '' ? t('common.product.label') : model);
 
 /** Seconds as `m:ss`. */
 const clock = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -140,26 +140,26 @@ function OutlineHead({ intents }: { intents: IntentsSlice }): VNode {
   const grouping = view?.grouping ?? null;
   const high = grouping?.intents.filter((one) => one.risk === 'high').length ?? 0;
   const medium = grouping?.intents.filter((one) => one.risk === 'medium').length ?? 0;
-  const facts = grouping === null ? [] : [`Grouped ${timeAgo(grouping.at, Date.now())} with ${byModel(grouping.model)}`, ...(grouping.notGrouped === 0 && grouping.intents.every((one) => one.risk === 'low') ? ['All low risk'] : []), ...(high > 0 ? [`${high} high`] : []), ...(medium > 0 ? [`${medium} medium`] : []), ...(grouping.notGrouped > 0 ? [`${grouping.notGrouped} not grouped`] : [])];
+  const facts = grouping === null ? [] : [t('changes.intent.grouped.status', { time: timeAgo(grouping.at, Date.now()), model: byModel(grouping.model) }), ...(grouping.notGrouped === 0 && grouping.intents.every((one) => one.risk === 'low') ? [t('changes.intent.allLow.status')] : []), ...(high > 0 ? [t('changes.intent.highCount.status', { intents: high })] : []), ...(medium > 0 ? [t('changes.intent.mediumCount.status', { intents: medium })] : []), ...(grouping.notGrouped > 0 ? [t('changes.intent.leftOut.status', { changes: grouping.notGrouped })] : [])];
 
   return (
     <div class="intent-head" role="status">
       {running !== null ? (
         <>
           <span>
-            Grouping {view?.blocks} changes with {running.model || 'the triage model'}… {clock(Date.now() - running.since)}
+            {t('changes.intent.running.status', { count: view?.blocks ?? 0, model: running.model || t('changes.intent.triageModel.label'), time: clock(Date.now() - running.since) })}
           </span>
-          {button('Cancel', 'intents-cancel', intents.cancel)}
+          {button(t('common.cancel.label'), 'intents-cancel', intents.cancel)}
         </>
       ) : view === null ? (
-        state.error !== null ? <span>{state.error}</span> : <DelayedRead tag="span">Reading the grouping…</DelayedRead>
+        state.error !== null ? <span>{state.error}</span> : <DelayedRead tag="span">{t('changes.intent.reading.status')}</DelayedRead>
       ) : (
         <>
           {state.error === null ? null : <span class="error">{state.error}</span>}
-          {view.error === null ? null : <span class="error">Could not group: {view.error}</span>}
-          {grouping === null && view.error === null ? <span>Not grouped yet · {view.blocks} changes</span> : null}
-          {facts.length === 0 ? null : <span data-tip="The intents and risks are the model's">{facts.join(' · ')}</span>}
-          {view.error !== null ? button('Retry', 'intents-group', intents.group) : grouping === null ? button('Group', 'intents-group', intents.group) : button('Regroup', 'intents-group', intents.group, 'A new grouping may differ from this one')}
+          {view.error === null ? null : <span class="error">{t('changes.intent.failed.error', { why: view.error })}</span>}
+          {grouping === null && view.error === null ? <span>{t('changes.intent.notYet.empty', { count: view.blocks })}</span> : null}
+          {facts.length === 0 ? null : <span data-tip={t('changes.intent.facts.tip')}>{facts.join(' · ')}</span>}
+          {view.error !== null ? button(t('common.retry.label'), 'intents-group', intents.group) : grouping === null ? button(t('changes.group.group.label'), 'intents-group', intents.group) : button(t('changes.group.again.label'), 'intents-group', intents.group, t('changes.group.again.tip'))}
         </>
       )}
     </div>
@@ -169,8 +169,8 @@ function OutlineHead({ intents }: { intents: IntentsSlice }): VNode {
 /** A Medium or High intent's badge; Low and Not rated have none. */
 function Risk({ intent }: { intent: Intent }): VNode | null {
   return intent.risk === 'high' || intent.risk === 'medium' ? (
-    <span class={`intent-risk ${intent.risk}`} data-tip="The model rated it">
-      {intent.risk === 'high' ? 'High' : 'Medium'}
+    <span class={`intent-risk ${intent.risk}`} data-tip={t('changes.intent.risk.tip')}>
+      {t(intent.risk === 'high' ? 'changes.intent.high.label' : 'changes.intent.medium.label')}
     </span>
   ) : null;
 }
@@ -182,7 +182,7 @@ export function IntentOutline({ intents, state, close }: { intents: IntentsSlice
   const shown = now.view?.grouping?.intents ?? [];
 
   return (
-    <div class="tree-section intent-outline" role="group" aria-label="Intents">
+    <div class="tree-section intent-outline" role="group" aria-label={t('changes.tree.intents.label')}>
       <OutlineHead intents={intents} />
       {shown.map((intent) => {
         const key = `intent:${intent.id}`;
@@ -195,7 +195,7 @@ export function IntentOutline({ intents, state, close }: { intents: IntentsSlice
             </TreeRow>
             {open
               ? intent.parts.map((part) => (
-                  <TreeRow depth={2} action="intent-part" data={{ path: part.path }} label={baseName(part.path)} sub={part.of > 1 ? `${part.at} of ${part.of}` : dirName(part.path)} title={part.path} className="file" onClick={() => (close(), intents.show(intent.id, part.path))} />
+                  <TreeRow depth={2} action="intent-part" data={{ path: part.path }} label={baseName(part.path)} sub={part.of > 1 ? t('changes.intent.part.label', { part: part.at, parts: part.of }) : dirName(part.path)} title={part.path} className="file" onClick={() => (close(), intents.show(intent.id, part.path))} />
                 ))
               : null}
           </>
@@ -237,7 +237,7 @@ export function IntentDiffs({ intents, shown, loadDiff, onLine }: IntentDiffsPro
       if (!live || module === null) return;
       mounted.current?.mount.dispose();
       element.replaceChildren();
-      mounted.current = { id: identity, mount: module.mountIntents(element, grouping.intents, { layout: shown.layout, wrap: shown.wrap, onLine }) };
+      mounted.current = { id: identity, mount: module.mountIntents(element, grouping.intents, { t, layout: shown.layout, wrap: shown.wrap, onLine }) };
       jump();
     });
 

@@ -1,5 +1,6 @@
 // A Markdown file in the Changes tab's file view: its links and pictures resolve to files of the worktree
 // and are read only through the Changes routes, `file` and `file-raw`; any other target is text that says why, never a local file tab's link.
+import { t } from '../language/pageTexts.js';
 import { linkTarget } from '../files/localLinks.js';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
 import type { LinkAnswer, Markup } from '../markdown/markdown.js';
@@ -32,9 +33,6 @@ export function worktreeTarget(file: string, href: string): { path: string; line
   return parts.length === 0 ? null : { path: parts.join('/'), line: target.line };
 }
 
-/** Why a Markdown link in the Changes tab's file view does not open. */
-export const LINK_REFUSED = 'Outside this worktree.';
-
 /**
  * A worktree file's Markdown as HTML: a link to a file of the worktree opens it in the file view (`data-action="changes-file"`), at the line it
  * names; a picture's source is `raw(path)`; any other target is denied text.
@@ -43,7 +41,7 @@ export function worktreeMarkdown(file: string, text: string, raw: (path: string)
   const link = (href: string): LinkAnswer => {
     const target = worktreeTarget(file, href);
 
-    return target === null ? { denied: LINK_REFUSED } : { attributes: { class: 'path-link', 'data-tip': target.path, tabindex: '0', role: 'link', 'data-action': 'changes-file', 'data-path': target.path, ...(target.line === null ? {} : { 'data-line': String(target.line) }) } };
+    return target === null ? { denied: t('changes.link.outside.error') } : { attributes: { class: 'path-link', 'data-tip': target.path, tabindex: '0', role: 'link', 'data-action': 'changes-file', 'data-path': target.path, ...(target.line === null ? {} : { 'data-line': String(target.line) }) } };
   };
   const picture = (src: string): string | null => {
     const target = worktreeTarget(file, src);

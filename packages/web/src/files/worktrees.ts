@@ -1,5 +1,6 @@
 // The worktrees slice: the shown work item's worktrees, which its Changes and Files tabs choose among, with their counts and new-changes
 // dots, the pick every device shares, and the one selected, which both tabs read. Only this module writes the slice.
+import { t } from '../language/pageTexts.js';
 import { call, read as readRoute } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
@@ -284,7 +285,7 @@ export function worktrees(store: Store, deps: WorktreesDeps) {
           moved();
         }
 
-        deps.fail(String(answered.failed.body['error'] ?? 'Volant Code could not pick that worktree. Try again.'));
+        deps.fail(String(answered.failed.body['error'] ?? t('files.pickFailed.error')));
         void read();
       }
     },

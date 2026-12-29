@@ -1,6 +1,6 @@
 // What the Changes tab compares: a range's kind and names, the order of a branch's points,
 // which ranges Compare can show, and what its picker offers, as pure functions of the list and the stack read.
-import { timeAgo } from '../language/pageTexts.js';
+import { t, timeAgo } from '../language/pageTexts.js';
 import type { ChangesList, CommitInfo, StackData } from '@volant/shared/routes/changeRoutes';
 import { commitTime } from './commitDate.js';
 import { short } from '../files/repositoryModel.js';
@@ -51,7 +51,7 @@ export function mergeAlone(range: ChangeRange, commits: readonly CommitInfo[], b
 
 /** A point of a range by name: the base, the working tree, HEAD, or a commit by its short ID. */
 export function pointLabel(point: string, base: string | null): string {
-  return point === 'base' || point === base ? 'Base' : point === 'upstream' ? 'Upstream' : point === 'worktree' ? 'Working tree' : point === 'HEAD' ? 'HEAD' : short(point);
+  return point === 'base' || point === base ? t('changes.base.label') : point === 'upstream' ? t('changes.point.upstream.label') : point === 'worktree' ? t('changes.point.worktree.label') : point === 'HEAD' ? 'HEAD' : short(point);
 }
 
 /** What the range button says: the range in a few words, a commit's as its short SHA and its subject. */
@@ -59,11 +59,11 @@ export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], b
   const kind = rangeKind(range, commits, base);
   const commit = rangeEnd(range, commits);
 
-  return kind === 'commit' ? { sha: short(commit!.sha), text: commit!.subject } : { sha: null, text: kind === 'all' ? 'All changes' : kind === 'outgoing' ? 'Outgoing' : kind === 'uncommitted' ? 'Uncommitted' : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}` };
+  return kind === 'commit' ? { sha: short(commit!.sha), text: commit!.subject } : { sha: null, text: kind === 'all' ? t('changes.range.all.label') : kind === 'outgoing' ? t('changes.range.outgoing.label') : kind === 'uncommitted' ? t('changes.range.uncommitted.label') : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}` };
 }
 
 /** What a count of commits says: `1 commit`, `3 commits`, `200+ commits`. */
-export const commitCount = (count: number, more = false): string => `${count}${more ? '+' : ''} ${count === 1 && !more ? 'commit' : 'commits'}`;
+export const commitCount = (count: number, more = false): string => t(more ? 'changes.commitsMore.label' : 'changes.commits.label', { count });
 
 /** The branch a ref names, without its remote: `origin/main` is `main`, a local `release/2.4` is itself. */
 export const branchName = (ref: string, local: readonly string[] = []): string => (local.includes(ref) ? ref : ref.slice(ref.indexOf('/') + 1));
@@ -74,20 +74,19 @@ export const branchName = (ref: string, local: readonly string[] = []): string =
  */
 export function outgoingTitle(stack: StackData | null): string {
   const upstream = stack?.upstream ?? null;
-  const base = stack?.main.ref == null ? 'the base' : branchName(stack.main.ref, stack.refs.local);
+  const base = stack?.main.ref == null ? t('changes.base.the.label') : branchName(stack.main.ref, stack.refs.local);
 
   if (upstream === null || upstream.state === 'gone') {
-    return 'Changes not on the upstream';
+    return t('changes.range.outgoing.tip');
   }
 
   if (upstream.state === 'none' || upstream.state === 'base') {
-    return `No upstream yet: every change since ${base} is outgoing`;
+    return t('changes.range.outgoingNoUpstream.tip', { base });
   }
 
-  const ahead = upstream.ahead === null ? 'its commits' : commitCount(upstream.ahead);
-  const behind = upstream.behind === null || upstream.behind === 0 ? '' : `. ${upstream.ref} has ${commitCount(upstream.behind)} this branch lacks`;
+  const commits = upstream.ahead === null ? t('changes.range.itsCommits.label') : commitCount(upstream.ahead);
 
-  return `Changes not on ${upstream.ref}: ${ahead} and the working tree${behind}`;
+  return upstream.behind === null || upstream.behind === 0 ? t('changes.range.outgoingFrom.tip', { branch: upstream.ref, commits }) : t('changes.range.outgoingDiverged.tip', { branch: upstream.ref, commits, behind: commitCount(upstream.behind) });
 }
 
 /** The range in full, for the range button's tooltip and the bar note's; `stack` names the upstream for Outgoing. */
@@ -99,15 +98,15 @@ export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], b
     ? outgoingTitle(stack)
     : kind === 'all'
     ? base === null
-      ? 'Uncommitted changes only, no merge base'
-      : `All changes since the base, ${short(base)}`
+      ? t('changes.range.noBase.tip')
+      : t('changes.range.all.tip', { base: short(base) })
     : kind === 'uncommitted'
-      ? 'Uncommitted changes, against the last commit'
+      ? t('changes.range.uncommitted.tip')
       : kind === 'commit'
         ? commit!.merge === true
-          ? `Merge ${short(commit!.sha)}: ${commit!.subject}, only what the merge itself changed`
-          : `Commit ${short(commit!.sha)}: ${commit!.subject}`
-        : `From ${pointLabel(range.from, base)} to ${pointLabel(range.to, base)}`;
+          ? t('changes.range.merge.tip', { commit: short(commit!.sha), subject: commit!.subject })
+          : t('changes.range.commit.tip', { commit: short(commit!.sha), subject: commit!.subject })
+        : t('changes.range.points.tip', { from: pointLabel(range.from, base), to: pointLabel(range.to, base) });
 }
 
 /**
@@ -180,7 +179,7 @@ export function comparePoints(list: ChangesList | null, stack: StackData | null,
 
   const main = stack?.main.ref;
 
-  add({ point: 'base', kind: 'branch', label: main == null ? 'Default branch' : branchName(main, stack?.refs.local ?? []), sub: 'base' });
+  add({ point: 'base', kind: 'branch', label: main == null ? t('changes.point.defaultBranch.label') : branchName(main, stack?.refs.local ?? []), sub: t('changes.base.point.note') });
 
   const chosen = all.find((one) => one.point === point);
 

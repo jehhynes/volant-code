@@ -10,7 +10,7 @@ import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
 /** The folders and files of src whose text is not in the language files yet. Take one off when its text is; add none, so a new folder is checked. */
-const NOT_CONVERTED = ['changes', 'console', 'diff', 'documents', 'files', 'markdown', 'plugins', 'tabs', 'worktrees'];
+const NOT_CONVERTED = ['console', 'plugins', 'tabs'];
 /** What marks a string on its line that is no UI text though it reads as one, with the reason. */
 const MARK = /\/\/ not UI text: \S/;
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
@@ -43,11 +43,15 @@ function named(node) {
 
 /** Whether `text` holds two words in a row, or a word beside a value (`…`), so it reads as wording, and is no selector, CSS or markup. */
 function wording(text) {
-  return /(?:\p{L}{2}|…)[,;:.]? \p{L}{2}|\p{L}{2} …/u.test(text) && !/^\s*(?:<\/?[a-z]|[.#:]{1,2}[a-z]|\[[a-z-]+[\]~|^$*=]|--[a-z]|\((?:hover|pointer|display-mode|orientation|prefers|min|max)\b)/.test(text) && !/\{[^"}]*:[^"}]*\}|\[[a-z-]+[~|^$*]?="/.test(text);
+  return /(?:\p{L}{2}|…)[,;:.]? \p{L}{2}|\p{L}{2} …/u.test(text) && !/^\s*(?:<[!/]?[a-z]|[.#:]{1,2}[a-z]|\[[a-z-]+[\]~|^$*=]|--[a-z]|\((?:hover|pointer|display-mode|orientation|prefers|min|max)\b)/.test(text) && !/\{[^"}]*:[^"}]*\}|\[[a-z-]+[~|^$*]?="/.test(text);
 }
 
+/** Git's name for the commit checked out, alone or before its ID. */
+const GIT_HEAD = /^HEAD(?: …)?$/;
+/** Markup whose attribute shows a text, such as `<button aria-label="Copy">`, or that holds one between its tags. */
+const markupText = (text) => /<[a-z]+[ >]/.test(text) && /(?:aria-label|data-tip|title|alt|placeholder)="[^"…]*\p{L}{2}|>[^<>…]*\p{L}{2}/u.test(text);
 /** The attributes and properties that take codes in words, such as class names. */
-const CODES = new Set(['class', 'classes', 'look', 'style', 'rel', 'allow', 'sandbox', 'transform', 'd', 'viewBox', 'anchor', 'icon', 'argument']);
+const CODES = new Set(['class', 'className', 'classes', 'look', 'style', 'rel', 'allow', 'sandbox', 'transform', 'd', 'viewBox', 'anchor', 'icon', 'argument', 'wrapper']);
 /** The properties that take a single word in capitals, such as `'Escape'` and `'POST'`. */
 const CODE_WORDS = new Set(['key', 'method']);
 
@@ -55,7 +59,8 @@ const CODE_WORDS = new Set(['key', 'method']);
 function codeWords(node) {
   const { parent } = node;
 
-  if (ts.isConditionalExpression(parent) || ts.isBinaryExpression(parent) || ts.isTemplateSpan(parent) || ts.isTemplateExpression(parent) || ts.isJsxExpression(parent) || ts.isParenthesizedExpression(parent) || (ts.isPropertyAccessExpression(parent) && parent.name.text === 'trim') || (ts.isCallExpression(parent) && parent.expression.end === node.end)) return codeWords(parent);
+  if (ts.isConditionalExpression(parent) || (ts.isBinaryExpression(parent) && parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) || ts.isTemplateSpan(parent) || ts.isTemplateExpression(parent) || ts.isJsxExpression(parent) || ts.isParenthesizedExpression(parent) || (ts.isPropertyAccessExpression(parent) && parent.name.text === 'trim') || (ts.isCallExpression(parent) && parent.expression.end === node.end)) return codeWords(parent);
+  if (ts.isBinaryExpression(parent)) return CODES.has(ts.isPropertyAccessExpression(parent.left) ? parent.left.name.text : parent.left.text);
   return (ts.isJsxAttribute(parent) || ts.isPropertyAssignment(parent)) && CODES.has(parent.name.text);
 }
 
@@ -102,7 +107,7 @@ export function codeTexts(path, text) {
   const visit = (node) => {
     const own = words(node);
 
-    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || ((wording(own) || /^\p{Lu}(?:[\p{L}'’-]* |[\p{L}'’-]+(?:[:.…]|$))/u.test(own)) && !codeWords(node) && !logged(node) && !coded(node)))) lines.add(line(node.end));
+    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && (markupText(own) || (hasWord(own) && !isKey(own) && named(node)) || ((wording(own) || /^\p{Lu}(?:[\p{L}'’-]* |[\p{L}'’-]+(?:[:.…]|$))/u.test(own)) && !GIT_HEAD.test(own) && !codeWords(node) && !logged(node) && !coded(node)))) lines.add(line(node.end));
     if (loadedEarly(node)) lines.add(line(node.end));
     node.forEachChild(visit);
   };

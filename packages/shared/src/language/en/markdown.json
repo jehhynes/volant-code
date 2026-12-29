@@ -1,0 +1,12 @@
+{
+  "markdown.alert.caution.label": "Caution",
+  "markdown.alert.important.label": "Important",
+  "markdown.alert.note.label": "Note",
+  "markdown.alert.tip.label": "Tip",
+  "markdown.alert.warning.label": "Warning",
+  "markdown.copied.label": "Copied",
+  "markdown.copyCode.label": "Copy code to clipboard",
+  "markdown.copyCode.tip": "Copy code",
+  "markdown.footnoteBack.label": "Back to the reference",
+  "markdown.pictureMissing.note": "Picture not shown: {{name}}"
+}

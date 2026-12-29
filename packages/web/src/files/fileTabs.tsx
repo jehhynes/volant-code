@@ -108,7 +108,7 @@ function FilePane({ input, workItemId }: { input: FileTabInput; workItemId: numb
   const spec = files.spec();
 
   useScrollPlace(
-    tab === null || workItemId === null || files.codeShown() ? null : `${workItemId} file:${tab.target}`,
+    tab === null || workItemId === null || files.codeShown() ? null : `${workItemId} file:${tab.target}`, // not UI text: the key a scroll place is stored by
     () => box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body > .artifact-doc') ?? box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body') ?? host,
     tab !== null && tab.entry.state !== 'loading',
   );

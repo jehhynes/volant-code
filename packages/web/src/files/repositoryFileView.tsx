@@ -2,6 +2,7 @@
 // the bar, its code through the diff viewer, and Markdown, pictures and PDFs drawn by the page.
 import type { ComponentChildren, VNode } from 'preact';
 import { useMemo, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import type { Markup } from '../markdown/markdown.js';
 import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import { FILE_RAW } from '@volant/shared/routes/changeRoutes';
@@ -22,12 +23,12 @@ import type { PageKey } from '../connection/environment.js';
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
 export function FileToggle({ onDiff }: { onDiff: () => void }): VNode {
   return (
-    <span class="file-toggle" role="group" aria-label="Show">
-      <button type="button" data-action="file-diff" aria-pressed="false" data-tip="Show this file's diff" onClick={onDiff}>
-        Diff
+    <span class="file-toggle" role="group" aria-label={t('files.head.show.label')}>
+      <button type="button" data-action="file-diff" aria-pressed="false" data-tip={t('files.head.diff.tip')} onClick={onDiff}>
+        {t('files.head.diff.label')}
       </button>
       <button type="button" aria-pressed="true" disabled>
-        File
+        {t('files.head.file.label')}
       </button>
     </span>
   );
@@ -36,7 +37,7 @@ export function FileToggle({ onDiff }: { onDiff: () => void }): VNode {
 /** Diff, in the Files tab's view of a changed file: shows that file's diff in the Changes tab, the file staying in the Files tab for the way back. */
 export function DiffButton({ onDiff }: { onDiff: () => void }): VNode {
   return (
-    <button class="icon" type="button" data-action="file-diff" data-tip="Show this file's diff in Changes" aria-label="Show this file's diff in Changes" onClick={onDiff}>
+    <button class="icon" type="button" data-action="file-diff" data-tip={t('files.head.diffInChanges.tip')} aria-label={t('files.head.diffInChanges.tip')} onClick={onDiff}>
       <span class="codicon codicon-diff" aria-hidden="true"></span>
     </button>
   );
@@ -45,7 +46,7 @@ export function DiffButton({ onDiff }: { onDiff: () => void }): VNode {
 /** Open in tab, in the Files tab's view of a file: opens it in a file tab of its own. */
 export function OpenTabButton({ onOpen }: { onOpen: () => void }): VNode {
   return (
-    <button class="icon" type="button" data-action="file-open-tab" data-tip="Open in tab" aria-label="Open in tab" onClick={onOpen}>
+    <button class="icon" type="button" data-action="file-open-tab" data-tip={t('conversation.pictures.openTab.label')} aria-label={t('conversation.pictures.openTab.label')} onClick={onOpen}>
       <span class="codicon codicon-go-to-file" aria-hidden="true"></span>
     </button>
   );
@@ -128,18 +129,18 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
         wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap', onClick: handlers.wrap } : null}
         open={kind === 'markdown' && !code ? 'window' : raw === null ? null : { href: raw }}
       />
-      <MenuButton as="span" anchor="file-more-anchor" place={underBar} closeOn={file.path} look="icon" class="file-more" action="file-more" name="File actions" title="File actions" icon="ellipsis">
+      <MenuButton as="span" anchor="file-more-anchor" place={underBar} closeOn={file.path} look="icon" class="file-more" action="file-more" name={t('files.head.actions.label')} title={t('files.head.actions.label')} icon="ellipsis">
         {(close) => (
-          <div class="glass changes-menu file-more-menu" role="menu" aria-label="File actions">
+          <div class="glass changes-menu file-more-menu" role="menu" aria-label={t('files.head.actions.label')}>
             {menu.map((item) => row(item.action, item.icon, item.label, item.run, close, undefined, item.phone))}
-            {renderer?.source === true ? row('file-source', 'code', file.source ? 'Show the preview' : 'Show the source', handlers.source, close) : null}
-            {code ? row('changes-wrap', 'word-wrap', 'Wrap long lines', handlers.wrap, close, wrapped) : null}
-            {row('viewer-copy-path', 'copy', 'Copy path', () => void copyText(full), close)}
+            {renderer?.source === true ? row('file-source', 'code', t(file.source ? 'files.head.preview.label' : 'files.head.source.label'), handlers.source, close) : null}
+            {code ? row('changes-wrap', 'word-wrap', t('changes.options.wrap.label'), handlers.wrap, close, wrapped) : null}
+            {row('viewer-copy-path', 'copy', t('files.head.copyPath.label'), () => void copyText(full), close)}
             {kind === 'markdown' && !code
-              ? row('artifact-window', 'link-external', 'Open in new window', (event) => openMarkdownWindow(event.currentTarget as HTMLElement), close)
+              ? row('artifact-window', 'link-external', t('files.openWindow.label'), (event) => openMarkdownWindow(event.currentTarget as HTMLElement), close)
               : raw === null
                 ? null
-                : <MenuRow href={raw} icon="link-external" label="Open in new window" action="file-open-window" onClick={() => close()} />}
+                : <MenuRow href={raw} icon="link-external" label={t('files.openWindow.label')} action="file-open-window" onClick={() => close()} />}
           </div>
         )}
       </MenuButton>
@@ -180,7 +181,7 @@ export function FileOverlay(props: FileOverlayProps): VNode {
   if (note !== null || entry.state !== 'ok') {
     view = (
       <div class="diff-host file-view">
-        {loading && !showLoading ? null : <p class="empty">{note ?? 'Reading the file…'}</p>}
+        {loading && !showLoading ? null : <p class="empty">{note ?? t('files.reading.status')}</p>}
       </div>
     );
   } else {
@@ -190,8 +191,8 @@ export function FileOverlay(props: FileOverlayProps): VNode {
     if (renderer.code === true || (renderer.source === true && file.source)) {
       view = (
         <CodeView
-          key={`${place} code`}
-          input={{ place: `${place} code`, version: entry.version, path: file.path, side: file.side, contents: entry.data.contents ?? '', line: file.line, wrap, header: false, onSelect: (range) => latest.current.select(range) }}
+          key={`${place}:code`}
+          input={{ place: `${place}:code`, version: entry.version, path: file.path, side: file.side, contents: entry.data.contents ?? '', line: file.line, wrap, header: false, onSelect: (range) => latest.current.select(range) }}
           wrapper={null}
           load={load}
         />

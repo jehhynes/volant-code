@@ -1,6 +1,9 @@
 // The tree both repository tabs draw: its head, its search box and its options, and in the Files
 // tab the worktree's files as an explorer and the text search's results; the Changes tab gives its own sections (changesTree.tsx).
+import type { ChangeStatus } from '@volant/shared/routes/changeRoutes';
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ComponentChildren, VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { FileIcon } from './fileIcons.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -41,7 +44,7 @@ export interface SelectedFile {
 /** The tree's sections drawn from what has been read; `list` is the list the diffs show. */
 export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedFile = null, changes }: { state: TreeState; pinned: boolean; canPin: boolean; mode: TreeMode; loading: boolean; selectedFile?: SelectedFile | null; changes: () => ComponentChildren }): VNode {
   const stack = state.stack;
-  const pinLabel = pinned ? 'Unpin the tree' : mode === 'files' ? 'Pin the tree beside the file' : 'Pin the tree beside the diffs';
+  const pinLabel = t(pinned ? 'files.tree.unpin.label' : mode === 'files' ? 'files.tree.pinFile.label' : 'files.tree.pinDiffs.label');
   const root = stack?.root ?? '';
   const handlers = TreeHandlersContext.use();
   // REPOSITORIES names the worktree, and the bar's chip too, so a phone's Changes tree drops the head that names it a third time (changes.css);
@@ -54,8 +57,8 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
       <div class={`tree-head${repositories ? ' with-repositories' : ''}`}>
         <div class="tree-names">
           <div class="tree-repo">
-            <span class="tree-repo-name">{stack?.repo ?? 'Changes'}</span>
-            <span class="tree-sub">repo</span>
+            <span class="tree-repo-name">{stack?.repo ?? t('common.tab.changes.label')}</span>
+            <span class="tree-sub">{t('files.tree.repo.note')}</span>
           </div>
           {root === '' ? null : <WorktreeLine root={root} branch={stack?.branch ?? null} head={stack?.head ?? ''} />}
         </div>
@@ -64,7 +67,7 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
           <RefreshButton loading={loading} />
         ) : null}
         {canPin ? (
-          <button class="tree-pin" type="button" data-action="tree-pin" aria-pressed={pinned} aria-label={pinLabel} data-tip={`${pinLabel} (Ctrl+B)`} onClick={handlers.pin}>
+          <button class="tree-pin" type="button" data-action="tree-pin" aria-pressed={pinned} aria-label={pinLabel} data-tip={t('files.tree.pin.tip', { action: pinLabel })} onClick={handlers.pin}>
             <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
           </button>
         ) : null}
@@ -84,17 +87,17 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
  */
 function WorktreeLine({ root, branch, head }: { root: string; branch: string | null; head: string }): VNode {
   const at = branch ?? (head === '' ? null : head.slice(0, 7));
-  const label = branch !== null ? `branch ${branch}` : at === null ? '' : `detached at ${at}`;
+  const label = branch !== null ? t('files.tree.branch.label', { branch }) : at === null ? '' : t('files.tree.detachedAt.label', { commit: at });
 
   return (
     <div class="tree-worktree" data-tip={label === '' ? root : `${root} · ${label}`}>
       <span class="tree-worktree-name">{leafName(root)}</span>
       {at === null ? (
-        <span class="tree-sub">worktree · {root}</span>
+        <span class="tree-sub">{t('files.tree.worktree.note')} · {root}</span>
       ) : (
         <>
           <span class="tree-branch" data-branch={at}>
-            <span class={`codicon codicon-${branch !== null ? 'git-branch' : 'git-commit'}`} aria-label={branch !== null ? 'branch' : 'detached at'} role="img"></span>
+            <span class={`codicon codicon-${branch !== null ? 'git-branch' : 'git-commit'}`} aria-label={t(branch !== null ? 'files.tree.branch.icon.label' : 'files.tree.detachedAt.icon.label')} role="img"></span>
             <span class="tree-branch-name">{at}</span>
           </span>
           <span class="tree-sub">· {root}</span>
@@ -108,19 +111,20 @@ function RefreshButton({ loading }: { loading: boolean }): VNode {
   const handlers = ExplorerHandlersContext.use();
 
   return (
-    <button class="tree-pin" type="button" data-action="changes-refresh" data-tip="Refresh" aria-label="Refresh" disabled={loading} onClick={handlers.refresh}>
+    <button class="tree-pin" type="button" data-action="changes-refresh" data-tip={t('common.refresh.label')} aria-label={t('common.refresh.label')} disabled={loading} onClick={handlers.refresh}>
       <span class={`codicon codicon-refresh${loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
     </button>
   );
 }
 
-const STATUS_TITLES: Record<string, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', U: 'Untracked', C: 'Conflict' };
+/** The key of each status's name. */
+export const STATUS_KEYS: Record<ChangeStatus, PlainKey> = { A: 'changes.status.added.label', M: 'changes.status.modified.label', D: 'changes.status.deleted.label', R: 'changes.status.renamed.label', U: 'changes.status.untracked.label', C: 'changes.status.conflict.label' };
 
 /**
  * A tree row: a button for the row's own action, and any links and controls after it as targets of their own. A row that opens and has
  * `onToggle` opens and closes from its chevron alone, the rest of the row doing its own action; Right and Left reach the chevron from the keyboard.
  */
-export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, current = selected, children, before, icon, className = '', onClick, onToggle }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: ComponentChildren; title?: string | undefined; status?: string | undefined; selected?: boolean; current?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void; onToggle?: () => void }): VNode {
+export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, current = selected, children, before, icon, className = '', onClick, onToggle }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: ComponentChildren; title?: string | undefined; status?: ChangeStatus | undefined; selected?: boolean; current?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void; onToggle?: () => void }): VNode {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([name, value]) => [`data-${name}`, value]));
 
   return (
@@ -141,8 +145,8 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
           data-action="tree-toggle"
           tabIndex={-1}
           aria-expanded={open}
-          aria-label={`${open ? 'Collapse' : 'Expand'} the files of ${typeof label === 'string' ? label : 'this row'}`}
-          data-tip={open ? 'Collapse' : 'Expand'}
+          aria-label={t(open ? 'files.tree.collapse.label' : 'files.tree.expand.label', { name: typeof label === 'string' ? label : t('files.tree.thisRow.label') })}
+          data-tip={t(open ? 'changes.collapse.tip' : 'changes.expand.tip')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={onToggle}
         ></button>
@@ -154,7 +158,7 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
         <span class="tree-label">{label}</span>
         {sub === undefined || sub === null || sub === '' ? null : <span class="tree-sub">{sub}</span>}
         {status === undefined ? null : (
-          <span class={`tree-status status-${status}`} aria-label={STATUS_TITLES[status] ?? status}>
+          <span class={`tree-status status-${status}`} aria-label={t(STATUS_KEYS[status])}>
             {status}
           </span>
         )}
@@ -172,12 +176,12 @@ export function ToggleRow(props: Omit<Parameters<typeof TreeRow>[0], 'action' | 
   return <TreeRow {...row} action="tree-toggle" data={{ key: rowKey, ...(sha === undefined ? {} : { sha }), ...data }} onClick={() => handlers.toggle(rowKey, sha)} />;
 }
 
-/** The search box's options, as its menu lists them: the option, its label and the glyph VS Code's search box shows for it. */
-const SEARCH_OPTIONS: ReadonlyArray<{ name: 'matchCase' | 'word' | 'regex' | 'text'; label: string; glyph: string | null }> = [
-  { name: 'matchCase', label: 'Match case', glyph: 'Aa' },
-  { name: 'word', label: 'Whole word', glyph: 'ab' },
-  { name: 'regex', label: 'Regular expression', glyph: '.*' },
-  { name: 'text', label: 'Search the text of every file', glyph: null },
+/** The search box's options, as its menu lists them: the option, its label's key and the glyph VS Code's search box shows for it. */
+const SEARCH_OPTIONS: ReadonlyArray<{ option: 'matchCase' | 'word' | 'regex' | 'text'; label: PlainKey; glyph: string | null }> = [
+  { option: 'matchCase', label: 'files.search.matchCase.label', glyph: 'Aa' }, // not UI text: a glyph
+  { option: 'word', label: 'files.search.word.label', glyph: 'ab' },
+  { option: 'regex', label: 'files.search.regex.label', glyph: '.*' },
+  { option: 'text', label: 'files.search.text.label', glyph: null },
 ];
 
 /**
@@ -187,10 +191,10 @@ const SEARCH_OPTIONS: ReadonlyArray<{ name: 'matchCase' | 'word' | 'regex' | 'te
  */
 function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode {
   // Text search is the Files tab's; the Changes tab's box filters its changed files and commits by name.
-  const options = mode === 'files' ? SEARCH_OPTIONS : SEARCH_OPTIONS.filter(({ name }) => name !== 'text');
-  const on = options.filter(({ name }) => state[name]).length;
-  const named = mode === 'files' ? 'Search files' : 'Search changed files and commits';
-  const label = on === 0 ? 'Search options' : `Search options, ${on} on`;
+  const options = mode === 'files' ? SEARCH_OPTIONS : SEARCH_OPTIONS.filter(({ option }) => option !== 'text');
+  const on = options.filter(({ option }) => state[option]).length;
+  const named = t(mode === 'files' ? 'files.search.files.placeholder' : 'files.search.changes.placeholder');
+  const label = on === 0 ? t('files.search.options.label') : t('files.search.optionsOn.label', { on });
   const handlers = TreeHandlersContext.use();
 
   return (
@@ -200,10 +204,10 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
       {/* The tree clips its menu, so the menu fits in the tree as far as the viewport shows it; the page's own placing of menus leaves it alone. */}
       <MenuButton anchor="menu-anchor tree-options" place={placeTreeMenu} class={`tree-options-button${on > 0 ? ' active' : ''}`} action="tree-options" title={label} name={label} icon="filter" count={on}>
         {() => (
-          <ul class="glass menu tree-options-menu placed-in-box" role="menu" aria-label="Search options">
-            {options.map(({ name, label: text, glyph }) => (
+          <ul class="glass menu tree-options-menu placed-in-box" role="menu" aria-label={t('files.search.options.label')}>
+            {options.map(({ option, label, glyph }) => (
               <li role="none">
-                <MenuRow check="box" checked={state[name]} action="tree-option" data={{ 'data-option': name }} label={text} note={glyph === null ? undefined : <span aria-hidden="true">{glyph}</span>} onClick={() => handlers.option(name)} />
+                <MenuRow check="box" checked={state[option]} action="tree-option" data={{ 'data-option': option }} label={t(label)} note={glyph === null ? undefined : <span aria-hidden="true">{glyph}</span>} onClick={() => handlers.option(option)} />
               </li>
             ))}
           </ul>
@@ -246,15 +250,15 @@ function SearchResults({ state, selectedFile }: { state: TreeState; selectedFile
   }
 
   if (search === null || search === 'running') {
-    return <p class="tree-note">Searching…</p>;
+    return <p class="tree-note">{t('common.searching.status')}</p>;
   }
 
   if (search.files.length === 0) {
-    return <p class="tree-note">No matches.</p>;
+    return <p class="tree-note">{t('files.search.none.empty')}</p>;
   }
 
   return (
-    <div class="tree-section" role="group" aria-label="Search results">
+    <div class="tree-section" role="group" aria-label={t('files.search.results.label')}>
       {search.files.map((file) => {
         const sameFile = selectedFile !== null && selectedFile.path === file.path;
         const matchedLine = sameFile && selectedFile.line !== null && file.matches.some((match) => match.line === selectedFile.line);
@@ -268,7 +272,7 @@ function SearchResults({ state, selectedFile }: { state: TreeState; selectedFile
           </>
         );
       })}
-      {search.more ? <p class="tree-note">First matches only.</p> : null}
+      {search.more ? <p class="tree-note">{t('files.search.more.note')}</p> : null}
     </div>
   );
 }
@@ -280,7 +284,7 @@ function Explorer({ state, selectedPath }: { state: TreeState; selectedPath: str
   return (
     <>
       <div class="tree-section-head">
-        <ToggleRow depth={0} rowKey="files" open={open} label="FILES" className="section" />
+        <ToggleRow depth={0} rowKey="files" open={open} label={t('files.tab.label').toUpperCase()} className="section" />
       </div>
       {open ? <AllFiles state={state} dir="" depth={1} selectedPath={selectedPath} /> : null}
     </>
@@ -292,7 +296,7 @@ function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: Tr
   const handlers = ExplorerHandlersContext.use();
 
   if (tree === null) {
-    return <DelayedRead class="tree-note">Reading the files…</DelayedRead>;
+    return <DelayedRead class="tree-note">{t('files.tree.reading.status')}</DelayedRead>;
   }
 
   const status = new Map((state.uncommitted?.rows ?? []).map((row) => [row.path, row.status]));
@@ -303,11 +307,11 @@ function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: Tr
     const found = tree.paths.filter((path) => matches(state, path)).slice(0, 500);
 
     return (
-      <div class="tree-section" role="group" aria-label="Files">
+      <div class="tree-section" role="group" aria-label={t('files.tab.label')}>
         {found.map((path) => (
           <TreeRow depth={1} action="tree-disk" data={{ path }} label={baseName(path)} sub={dirName(path)} status={status.get(path)} title={path} selected={path === selectedPath} className={`file status-${status.get(path) ?? ''}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
         ))}
-        {found.length === 0 ? <p class="tree-note">No file names match.</p> : null}
+        {found.length === 0 ? <p class="tree-note">{t('files.search.noNames.empty')}</p> : null}
       </div>
     );
   }
@@ -320,10 +324,10 @@ function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: Tr
   const muted = (path: string) => (isIgnored(known, path) ? ' ignored' : '');
 
   return (
-    <div class="tree-section" role="group" aria-label={dir === '' ? 'Files' : `Files in ${dir}`}>
+    <div class="tree-section" role="group" aria-label={dir === '' ? t('files.tab.label') : t('files.tree.inFolder.label', { folder: dir })}>
       {read === 'loading' ? (
         <DelayedRead class="tree-note" style={`--depth: ${depth}`}>
-          Reading the folder…
+          {t('files.tree.readingFolder.status')}
         </DelayedRead>
       ) : read !== undefined && 'error' in read ? (
         <p class="tree-note error" style={`--depth: ${depth}`}>
@@ -343,10 +347,10 @@ function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: Tr
       {files.map((path) => (
         <TreeRow depth={depth} action="tree-disk" data={{ path }} label={baseName(path)} status={status.get(path)} title={path} selected={path === selectedPath} className={`file status-${status.get(path) ?? ''}${muted(path)}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
       ))}
-      {dir === '' && tree.more ? <p class="tree-note">Only the first {tree.paths.length} files are listed.</p> : null}
+      {dir === '' && tree.more ? <p class="tree-note">{t('files.tree.first.note', { files: t('changes.files.label', { count: tree.paths.length }) })}</p> : null}
       {Array.isArray(read) && read.length === 0 ? (
         <p class="tree-note" style={`--depth: ${depth}`}>
-          Empty folder.
+          {t('files.tree.emptyFolder.empty')}
         </p>
       ) : null}
     </div>

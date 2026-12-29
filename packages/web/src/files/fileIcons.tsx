@@ -204,8 +204,8 @@ async function load(from: Loader): Promise<void> {
     // The font loads before any icon shows, so a font that does not load leaves the file codicon rather than missing characters.
     const fonts = (document as { fonts?: FontFaceSet }).fonts;
 
-    if (fonts !== undefined && (await fonts.load('16px seti', body.icons[body.file]![0])).length === 0) {
-      throw new Error('The Seti font did not load.');
+    if (fonts !== undefined && (await fonts.load('16px seti', body.icons[body.file]![0])).length === 0) { // not UI text: a CSS font
+      throw new Error('The Seti font did not load.'); // not UI text: an error this module catches
     }
 
     // A page that closed meanwhile gets nothing; the next page to ask loads again.
@@ -272,7 +272,7 @@ export function FileIcon({ path, name, className }: { path: string; name?: strin
     return () => void waiting.delete(listener);
   }, [drawn]);
 
-  const shown = `${classes ?? 'codicon codicon-file'}${className === undefined ? '' : ` ${className}`}`;
+  const shown = `${classes ?? 'codicon codicon-file'}${className === undefined ? '' : ` ${className}`}`; // not UI text: class names
 
   return name === undefined ? <span class={shown} aria-hidden="true"></span> : <span class={shown} role="img" aria-label={name} data-tip={name}></span>;
 }

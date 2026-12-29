@@ -1,6 +1,8 @@
+import type { PlainKey } from '@volant/shared/language/texts';
 import MarkdownIt, { type StateBlock, type StateCore, type StateInline, type Token } from 'markdown-it';
 import { full as emoji } from 'markdown-it-emoji';
 import footnote from 'markdown-it-footnote';
+import { t } from '../language/pageTexts.js';
 import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';
 import { leafName } from '../files/repositoryModel.js';
 
@@ -52,7 +54,7 @@ export class Markup {
 
   private constructor(key: symbol, html: string) {
     if (key !== MADE_HERE) {
-      throw new TypeError('Only the Markdown renderer makes markup.');
+      throw new TypeError('Only the Markdown renderer makes markup.'); // not UI text: a programming error
     }
 
     this.#html = html;
@@ -105,7 +107,7 @@ markdown.renderer.rules['footnote_ref'] = (tokens, index) => {
 };
 markdown.renderer.rules['footnote_block_open'] = () => '<section class="footnotes"><ol class="footnotes-list">\n';
 markdown.renderer.rules['footnote_open'] = (tokens, index) => `<li class="footnote-item" data-anchor="^fn${(tokens[index]!.meta as { id: number }).id + 1}">`;
-markdown.renderer.rules['footnote_anchor'] = (tokens, index) => ` <a ${anchorLink(`^fnref${footnoteName(tokens, index)}`, ' footnote-backref')} aria-label="Back to the reference">\u21a9\uFE0E</a>`;
+markdown.renderer.rules['footnote_anchor'] = (tokens, index) => ` <a ${anchorLink(`^fnref${footnoteName(tokens, index)}`, ' footnote-backref')} aria-label="${escape(t('markdown.footnoteBack.label'))}">\u21a9\uFE0E</a>`;
 
 /** The inline tags GitHub keeps that the page draws, without attributes; `<br>` stands alone. */
 const INLINE_TAGS = new Set(['kbd', 'sub', 'sup', 'ins', 'del', 's', 'mark', 'b', 'i', 'em', 'strong', 'u', 'small', 'samp', 'var', 'cite', 'dfn', 'q', 'code']);
@@ -395,13 +397,13 @@ function pairDetails(state: StateCore): void {
 
 markdown.core.ruler.after('block', 'gfm_details_pair', pairDetails);
 
-/** GitHub's alert types, with their codicon and title. */
-const ALERTS: Record<string, [icon: string, title: string]> = {
-  note: ['info', 'Note'],
-  tip: ['lightbulb', 'Tip'],
-  important: ['report', 'Important'],
-  warning: ['warning', 'Warning'],
-  caution: ['stop-circle', 'Caution'],
+/** GitHub's alert types, with their codicon and the key of their title. */
+const ALERTS: Record<string, [icon: string, title: PlainKey]> = {
+  note: ['info', 'markdown.alert.note.label'],
+  tip: ['lightbulb', 'markdown.alert.tip.label'],
+  important: ['report', 'markdown.alert.important.label'],
+  warning: ['warning', 'markdown.alert.warning.label'],
+  caution: ['stop-circle', 'markdown.alert.caution.label'],
 };
 
 /** A quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`, with more after it, is an alert. */
@@ -432,11 +434,11 @@ function alerts(state: StateCore): void {
       continue;
     }
 
-    quote.attrSet('class', `markdown-alert markdown-alert-${type}`);
+    quote.attrSet('class', `markdown-alert markdown-alert-${type}`); // not UI text: class names
 
     const head = new state.Token('html_block', '', 0);
 
-    head.content = `<p class="markdown-alert-title"><span class="codicon codicon-${icon}" aria-hidden="true"></span>${title}</p>\n`;
+    head.content = `<p class="markdown-alert-title"><span class="codicon codicon-${icon}" aria-hidden="true"></span>${escape(t(title))}</p>\n`;
 
     if (rest.trim() === '') {
       tokens.splice(index + 1, 3, head);
@@ -623,7 +625,7 @@ markdown.core.ruler.push('pictures', pictures);
 const defaultFence = markdown.renderer.rules.fence!;
 
 /** A code block's copy button, in its corner, shown on hover or focus. */
-const COPY_CODE = '<button class="copy" type="button" data-action="copy-code" data-tip="Copy code" aria-label="Copy code to clipboard"><span class="codicon codicon-copy" aria-hidden="true"></span></button>';
+const copyCode = (): string => `<button class="copy" type="button" data-action="copy-code" data-tip="${escape(t('markdown.copyCode.tip'))}" aria-label="${escape(t('markdown.copyCode.label'))}"><span class="codicon codicon-copy" aria-hidden="true"></span></button>`;
 
 // A Mermaid block becomes a diagram once it is whole and Mermaid loads, so one still being written is code until its closing fence; every other block sits in a frame with its copy button. Mermaid replaces the block's
 // contents with its drawing, so the block is keyed by its place and its source: a changed source is a new block, drawn afresh, never a
@@ -644,15 +646,15 @@ markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
     const kind = (line: string): string => (line.startsWith('@@') ? 'diff-hunk' : line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-del' : 'diff-line');
     const code = lines.map((line) => `<span class="${kind(line)}">${escape(line)}\n</span>`).join('');
 
-    return `<div class="code-block">${COPY_CODE}<pre><code class="language-diff">${code}</code></pre></div>`;
+    return `<div class="code-block">${copyCode()}<pre><code class="language-diff">${code}</code></pre></div>`;
   }
 
-  return `<div class="code-block">${COPY_CODE}${defaultFence(tokens, index, options, env, self)}</div>`;
+  return `<div class="code-block">${copyCode()}${defaultFence(tokens, index, options, env, self)}</div>`;
 };
 
 const defaultCode = markdown.renderer.rules.code_block!;
 
-markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COPY_CODE}${defaultCode(...args)}</div>`;
+markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${copyCode()}${defaultCode(...args)}</div>`;
 
 /**
  * `renderMarkdown`'s HTML by its text, the least recently used first, within `textCache`'s bounds, so a draw of a long
@@ -824,8 +826,8 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
 function picture(to: string | null, src: string, alt: string, rest: string): string {
   // Without alt text, the file name, decoded as written (`anchorTarget` undoes markdown-it's escaping and encoding), after either separator.
   const named = alt !== '' ? alt : escape(leafName(anchorTarget(`#${src.split(/[?#]/)[0]!}`)));
-  const open = webLink(src) ? ` <a href="${src}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
-  const note = `<span class="picture-missing" data-tip="${src}">Picture not shown: ${named}${open}</span>`;
+  const open = webLink(src) ? ` <a href="${src}" target="_blank" rel="noopener noreferrer">${escape(t('common.open.label'))}</a>` : '';
+  const note = `<span class="picture-missing" data-tip="${src}">${t('markdown.pictureMissing.note', { name: named })}${open}</span>`;
 
   const thumb = rest.endsWith(THUMB);
   const own = thumb ? rest.slice(0, -THUMB.length) : rest;

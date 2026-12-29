@@ -10,7 +10,7 @@ import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
 import { usePanePlace } from '../shell/panes.js';
 import { useReadDelay } from '../shell/readDelay.js';
-import { timeAgo as ago } from '../language/pageTexts.js';
+import { t, timeAgo as ago } from '../language/pageTexts.js';
 import { copyText } from '../shell/clipboard.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { FileIcon } from './fileIcons.js';
@@ -27,7 +27,7 @@ import type { Readable, Store } from '../shell/store.js';
 /** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
 export function quoteText(path: string, start: number, end: number, side: 'old' | 'new' | null, revision: string | null, lines: string[]): string {
   const where = `${path}:${start}${end === start ? '' : `-${end}`}`;
-  const said = [side === 'old' ? 'old side' : side === 'new' ? 'new side' : null, revision].filter((one) => one !== null).join(', ');
+  const said = [side === 'old' ? 'old side' : side === 'new' ? 'new side' : null, revision].filter((one) => one !== null).join(', '); // not UI text: part of the message
   const fence = lines.some((line) => line.includes('```')) ? '````' : '```';
 
   return `\`${where}\`${said === '' ? '' : ` (${said})`}:\n${fence}\n${lines.join('\n')}\n${fence}\n`;
@@ -135,7 +135,7 @@ export function CodeView({ input, wrapper, load }: { input: CodeInput; wrapper: 
     viewer.current.mount.set('stacked', now.wrap);
   });
 
-  const said = module === null ? 'Loading the file viewer…' : module === 'failed' ? 'The file viewer could not be loaded. Reload the page to try again.' : null;
+  const said = module === null ? t('files.viewer.loading.status') : module === 'failed' ? t('files.viewer.failed.error') : null;
   const view = (
     <div class="diff-host file-view" ref={host}>
       {said === null ? null : (
@@ -158,7 +158,7 @@ export function CodeView({ input, wrapper, load }: { input: CodeInput; wrapper: 
  * sandboxed to scripts, a recording or a video; a kind whose renderer draws no body says it cannot be shown.
  */
 export function FileBody({ kind, ...input }: BodyInput & { kind: ViewKind }): VNode {
-  return rendererOf(kind).body?.(input) ?? <p class="empty">Cannot be shown here. {input.rawUrl === undefined ? null : <a href={input.rawUrl} target="_blank" rel="noopener noreferrer">Open in new window</a>}</p>;
+  return rendererOf(kind).body?.(input) ?? <p class="empty">{t('files.cannotShow.note')} {input.rawUrl === undefined ? null : <a href={input.rawUrl} target="_blank" rel="noopener noreferrer">{t('files.openWindow.label')}</a>}</p>;
 }
 
 /** Where Open in new window goes: a file's own address in a browser tab, or a window of the Markdown document as drawn (`openMarkdownWindow`). */
@@ -202,13 +202,13 @@ function HeadButton({ action, icon, label, pressed, data = {}, onClick }: { acti
  * Source, Wrap, Copy path and Open in new window. Drawn as the children of the caller's row: an artifact view's head or the Changes tab's bar.
  */
 export function FileHead(input: HeadInput): VNode {
-  const type = input.kind === null ? { label: 'File' } : rendererOf(input.kind);
+  const type = t(input.kind === null ? 'files.type.unknown.label' : rendererOf(input.kind).label);
   const full = input.pathTitle ?? input.path;
   const view = (one: { view?: string }): Record<string, string> => (one.view === undefined ? {} : { 'data-view': one.view });
 
   return (
     <>
-      <FileIcon path={full} name={type.label} className="artifact-type" />
+      <FileIcon path={full} name={type} className="artifact-type" />
       <span class="file-name" data-tip={input.line === null ? full : `${full}:${input.line}`}>
         <span class="artifact-title">{input.title}</span>
         {/* The path cuts its start, right to left; the path, its line and revision read left to right as one run, so `../a:12 at HEAD` stays in that order. */}
@@ -230,17 +230,17 @@ export function FileHead(input: HeadInput): VNode {
         </time>
       )}
       <span class="file-tools">
-        {input.quote == null ? null : <HeadButton action={input.quote.action} icon="quote" label="Quote the selected lines in the message" data={view(input.quote)} onClick={input.quote.onClick} />}
+        {input.quote == null ? null : <HeadButton action={input.quote.action} icon="quote" label={t('changes.quote.tip')} data={view(input.quote)} onClick={input.quote.onClick} />}
         {input.extra}
-        {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={input.source.on ? 'Show the preview' : 'Show the source'} pressed={input.source.on} data={view(input.source)} onClick={input.source.onClick} />}
+        {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={t(input.source.on ? 'files.head.preview.label' : 'files.head.source.label')} pressed={input.source.on} data={view(input.source)} onClick={input.source.onClick} />}
         {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} onClick={input.wrap.onClick} />}
-        {input.copy === false ? null : <CopyButton class="icon" label="Copy path" data={{ 'data-action': 'viewer-copy-path', 'data-path': full }} onCopy={() => copyText(full)} />}
+        {input.copy === false ? null : <CopyButton class="icon" label={t('files.head.copyPath.label')} data={{ 'data-action': 'viewer-copy-path', 'data-path': full }} onCopy={() => copyText(full)} />}
         {input.open == null ? null : input.open !== 'window' ? (
-          <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" data-tip="Open in new window" aria-label="Open in new window">
+          <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" data-tip={t('files.openWindow.label')} aria-label={t('files.openWindow.label')}>
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
           </a>
         ) : (
-          <HeadButton action="artifact-window" icon="link-external" label="Open in new window" data={{ 'data-title': input.title }} onClick={(event) => openMarkdownWindow(event.currentTarget as HTMLElement)} />
+          <HeadButton action="artifact-window" icon="link-external" label={t('files.openWindow.label')} data={{ 'data-title': input.title }} onClick={(event) => openMarkdownWindow(event.currentTarget as HTMLElement)} />
         )}
       </span>
     </>
@@ -446,7 +446,7 @@ export function FileViewer({ views, spec }: { views: FileViews; spec: FileSpec }
 
 /** Wrap, pressed while long lines wrap, at the end of a file view's header. */
 export function WrapButton({ wrapped, action, className = 'diff-wrap', disabled, onClick }: { wrapped: boolean; action: string; className?: string; disabled?: boolean; onClick?: (() => void) | undefined }): VNode {
-  const label = wrapped ? 'Do not wrap long lines' : 'Wrap long lines';
+  const label = t(wrapped ? 'files.head.unwrap.label' : 'changes.options.wrap.label');
 
   return (
     <button class={className} type="button" data-action={action} data-tip={label} aria-label={label} aria-pressed={wrapped} disabled={disabled} onClick={onClick}>

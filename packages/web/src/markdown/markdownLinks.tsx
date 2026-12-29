@@ -2,6 +2,7 @@
 // and one delegated handler on the element that holds the output (`MarkdownBody`) runs them, with what the page that draws it opens.
 import type { ComponentChildren } from 'preact';
 import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { COPIED_MS, copyText } from '../shell/clipboard.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { DiagramsContext } from './diagrams.js';
@@ -82,8 +83,8 @@ function markCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement, 
   }
 
   button.classList.add('copied');
-  button.setAttribute('data-tip', 'Copied');
-  button.setAttribute('aria-label', 'Copied');
+  button.setAttribute('data-tip', t('markdown.copied.label'));
+  button.setAttribute('aria-label', t('markdown.copied.label'));
 
   const icon = button.querySelector('.codicon');
 

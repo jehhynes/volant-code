@@ -4,6 +4,7 @@
 // and disposes it when the view leaves the page or the list's range changes.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { Chevron, DiffTools, emptyNote, rowShape } from './changes.js';
 import type { DiffToolHandlers } from './changes.js';
 import type { ChangesSlice } from './changesSlice.js';
@@ -271,6 +272,7 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
     const read = changes.repository.get();
     const merge = read.list !== null && mergeAlone(read.range, read.list.commits, read.list.base);
     const mount = module.mountChanges(element, [...rows], {
+      t,
       layout,
       wrap,
       // A merge's remerge diff has no whole sides to expand into.
@@ -443,14 +445,14 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
       : repository.error !== null && list === null
         ? repository.error
         : list === null
-          ? 'Reading the changes…'
+          ? t('changes.reading.status')
           : list.rows.length === 0
             ? emptyNote(list)
             : failed.current === 'failed'
-              ? 'The diff viewer could not be loaded. Reload the page to try again.'
-              : 'Loading the diff viewer…';
+              ? t('changes.viewer.failed.error')
+              : t('changes.viewer.loading.status');
 
-  const reading = note === 'Reading the changes…';
+  const reading = viewer.current === null && repository.error === null && list === null;
   const showReading = useReadDelay(reading);
 
   return <div class="diff-host" ref={host}>{note === null || (reading && !showReading) ? null : <p class="empty">{note}</p>}</div>;

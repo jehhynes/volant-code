@@ -1229,7 +1229,7 @@ describe('the Changes tree', () => {
 
     const point = fixture.root.querySelector<HTMLButtonElement>(`.compare-menu [data-point="${'9'.repeat(40)}"]`)!;
 
-    expect([point.disabled, point.querySelector('.menu-note')!.textContent]).toEqual([true, 'Not on this branch’s line']);
+    expect([point.disabled, point.querySelector('.menu-note')!.textContent]).toEqual([true, 'Not on this branch\'s line']);
   });
 
   it('writes why a base is not the one set beside it in the range menu', async () => {

@@ -4,6 +4,7 @@
 // a worktree drills into its own view. Only this module writes its slice.
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { call, read as readRoute } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
@@ -76,6 +77,9 @@ export interface WorktreeBrowserPorts {
 /** Where the page keeps the operator's open or closed choice per repository group: `{<root>: open}`. */
 export const WORKTREE_GROUPS_KEY = 'volant.worktreeGroups';
 
+/** A repository group's icon. */
+const REPO_ICON = { name: 'repo' } as const; // not UI text: an icon
+
 /** The choices kept under `WORKTREE_GROUPS_KEY`; a kept value that does not read is ignored. */
 const keptGroups = (): Record<string, unknown> => {
   const read = device.readJson(WORKTREE_GROUPS_KEY);
@@ -94,13 +98,13 @@ export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
 
 /** A row's second line: its branch, or the detached HEAD, how far it is ahead of and behind its upstream (`aheadBehind`), then its work item, or that it is the main worktree or has none. */
 export const secondLine = (worktree: BrowsedWorktree, upstream?: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>): string =>
-  `${branchLine(worktree, upstream)} · ${worktree.workItem?.title ?? (worktree.main ? 'main worktree' : 'no work item')}`;
+  `${branchLine(worktree, upstream)} · ${worktree.workItem?.title ?? (t(worktree.main ? 'worktrees.main.note' : 'worktrees.noWorkItem.note'))}`;
 
 /** The second line's start: the branch, or the detached HEAD, and how far it is ahead of and behind its upstream. */
 const branchLine = (worktree: BrowsedWorktree, upstream?: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>): string => {
   const counts = upstream === undefined ? '' : aheadBehind({ branch: worktree.branch, ...upstream });
 
-  return `${worktree.branch ?? `detached at ${(worktree.head ?? '').slice(0, 7)}`}${counts === '' ? '' : ` · ${counts}`}`;
+  return `${worktree.branch ?? t('files.tree.detachedAt.label', { commit: (worktree.head ?? '').slice(0, 7) })}${counts === '' ? '' : ` · ${counts}`}`;
 };
 
 /** Adds the browser's slice to the page's store, and its tabs' slices to `tabsStore`, a store of their own, and gives its commands and components. */
@@ -354,11 +358,11 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       if (codeOpening.has(path)) return;
       codeOpening.add(path);
 
-      const card = ports.working(`Open in VS Code · ${path.split('/').at(-1)}`);
+      const card = ports.working(`${t('common.openInCode.label')} · ${path.split('/').at(-1)}`);
       const answered = await call(ports.post, BROWSE_OPEN_CODE, { wt: path });
 
       codeOpening.delete(path);
-      if ('failed' in answered) card.failed(String(answered.failed.body['error'] ?? 'VS Code could not open that worktree.'));
+      if ('failed' in answered) card.failed(String(answered.failed.body['error'] ?? t('worktrees.codeFailed.error')));
       else card.done();
     },
     /** Opens the work item of a listed worktree in the environment that listed it. */
@@ -392,9 +396,9 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
     return (
       <div class="wt-list-head">
-        <h2>Worktrees</h2>
+        <h2>{t('common.worktrees.label')}</h2>
         {ports.switcher?.() ?? null}
-        <button class="icon" type="button" data-action="worktrees-refresh" data-tip="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
+        <button class="icon" type="button" data-action="worktrees-refresh" data-tip={t('common.refresh.label')} aria-label={t('common.refresh.label')} disabled={view.loading} onClick={commands.refresh}>
           <span class={`codicon codicon-refresh${view.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         </button>
       </div>
@@ -413,19 +417,19 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       <div class="wt-list">
         <label class="tree-search wt-filter">
           <span class="codicon codicon-search" aria-hidden="true"></span>
-          <input type="search" data-action="worktrees-filter" placeholder="Filter worktrees and branches" aria-label="Filter worktrees and branches" value={view.filter} onInput={(event) => commands.setFilter((event.target as HTMLInputElement).value)} />
+          <input type="search" data-action="worktrees-filter" placeholder={t('worktrees.filter.placeholder')} aria-label={t('worktrees.filter.placeholder')} value={view.filter} onInput={(event) => commands.setFilter((event.target as HTMLInputElement).value)} />
         </label>
         <div class="wt-scroll">
           {view.error !== null ? <p class="wt-note error">{view.error}</p> : null}
-          {view.repos === null && view.error === null ? <DelayedRead class="wt-note">Reading the repositories…</DelayedRead> : null}
-          {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">No repositories. {ports.environment() === null && ports.local() ? <button type="button" class="dialog-button primary" data-action="worktrees-add-repository" onClick={ports.addRepository}>Add repository…</button> : null}</p> : null}
+          {view.repos === null && view.error === null ? <DelayedRead class="wt-note">{t('worktrees.reading.status')}</DelayedRead> : null}
+          {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">{t('worktrees.noRepositories.empty')} {ports.environment() === null && ports.local() ? <button type="button" class="dialog-button primary" data-action="worktrees-add-repository" onClick={ports.addRepository}>{t('list.folders.addRepository.label')}</button> : null}</p> : null}
           {(view.repos ?? []).map((repo) => {
             const shown = repo.worktrees.filter((one) => shownBy(view.filter, one));
             const open = filtering || !view.collapsed.has(repo.root);
 
             return shown.length === 0 ? null : (
               <section class="group" data-group={repo.root} key={repo.root} aria-label={repo.name}>
-                <GroupHead group={repo.root} action="worktrees-group" open={open} icon={{ name: 'repo' }} title={repo.name} count={shown.length} countLabel={`${shown.length} ${shown.length === 1 ? 'worktree' : 'worktrees'}`} tooltip={repo.root} toggle={() => commands.toggleGroup(repo.root)} />
+                <GroupHead group={repo.root} action="worktrees-group" open={open} icon={REPO_ICON} title={repo.name} count={shown.length} countLabel={t('worktrees.count.label', { count: shown.length })} tooltip={repo.root} toggle={() => commands.toggleGroup(repo.root)} />
                 {(open ? shown : shown.filter((one) => one.path === view.selected)).map((worktree) => (
                   <WorktreeItem key={worktree.path} worktree={worktree} selected={worktree.path === view.selected} changed={view.counts.get(worktree.path)} upstream={view.upstreams.get(worktree.path)} />
                 ))}
@@ -454,9 +458,9 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
         <span class="wt-name">{worktree.name}</span>
         <span class="wt-end">
-          {worktree.locked ? <span class="codicon codicon-lock" data-tip="Locked" aria-label="Locked"></span> : null}
+          {worktree.locked ? <span class="codicon codicon-lock" data-tip={t('worktrees.locked.label')} aria-label={t('worktrees.locked.label')}></span> : null}
           {changed != null && changed > 0 ? (
-            <span class="worktree-count" data-tip="Uncommitted changes">
+            <span class="worktree-count" data-tip={t('files.repositories.uncommitted.tip')}>
               {changed}
             </span>
           ) : null}
@@ -486,11 +490,11 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
     if (phone) {
       return (
-        <MenuButton as="span" anchor="tab-more wt-more" closeOn={worktree.path} class="tab tab-more-button" action="worktree-more" name="Worktree actions" title="Worktree actions" icon="ellipsis">
+        <MenuButton as="span" anchor="tab-more wt-more" closeOn={worktree.path} class="tab tab-more-button" action="worktree-more" name={t('worktrees.actions.label')} title={t('worktrees.actions.label')} icon="ellipsis">
           {(close) => (
-            <div class="menu glass tab-menu" role="menu" aria-label="Worktree actions" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && close()}>
-              {code ? <MenuRow note="" action="worktree-open-code" icon="vscode" label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)} /> : null}
-              {item === undefined ? null : <MenuRow note="" action="worktree-go-to" icon={<WorkItemIcon />} label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)} />}
+            <div class="menu glass tab-menu" role="menu" aria-label={t('worktrees.actions.label')} onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && close()}>
+              {code ? <MenuRow note="" action="worktree-open-code" icon="vscode" label={t('common.openInCode.label')} onClick={() => void commands.openCode(worktree.path)} /> : null}
+              {item === undefined ? null : <MenuRow note="" action="worktree-go-to" icon={<WorkItemIcon />} label={t('worktrees.goToWorkItem.label')} onClick={() => commands.goTo(item.id, worktree.path)} />}
             </div>
           )}
         </MenuButton>
@@ -500,12 +504,12 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return (
       <span class="wt-actions">
         {code ? (
-          <button key={worktree.path} class="wt-icon-button" type="button" data-action="worktree-open-code" data-tip="Open in VS Code" aria-label="Open in VS Code" onClick={(event) => showWorking(event.currentTarget, () => commands.openCode(worktree.path))}>
+          <button key={worktree.path} class="wt-icon-button" type="button" data-action="worktree-open-code" data-tip={t('common.openInCode.label')} aria-label={t('common.openInCode.label')} onClick={(event) => showWorking(event.currentTarget, () => commands.openCode(worktree.path))}>
             <span class="codicon codicon-vscode" aria-hidden="true"></span>
           </button>
         ) : null}
         {item === undefined ? null : (
-          <button class="wt-icon-button" type="button" data-action="worktree-go-to" data-tip={`Go to this work item: ${item.title}`} aria-label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)}>
+          <button class="wt-icon-button" type="button" data-action="worktree-go-to" data-tip={t('worktrees.goToWorkItem.tip', { title: item.title })} aria-label={t('worktrees.goToWorkItem.label')} onClick={() => commands.goTo(item.id, worktree.path)}>
             <WorkItemIcon />
           </button>
         )}
@@ -533,13 +537,13 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
     const back =
       phone || openList !== undefined ? (
-        <button class="wt-back" type="button" data-action="worktree-back" data-tip="Back to the worktrees" aria-label="Back to the worktrees" onClick={phone ? commands.back : openList}>
+        <button class="wt-back" type="button" data-action="worktree-back" data-tip={t('worktrees.back.label')} aria-label={t('worktrees.back.label')} onClick={phone ? commands.back : openList}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
       ) : null;
 
     if (shown === null) {
-      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">No worktree open.</p>}</div>;
+      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">{t('worktrees.noneOpen.empty')}</p>}</div>;
 
       // A worktree asked for but not listed, as one a refresh no longer lists or a failed read of its address, hides the list too: the strip keeps Back.
       return view.selected === null || back === null ? (
@@ -547,7 +551,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       ) : (
         <div class="wt-view">
           <div class="bar-frame">
-            <div class="wt-tabs" aria-label="Worktree">
+            <div class="wt-tabs" aria-label={t('files.repositories.worktree.label')}>
               {back}
             </div>
           </div>
@@ -569,10 +573,10 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       <div class="wt-view" ref={ref}>
         {/* The strip is the view's top bar, alone in its box so its sticky position has no room to move (shell.css). */}
         <div class="bar-frame">
-          <div class="wt-tabs" role="tablist" aria-label="Worktree">
+          <div class="wt-tabs" role="tablist" aria-label={t('files.repositories.worktree.label')}>
             {back}
-            {tab('changes', 'Changes', 'diff-multiple')}
-            {tab('files', 'Files', 'files')}
+            {tab('changes', t('common.tab.changes.label'), 'diff-multiple')}
+            {tab('files', t('files.tab.label'), 'files')}
             <Actions phone={phone} worktree={shown.worktree} />
           </div>
         </div>

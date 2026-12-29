@@ -1,3 +1,4 @@
+import { t } from '../../language/pageTexts.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CodeViewDiffItem } from '@pierre/diffs';
 
@@ -39,7 +40,7 @@ const earlier = [...head, ...first, ''].join('\n');
 const later = [...head, ...first, '@@ -7,4 +7,4 @@', ' line 7', ' line 8', ' line 9', '-line 10', '\\ No newline at end of file', '+line 10', ''].join('\n');
 const row = { path: 'src/Model.cs', status: 'M', additions: 2, deletions: 2, binary: false };
 const data = (patch: string) => ({ path: row.path, status: 'M', patch, old: null, new: null, binary: false, tooLarge: null, partial: true as const });
-const mounted = () => mountChanges(document.createElement('div'), [row], { layout: 'split', wrap: false, loadSides: async () => null });
+const mounted = () => mountChanges(document.createElement('div'), [row], { t, layout: 'split', wrap: false, loadSides: async () => null });
 /** A worker that never answers, so the pool waits for it and none runs. */
 const inertWorker = (): Worker => ({ postMessage() {}, addEventListener() {}, removeEventListener() {}, terminate() {} }) as unknown as Worker;
 const diffs = (view: FakeView) => view.drawn.filter((item) => kinds.get(item.fileDiff)?.kind === 'diff');
