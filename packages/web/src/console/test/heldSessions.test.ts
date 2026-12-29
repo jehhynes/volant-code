@@ -249,7 +249,7 @@ describe('Sessions across environments', () => {
     posts.length = 0;
     await held.stop();
     draw();
-    expect([posts.filter(([, name]) => name.endsWith('held-stop')), held.get().error]).toEqual([[], 'laptop is not reached.']);
+    expect([posts.filter(([, name]) => name.endsWith('held-stop')), held.get().error]).toEqual([[], 'laptop is not reachable now.']);
     end();
   });
 
@@ -526,13 +526,13 @@ describe('heldSessions (Server)', () => {
     refuse = true;
     await click('.hs-row[data-session="exited"] [data-action="held-more"]');
     await click('.hs-row-menu [data-copy="folder"]');
-    await vi.waitFor(() => expect(root.querySelector('#toast')?.textContent).toContain('Folder could not be copied.'));
+    await vi.waitFor(() => expect(root.querySelector('#toast')?.textContent).toContain('Could not copy "Folder".'));
     await click('.hs-row[data-session="exited"] [data-action="held-more"]');
     // An exited session has nothing to stop: its disabled Stop asks nothing.
     await click('.hs-row-menu [data-action="list-held-stop"]');
     expect(root.querySelector('.hs-stop-dialog')).toBeNull();
     await askStop('orphan');
-    expect([root.querySelector('.hs-row-menu'), root.querySelector('.hs-stop-dialog .dialog-title')?.textContent, root.querySelector('.hs-stop-what')?.textContent, root.querySelector('.hs-stop-dialog .dialog-detail')?.textContent]).toEqual([null, 'Stop this session?', 'No work itemThis computerorphan', 'Its process ends and anything it is doing stops.']);
+    expect([root.querySelector('.hs-row-menu'), root.querySelector('.hs-stop-dialog .dialog-title')?.textContent, root.querySelector('.hs-stop-what')?.textContent, root.querySelector('.hs-stop-dialog .dialog-detail')?.textContent]).toEqual([null, 'Stop this session?', 'No work itemThis computerorphan', 'The session\'s process will end, and anything the session is doing will stop.']);
     expect(document.activeElement?.textContent).toBe('Cancel');
     // Escape cancels the Stop question, and ⋯ takes the focus back.
     act(() => void root.querySelector('.hs-stop-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));

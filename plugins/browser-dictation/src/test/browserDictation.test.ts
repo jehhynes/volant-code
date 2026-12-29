@@ -223,7 +223,7 @@ describe('dictation with the browser speech recognition', () => {
 
     throwing.start();
     expect(two.state()).toBe('off');
-    expect(two.failed).toHaveBeenCalledWith('Dictation did not start: already started');
+    expect(two.failed).toHaveBeenCalledWith('Could not start dictation: already started');
   });
 
   describe('the words of recorded result sequences', () => {
@@ -983,7 +983,7 @@ describe('dictation with the browser speech recognition', () => {
       for (const [error, said] of [
         [new DOMException('Permission denied', 'NotAllowedError'), 'Dictation needs the microphone. Allow it for this page in the browser.'],
         [new DOMException('Requested device not found', 'NotFoundError'), 'Dictation stopped: no microphone was found.'],
-        [new DOMException('Could not start audio source', 'NotReadableError'), 'Dictation did not start: Could not start audio source'],
+        [new DOMException('Could not start audio source', 'NotReadableError'), 'Could not start dictation: Could not start audio source'],
       ] as const) {
         FakeRecognition.made.length = 0;
         const one = deps();
@@ -1053,7 +1053,7 @@ describe('dictation that recovers', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(one.state()).toBe('off');
     expect(dictation.running).toBe(false);
-    expect(one.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: recognition unavailable');
+    expect(one.failed).toHaveBeenCalledExactlyOnceWith('Could not start dictation: recognition unavailable');
     expect(one.ended).toHaveBeenCalledExactlyOnceWith('failed');
 
     throwing = false;
@@ -1080,7 +1080,7 @@ describe('dictation that recovers', () => {
 
     dictation.start();
     expect([one.state(), dictation.running]).toEqual(['off', false]);
-    expect(one.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: recognition unavailable');
+    expect(one.failed).toHaveBeenCalledExactlyOnceWith('Could not start dictation: recognition unavailable');
     expect(one.ended).toHaveBeenCalledExactlyOnceWith('failed');
   });
 

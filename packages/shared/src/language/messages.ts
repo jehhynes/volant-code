@@ -1401,7 +1401,6 @@ export interface Messages {
   'list.new.noHarness.error': null;
   'list.new.notAHarness.error': { environment: string | number; harness: string | number };
   'list.new.notOffered.note': { environment: string | number; harness: string | number };
-  'list.new.notReached.error': { environment: string | number };
   'list.new.notReachedChoose.error': { environment: string | number };
   'list.new.notReachedNow.status': null;
   'list.new.project.placeholder': null;

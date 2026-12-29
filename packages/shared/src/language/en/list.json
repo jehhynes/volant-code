@@ -148,7 +148,6 @@
   "list.new.noHarness.error": "No harness is installed.",
   "list.new.notAHarness.error": "{{harness}} is not a harness on {{environment}}.",
   "list.new.notOffered.note": "{{environment}} does not offer {{harness}}.",
-  "list.new.notReached.error": "{{environment}} is not reachable now.",
   "list.new.notReachedChoose.error": "{{environment}} is not reachable now. Choose another environment.",
   "list.new.notReachedNow.status": "Not reachable now",
   "list.new.project.placeholder": "Choose a project",

@@ -146,7 +146,7 @@ const refused = (error: unknown): [cause: string, said: string] => {
     case 'NotFoundError':
       return ['error:no-microphone', 'Dictation stopped: no microphone was found.'];
     default:
-      return ['error:capture', `Dictation did not start: ${error instanceof Error ? error.message : String(error)}`];
+      return ['error:capture', `Could not start dictation: ${error instanceof Error ? error.message : String(error)}`];
   }
 };
 

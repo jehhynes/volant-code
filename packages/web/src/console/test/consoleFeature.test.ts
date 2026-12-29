@@ -217,7 +217,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
     now.session = session();
     draw(one);
     await tick();
-    expect(one.textContent).toBe('The console could not be loaded. Reload the page to try again.');
+    expect(one.textContent).toBe('Could not load the console. Reload the page to try again.');
     now.session = session({ launch: 'L2' });
     draw(one);
     await tick();

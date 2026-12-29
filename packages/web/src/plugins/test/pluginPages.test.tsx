@@ -143,7 +143,7 @@ describe('pluginPages', () => {
     await settle();
 
     expect(heard).toEqual([['hello', LAPTOP.address, 'l1'], ['hello', OWN.address, 'k2'], ['event', LAPTOP.address, 'kept']]);
-    await expect(host.call('summary', {}, 'https://gone.test')).rejects.toThrow('https://gone.test is not reached.');
+    await expect(host.call('summary', {}, 'https://gone.test')).rejects.toThrow('https://gone.test is not reachable now.');
   });
 
   it('collects every gauge plugin in load order and allows a strip-only gauge without Line or note', async () => {
@@ -222,7 +222,7 @@ describe('pluginPages', () => {
     pages.sync([slot('odd', 'aa'), slot('quotas', 'bb')]);
     await settle();
 
-    expect([Object.fromEntries(pages.failures()), serverPageParts(pages).map(({ label }) => label)]).toEqual([{ odd: 'its server page needs a label and a Page. Update the plugin.' }, ['Quotas']]);
+    expect([Object.fromEntries(pages.failures()), serverPageParts(pages).map(({ label }) => label)]).toEqual([{ odd: 'The plugin\'s server page needs a label and a Page. Update the plugin.' }, ['Quotas']]);
     pages.sync([slot('quotas', 'bb')]);
     expect(stopped).toHaveBeenCalledTimes(1);
   });
@@ -248,7 +248,7 @@ describe('pluginPages', () => {
     expect([pages.starting('week'), pages.starting('gone')]).toEqual([true, false]);
     await settle();
 
-    const refused = 'its work item tab needs a label, an icon and a Tab. Update the plugin.';
+    const refused = 'The plugin\'s work item tab needs a label, an icon and a Tab. Update the plugin.';
 
     expect(Object.fromEntries(pages.failures())).toEqual({ nolabel: refused, noicon: refused, notab: refused, badshows: refused, string: refused });
     expect(pages.workItemTabs().map(({ plugin, tab, error }) => [plugin, tab.label, error])).toEqual([['week', 'week', null], ['notes', 'notes', null]]);
@@ -279,7 +279,7 @@ describe('pluginPages', () => {
     pages.sync([slot('broken', 'aa'), slot('odd', 'bb')]);
     await settle();
 
-    expect(Object.fromEntries(pages.failures())).toEqual({ broken: 'no host.thing. Update the plugin.', odd: 'its page module odd.mjs has no start function. Update the plugin.' });
+    expect(Object.fromEntries(pages.failures())).toEqual({ broken: 'no host.thing. Update the plugin.', odd: 'The plugin\'s page module odd.mjs has no start function. Update the plugin.' });
     expect(document.querySelectorAll('style[data-plugin="broken"]')).toHaveLength(0);
   });
 

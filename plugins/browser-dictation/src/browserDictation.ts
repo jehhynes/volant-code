@@ -312,7 +312,7 @@ class BrowserRun implements DictationRun {
   }
 }
 
-const notStarted = (error: unknown): string => `Dictation did not start: ${(error as Error | undefined)?.message ?? String(error)}`;
+const notStarted = (error: unknown): string => `Could not start dictation: ${(error as Error | undefined)?.message ?? String(error)}`;
 
 /** The part of the window the provider reads; its speech recognition is looked up at each dictation. */
 export type DictationWindow = Pick<Window, 'addEventListener'> & { readonly document: Pick<Document, 'addEventListener' | 'visibilityState'>; readonly navigator: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & { readonly mediaDevices?: Pick<MediaDevices, 'getUserMedia'> }; matchMedia?(query: string): { readonly matches: boolean } };

@@ -31,7 +31,7 @@
   "common.newSession.label": "New session",
   "common.next.label": "Next",
   "common.noReason.error": "Could not complete the action.",
-  "common.notReached.error": "{{environment}} is not reached.",
+  "common.notReached.error": "{{environment}} is not reachable now.",
   "common.notices.label": "Notices",
   "common.off.label": "Off",
   "common.open.label": "Open",

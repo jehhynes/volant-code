@@ -985,7 +985,7 @@ describe('the page in use', () => {
     // The tab chosen selects, not the first one.
     await click(`#detail [data-action="iframe-open"][data-url="${pr.url}"]`); await flush();
     expect(selected()).toBe(pr.url);
-    expect(root.querySelector('#detail')!.textContent).toContain('Install the Volant Code browser extension in this browser, then select Retry.');
+    expect(root.querySelector('#detail')!.textContent).toContain('Install the Volant Code browser extension in this browser, then select "Retry".');
     expect(button('Retry')).not.toBeUndefined();
     button('Open in a browser tab')!.click();
     await rendered();
@@ -1568,7 +1568,7 @@ describe('the page in use', () => {
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups }); await flush();
     await click('[data-action="list-more"]');
     await click('.more-menu [data-action="list-open-in-extension"]'); await flush();
-    expect(root.textContent).toContain('Update the Volant Code extension and reload it, then retry.');
+    expect(root.textContent).toContain('Update the Volant Code extension and reload the extension, then retry.');
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
     page.close();
 

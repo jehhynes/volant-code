@@ -121,6 +121,6 @@ it('says why when the microphone is refused, has no sound, ends, or its capture 
   });
   broken.start();
   await broken.allow();
-  expect(broken.events.failed).toHaveBeenCalledExactlyOnceWith('error:capture', 'Dictation did not start: no worklet');
+  expect(broken.events.failed).toHaveBeenCalledExactlyOnceWith('error:capture', 'Could not start dictation: no worklet');
   expect(broken.track.stop).toHaveBeenCalled();
 });

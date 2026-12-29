@@ -1,13 +1,13 @@
 {
   "plugins.actions.label": "App actions",
   "plugins.appGone.empty": "{{environment}} no longer runs this app.",
-  "plugins.badServerPage.error": "its server page needs a label and a Page",
-  "plugins.badTab.error": "its work item tab needs a label, an icon and a Tab",
+  "plugins.badServerPage.error": "The plugin's server page needs a label and a Page",
+  "plugins.badTab.error": "The plugin's work item tab needs a label, an icon and a Tab",
   "plugins.callFailed.error": "{{route}} failed.",
   "plugins.failed.error": "{{why}}. Update the plugin.",
-  "plugins.fix.note": "Fix it in Settings › Plugins.",
+  "plugins.fix.note": "Fix the plugin in Settings › Plugins.",
   "plugins.loading.status": "Loading {{plugin}}…",
-  "plugins.noApp.error": "its page module draws no app. Update the plugin.",
-  "plugins.noStart.error": "its page module {{module}} has no start function",
+  "plugins.noApp.error": "The plugin's page module draws no app. Update the plugin.",
+  "plugins.noStart.error": "The plugin's page module {{module}} has no start function",
   "plugins.otherEnvironment.empty": "This page's environment does not run {{plugin}}, and a page runs only its own environment's plugins. Open {{plugin}} from the page of an environment that runs it."
 }

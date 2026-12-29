@@ -405,7 +405,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const post = where.post(addressOf(form));
 
     if (path === null || post === null) {
-      update({ browser: { path: null, parent: null, folders: [], more: false, busy: false, error: post === null ? t('list.new.notReached.error', { environment: nameOf(addressOf(form)) }) : null } });
+      update({ browser: { path: null, parent: null, folders: [], more: false, busy: false, error: post === null ? t('common.notReached.error', { environment: nameOf(addressOf(form)) }) : null } });
       return;
     }
 
@@ -465,7 +465,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const address = addressOf(form);
     const post = where.post(address);
 
-    if (post === null) return { refused: t('list.new.notReached.error', { environment: nameOf(address) }) };
+    if (post === null) return { refused: t('common.notReached.error', { environment: nameOf(address) }) };
 
     const unbound = await where.bound(address);
 
