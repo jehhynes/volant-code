@@ -69,6 +69,11 @@ describe('a tab in a window of its own', () => {
       ['/page/?tab-window', '1', `artifact:${plan.path}`],
       ['/page/?tab-window', '1', `artifact:${mock.path}`],
     ]);
+    // The button over the artifact opens the same window.
+    act(() => root.querySelector<HTMLElement>(`.side-switch [data-id="artifact:${mock.path}"] .tab-open`)!.click());
+    await rendered();
+    act(() => root.querySelector<HTMLElement>('.detail-body [data-action="viewer-window"]')!.click());
+    expect(windows[2]).toBe(windows[1]);
   });
 
   it('shows the tab its address names at any width, titled by the tab and the work item, and keeps it when the tab closes elsewhere', async () => {
@@ -86,6 +91,7 @@ describe('a tab in a window of its own', () => {
     expect(selected()).toBe(mock.title);
     expect(location.search).toBe('?tab-window');
     expect(root.querySelectorAll('.detail > .conn-banner-host')).toHaveLength(1);
+    expect(root.querySelector('.detail-body [data-action="viewer-window"]')).toBeNull();
     // Escape restores no list and conversation.
     act(() => void root.querySelector('.detail-body')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     expect(root.classList.contains('maximized')).toBe(true);

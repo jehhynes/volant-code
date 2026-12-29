@@ -36,7 +36,7 @@ When an agent makes something for you to look at, such as a plan, a report or a 
 Right-click a tab, or press and hold the tab on a touch screen, for its menu:
 
 - **Close**, **Close others**, **Close to the right** and **Close all** close tabs that have a close mark. Changes and Files stay open. An artifact's tab closes on all your devices, and **More** still lists the artifact.
-- **Open in new window** shows only that tab, in a window of its own that updates as the agent works. Put the window beside the page or on another screen. The window stays open when you close the tab on the page. For a link, the window shows the website.
+- **Open in new window** shows only that tab, in a window of its own that updates as the agent works. Put the window beside the page or on another screen. The window stays open when you close the tab on the page. For a link, the window shows the website. The button of the same name above an artifact or a file opens the same window.
 - **Open in browser** opens a link's page in a normal browser tab.
 - **Copy path** or **Copy link** copies the file's full path or the link.
 

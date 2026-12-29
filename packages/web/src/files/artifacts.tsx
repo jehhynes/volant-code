@@ -39,7 +39,6 @@ export function artifactFileSpec(key: PageKey, artifact: ArtifactView, doc: { ht
     markdown: kind === 'markdown' ? doc?.html : undefined,
     ...(read ? {} : { rawUrl: url }),
     note: kind !== 'code' ? null : doc === undefined ? t('common.loading.status') : doc.text == null ? t('files.artifactUnread.error') : null,
-    open: artifact.type === 'markdown' ? 'window' : { href: url },
     artifact: artifact.path,
   };
 }

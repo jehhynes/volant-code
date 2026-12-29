@@ -86,7 +86,7 @@ export interface DocumentPorts {
 export interface DocumentOwners {
   connection: { key(): PageKey | null; subscribe(listener: () => void): () => void };
   session: { scope(): ScopeView | null; session(): SessionView | null; subscribe(listener: (next: { session: SessionView | null }, before: { session: SessionView | null }) => void): () => void };
-  tabs: Pick<TabCommands, 'shown' | 'showing' | 'saved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
+  tabs: Pick<TabCommands, 'routeOf' | 'shown' | 'showing' | 'saved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
   repository: { openFolder(path: string): void };
   composer: { quote(lines: string): void };
 }
@@ -98,7 +98,15 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
   const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs, () => ports.now(), ports.archiveKeep ?? ARCHIVE_KEEP, ports.keyOf);
   const views = new FileViews(
     store,
-    { loadDiff: () => ports.loadDiff(), now: () => ports.now() },
+    {
+      loadDiff: () => ports.loadDiff(),
+      now: () => ports.now(),
+      openWindow: (id) => {
+        const route = tabs.routeOf(id);
+
+        if (route !== null) ports.openTabWindow(route);
+      },
+    },
     composer,
     session,
   );

@@ -1436,6 +1436,7 @@ export interface Messages {
   'files.local.paired.error': null;
   'files.noneOpen.empty': null;
   'files.notConnected.error': null;
+  'files.openRaw.label': null;
   'files.openWindow.label': null;
   'files.pickFailed.error': null;
   'files.picker.noFolder.error': null;

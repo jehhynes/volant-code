@@ -1243,7 +1243,7 @@ describe('the page in use', () => {
     expect(pdf.hasAttribute('sandbox')).toBe(false);
 
     await click('#head .artifact-tab[data-path="chat/blob.bin"]');
-    expect(root.querySelector('.artifact-view .empty')!.textContent).toBe('This file cannot be shown here. Open in new window');
+    expect(root.querySelector('.artifact-view .empty')!.textContent).toBe('This file cannot be shown here. Open the file itself');
     expect(root.querySelector('.artifact-view a[download]')).toBeNull();
     page.close();
   });

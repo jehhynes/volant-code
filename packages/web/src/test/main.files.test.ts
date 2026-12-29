@@ -8,6 +8,7 @@ import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, NO_FILE_POLL, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
+import { openMarkdownWindow } from '../files/markdownWindow.js';
 import { resetFileIcons } from '../files/fileIcons.js';
 
 describe('the page in use', () => {
@@ -206,7 +207,8 @@ describe('the page in use', () => {
     iconsIn();
     await flush();
     await flush();
-    await click('[data-action="artifact-window"]');
+    // As the Changes and Files heads open it (repositoryFileView.tsx).
+    openMarkdownWindow(root.querySelector<HTMLElement>('.artifact-head [data-action="viewer-window"]')!);
     // The window opens without a way back to the page.
     expect(opened.mock.calls).toEqual([['blob:x', '_blank', 'noopener']]);
 
@@ -322,7 +324,8 @@ describe('the page in use', () => {
     // The scheme Appearance chose goes with it.
     document.documentElement.setAttribute('data-scheme', 'dark');
     onTestFinished(() => document.documentElement.removeAttribute('data-scheme'));
-    await click('[data-action="artifact-window"]');
+    // As the Changes and Files heads open it (repositoryFileView.tsx).
+    openMarkdownWindow(root.querySelector<HTMLElement>('.artifact-head [data-action="viewer-window"]')!);
     expect(opened).toHaveBeenCalled();
 
     const html = await blob!.text();

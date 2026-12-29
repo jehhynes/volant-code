@@ -40,7 +40,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
 
         return text === undefined ? new Response('', { status: 404 }) : new Response(text, { status: 200 });
       }) as typeof fetch,
-      new FileViews(store, { loadDiff: async () => null, now: () => 2_000 }, { quote: () => {} }, { scope: () => now.scope }),
+      new FileViews(store, { loadDiff: async () => null, now: () => 2_000, openWindow: () => {} }, { quote: () => {} }, { scope: () => now.scope }),
       { list: () => now.artifacts, dir: () => 'D:/w/.wip' },
       { key: () => keyOf(now.key) },
       { scope: () => now.scope },

@@ -25,6 +25,7 @@
   "files.local.paired.error": "On a paired device you can open only files, not folders, and only files in the session's working folder, the ticket's worktree and repository, the session's artifacts and files attached to a message.",
   "files.noneOpen.empty": "No file open.",
   "files.notConnected.error": "The page is not connected to the server.",
+  "files.openRaw.label": "Open the file itself",
   "files.openWindow.label": "Open in new window",
   "files.pickFailed.error": "Could not switch to that worktree. Try again.",
   "files.picker.noFolder.error": "This page has no conversation folder to list files from.",

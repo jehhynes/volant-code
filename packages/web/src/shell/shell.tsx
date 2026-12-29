@@ -1,9 +1,9 @@
 // The page's root component: it draws the frame and its hosts. The page's tree fills the regions' hosts
 // through portals (pageTree.tsx); the composer, Settings and the toast draw into hosts of their own (island.ts).
-import { inTabWindow } from './tabWindow.js';
 import type { ComponentChild, VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
 import { mount, unmount } from './island.js';
+import { inTabWindow } from './tabWindow.js';
 
 /** A view's top bar alone in its box, so its sticky position has no room to move (shell.css). */
 export function barFrame(bar: VNode): ComponentChild {

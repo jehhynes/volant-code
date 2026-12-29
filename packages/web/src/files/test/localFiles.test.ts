@@ -597,7 +597,7 @@ describe('local file tabs', () => {
     await rendered();
     await flush();
     expect(root.querySelector('.file-viewer video.media')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
-    expect(root.querySelector('.file-viewer a[data-tip="Open in new window"]')!.getAttribute('href')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
+    expect(root.querySelector('.file-viewer [data-tip="Open in new window"]')).not.toBeNull();
   });
 
   it("wraps a code tab's long lines as the Changes tab's diffs do, by this device's choice, which its Wrap toggles for both", async () => {

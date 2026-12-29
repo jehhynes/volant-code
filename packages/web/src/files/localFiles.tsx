@@ -431,7 +431,6 @@ export class LocalFiles {
       markdown: kind === 'markdown' && data !== null ? localMarkdown(key, data, tab.entry.state === 'ok' ? tab.entry.version : '') : undefined,
       ...(raw === undefined ? {} : { rawUrl: raw }),
       note: localNote(tab.entry),
-      open: kind === 'markdown' ? 'window' : raw === undefined ? null : { href: raw },
     };
   }
 }

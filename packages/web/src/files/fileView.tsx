@@ -18,6 +18,7 @@ import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 import { openMarkdownWindow } from './markdownWindow.js';
+import { inTabWindow } from '../shell/tabWindow.js';
 import { shownPath } from './localLinks.js';
 import { diffLayout, keepWrap, storedWrap } from './wrapPreference.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
@@ -158,11 +159,14 @@ export function CodeView({ input, wrapper, load }: { input: CodeInput; wrapper: 
  * sandboxed to scripts, a recording or a video; a kind whose renderer draws no body says it cannot be shown.
  */
 export function FileBody({ kind, ...input }: BodyInput & { kind: ViewKind }): VNode {
-  return rendererOf(kind).body?.(input) ?? <p class="empty">{t('files.cannotShow.note')} {input.rawUrl === undefined ? null : <a href={input.rawUrl} target="_blank" rel="noopener noreferrer">{t('files.openWindow.label')}</a>}</p>;
+  return rendererOf(kind).body?.(input) ?? <p class="empty">{t('files.cannotShow.note')} {input.rawUrl === undefined ? null : <a href={input.rawUrl} target="_blank" rel="noopener noreferrer">{t('files.openRaw.label')}</a>}</p>;
 }
 
-/** Where Open in new window goes: a file's own address in a browser tab, or a window of the Markdown document as drawn (`openMarkdownWindow`). */
-export type OpenTarget = { href: string } | 'window';
+/**
+ * Where Open in new window goes: a file's own address in a browser tab, a window of the Markdown document as drawn (`openMarkdownWindow`), or, for
+ * a tab's file, the tab's own window (tabWindow.ts).
+ */
+export type OpenTarget = { href: string } | 'window' | { run(): void };
 
 /** What a file's head shows and offers. */
 export interface HeadInput {
@@ -235,7 +239,9 @@ export function FileHead(input: HeadInput): VNode {
         {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={t(input.source.on ? 'files.head.preview.label' : 'files.head.source.label')} pressed={input.source.on} data={view(input.source)} onClick={input.source.onClick} />}
         {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} onClick={input.wrap.onClick} />}
         {input.copy === false ? null : <CopyButton class="icon" label={t('files.head.copyPath.label')} data={{ 'data-action': 'viewer-copy-path', 'data-path': full }} onCopy={() => copyText(full)} />}
-        {input.open == null ? null : input.open !== 'window' ? (
+        {input.open == null ? null : input.open !== 'window' && 'run' in input.open ? (
+          <HeadButton action="viewer-window" icon="link-external" label={t('files.openWindow.label')} onClick={input.open.run} />
+        ) : input.open !== 'window' ? (
           <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" data-tip={t('files.openWindow.label')} aria-label={t('files.openWindow.label')}>
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
           </a>
@@ -267,7 +273,6 @@ export interface FileSpec {
   rawUrl?: string;
   /** What shows in place of the body: a read on its way, why it failed, a binary file or one too large. */
   note?: string | null;
-  open?: OpenTarget | null;
   /** The artifact the view shows, for `data-artifact`, which keeps its reader's place. */
   artifact?: string;
 }
@@ -276,6 +281,8 @@ export interface FileSpec {
 export interface FileViewPorts {
   loadDiff(): Promise<DiffModule | null>;
   now(): number;
+  /** Opens the tab of a view, by its id (`FileSpec.id`), in a window of its own. */
+  openWindow(id: string): void;
 }
 
 /** The lines selected in a code view, by drawing over their numbers. */
@@ -423,7 +430,7 @@ export function FileViewer({ views, spec }: { views: FileViews; spec: FileSpec }
                 }
               : null
           }
-          open={source ? null : (spec.open ?? null)}
+          open={inTabWindow() ? null : { run: () => views.ports.openWindow(spec.id) }}
         />
       </div>
       <div class="file-body" data-mode={mode} data-version={spec.version}>

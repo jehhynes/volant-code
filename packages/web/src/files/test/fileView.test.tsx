@@ -33,7 +33,7 @@ function fakeModule() {
 /** A viewer in a store of its own, for a session whose working folder is `D:/w`; `changes` counts its choices' changes, after each of which the page draws. */
 function viewer() {
   const { module, mounted } = fakeModule();
-  const ports: FileViewPorts = { loadDiff: async () => module, now: () => 10 * 60_000 };
+  const ports: FileViewPorts = { loadDiff: async () => module, now: () => 10 * 60_000, openWindow: vi.fn() };
   const composer = { quote: vi.fn() };
   const views = new FileViews(new Store(), ports, composer, { scope: () => ({ ...scope, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w' }) });
   const changes = vi.fn();
@@ -46,7 +46,7 @@ function viewer() {
   return { views, draw, deps: { ...ports, ...composer, draw: changes }, mounted };
 }
 
-const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: renderMarkdown('# Plan'), note: null, open: 'window', ...patch });
+const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: renderMarkdown('# Plan'), note: null, ...patch });
 
 describe('the file viewer', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -102,8 +102,9 @@ describe('the file viewer', () => {
     expect(mounted.at(-1)!.contents).toBe('# Plan');
     expect(pane.querySelector('[data-action="viewer-wrap"]')).not.toBeNull();
     expect(pane.querySelector('[data-action="viewer-source"]')!.getAttribute('aria-pressed')).toBe('true');
-    // Open in new window opens the preview as drawn, so the source offers none.
-    expect(pane.querySelector('[data-action="artifact-window"]')).toBeNull();
+    // Open in new window opens the view's tab, whatever the view shows.
+    pane.querySelector<HTMLElement>('[data-action="viewer-window"]')!.click();
+    expect(views.ports.openWindow).toHaveBeenCalledWith('file:D:/w/docs/plan.md');
 
     pane.querySelector<HTMLElement>('[data-action="viewer-source"]')!.click();
     draw(pane, spec());
@@ -129,7 +130,7 @@ describe('the file viewer', () => {
   it('offers Quote with the selected lines\' text in a file view', async () => {
     const pane = document.body.appendChild(document.createElement('div'));
     const { views, draw, deps, mounted } = viewer();
-    const code = spec({ id: 'file:D:/w/a.ts', kind: 'code', title: 'a.ts', path: 'D:/w/a.ts', shown: 'a.ts', contents: 'one\ntwo\nthree\nfour', markdown: undefined, open: null });
+    const code = spec({ id: 'file:D:/w/a.ts', kind: 'code', title: 'a.ts', path: 'D:/w/a.ts', shown: 'a.ts', contents: 'one\ntwo\nthree\nfour', markdown: undefined });
 
     draw(pane, code);
     await flush();
@@ -183,7 +184,7 @@ describe('the file viewer', () => {
   it('constrains code and Markdown file views to full-width flex scroll containers with edge-aligned scrollbars', async () => {
     const pane = document.body.appendChild(document.createElement('div'));
     const { draw } = viewer();
-    const json = spec({ id: 'file:D:/w/data.json', kind: 'code', title: 'data.json', path: 'D:/w/data.json', shown: 'data.json', contents: '{\n  "a": 1\n}', markdown: undefined, open: null });
+    const json = spec({ id: 'file:D:/w/data.json', kind: 'code', title: 'data.json', path: 'D:/w/data.json', shown: 'data.json', contents: '{\n  "a": 1\n}', markdown: undefined });
 
     draw(pane, json);
     await flush();
