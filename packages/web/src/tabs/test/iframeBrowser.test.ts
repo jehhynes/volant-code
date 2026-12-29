@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FOLLOW_MAX, IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../iframeBrowser.js';
 import { frameLink, frameUrl, frameLinks, typedAddress } from '../linkTab.js';
-import { linksSlice } from '../linksSlice.js';
+import { linksSlice, PAGES_KEPT, PAGES_KEPT_MS } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
 import { FRAME_HOLES_MAX, FRAME_URL_MAX } from '@volant/shared/routes/embedding';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -13,12 +13,14 @@ import { showPane } from '../../test/pageFixtures.js';
 /** Nothing of the page over the frame's slot. */
 const NO_COVER = { holes: [], dim: 0, modal: false, hide: false };
 const row = (id = 1): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://github.com/o/r/issues/${id}`, links: [{ label: 'PR', url: 'https://github.com/o/r/pull/3', kind: 'pr', state: 'merged' }, { label: 'Duplicate', url: `https://github.com/o/r/issues/${id}` }, { label: 'Other', url: 'https://example.com/' }] }) as PageRow;
+/** The time and the Done work items the browser reads. */
+const clock = { now: 0, done: new Set<number>() };
 async function rig(answer: unknown = { ok: true }) {
   const send = vi.fn(async (_message: Record<string, unknown>) => answer);
   const external = vi.fn();
   const extension = vi.fn();
   const tabs = linksSlice(new Store(), LINK_KINDS);
-  const browser = new IframeBrowser({ tabs, send, external });
+  const browser = new IframeBrowser({ tabs, send, external, now: () => clock.now, done: () => clock.done });
   const host = document.createElement('div');
   const tree = document.createElement('div');
   /** Shows the Browser pane for a row in the host, as the page does. */
@@ -181,7 +183,7 @@ describe('embedded browser tabs', () => {
   });
   it('ignores enable answers after disable and offers recovery for missing extensions', async () => {
     let resolve!: (value: unknown) => void;
-    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn() });
+    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn(), now: () => clock.now, done: () => clock.done });
     browser.configure(true); browser.configure(false); resolve({ ok: true });
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); expect(browser.ready).toBe(false);
     const r = await rig(null); r.browser.follow(row());
@@ -585,6 +587,88 @@ describe('the address bar', () => {
       r.browser.follow(acme());
       expect(r.tabs.location(link)).toBeNull();
     } finally { r.done(); }
+  });
+});
+describe('the work items left whose frames stay loaded', () => {
+  const at = (id: number) => row(id).url;
+  const page = async () => {
+    const postMessage = vi.fn();
+    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
+    clock.now = 1_000; clock.done = new Set();
+    const r = await rig();
+    /** Shows a work item whose ticket's frame the host says is loaded, as one from extension 0.0.4 on does. */
+    const visit = (id: number, item: number | null | undefined = id) => { r.browser.follow(row(id)); r.browser.located(at(id), `${at(id)}#read`, false, null, null, item); };
+    const kept = () => { r.browser.place(null); return postMessage.mock.lastCall?.[0].keep as number[]; };
+    return { ...r, postMessage, visit, kept, end: () => { r.browser.dispose(); r.host.remove(); parent.mockRestore(); } };
+  };
+  it('are kept for 30 minutes, with where their frames were, and only those with a frame', async () => {
+    const r = await page();
+    try {
+      r.visit(1);
+      expect(r.kept()).toEqual([]);
+      r.browser.follow(row(2));
+      expect(r.postMessage.mock.calls.map(([sent]) => sent as { item: number | null }).filter((sent) => sent.item === null).at(-1)).toMatchObject({ tabs: [], keep: [1] });
+      r.browser.follow(row(3));
+      expect(r.kept()).toEqual([1]);
+      r.browser.follow(row(1));
+      expect([r.kept(), r.tabs.location(at(1))?.at]).toEqual([[], `${at(1)}#read`]);
+      r.browser.follow(row(2)); clock.now += PAGES_KEPT_MS - 1;
+      expect(r.kept()).toEqual([1]);
+      clock.now += 1;
+      expect(r.kept()).toEqual([]);
+      r.browser.follow(row(1));
+      expect(r.tabs.location(at(1))).toBeNull();
+    } finally { r.end(); }
+  });
+  it('have their link tabs again, however many others were visited since', async () => {
+    const r = await page();
+    try {
+      const added = 'https://docs.contoso.example/launch';
+      r.visit(1); r.browser.open(added, 1, 'Launch');
+      for (let id = 2; id <= 40; id++) r.browser.follow(row(id));
+      expect(r.kept()).toEqual([1]);
+      r.browser.follow(row(1));
+      expect(r.browser.tabs.map((link) => link.url)).toContain(added);
+    } finally { r.end(); }
+  });
+  it('are the latest 10 left', async () => {
+    const r = await page();
+    try {
+      for (let id = 1; id <= PAGES_KEPT + 2; id++) r.visit(id);
+      expect(r.kept()).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    } finally { r.end(); }
+  });
+  it('are not Done, though the one shown keeps its frames until it is left', async () => {
+    const r = await page();
+    try {
+      r.visit(1); r.visit(2);
+      clock.done = new Set([1, 2]);
+      expect(r.kept()).toEqual([]);
+      expect(r.tabs.location(at(2))?.at).toBe(`${at(2)}#read`);
+      r.browser.follow(row(3));
+      expect(r.kept()).toEqual([]);
+    } finally { r.end(); }
+  });
+  it("end when another environment's work items show, and when embedded tabs turn off", async () => {
+    const r = await page();
+    try {
+      r.visit(1); r.visit(2); r.browser.forgetItems();
+      expect(r.postMessage.mock.lastCall?.[0]).toMatchObject({ item: null, tabs: [], keep: [] });
+      r.visit(1); r.visit(2); r.browser.configure(false);
+      expect(r.postMessage.mock.lastCall?.[0]).toMatchObject({ item: null, tabs: [], keep: [] });
+    } finally { r.end(); }
+  });
+  it('are none for an older extension, which names no work item, and a location of another work item is not taken', async () => {
+    const r = await page();
+    try {
+      r.browser.follow(row(1)); r.browser.located(at(1), `${at(1)}#read`, false);
+      r.browser.follow(row(2));
+      expect(r.kept()).toEqual([]);
+      r.browser.follow(row(1));
+      expect(r.tabs.location(at(1))).toBeNull();
+      r.browser.located(at(1), 'https://github.com/login', true, 'net::ERR_BLOCKED_BY_RESPONSE', null, 2);
+      expect(r.tabs.location(at(1))).toBeNull();
+    } finally { r.end(); }
   });
 });
 describe('frame cover', () => {

@@ -1660,6 +1660,47 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('has the host keep the website of a work item left, also while the next one opens, until that work item is Done', async () => {
+    const postMessage = vi.fn();
+    const parentWindow = { postMessage } as unknown as Window;
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1920;
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000,
+      toExtension: async () => ({ ok: true }),
+    });
+    const source = FakeSource.last!;
+    // Both work items have the same link.
+    const url = 'https://github.com/o/r/issues/1';
+    const rows = [listRow(1, { url }), listRow(2, { url })];
+    const reports = () => postMessage.mock.calls.map(([sent]) => sent as { type: string; item: number | null; keep: number[] }).filter((sent) => sent.type === 'volant-iframe');
+    const located = async (item: number, at: string) => {
+      window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-location', url, item, at, refused: false, back: false, forward: false, loading: false } }));
+      await rendered();
+    };
+
+    await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', rows)] }); await flush();
+    await click(`[data-action="iframe-open"][data-url="${url}"]`); await flush();
+    await located(1, `${url}#draft`);
+    postMessage.mockClear();
+    await click('#list .row[data-row="item:2"]'); await flush();
+    await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', rows)], scope: { ...scope, workItemId: 2, scopeGen: scope.scopeGen + 1 } }); await flush();
+    // Every report from the click on, those that name no work item too, keeps it.
+    expect(reports().length).toBeGreaterThan(0);
+    expect(reports().filter((sent) => sent.item !== 1).every((sent) => sent.keep.includes(1))).toBe(true);
+    expect(reports().at(-1)).toMatchObject({ item: 2, keep: [1] });
+    // A late location of the work item left is not the next one's.
+    await located(1, `${url}#late`);
+    expect(root.querySelector('.address-bar .address')?.getAttribute('data-tip') ?? '').not.toContain('#late');
+
+    source.emit('list', { groups: [listGroup('progress', [rows[1]!]), listGroup('done', [rows[0]!])] }); await flush();
+    expect(reports().at(-1)).toMatchObject({ item: 2, keep: [] });
+    page.close();
+  });
+
   it('takes each message the extension host posts', async () => {
     const postMessage = vi.fn();
     const parentWindow = { postMessage } as unknown as Window;

@@ -539,6 +539,16 @@ export function listSlice(
 
       return selected !== null && slice.get().groups.some((group) => group.key === 'review' && group.rows.includes(selected));
     },
+    /** The shown environment's work items that are Done, of every project, and those of the older Done rows. */
+    done: (): ReadonlySet<number> => {
+      const address = shownAddress() ?? environments.all().find((one) => one.environment.own)?.environment.address;
+      const groups = address === undefined ? [] : (sent.get().lists.get(address)?.groups ?? []);
+      const listed = new Set(groups.flatMap((group) => group.rows.map((one) => one.workItemId)));
+      // An older row can be from before its work item was opened again, which the list then has.
+      const found = [...groups.filter((group) => group.key === 'done').flatMap((group) => group.rows), ...older().filter((one) => inShown(one) && !listed.has(one.workItemId))];
+
+      return new Set(found.flatMap((one) => (one.workItemId === null ? [] : [one.workItemId])));
+    },
     /** The projects the environments the page reaches run, the page's own first; one name for each key, the first environment's. */
     projects: (): readonly ProjectChoice[] => choices(reached()),
     /** The keys of the checked projects the page reaches, in the menu's order (`checkedProjects`). */

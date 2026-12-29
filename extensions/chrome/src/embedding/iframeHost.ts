@@ -32,8 +32,9 @@ const controller = new IframeHostController({
     else document.documentElement.setAttribute('data-scheme', value);
   },
   show: (view) => frames.show(view),
-  reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
-  linkOf: (frameId) => frames.linkOf(frameId),
+  reconcile: (workItemId, urls, keep) => frames.reconcile(workItemId, urls, keep),
+  tell: (message) => post(message),
+  moved: (frameId, url, event) => frames.moved(frameId, url, event),
   history: (url) => frames.history(url),
   go: (url, to) => frames.go(url, to),
   // A stopped load may give no event.

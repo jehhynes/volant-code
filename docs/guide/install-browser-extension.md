@@ -28,7 +28,8 @@ The extension does not update itself. After you update Volant Code, download the
 In the list header, open **More actions** (⋯) and choose **Open in the extension**. Links open as tabs only in the page this opens, or in an [app window](#an-app-window-with-its-own-icon) made from it.
 
 - Each work item has a tab for its ticket and for every link attached to the ticket. Select a link to open its tab.
-- A tab keeps its place and anything you typed while you look at another. Closing it, or choosing another work item, ends it.
+- A tab keeps its place and anything you typed while you look at another. Closing it ends it.
+- When you choose another work item, the tabs you opened stay loaded for 30 minutes, for the 10 work items you left last. Come back in that time and each page is as you left it. A page that ends does not warn you about unsaved changes. The pages also end when you reload Volant Code, when you choose a work item of another environment, and, once you leave it, when the work item is done.
 - Ctrl+click a link, or Cmd+click on a Mac, to open it outside Volant Code. Use this where a site's sign-in does not work inside a tab, then reopen the tab.
 
 ### The address bar

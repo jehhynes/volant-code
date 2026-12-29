@@ -8,7 +8,7 @@ describe('iframe document lifecycle', () => {
       expect((frame as HTMLIFrameElement).getAttribute('sandbox')).not.toContain('allow-top-navigation');
     });
     const pool = new IframeFrames(host, async () => undefined);
-    pool.reconcile(1, ['https://github.com/o/r/issues/1']);
+    pool.reconcile(1, ['https://github.com/o/r/issues/1'], []);
     pool.show({ url: 'https://github.com/o/r/issues/1', left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
     expect(append).toHaveBeenCalledTimes(1);
   });
@@ -17,7 +17,7 @@ describe('iframe document lifecycle', () => {
     const pool = new IframeFrames(host, async () => undefined);
     const a = 'https://github.com/o/r/issues/1', b = 'https://github.com/o/r/pull/2';
     const view = (url: string) => ({ url, left: 10, top: 20, width: 500, height: 400, holes: [], dim: 0, modal: false });
-    pool.reconcile(1, [a, b]); expect(pool.frames.size).toBe(0);
+    pool.reconcile(1, [a, b], []); expect(pool.frames.size).toBe(0);
     pool.show(view(a)); const first = pool.frames.get(a)!;
     first.src = 'https://github.com/o/r/issues/8'; pool.show(view(b)); const second = pool.frames.get(b)!;
     expect(first.isConnected).toBe(true); expect(first.hidden).toBe(false); expect(first.style.visibility).toBe('hidden'); expect(second.style.visibility).toBe('visible');
@@ -25,17 +25,17 @@ describe('iframe document lifecycle', () => {
     pool.show(view(a)); expect(first.src).toBe('https://github.com/o/r/issues/8'); expect(second.style.visibility).toBe('hidden'); expect(first.style.visibility).toBe('visible'); expect(first.hasAttribute('inert')).toBe(false); expect(first.hasAttribute('aria-hidden')).toBe(false);
     pool.show(null); expect(first.hidden).toBe(false); expect(first.style.visibility).toBe('hidden'); expect(first.hasAttribute('inert')).toBe(true); expect(pool.frames.size).toBe(2);
     expect(first.getAttribute('sandbox')).not.toContain('allow-top-navigation');
-    pool.reconcile(1, [b]); expect(first.isConnected).toBe(false); expect(second.isConnected).toBe(true);
+    pool.reconcile(1, [b], []); expect(first.isConnected).toBe(false); expect(second.isConnected).toBe(true);
     pool.show(view(a)); expect(pool.frames.size).toBe(1);
-    pool.reconcile(2, [b]); expect(second.isConnected).toBe(false);
+    pool.reconcile(2, [b], []); expect(second.isConnected).toBe(false);
     pool.show(view(b)); expect(pool.frames.get(b)).not.toBe(second);
-    pool.reconcile(null, []); host.remove();
+    pool.reconcile(null, [], []); host.remove();
   });
   it("cuts the page's layers out of the shown frame, and under a modal darkens it and passes the pointer to the page", () => {
     const host = document.createElement('div'); document.body.append(host);
     const pool = new IframeFrames(host, async () => undefined);
     const a = 'https://github.com/o/r/issues/1', b = 'https://github.com/o/r/pull/2';
-    pool.reconcile(1, [a, b]);
+    pool.reconcile(1, [a, b], []);
     const base = { left: 100, top: 50, width: 600, height: 400 };
     pool.show({ url: a, ...base, holes: [{ left: 400, top: 40, width: 200, height: 100, radius: 0 }], dim: 0, modal: false });
     const frame = pool.frames.get(a)!;
@@ -51,34 +51,63 @@ describe('iframe document lifecycle', () => {
     pool.show({ url: a, ...base, holes: [{ left: 400, top: 40, width: 200, height: 100, radius: 0 }], dim: 0.4, modal: true });
     pool.show({ url: b, ...base, holes: [], dim: 0, modal: false });
     expect(frame.style.clipPath).toBe(''); expect(frame.style.filter).toBe(''); expect(frame.style.pointerEvents).toBe(''); expect(frame.hasAttribute('inert')).toBe(true);
-    pool.reconcile(null, []); host.remove();
+    pool.reconcile(null, [], []); host.remove();
   });
 });
 describe("a link tab's frame location", () => {
+  it('keeps the frames of the work items the page names, apart by work item, and follows their navigation while hidden', () => {
+    const host = document.createElement('div'); document.body.append(host);
+    const pool = new IframeFrames(host, async () => undefined);
+    const link = 'https://git.acme.example/o/r/issues/18';
+    const view = { url: link, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false };
+    pool.reconcile(1, [link], []); pool.show(view); pool.starting(7, link); pool.moved(7, link, { type: 'shows', adds: false });
+    const first = pool.frames.get(link)!;
+    // While another work item opens, the page reports none.
+    expect(pool.reconcile(null, [], [1])).toBe(false);
+    expect([first.isConnected, first.style.visibility, first.hasAttribute('inert')]).toEqual([true, 'hidden', true]);
+    // The next work item has the same link, in a frame of its own.
+    expect(pool.reconcile(2, [link], [1])).toBe(false); pool.show(view); pool.starting(8, link);
+    const second = pool.frames.get(link)!;
+    expect(second).not.toBe(first);
+    expect([first.style.visibility, second.style.visibility]).toEqual(['hidden', 'visible']);
+    expect(pool.moved(7, `${link}/edit`, { type: 'shows', adds: true })).toBeNull();
+    expect(pool.moved(8, link, { type: 'shows', adds: false })).toBe(link);
+    expect(pool.history(link)?.place()?.at).toBe(link);
+    expect(pool.reconcile(1, [link], [2])).toBe(true); pool.show(view);
+    expect([pool.frames.get(link), pool.history(link)?.place()?.at, first.style.visibility, second.isConnected]).toEqual([first, `${link}/edit`, 'visible', true]);
+    // One the page names no more goes, and so does a pool ticket's.
+    pool.reconcile(1, [link], []);
+    expect([first.isConnected, second.isConnected]).toEqual([true, false]);
+    pool.reconcile(null, [link], []); pool.show(view);
+    const ticket = pool.frames.get(link)!;
+    pool.reconcile(2, [link], []);
+    expect([first.isConnected, ticket.isConnected]).toEqual([false, false]);
+    host.remove();
+  });
   it("names a link tab's frame by the ID its first navigation, to its link, had, and loads a page in place of its frame's", () => {
     const host = document.createElement('div'); document.body.append(host);
     const pool = new IframeFrames(host, async () => undefined);
     const a = 'https://git.acme.example/o/r/issues/18', b = 'https://Docs.contoso.example:443/start';
     const view = (url: string) => ({ url, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
-    pool.reconcile(1, [a, b]); pool.show(view(a));
+    pool.reconcile(1, [a, b], []); pool.show(view(a));
     // The page's own frame, and a navigation to a link whose frame is not made yet, name nothing.
     pool.starting(6, 'http://localhost:4000/page/'); pool.starting(9, 'https://docs.contoso.example/start');
     pool.starting(7, a);
     pool.show(view(b));
     // A frame keeps its first ID through its later navigations, and the browser gives the URL in its parsed form.
     pool.starting(7, 'https://docs.contoso.example/start'); pool.starting(8, 'https://docs.contoso.example/start'); pool.starting(10, 'https://docs.contoso.example/start');
-    expect([pool.linkOf(7), pool.linkOf(8), pool.linkOf(6), pool.linkOf(9), pool.linkOf(10)]).toEqual([a, b, null, null, null]);
+    expect([pool.moved(7, 'https://moved.example/', { type: 'ends' }), pool.moved(8, 'https://moved.example/', { type: 'ends' }), pool.moved(6, 'https://moved.example/', { type: 'ends' }), pool.moved(9, 'https://moved.example/', { type: 'ends' }), pool.moved(10, 'https://moved.example/', { type: 'ends' })]).toEqual([a, b, null, null, null]);
     const replace = vi.fn();
     Object.defineProperty(pool.frames.get(a)!, 'contentWindow', { value: { location: { replace } } });
     expect(pool.go(a, 'https://git.acme.example/o/r/issues/27')).toBe(true);
     expect(replace.mock.calls).toEqual([['https://git.acme.example/o/r/issues/27']]);
     // A closed tab's frame is gone, and so are its events; opened again, its new frame takes the ID of its own first navigation.
-    pool.reconcile(1, [b]);
-    expect(pool.linkOf(7)).toBeNull();
+    pool.reconcile(1, [b], []);
+    expect(pool.moved(7, 'https://moved.example/', { type: 'ends' })).toBeNull();
     expect(pool.go(a, a)).toBe(false);
-    pool.reconcile(1, [a, b]); pool.show(view(a)); pool.starting(11, a);
-    expect(pool.linkOf(11)).toBe(a);
-    pool.reconcile(null, []); host.remove();
+    pool.reconcile(1, [a, b], []); pool.show(view(a)); pool.starting(11, a);
+    expect(pool.moved(11, 'https://moved.example/', { type: 'ends' })).toBe(a);
+    pool.reconcile(null, [], []); host.remove();
   });
 });
 describe('page zoom', () => {
@@ -87,7 +116,7 @@ describe('page zoom', () => {
     const pool = new IframeFrames(host, async () => undefined);
     const url = 'https://git.acme.example/o/r/issues/18';
     const view = { url, left: 100, top: 50, width: 600, height: 400, holes: [{ left: 400, top: 40, width: 200, height: 100, radius: 0 }], dim: 0, modal: false };
-    pool.reconcile(1, [url]); pool.show({ ...view, zoom: 2 });
+    pool.reconcile(1, [url], []); pool.show({ ...view, zoom: 2 });
     const { style } = pool.frames.get(url)!;
     expect([style.getPropertyValue('zoom'), style.left, style.top, style.width, style.height]).toEqual(['2', '50px', '25px', '300px', '200px']);
     expect(style.clipPath).toBe('path(evenodd, "M0 0H300V200H0Z M150 0H250V45H150Z")');
@@ -102,7 +131,7 @@ describe("a link tab's steps", () => {
     const host = document.createElement('div');
     const run = vi.fn(async () => { if (!runs) throw new Error('Frame with ID 7 is showing error page'); });
     const pool = new IframeFrames(host, run);
-    pool.reconcile(1, [link]); pool.show({ url: link, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
+    pool.reconcile(1, [link], []); pool.show({ url: link, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
     const replace = vi.fn();
     Object.defineProperty(pool.frames.get(link)!, 'contentWindow', { value: { location: { replace } } });
     pool.starting(7, link);

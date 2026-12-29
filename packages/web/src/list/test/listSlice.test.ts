@@ -36,6 +36,18 @@ describe('the list slice', () => {
     expect(list.rowByKey('item:3')).toBeNull();
   });
 
+  it('gives the Done work items, those of projects not checked and the older ones too', () => {
+    const list = listSlice(new Store(), ownOnly(true), { scope: () => null }, () => null, { read: () => JSON.stringify(['a']), write: () => undefined });
+    const project = (key: string) => ({ key, name: key, managedBy: null, autoStart: true, waiting: false });
+
+    list.apply(OWN, { type: 'hello', key: 'k', projects: [project('a'), project('b')], groups: [listGroup('progress', [listRow(1, { project: 'a' })]), listGroup('done', [listRow(2, { project: 'a' }), listRow(3, { project: 'b' })])], header: header(), scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    expect(list.rowByKey('item:3')).toBeNull();
+    expect([...list.done()]).toEqual([2, 3]);
+    // An older row read before its work item was opened again gives way to the list's.
+    list.readOlder(() => [listRow(1), listRow(4), { ...listRow(5), environment: 'https://laptop.example' }]);
+    expect([...list.done()]).toEqual([2, 3, 4]);
+  });
+
   it("keeps the header's icons through a list event without a header, and takes a new one", () => {
     const list = listSlice(new Store(), ownOnly(true), { scope: () => null });
     const changes: number[] = [];

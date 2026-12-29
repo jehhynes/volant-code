@@ -67,7 +67,8 @@ export const FRAME_ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 
 /**
  * The page's link tabs, sent to the host on every change and as a heartbeat. `epoch` names the page instance and `seq` orders its reports;
  * `item` is the work item the tabs are of, null for none; `scheme` the color scheme the page shows, which the host's frames take, as its
- * device's setting does without one. With `url` the selected tab shows at the rectangle, under the page's layers.
+ * device's setting does without one. `keep` has the other work items whose frames stay loaded, hidden; the host removes those of any other, and
+ * an extension before 0.0.4 keeps none. With `url` the selected tab shows at the rectangle, under the page's layers.
  */
 export type FrameReport = {
   type: 'volant-iframe';
@@ -76,6 +77,7 @@ export type FrameReport = {
   title: string;
   item: number | null;
   tabs: string[];
+  keep?: number[];
   scheme?: 'light' | 'dark';
 } & ({ url?: undefined } | FramePlacement);
 
@@ -105,13 +107,14 @@ export type PageMessage = FrameReport | { type: 'volant-iframe-disabled' } | { t
 
 /**
  * What the host posts to the page: it came back to the foreground, its focus, a work item and link the operator opened through it, or where
- * the link tab `url`'s frame is now (`FramePlace`), of which an extension before 0.0.3 says only `at` and `refused`.
+ * the link tab `url`'s frame is now (`FramePlace`), of which an extension before 0.0.3 says only `at` and `refused`, and the work item it is of
+ * (`item`), which one before 0.0.4 leaves out.
  */
 export type HostMessage =
   | { type: 'volant-iframe-resume' }
   | { type: 'volant-iframe-focus'; focused: boolean }
   | { type: 'volant-iframe-select'; workItemId: number; url: string }
-  | ({ type: 'volant-iframe-location'; url: string } & (FramePlace | (Pick<FramePlace, 'at' | 'refused'> & { back?: undefined })));
+  | ({ type: 'volant-iframe-location'; url: string; item?: number | null } & (FramePlace | (Pick<FramePlace, 'at' | 'refused'> & { back?: undefined })));
 
 function frameHoles(value: unknown, width: number, height: number): FrameHole[] | null {
   if (!Array.isArray(value) || value.length > FRAME_HOLES_MAX) return null;
@@ -165,9 +168,10 @@ export function hostMessage(value: unknown, server: string): HostMessage | null 
     }
     case 'volant-iframe-location': {
       const { url, at, refused, error, back, forward, loading } = data;
+      const item = data['item'] === null || Number.isSafeInteger(data['item']) ? { item: data['item'] as number | null } : {};
       if (!frameUrl(url, server) || !frameUrl(at, server) || typeof refused !== 'boolean') return null;
-      if (typeof back !== 'boolean' || typeof forward !== 'boolean' || typeof loading !== 'boolean') return { type: data['type'], url, at, refused };
-      return { type: data['type'], url, at, refused, ...(typeof error === 'string' ? { error } : {}), back, forward, loading };
+      if (typeof back !== 'boolean' || typeof forward !== 'boolean' || typeof loading !== 'boolean') return { type: data['type'], url, ...item, at, refused };
+      return { type: data['type'], url, ...item, at, refused, ...(typeof error === 'string' ? { error } : {}), back, forward, loading };
     }
     default:
       return null;

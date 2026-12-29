@@ -1,5 +1,6 @@
 import type { FrameHole, FramePlacement, FrameStep } from '@volant/shared/routes/embedding';
 import { FrameHistory } from './frameHistory.js';
+import type { FrameEvent } from './frameHistory.js';
 
 /**
  * The clip-path that cuts `holes` (viewport pixels) out of a frame at `left`, `top` sized `width` by `height`, or '' with none. The even-odd
@@ -61,15 +62,17 @@ export function holesClip(left: number, top: number, width: number, height: numb
   return `path(evenodd, "${[rect(0, 0, width, height), ...cut].join(' ')}")`;
 }
 
-/** Frames stay attached while hidden, so tab changes preserve their documents. */
+/** Frames stay attached while hidden, so a change of tab, and of work item while the page keeps the one left, preserves their documents. */
 export class IframeFrames {
   #workItemId: number | null = null;
   #urls = new Set<string>();
-  readonly frames = new Map<string, HTMLIFrameElement>();
+  /** The frames of the work item shown, by link. */
+  frames = new Map<string, HTMLIFrameElement>();
+  /** The hidden frames of each work item left that the page keeps, by link: two work items can have the same link. */
+  readonly #kept = new Map<number, Map<string, HTMLIFrameElement>>();
   /** Each frame's ID in the browser's navigation events (`chrome.webNavigation`), once its first navigation named it. */
   readonly #ids = new Map<HTMLIFrameElement, number>();
-  /** Each frame's history, by its link. */
-  readonly #histories = new Map<string, FrameHistory>();
+  readonly #histories = new Map<HTMLIFrameElement, FrameHistory>();
   /** `run` reloads or stops the page in the frame with that ID; it rejects where the browser runs no script, as on its error page or before a first page. */
   constructor(private readonly host: HTMLElement, private readonly run: (frameId: number, what: 'reload' | 'stop') => Promise<unknown>) {}
   /**
@@ -81,24 +84,29 @@ export class IframeFrames {
     const frame = [...this.frames].find(([link]) => new URL(link).href === url)?.[1];
     if (frame !== undefined && !this.#ids.has(frame) && ![...this.#ids.values()].includes(frameId)) this.#ids.set(frame, frameId);
   }
-  /** The link tab whose frame has the navigation events' `frameId`, or null for another frame, such as the page's or one nested in a website. */
-  linkOf(frameId: number): string | null {
-    for (const [url, frame] of this.frames) if (this.#ids.get(frame) === frameId) return url;
+  /**
+   * Takes a navigation event into the history of the frame with that `frameId`, kept ones too. The link tab of the work item shown whose frame
+   * it is, or null for another frame, such as a kept one, the page's or one nested in a website.
+   */
+  moved(frameId: number, url: string, event: FrameEvent): string | null {
+    for (const [frame, id] of this.#ids) if (id === frameId) this.#histories.get(frame)?.event(url, event);
+    for (const [link, frame] of this.frames) if (this.#ids.get(frame) === frameId) return link;
     return null;
   }
   /** The history of link tab `url`'s frame, or null with no such frame. */
   history(url: string): FrameHistory | null {
-    return this.#histories.get(url) ?? null;
+    const frame = this.frames.get(url);
+    return frame === undefined ? null : (this.#histories.get(frame) ?? null);
   }
   /** Loads `to` in link tab `url`'s frame; false with no such frame. */
   go(url: string, to: string): boolean {
-    this.#histories.get(url)?.loads(to);
+    this.history(url)?.loads(to);
     return this.#load(url, to);
   }
   /** Goes back or forward in link tab `url`'s frame, or reloads or stops its page. */
   async step(url: string, step: FrameStep): Promise<void> {
-    const history = this.#histories.get(url);
-    if (history === undefined) return;
+    const history = this.history(url);
+    if (history === null) return;
     if (step === 'back' || step === 'forward') {
       const to = history.steps(step === 'back' ? -1 : 1);
       if (to !== null) this.#load(url, to);
@@ -124,17 +132,46 @@ export class IframeFrames {
     frame.location.replace(to);
     return true;
   }
-  reconcile(workItemId: number | null, urls: string[]): void {
+  /**
+   * Takes the work item shown and its links, and in `keep` the work items left whose frames stay; the frames of any other go. True when the
+   * work item shown has its kept frames again.
+   */
+  reconcile(workItemId: number | null, urls: string[], keep: readonly number[]): boolean {
     this.#urls = new Set(urls);
-    for (const [url, frame] of this.frames) {
-      if (workItemId !== this.#workItemId || !this.#urls.has(url)) {
-        frame.remove();
-        this.frames.delete(url);
-        this.#ids.delete(frame);
-        this.#histories.delete(url);
-      }
+    let back = false;
+    if (workItemId !== this.#workItemId) {
+      for (const frame of this.frames.values()) this.#hide(frame);
+      // A pool ticket's frames have no work item to come back for.
+      if (this.#workItemId === null) this.#remove(this.frames, () => true);
+      else this.#kept.set(this.#workItemId, this.frames);
+      const kept = workItemId === null ? undefined : this.#kept.get(workItemId);
+      if (workItemId !== null) this.#kept.delete(workItemId);
+      this.frames = kept ?? new Map();
+      back = kept !== undefined;
+      this.#workItemId = workItemId;
     }
-    this.#workItemId = workItemId;
+    this.#remove(this.frames, (url) => !this.#urls.has(url));
+    for (const [item, frames] of this.#kept) {
+      if (keep.includes(item)) continue;
+      this.#remove(frames, () => true);
+      this.#kept.delete(item);
+    }
+    return back;
+  }
+  #remove(frames: Map<string, HTMLIFrameElement>, goes: (url: string) => boolean): void {
+    for (const [url, frame] of frames) {
+      if (!goes(url)) continue;
+      frame.remove();
+      frames.delete(url);
+      this.#ids.delete(frame);
+      this.#histories.delete(frame);
+    }
+  }
+  #hide(frame: HTMLIFrameElement): void {
+    // display:none resets an iframe's scroll position in Edge; keep its viewport while hidden.
+    Object.assign(frame.style, { visibility: 'hidden', clipPath: '', filter: '', pointerEvents: '' });
+    frame.toggleAttribute('inert', true);
+    frame.setAttribute('aria-hidden', 'true');
   }
   show(view: FramePlacement | null): void {
     const selected = view !== null && this.#urls.has(view.url) ? view : null;
@@ -151,7 +188,7 @@ export class IframeFrames {
         // Without allow-modals a site's confirm() answers no, unseen, so what it asks about never happens.
         frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads');
         this.frames.set(selected.url, frame);
-        this.#histories.set(selected.url, new FrameHistory());
+        this.#histories.set(frame, new FrameHistory());
         frame.src = selected.url;
         this.host.append(frame);
       }
@@ -159,17 +196,18 @@ export class IframeFrames {
       Object.assign(frame.style, { zoom: zoom === 1 ? '' : String(zoom), left: `${selected.left / zoom}px`, top: `${selected.top / zoom}px`, width: `${selected.width / zoom}px`, height: `${selected.height / zoom}px` });
     }
     for (const [url, frame] of this.frames) {
-      const visible = url === selected?.url;
-      // display:none resets an iframe's scroll position in Edge; keep its viewport while hidden.
-      frame.style.visibility = visible ? 'visible' : 'hidden';
+      if (selected === null || url !== selected.url) {
+        this.#hide(frame);
+        continue;
+      }
+      frame.style.visibility = 'visible';
       // The page's layers lie in its frame under this one: cut out, they show and take the pointer. Under a modal layer the whole frame passes
       // the pointer to the page, whose backdrop takes the press, and cannot hold the focus.
-      frame.style.clipPath = visible ? holesClip(selected.left / zoom, selected.top / zoom, selected.width / zoom, selected.height / zoom, selected.holes.map((hole) => ({ left: hole.left / zoom, top: hole.top / zoom, width: hole.width / zoom, height: hole.height / zoom, radius: hole.radius / zoom }))) : '';
-      frame.style.filter = visible && selected.dim > 0 ? `brightness(${Math.round((1 - selected.dim) * 1000) / 1000})` : '';
-      frame.style.pointerEvents = visible && selected.modal ? 'none' : '';
-      frame.toggleAttribute('inert', !visible || selected.modal);
-      if (visible) frame.removeAttribute('aria-hidden');
-      else frame.setAttribute('aria-hidden', 'true');
+      frame.style.clipPath = holesClip(selected.left / zoom, selected.top / zoom, selected.width / zoom, selected.height / zoom, selected.holes.map((hole) => ({ left: hole.left / zoom, top: hole.top / zoom, width: hole.width / zoom, height: hole.height / zoom, radius: hole.radius / zoom })));
+      frame.style.filter = selected.dim > 0 ? `brightness(${Math.round((1 - selected.dim) * 1000) / 1000})` : '';
+      frame.style.pointerEvents = selected.modal ? 'none' : '';
+      frame.toggleAttribute('inert', selected.modal);
+      frame.removeAttribute('aria-hidden');
     }
   }
 }

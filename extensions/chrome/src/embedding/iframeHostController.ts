@@ -8,13 +8,16 @@ export interface HostControllerDeps {
   now(): number;
   show(view: FramePlacement | null): void;
   title(value: string): void;
-  reconcile(workItemId: number | null, urls: string[]): void;
+  /** Takes the work item shown, its links and the work items kept; true when kept frames show again (`IframeFrames.reconcile`). */
+  reconcile(workItemId: number | null, urls: string[], keep: readonly number[]): boolean;
+  /** Posts to the page. */
+  tell(message: HostMessage): void;
   leave(): void;
   viewport(): { width: number; height: number };
   /** The color scheme the page shows, which the host's frames take; null for a page that names none. */
   scheme?(value: 'light' | 'dark' | null): void;
-  /** The link tab whose frame has a navigation event's frame ID, or null (`IframeFrames.linkOf`). */
-  linkOf(frameId: number): string | null;
+  /** Takes a navigation event of a frame; the link tab of the work item shown it is of, or null (`IframeFrames.moved`). */
+  moved(frameId: number, url: string, event: FrameEvent): string | null;
   /** The history of link tab `url`'s frame, or null with no such frame (`IframeFrames.history`). */
   history(url: string): FrameHistory | null;
   /** Goes back or forward in link tab `url`'s frame, or reloads or stops its page (`IframeFrames.step`). */
@@ -28,6 +31,7 @@ export class IframeHostController {
   #reported = 0;
   #seq = -1;
   #epoch = '';
+  #workItemId: number | null = null;
   #oldEpochs = new Set<string>();
   constructor(private readonly deps: HostControllerDeps) {}
   allow(): void {
@@ -74,9 +78,22 @@ export class IframeHostController {
     const { width, height } = this.deps.viewport();
     const placement = framePlacement(data, width, height, this.deps.origin);
     if (data['url'] !== undefined && placement === null) { this.deps.show(null); return false; }
-    if (epoch !== this.#epoch) { if (this.#epoch !== '') this.#oldEpochs.add(this.#epoch); this.#epoch = epoch; }
+    if (epoch !== this.#epoch) {
+      if (this.#epoch !== '') this.#oldEpochs.add(this.#epoch);
+      this.#epoch = epoch;
+      // Another page instance can show another environment, whose work items can have the same IDs.
+      this.deps.reconcile(null, [], []);
+    }
     this.#seq = seq as number;
-    this.deps.reconcile(workItemId as number | null, tabs as string[]);
+    this.#workItemId = workItemId as number | null;
+    const keep = Array.isArray(data['keep']) ? data['keep'].filter((item): item is number => Number.isSafeInteger(item)) : [];
+    if (this.deps.reconcile(this.#workItemId, tabs as string[], keep)) {
+      // The frames may have moved while the page followed another work item.
+      for (const url of tabs as string[]) {
+        const place = this.place(url);
+        if (place !== null) this.deps.tell(place);
+      }
+    }
     this.#reported = this.deps.now();
     if (typeof data['title'] === 'string' && data['title'].length <= FRAME_TITLE_MAX) this.deps.title(data['title']);
     this.deps.scheme?.(data['scheme'] === 'light' || data['scheme'] === 'dark' ? data['scheme'] : null);
@@ -88,15 +105,14 @@ export class IframeHostController {
    * blocked, so the page knows once the frame shows again; null for another frame or an address a frame may not load.
    */
   located(frameId: number, url: string, event: FrameEvent): HostMessage | null {
-    const link = this.deps.linkOf(frameId);
-    if (link === null || !frameUrl(url, this.deps.origin)) return null;
-    this.deps.history(link)?.event(url, event);
-    return this.place(link);
+    if (!frameUrl(url, this.deps.origin)) return null;
+    const link = this.deps.moved(frameId, url, event);
+    return link === null ? null : this.place(link);
   }
   /** Where link tab `url`'s frame is, for the page; null before its first load. */
   place(url: string): HostMessage | null {
     const place = this.deps.history(url)?.place() ?? null;
-    return place === null ? null : { type: 'volant-iframe-location', url, ...place };
+    return place === null ? null : { type: 'volant-iframe-location', url, item: this.#workItemId, ...place };
   }
   tick(): void {
     if (this.#allowed && this.deps.now() - this.#reported > 15_000) this.deps.show(null);

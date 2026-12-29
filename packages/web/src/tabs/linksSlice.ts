@@ -12,6 +12,9 @@ import type { FrameLink, LinkOwner, LinkSet } from './linkTab.js';
 
 /** How many work items' link tabs one page keeps. */
 const LINK_SETS_KEPT = 30;
+/** How long the extension's host keeps the frames of a work item left, and of how many, the latest left (operator decision 2026-12-29). */
+export const PAGES_KEPT_MS = 30 * 60_000;
+export const PAGES_KEPT = 10;
 /** Each site's page zoom, by host, on this device; none for 100%. */
 const ZOOMS_KEY = 'volant.linkZooms';
 
@@ -58,8 +61,18 @@ interface Extension {
   readonly reload: boolean;
 }
 
+/** A work item left with frames loaded, which the extension's host keeps. */
+interface Left {
+  readonly at: number;
+  readonly locations: Followed['locations'];
+  /** Its link tabs, which `kept` can drop sooner. */
+  readonly set: LinkSet;
+}
+
 interface Links {
   readonly followed: Followed;
+  /** The work items left whose frames the host keeps, oldest first (`retire`). */
+  readonly left: ReadonlyMap<number, Left>;
   /** Each work item's link tabs as left, for when it is followed again; the latest {@link LINK_SETS_KEPT}, oldest first. */
   readonly kept: ReadonlyMap<LinkOwner, LinkSet>;
   readonly extension: Extension;
@@ -118,6 +131,7 @@ const withLink = (links: readonly FrameLink[], link: FrameLink): readonly FrameL
 export function linksSlice(store: Store, linkKinds: LinkKinds) {
   const slice = store.own<'links', Links>('links', {
     followed: NONE,
+    left: new Map(),
     kept: new Map(),
     extension: { ready: false, available: false, note: t('tabs.browser.connecting.status'), reload: false },
     asking: false,
@@ -201,16 +215,16 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
 
     // ---- Commands: the link tabs ----
     /**
-     * Follows `row`'s link tabs: another row's keep the tabs left for when it is followed again, and take its own kept tabs; the same row's add
-     * the links it gained. A new row's selection is its pull request's in Ready for review (`review`), else its first. True when it followed
-     * another row.
-     */
-    /**
      * The page shows another environment's work items: the link tabs kept in this page by work item ID are the one before's, so they go, and
      * each work item's come back from what the device keeps (tabSets.ts), which names its environment.
      */
-    forgetItems: (): void => slice.set({ ...slice.get(), followed: NONE, kept: new Map() }),
-    follow: (row: PageRow | null, review: boolean): boolean => {
+    forgetItems: (): void => slice.set({ ...slice.get(), followed: NONE, left: new Map(), kept: new Map() }),
+    /**
+     * Follows `row`'s link tabs: another row's keep the tabs left for when it is followed again, and take its own kept tabs; the same row's add
+     * the links it gained. A new row's selection is its pull request's in Ready for review (`review`), else its first. True when it followed
+     * another row. With `keepsAt`, the time now, the host keeps the frames of the row left (`retire`).
+     */
+    follow: (row: PageRow | null, review: boolean, keepsAt: number | null = null): boolean => {
       const now = followed();
       const item = frameItem(row);
       const fresh = frameLinks(linkKinds, row);
@@ -226,18 +240,38 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
 
       const kept = now.item === null ? slice.get().kept : keep(slice.get().kept, now.item, keptSet(now));
       const selected = (review ? row?.links.find((link) => link.kind === 'pr' && frameUrl(link.url))?.url : undefined) ?? fresh[0]?.url ?? '';
-      // The frames of the row before are discarded, and with them where they were.
-      const next: Followed = { item, links: fresh, closed: new Set(), selected, opened: now.opened, locations: new Map() };
-      const set = item === null ? undefined : kept.get(item);
+      const left = new Map(slice.get().left);
 
-      update({ kept, followed: set === undefined ? next : apply(next, set) });
+      // Without `keepsAt` the host discards the frames of the row before, and with them where they were. A pool ticket's it always does.
+      if (keepsAt !== null && typeof now.item === 'number' && now.locations.size > 0) left.set(now.item, { at: keepsAt, locations: now.locations, set: keptSet(now) });
+
+      const back = typeof item === 'number' ? left.get(item) : undefined;
+      const next: Followed = { item, links: fresh, closed: new Set(), selected, opened: now.opened, locations: back?.locations ?? new Map() };
+
+      if (typeof item === 'number') left.delete(item);
+
+      const set = item === null ? undefined : (kept.get(item) ?? back?.set);
+
+      update({ kept, left, followed: set === undefined ? next : apply(next, set) });
       return true;
     },
-    /** Lets go of the followed tabs, kept for when their row is followed again, as when the frame is discarded. */
+    /** Lets go of the work items left longer than {@link PAGES_KEPT_MS} ago, past the latest {@link PAGES_KEPT} or in `done`; the others, whose frames the host keeps. */
+    retire: (now: number, done: () => ReadonlySet<number>): number[] => {
+      const { left } = slice.get();
+
+      if (left.size === 0) return [];
+
+      const closed = done();
+      const next = new Map([...left].filter(([item, one]) => now - one.at < PAGES_KEPT_MS && !closed.has(item)).slice(-PAGES_KEPT));
+
+      if (next.size !== left.size) update({ left: next });
+      return [...next.keys()];
+    },
+    /** Lets go of the followed tabs, kept for when their row is followed again, as when every frame is discarded. */
     leave: (): void => {
       const now = followed();
 
-      update({ kept: now.item === null ? slice.get().kept : keep(slice.get().kept, now.item, keptSet(now)), followed: { ...now, item: null, selected: '', locations: new Map() } });
+      update({ kept: now.item === null ? slice.get().kept : keep(slice.get().kept, now.item, keptSet(now)), left: new Map(), followed: { ...now, item: null, selected: '', locations: new Map() } });
     },
     /** Selects a link tab of the followed row's, opening it again if closed; false for a link it has no tab for. */
     select: (url: string): boolean => {

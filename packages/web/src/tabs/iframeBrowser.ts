@@ -94,11 +94,14 @@ export interface IframeBrowserDeps {
   tabs: LinksSlice;
   send(message: Record<string, unknown>): Promise<unknown>;
   external(url: string): void;
+  now(): number;
+  /** The work items that are Done, whose frames end once another work item shows. */
+  done(): ReadonlySet<number>;
 }
 
 /**
  * The website frame: asks the extension to embed the link tabs' sites, keeps one frame across redraws and tells the extension's host where it
- * shows; switching work items discards the earlier document. The tabs and the extension's answers are the link tabs' slice's.
+ * shows and which work items left keep their documents. The tabs and the extension's answers are the link tabs' slice's.
  */
 export class IframeBrowser {
   #enabled = false;
@@ -123,6 +126,8 @@ export class IframeBrowser {
   #slot: HTMLElement | null = null;
   #seq = 0;
   readonly #epoch = crypto.randomUUID();
+  /** Whether the host keeps the frames of work items left: it names the work item of a location, as an extension from 0.0.4 on does. */
+  #keeps = false;
   readonly #hosted = window.parent !== window;
   constructor(private readonly deps: IframeBrowserDeps) {}
   get ready(): boolean {
@@ -137,7 +142,7 @@ export class IframeBrowser {
   get tabs(): readonly FrameLink[] { return this.deps.tabs.tabs(); }
   get selected(): string { return this.deps.tabs.selected(); }
   follow(row: PageRow | null, review = false): void {
-    if (this.deps.tabs.follow(row, review)) { this.#forgetTyped(); this.#discardFrame(); }
+    if (this.deps.tabs.follow(row, review, this.#keeps ? this.deps.now() : null)) { this.#forgetTyped(); this.#discardFrame(); }
     this.#sync();
   }
   /**
@@ -225,8 +230,16 @@ export class IframeBrowser {
     this.#forgetTyped();
     this.#discardFrame();
   }
+  /** The work items left whose frames the host keeps now. */
+  #keep(): number[] { return this.deps.tabs.retire(this.deps.now(), this.deps.done); }
+  /** The page shows another environment's work items, whose IDs can be the same: every frame goes. */
+  forgetItems(): void {
+    this.deps.tabs.forgetItems();
+    this.#discardFrame();
+  }
+  /** Takes the shown frame down; those of `#keep` stay loaded. */
   #discardFrame(): void {
-    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [], scheme: lightScheme().matches ? 'light' : 'dark' });
+    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [], keep: this.#keep(), scheme: lightScheme().matches ? 'light' : 'dark' });
   }
   requireReload(): void {
     this.configure(false);
@@ -241,9 +254,14 @@ export class IframeBrowser {
   }
   /**
    * The extension's host said where link tab `url`'s frame is. A tab may go to any site, by a link, a redirect or a sign-in (operator decision
-   * 2026-12-28): the extension embeds the site it is on from then on, and a page refused for its framing limits loads again once it does.
+   * 2026-12-28): the extension embeds the site it is on from then on, and a page refused for its framing limits loads again once it does. `item`
+   * is the work item the frame is of, left out by an extension before 0.0.4; one of a work item left since is not taken.
    */
-  located(url: string, at: string, refused: boolean, error: string | null = null, controls: FrameControls | null = null): void {
+  located(url: string, at: string, refused: boolean, error: string | null = null, controls: FrameControls | null = null, item?: number | null): void {
+    if (item !== undefined) {
+      this.#keeps = true;
+      if (item !== this.#hostItem()) return;
+    }
     this.deps.tabs.located(url, at, refused, error, controls);
     if (!this.#hosted || !this.#enabled || controls?.loading === true || !this.tabs.some((link) => link.url === url)) return;
     if (!refused) {
@@ -308,7 +326,7 @@ export class IframeBrowser {
   place(cover: FrameCover | null): void {
     if (!this.#hosted) return;
     const rect = cover !== null && !cover.hide && this.ready && this.#slot?.isConnected === true ? this.#slot.getBoundingClientRect() : null;
-    const tabs: FrameReport = { type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url), scheme: lightScheme().matches ? 'light' : 'dark' };
+    const tabs: FrameReport = { type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url), keep: this.#keep(), scheme: lightScheme().matches ? 'light' : 'dark' };
     const location = this.deps.tabs.location(this.selected);
     // An extension before 0.0.3, which says no `controls`, zooms nothing.
     const zoom = location === null || location.controls === null ? 1 : this.deps.tabs.zoom(location.at);

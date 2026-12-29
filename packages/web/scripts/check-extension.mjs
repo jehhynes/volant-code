@@ -128,6 +128,22 @@ async function check(context) {
   assert.equal(await draft.inputValue(), 'unsaved text');
   console.log('The hosted frame retains its document across tab switches.');
 
+  // Another work item with the same link, by way of a report of none as while it opens, and back.
+  const item = (seq, id, keep, visible = true) => child.evaluate((data) => parent.postMessage(data, '*'), {
+    type: 'volant-iframe', item: id, tabs: id === null ? [] : [website], keep, epoch: 'check', seq,
+    ...(visible ? { url: website, left: 0, top: 0, width: 250, height: 100, holes: [], dim: 0, modal: false } : {}),
+  });
+  const shownDraft = () => host.evaluate(() => [...document.querySelectorAll('.browser')].findIndex((one) => one.style.visibility === 'visible'));
+  await item(6, null, [1], false);
+  await item(7, 2, [1]);
+  await waitForExtension('The second work item\'s frame', async () => await host.locator('.browser').count() === 2 && await shownDraft() === 1);
+  await host.frameLocator('.browser >> nth=1').getByLabel('Draft').waitFor();
+  assert.equal(await host.frameLocator('.browser >> nth=1').getByLabel('Draft').inputValue(), '');
+  await item(8, 1, []);
+  await waitForExtension('The first work item\'s frame alone', async () => await host.locator('.browser').count() === 1 && await shownDraft() === 0);
+  assert.equal(await draft.inputValue(), 'unsaved text');
+  console.log('A work item left keeps its document and its text until the page names it no more.');
+
   // A launch with no link brings the open host to the front without navigating it.
   assert.deepEqual(await message(page, { type: 'iframe-launch', workItemId: null, url: null }), { ok: true });
   assert.equal(context.pages().filter((one) => one.url().startsWith(host.url().split('?')[0])).length, 1);

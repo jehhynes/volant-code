@@ -71,7 +71,7 @@ export interface LinksOwners {
   settings: Pick<WebSettingsSlice, 'iframeBrowser' | 'subscribe'>;
   connection: Pick<ConnectionSlice, 'connected'>;
   /** The open work item's row, whether it is in Ready for review, the source kinds' logos and any row by its key. */
-  list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'iconsOf' | 'rowByKey' | 'subscribe'>;
+  list: Pick<ListSlice, 'row' | 'review' | 'done' | 'icons' | 'iconsOf' | 'rowByKey' | 'subscribe'>;
   session: Pick<SessionSlice, 'scope' | 'session' | 'state' | 'subscribe'>;
   /** The work item asked for and the one opening under its placeholder. */
   selection: Pick<SelectionSlice, 'wanted' | 'wantedEnvironment' | 'placeholder' | 'subscribe'>;
@@ -360,6 +360,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     tabs,
     send: (message) => toExtension(IFRAME_EXTENSION_ID, message),
     external: (url) => external(url),
+    now: ports.now,
+    done: () => owners.list.done(),
   });
 
   // What the extension answered changed: the work item opens on its opening tabs again the first time it embeds them since it stopped, and what
@@ -395,8 +397,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     if (message?.type === 'volant-iframe-resume') resumeIframe();
     if (message?.type === 'volant-iframe-focus') owners.seen.hostFocus(message.focused);
     if (message?.type === 'volant-iframe-location') {
-      if (message.back === undefined) iframe.located(message.url, message.at, message.refused);
-      else iframe.located(message.url, message.at, message.refused, message.error ?? null, { back: message.back, forward: message.forward, loading: message.loading });
+      if (message.back === undefined) iframe.located(message.url, message.at, message.refused, null, null, message.item);
+      else iframe.located(message.url, message.at, message.refused, message.error ?? null, { back: message.back, forward: message.forward, loading: message.loading }, message.item);
     }
     if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
@@ -563,7 +565,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     // phone's, is left out whatever answers.
     hostLaunch: () => (owners.settings.iframeBrowser() && !hosted && installable && tabs.tabGroup() ? launchHost : null),
     /** The page shows another environment's work items: no link tabs of the one before follow (linksSlice.ts `forgetItems`). */
-    environmentChanged: (): void => tabs.forgetItems(),
+    environmentChanged: (): void => iframe.forgetItems(),
     selected: (id) => {
       if (tabs.waiting() !== null && tabs.waiting()!.workItemId !== id) tabs.drop();
     },
