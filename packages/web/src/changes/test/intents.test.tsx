@@ -145,7 +145,7 @@ describe('the intent outline', () => {
 
     expect(text('.intent-head')).toBe('Grouped just now with Sonnet 5.5 · 1 high · 1 not groupedRegroup');
     expect([...host.querySelectorAll('.intent-row .tree-label')].map((one) => one.textContent)).toEqual(['Not grouped', 'Read link states', 'Color links']);
-    expect([...host.querySelectorAll('.intent-risk')].map((one) => [one.textContent, one.getAttribute('data-tip')])).toEqual([['High', 'The model rated it']]);
+    expect([...host.querySelectorAll('.intent-risk')].map((one) => [one.textContent, one.getAttribute('data-tip')])).toEqual([['High', 'Risk rated by the model']]);
     expect([...host.querySelectorAll('[data-action="intent-part"] .tree-sub, [data-action="intent-part"] .tree-description')].map((one) => one.textContent)).toEqual(['1 of 2', 'src']);
 
     await act(async () => host.querySelector<HTMLElement>('[data-action="intent-part"]')!.click());

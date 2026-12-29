@@ -170,7 +170,7 @@ describe('mountChanges', () => {
 
     mount.setRow('a.ts', { data: { path: 'a.ts', status: 'M', patch: 'not a patch', old: null, new: null, binary: false, tooLarge: null } });
     expect(kinds.get(view.updates[0]!.fileDiff)?.kind).toBe('note');
-    expect(view.updates[0]!.fileDiff.additionLines.join('')).toContain("git's patch for this file could not be read.");
+    expect(view.updates[0]!.fileDiff.additionLines.join('')).toContain("Could not read git's patch for this file.");
   });
 
   it('keeps a row collapsed across later content', () => {
@@ -359,7 +359,7 @@ describe('mountChanges', () => {
 
     mount.setCollapsed('package-lock.json', true);
     expect(suffix(-1)).toBe('+5 · −5 · generated');
-    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => HTMLElement)(view.updates.at(-1)!.fileDiff).dataset['tip']).toBe('A generated file: expand it to read its diff.');
+    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => HTMLElement)(view.updates.at(-1)!.fileDiff).dataset['tip']).toBe('A generated file. Expand the file to read its diff.');
     mount.setCollapsed('c.png', true);
     expect(suffix(-1)).toBe('binary');
     mount.setCollapsed('a.ts', true);

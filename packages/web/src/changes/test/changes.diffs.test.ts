@@ -1292,7 +1292,7 @@ describe('the Changes list', () => {
     module = null;
     await start();
     await openRow(0);
-    expect(root.querySelector('.diff-host')!.textContent).toBe('The diff viewer could not be loaded. Reload the page to try again.');
+    expect(root.querySelector('.diff-host')!.textContent).toBe('Could not load the diff viewer. Reload the page to try again.');
   });
 
   it('gives the diffs the layout their pane calls for when the pane is resized', async () => {

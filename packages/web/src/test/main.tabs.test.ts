@@ -525,7 +525,7 @@ describe('the page in use', () => {
       expect(reads()).toBe(0);
 
       if (width === 1920) {
-        expect(root.querySelector('#detail .detail-body')!.textContent).toBe('No worktree. Changes and files show here once this work item has one.');
+        expect(root.querySelector('#detail .detail-body')!.textContent).toBe('No worktree yet. Changes and files will show here once this work item has a worktree.');
       } else {
         expect(root.querySelector('#head [data-tab="conversation"]')!.getAttribute('aria-selected')).toBe('true');
       }
@@ -1207,7 +1207,7 @@ describe('the page in use', () => {
     expect(pdf.hasAttribute('sandbox')).toBe(false);
 
     await click('#head .artifact-tab[data-path="chat/blob.bin"]');
-    expect(root.querySelector('.artifact-view .empty')!.textContent).toBe('Cannot be shown here. Open in new window');
+    expect(root.querySelector('.artifact-view .empty')!.textContent).toBe('This file cannot be shown here. Open in new window');
     expect(root.querySelector('.artifact-view a[download]')).toBeNull();
     page.close();
   });

@@ -386,7 +386,7 @@ describe('the Changes tree', () => {
 
     expect(fixture.rows()).toContainEqual(['Merge main into 201-exact-scan', 'merge · 10 min ago']);
     expect(fixture.rows()).toContainEqual(['query the match pool by exact distance', '3 h ago']);
-    expect(fixture.row('Merge main into 201-exact-scan').querySelector('.tree-row')!.getAttribute('data-tip')).toMatch(/\nA merge: shows only what it changed itself$/);
+    expect(fixture.row('Merge main into 201-exact-scan').querySelector('.tree-row')!.getAttribute('data-tip')).toMatch(/\nA merge: shows only what the merge itself changed$/);
   });
 
   it("closes a commit's … menu when a refresh puts another commit in its row", async () => {
@@ -465,7 +465,7 @@ describe('the Changes tree', () => {
     await fixture.flush();
     await fixture.flush();
     expect(fixture.gets).toContain('/v1/conversation/stack?pageKey=pk&refresh=1');
-    expect(fixture.tree().textContent).toContain('Stack incomplete. A base could not be found or measured');
+    expect(fixture.tree().textContent).toContain('The stack is incomplete: a base could not be found or measured');
     expect(fixture.tree().textContent).toContain('Acme evidence is unavailable.');
   });
 
@@ -1085,7 +1085,7 @@ describe('the Changes tree', () => {
     expect([...fixture.tree().querySelectorAll('.push-count')].map((one) => [one.textContent, one.classList.contains('out')])).toEqual([['1', true], ['1', false]]);
     expect(fixture.row('origin/201-exact-scan').querySelector('.tree-sub .warn')!.textContent).toBe('behind 1');
     // The upstream's own commit shows only as its count, with a note.
-    expect(fixture.tree().querySelector('.outgoing-note')!.textContent).toBe("origin/201-exact-scan has 1 commit this branch lacks, as of the last fetch. Outgoing shows this side's changes since they parted.");
+    expect(fixture.tree().querySelector('.outgoing-note')!.textContent).toBe("origin/201-exact-scan has 1 commit this branch lacks, as of the last fetch. \"Outgoing\" shows this branch's changes since the two parted.");
 
     fixture.row('origin/201-exact-scan').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await rendered();
@@ -1229,7 +1229,7 @@ describe('the Changes tree', () => {
 
     const point = fixture.root.querySelector<HTMLButtonElement>(`.compare-menu [data-point="${'9'.repeat(40)}"]`)!;
 
-    expect([point.disabled, point.querySelector('.menu-note')!.textContent]).toEqual([true, 'Not on this branch\'s line']);
+    expect([point.disabled, point.querySelector('.menu-note')!.textContent]).toEqual([true, 'Not in this branch\'s history']);
   });
 
   it('writes why a base is not the one set beside it in the range menu', async () => {
@@ -1238,7 +1238,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
     await rendered();
-    expect(fixture.root.querySelector('.range-menu .base-row .menu-note')!.textContent).toBe('origin/release missing or no shared history');
+    expect(fixture.root.querySelector('.range-menu .base-row .menu-note')!.textContent).toBe('origin/release is missing or shares no history');
   });
 
   it("offers All changes, Outgoing, Uncommitted and Compare in the range menu with the base, and sets the view's base for every device", async () => {

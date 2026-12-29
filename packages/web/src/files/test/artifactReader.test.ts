@@ -164,7 +164,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     show(artifact('chat/plan.md'));
     await flush();
     show(artifact('chat/plan.md'));
-    expect(host.querySelector('.artifact-doc')!.textContent).toBe('This file could not be read.');
+    expect(host.querySelector('.artifact-doc')!.textContent).toBe('Could not read this file.');
     expect(reader.code(artifact('chat/log.txt', 1_000, 'file'))).toBe(true);
     expect(reader.code(artifact('chat/plan.md'))).toBe(false);
 

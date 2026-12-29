@@ -1,7 +1,7 @@
 {
   "worktrees.actions.label": "Worktree actions",
   "worktrees.back.label": "Back to the worktrees",
-  "worktrees.codeFailed.error": "VS Code could not open that worktree.",
+  "worktrees.codeFailed.error": "Could not open the worktree in VS Code.",
   "worktrees.count.label_one": "{{count}} worktree",
   "worktrees.count.label_other": "{{count}} worktrees",
   "worktrees.filter.placeholder": "Filter worktrees and branches",
@@ -13,5 +13,5 @@
   "worktrees.noWorkItem.note": "no work item",
   "worktrees.noneOpen.empty": "No worktree open.",
   "worktrees.reading.status": "Reading the repositories…",
-  "worktrees.tickInWorkItem.error": "Tick files viewed in the work item."
+  "worktrees.tickInWorkItem.error": "Mark files viewed in the work item."
 }

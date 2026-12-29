@@ -862,7 +862,7 @@ describe('the Changes list text', () => {
     expect(diffNote(undefined)).toBe('Reading the diff…');
     expect(diffNote({ state: 'error', error: 'gone' })).toBe('gone');
     expect(diffNote({ state: 'ok', version: '1', data: { ...data, binary: true } })).toBe('Binary file not shown.');
-    expect(diffNote({ state: 'ok', version: '1', data: { ...data, patch: null, tooLarge: 'patch' } })).toBe('This change is too large to show here. Open it in VS Code.');
+    expect(diffNote({ state: 'ok', version: '1', data: { ...data, patch: null, tooLarge: 'patch' } })).toBe('This change is too large to show here. Open the file in VS Code.');
     expect(diffNote({ state: 'ok', version: '1', data: { ...data, tooLarge: 'sides' } })).toBeNull();
   });
 
@@ -889,7 +889,7 @@ describe('the Changes list text', () => {
     expect(listBase({ ...LIST, from: 'base', to: HEAD })).toBe('From Base to fedcba9');
     expect(emptyNote({ ...LIST, from: 'HEAD' })).toBe('No uncommitted changes.');
     expect(emptyNote({ ...LIST, from: BASE, to: HEAD })).toBe('No changes between these points.');
-    expect(emptyNote({ ...LIST, base: null })).toBe('No uncommitted changes; no merge base.');
+    expect(emptyNote({ ...LIST, base: null })).toBe('No uncommitted changes. This branch has no merge base.');
     expect(emptyNote(LIST)).toBe('No changes since the merge base.');
     expect(emptyNote({ ...LIST, from: FIRST, to: HEAD })).toBe('This commit changes no files.');
     // A merge chosen alone shows only what it changed itself.
