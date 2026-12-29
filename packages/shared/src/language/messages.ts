@@ -782,6 +782,7 @@ export interface Messages {
   'codex.longHistory.error': null;
   'codex.lost.error': null;
   'codex.lostConnecting.error': null;
+  'codex.mcpAsks.note': { server: string | number; text: string | number };
   'codex.messageFrom.label': { sender: string | number };
   'codex.modeNotUsed.error': null;
   'codex.modeUnsupported.error': { mode: string | number };

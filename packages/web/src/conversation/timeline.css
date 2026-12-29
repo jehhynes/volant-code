@@ -240,7 +240,8 @@
 .working-activity { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A session's pending question or approval, on the card surface (questionCard.css). */
 .request { margin-top: var(--vc-gap-stack); margin-bottom: var(--vc-gap-stack); }
-.request-title { display: flex; align-items: center; gap: var(--vc-gap-inline); font-weight: var(--vc-weight-medium); margin-bottom: var(--vc-gap-stack);
+/* An MCP server's request puts a page address on a line of its own, which can be longer than the card. */
+.request-title { display: flex; align-items: center; gap: var(--vc-gap-inline); font-weight: var(--vc-weight-medium); margin-bottom: var(--vc-gap-stack); white-space: pre-wrap; overflow-wrap: anywhere;
   & .codicon { color: var(--vc-warning); }
 }
 .request-actions { display: flex; gap: var(--vc-gap-stack); flex-wrap: wrap; }

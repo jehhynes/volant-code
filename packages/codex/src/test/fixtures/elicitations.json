@@ -1,0 +1,4 @@
+{
+  "form": {"method":"mcpServer/elicitation/request","id":0,"params":{"threadId":"thread-1","turnId":"turn-1","serverName":"widgets","environmentId":null,"mode":"form","_meta":null,"message":"Which size of widget?","requestedSchema":{"type":"object","properties":{"size":{"type":"string","enum":["small","large"]}},"required":["size"]}}},
+  "url": {"method":"mcpServer/elicitation/request","id":1,"params":{"threadId":"thread-1","turnId":"turn-1","serverName":"widgets","environmentId":null,"mode":"url","_meta":null,"message":"Sign in to the widget store.","url":"https://widgets.example/sign-in?state=1","elicitationId":"e1"}}
+}

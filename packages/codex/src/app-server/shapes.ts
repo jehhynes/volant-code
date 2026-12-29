@@ -18,6 +18,7 @@ export const CODEX_READ: ReadonlySet<string> = new Set([
   'item/fileChange/requestApproval',
   'item/tool/requestUserInput',
   'item/permissions/requestApproval',
+  'mcpServer/elicitation/request',
 ]);
 
 const TOOL = 'Tool and reasoning detail, which the conversation does not show.';
@@ -106,7 +107,6 @@ export const CODEX_IGNORED: Ignored = {
   'thread/realtime/closed': UNUSED,
   'windowsSandbox/setupCompleted': UNUSED,
   'item/tool/call': 'Volant Code registers no dynamic tools.',
-  'mcpServer/elicitation/request': 'Not read yet: a session shows it as a card answered in the Console.',
   'account/chatgptAuthTokens/refresh': 'Volant Code does not sign in with external tokens.',
   'attestation/generate': 'Volant Code does not attest.',
   applyPatchApproval: 'A legacy approval Volant Code does not use.',

@@ -21,6 +21,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M210. What a rejoin says of a turn cut off by a restart, 2026-12-26](#m210-what-a-rejoin-says-of-a-turn-cut-off-by-a-restart-2026-12-26)
 - [M211. A daemon that shuts down with a turn running, 2026-12-26](#m211-a-daemon-that-shuts-down-with-a-turn-running-2026-12-26)
 - [M213. A streamed and an interrupted reply, 2026-12-28](#m213-a-streamed-and-an-interrupted-reply-2026-12-28)
+- [M214. MCP servers through the app-server, 2026-12-28](#m214-mcp-servers-through-the-app-server-2026-12-28)
 
 ## M42. Codex triage
 
@@ -210,3 +211,9 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **A reply:** `item/started` with an empty `text` and its `phase`, then `item/agentMessage/delta` for each token, then `item/completed` with the whole text. All three and `thread/turns/list` name the same item ID.
 - **An interrupted reply:** no `item/completed` came, only `thread/status/changed` `idle` and then `turn/completed` with `status: "interrupted"`. `thread/turns/list` did not hold the reply, during the turn or after it.
 - **Current use:** `CodexConversationAdapter` shows a reply from its deltas and settles one that gets no `item/completed` ([adapter.ts](../../packages/codex/src/conversation/adapter.ts)).
+
+## M214. MCP servers through the app-server, 2026-12-28
+
+- **Versions and method:** as M213, with a scratch stdio MCP server whose tools ask through `elicitation/create`.
+- **An elicitation:** `thread/status/changed` with `waitingOnApproval`, then `mcpServer/elicitation/request` with `serverName`, `mode`, `message` and, for `url`, the `url`. The schema's `openai/userVerification` mode has `title` and `description` instead of `message`.
+- **Current use:** the request's card in [adapter.ts](../../packages/codex/src/conversation/adapter.ts).

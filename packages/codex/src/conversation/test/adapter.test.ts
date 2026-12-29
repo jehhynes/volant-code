@@ -15,6 +15,8 @@ import { threadRecord } from '../../sessions/record.js';
 const recorded = JSON.parse(readFileSync(new URL('../../test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 /** Approval requests recorded from Codex CLI 0.177.1's app-server (`fixtures/README.md`). */
 const approvals = JSON.parse(readFileSync(new URL('../../test/fixtures/approvals.json', import.meta.url), 'utf8')) as { command: Json; fileChangeStarted: Json; fileChange: Json };
+/** What an MCP server asked through Codex CLI 0.180.0's app-server: a form, and a page to open (`fixtures/README.md`). */
+const elicitations = JSON.parse(readFileSync(new URL('../../test/fixtures/elicitations.json', import.meta.url), 'utf8')) as { form: Json; url: Json };
 const START = { model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' };
 
 const thread = (patch: Partial<Session> = {}): Session =>
@@ -257,7 +259,7 @@ describe("Codex's conversation adapter", () => {
     const c = setup();
 
     c.emit(recorded.question);
-    c.emit({ method: 'mcpServer/elicitation/request', id: 5, params: { threadId: 'thread-1', reason: 'Choose in terminal' } });
+    c.emit({ ...elicitations.form, id: 5 });
     c.emit({ method: 'item/permissions/requestApproval', id: 6, params: { threadId: 'thread-1', reason: 'Read outside the workspace', permissions: { read: ['D:/elsewhere'] } } });
     const [question, other, permissions] = c.adapter.requests(thread());
 
@@ -271,6 +273,33 @@ describe("Codex's conversation adapter", () => {
     c.reconnect('c2');
     expect(c.adapter.requests(thread())).toEqual([]);
     expect(c.changed()).toBeGreaterThan(0);
+  });
+
+  it("names the MCP server, what it asks and the page it wants opened on the request's card", () => {
+    const c = setup();
+
+    c.emit(elicitations.form);
+    c.emit(elicitations.url);
+    // The schema's verification request, which was not recorded.
+    c.emit({ method: 'mcpServer/elicitation/request', id: 9, params: { threadId: 'thread-1', turnId: null, serverName: 'bank', mode: 'openai/userVerification', title: 'Confirm the payment', description: 'Use your security key.', challenge: 'c' } });
+    expect(c.adapter.requests(thread()).map((one) => one.title)).toEqual([
+      'widgets asks: Which size of widget?',
+      'widgets asks: Sign in to the widget store.\n\nhttps://widgets.example/sign-in?state=1',
+      'bank asks: Confirm the payment\nUse your security key.',
+    ]);
+  });
+
+  it.each([
+    ['an MCP server asks', elicitations.form],
+    ['Codex asks for permissions', { method: 'item/permissions/requestApproval', id: 6, params: { threadId: 'thread-1', reason: 'Read outside the workspace' } }],
+  ])('shows no approval it cannot see, and holds no message, once %s, which Codex reports as waiting on an approval', (_name, request) => {
+    const c = setup();
+    const waiting = thread({ state: 'waiting', stateDetail: 'permission-prompt', stateAt: 7 });
+
+    c.emit(request);
+    expect(c.adapter.requests(waiting)).toHaveLength(1);
+    expect(c.permissions.open(waiting)).toEqual([]);
+    expect(c.permissions.blocker(waiting)).toBeNull();
   });
 
   it('never answers a request of a thread no session has, which another client may answer, logging it once at warn without its params, and keeps a Console card for one a session shows', () => {

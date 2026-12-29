@@ -80,6 +80,13 @@ interface Stop {
   unknown?: boolean;
 }
 
+/** What an MCP server asks, and the page it wants opened, as plain text, since the server chose the address; a verification request has a title and description instead of a message. */
+function elicitationTitle(params: Json): string {
+  const text = [params['message'], params['title'], params['description']].filter((one) => typeof one === 'string' && one !== '').join('\n');
+
+  return [t('codex.mcpAsks.note', { server: String(params['serverName']), text }), params['url']].filter((one) => typeof one === 'string').join('\n\n');
+}
+
 /** The statuses of a turn that has ended. */
 const TURN_ENDED = new Set(['completed', 'interrupted', 'failed']);
 
@@ -152,7 +159,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
    * that shows that turn ended.
    */
   #stopping = new Map<string, Stop>();
-  /** The connection each session's latest approval came on; a session waiting on one with none on the current connection waits on one unseen. */
+  /** The connection each session's latest approval, or request the Console answers, came on; a session waiting on one with none on the current connection waits on one unseen. */
   #seen = new Map<string, string>();
   readonly #unlistenLost: () => void;
   /** Codex approvals as permission cards. */
@@ -552,7 +559,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const question = method === 'item/tool/requestUserInput';
       const questions = Array.isArray(params['questions']) ? params['questions'].map(object).map(q => ({ id: String(q['id']), question: String(q['question'] ?? q['header'] ?? ''), options: Array.isArray(q['options']) ? q['options'].map(o => String(object(o)['label'] ?? '')) : [], ...(q['isSecret'] === true ? { secret: true } : {}) })) : [];
       // Any other request, `item/permissions/requestApproval` too, shows what it asks and is answered in the terminal.
-      const title = [String(params['reason'] ?? (question ? t('codex.hasQuestion.note') : t('codex.needsPermission.note'))), params['permissions'] === undefined ? '' : JSON.stringify(params['permissions'])].filter(Boolean).join('\n\n');
+      const title = method === 'mcpServer/elicitation/request' ? elicitationTitle(params) : [String(params['reason'] ?? (question ? t('codex.hasQuestion.note') : t('codex.needsPermission.note'))), params['permissions'] === undefined ? '' : JSON.stringify(params['permissions'])].filter(Boolean).join('\n\n');
+      // Codex reports the thread waiting on an approval for these too, and this card is that wait's.
+      if (!question) this.#seen.set(session.id, connection);
       this.#requests.set(id, { sessionId: session.id, connection, nativeId: event['id'], view: { shape: 'request', id, kind: question ? 'question' : 'unsupported', title, questions, decisions: [] } });
       this.deps.viewChanged();
     }
