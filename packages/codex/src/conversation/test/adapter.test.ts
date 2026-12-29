@@ -231,6 +231,25 @@ describe("Codex's conversation adapter", () => {
     expect(c.written.slice(2)).toEqual(['s1 note Codex could not start the MCP server store. Sign in to store again. [s1-launch-2-mcp-store]']);
   });
 
+  it("names the model a rerouted turn runs on, beside Codex's own warning, until the session is idle, the turn ends, the launch changes or the connection is lost", () => {
+    const c = setup();
+    // Built from Codex CLI 0.180.0's ModelReroutedNotification schema: no reroute was recorded.
+    const reroute = { method: 'model/rerouted', params: { threadId: 'thread-1', turnId: 'turn-1', fromModel: 'gpt-6.3-astra', toModel: 'gpt-5.2', reason: 'highRiskCyberActivity' } };
+    const running = (patch: Partial<Session> = {}) => c.adapter.models.running(thread({ state: 'running', ...patch }))?.model;
+
+    c.emit(reroute);
+    expect(c.changed()).toBe(1);
+    c.emit({ method: 'warning', params: { threadId: 'thread-1', message: 'Your account was flagged for potentially high-risk cyber activity and this request was routed to gpt-5.2 as a fallback.' } });
+    expect(c.written).toEqual([expect.stringContaining('s1 note Codex warns: Your account was flagged for potentially high-risk cyber activity and this request was routed to gpt-5.2 as a fallback. [')]);
+    expect([running(), running({ state: 'waiting' }), running({ state: 'idle' }), running({ launchId: 'launch-2' })]).toEqual(['gpt-5.2', 'gpt-5.2', START.model, START.model]);
+    c.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } } });
+    expect(running()).toBe(START.model);
+    expect(c.changed()).toBe(2);
+    c.emit(reroute);
+    c.reconnect('c2');
+    expect(running()).toBe(START.model);
+  });
+
   it('stores no report credential that a retry or a warning echoes, redacting it before the note is clipped', () => {
     const c = setup();
     const sentinel = `vsc_${'N'.repeat(43)}`;

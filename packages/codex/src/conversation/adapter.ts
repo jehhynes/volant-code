@@ -179,6 +179,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #fileChanges = new Map<string, { sessionId: string; launch: string | null; connection: string; turnId: string; item: Json }>();
   /** The model and effort of each thread's latest `thread/settings/updated`, by session. */
   #current = new Map<string, ThreadSettings & { launch?: string | null | undefined }>();
+  /** The model Codex runs each session's turn on instead of the thread's, until the turn ends: the next turn asks for the thread's again. */
+  #rerouted = new Map<string, { launch: string | null; model: string }>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
@@ -200,7 +202,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
     running: (session) => {
       const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session) ?? undefined;
 
-      return settings === undefined ? null : { model: settings.model, effort: settings.effort, speed: settings.serviceTier === 'default' ? STANDARD_SPEED : settings.serviceTier };
+      const rerouted = this.#rerouted.get(session.id);
+      // Codex reports the thread idle before it ends the turn, and an idle session names the model its next turn asks for.
+      const other = (session.state === 'running' || session.state === 'waiting') && rerouted?.launch === (session.launchId ?? null) ? rerouted.model : null;
+
+      return settings === undefined ? null : { model: other ?? settings.model, effort: settings.effort, speed: settings.serviceTier === 'default' ? STANDARD_SPEED : settings.serviceTier };
     },
   };
 
@@ -474,7 +480,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#delta(object(event['params']));
       return;
     }
-    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/settings/updated', 'error', 'warning', 'guardianWarning', 'mcpServer/startupStatus/updated'].includes(String(event['method'])) && event['id'] === undefined) return;
+    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/settings/updated', 'error', 'warning', 'guardianWarning', 'mcpServer/startupStatus/updated', 'model/rerouted'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') {
@@ -498,6 +504,12 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
       if (event['method'] === 'guardianWarning' && AUTO_APPROVED.test(params['message'])) return;
       this.#log(session).note(redactCredentials(t('codex.warns.note', { text: params['message'] })).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
+      return;
+    }
+    // Only the chip names the model: Codex's own warning follows in the conversation (operator decision 2026-12-28).
+    if (event['method'] === 'model/rerouted') {
+      this.#rerouted.set(session.id, { launch: session.launchId ?? null, model: String(params['toModel']) });
+      this.deps.viewChanged();
       return;
     }
     // Codex starts a thread's servers more than once in a launch. Its error text is left out, since it can hold a server's URL with a credential.
@@ -525,7 +537,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const turnId = String(object(params['turn'])['id']);
 
       for (const [key, change] of this.#fileChanges) if (change.sessionId === session.id && change.turnId === turnId) this.#fileChanges.delete(key);
-      if (this.#running.delete(session.id)) this.deps.viewChanged();
+      const rerouted = this.#rerouted.delete(session.id);
+      if (this.#running.delete(session.id) || rerouted) this.deps.viewChanged();
       this.#settleReplies((one) => one.id === session.id);
       this.#uncertainChecks.delete(session.id);
       this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
@@ -651,6 +664,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     // The new connection starts each file change again with its approval; a call running on the lost one is not heard to end.
     this.#fileChanges.clear();
     this.#running.clear();
+    this.#rerouted.clear();
     this.#settleReplies(() => true);
     if (!this.#closed) this.deps.viewChanged();
   }

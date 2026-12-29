@@ -134,6 +134,21 @@ describe('Codex conversation adapter and shared service',()=>{
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function),{model:'gpt-b',effort:'high'}));
     await vi.waitFor(()=>expect(p.store.conversations.message(id)?.delivery).toBe('sent'));
   });
+  it('names a rerouted model on the chip only while its turn runs, and carries a later pick of that model on the next turn/start',async()=>{
+    const model=(id:string)=>({harness:'codex',id,label:id,coding:null,efforts:[],speeds:[],isDefault:id==='gpt-a',from:'catalog',hidden:false,via:'sign-in'});
+    const list={providers:[],models:[model('gpt-a'),model('gpt-b')]} as unknown as HarnessModels;
+    const p=setup(undefined,undefined,{models:()=>({label:'Codex',list})});
+    p.start({model:'gpt-a',effort:null,serviceTier:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});await p.service.poll();
+    const chip=()=>{const hello:Json[]=[];p.pageEvents.open(p.key,frame=>hello.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));return ((hello[0]!['sessions'] as Json[])[0]!['model'] as Json)['model'];};
+    p.store.sessions.updateSession('s1',{state:'running'});
+    p.emit({method:'model/rerouted',params:{threadId:'thread-1',turnId:'turn-1',fromModel:'gpt-a',toModel:'gpt-b',reason:'highRiskCyberActivity'}});
+    expect(chip()).toBe('gpt-b');
+    // Codex reports the thread idle before it ends the turn.
+    p.store.sessions.updateSession('s1',{state:'idle'});
+    expect(chip()).toBe('gpt-a');
+    const result=await sendVia(p.service,{...p.body,choice:{model:{id:'gpt-b'}}});expect(result.status).toBe(200);
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',expect.any(String),'hello',[],undefined,expect.any(Function),{model:'gpt-b'}));
+  });
   it("keeps the chip's switch with a message an approval held just before dispatch, and carries it on the turn that takes the message",async()=>{
     const list={providers:[],models:[{harness:'codex',id:'gpt-b',label:'GPT B',coding:null,efforts:['low','high'],speeds:[],isDefault:true,from:'catalog',hidden:false,via:'sign-in'}]} as unknown as HarnessModels;
     const p=setup(undefined,undefined,{models:()=>({label:'Codex',list})});await p.service.poll();
