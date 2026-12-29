@@ -1125,7 +1125,7 @@ describe('a page that reaches two environments', () => {
     await rendered();
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'true']);
 
-    // Closing the panel keeps the project hidden, and the button has no dot: the line says what applies.
+    // Closing the panel keeps the project hidden, and the button has no dot, as no hidden work waits.
     await click('.filter-sheet .dialog-close');
     expect(boxes()).toEqual([]);
     expect(rows()).toEqual(['item:env-b/1']);
@@ -1296,8 +1296,8 @@ describe('a page that reaches two environments', () => {
 
     // The saved set goes whole, a key no machine reports included; the laptop, of an earlier build, takes no bind.
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']]]));
-    // Contoso, unchecked, has work waiting, which the line and Contoso's row say.
-    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.filter-line .project-waiting')?.getAttribute('aria-label')]).toEqual(['ACME', 'A hidden project has work waiting on you']);
+    // Contoso, unchecked, has work waiting, which the filter button and Contoso's row say.
+    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')]).toEqual(['ACME', 'Filter: A hidden project has work waiting on you']);
     await click('[data-action="list-search"]');
     expect(document.querySelector('.project-menu [data-value="contoso"] .project-waiting')).not.toBeNull();
 

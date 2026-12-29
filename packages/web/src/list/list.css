@@ -94,10 +94,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
 .list-header.sources-folded > :is(.header-sources, .header-separator) { position: absolute; top: 0; right: 0; visibility: hidden; pointer-events: none; }
 :where(html:not(.phone)) .more-menu:not(.folded) .more-source { display: none; }
-/* The bell, always there, with the unread dot while an action notice is there, on the icon's top-right corner, inside the button's own box, so the
-   button alone takes presses. */
-.notice-bell { position: relative;
-  & > .unread-dot { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
+/* The bell's unread dot while an action notice is there, and the filter button's amber dot while hidden work waits: on the icon's top-right corner,
+   inside the button's own box, so the button alone takes presses. */
+:is(.notice-bell, .search-toggle) { position: relative;
+  & > :is(.unread-dot, .project-waiting) { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
     @media (hover: none), (pointer: coarse) { top: 9px; right: 9px; }
   }
 }

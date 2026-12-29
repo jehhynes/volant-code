@@ -352,7 +352,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
   const parts = filterParts(filter);
   const waitingSources = search.waitingSources();
   const waitingIn = projectsHidden(projectsMenu).waiting ? 'project' : hiddenSources.some((one) => waitingSources.has(one)) ? 'source' : null;
-  /** What the filter line's amber dot says; null while no hidden project or source has work waiting. */
+  /** What the filter button's amber dot says; null while no hidden project or source has work waiting. */
   const waiting = waitingIn === null ? null : `A hidden ${waitingIn} has work waiting on you`;
   /** Runs a server command; its refusal shows in the toast. */
   const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<boolean> => {
@@ -461,7 +461,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
           {autoStart === null ? null : <AutoStartSwitch key={autoStart.projects.join(' ')} state={autoStart.state} set={setAutoStart(autoStart.projects)} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} local={local?.notices()} actLocal={local?.act} opened={local === undefined ? undefined : opened} now={now} act={act} dismiss={dismiss} />
-          <FilterButton {...filter} buttonRef={toggleButton} sheet={filterSheet} />
+          <FilterButton {...filter} waiting={waiting} buttonRef={toggleButton} sheet={filterSheet} />
           <button type="button" class="icon" data-action="list-new-session" data-tip="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
           </button>
@@ -498,7 +498,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
           )}
         </div>
       </div>
-      <FilterLine parts={parts} waiting={waiting} open={() => {
+      <FilterLine parts={parts} open={() => {
         // The button takes the focus back as the panel closes, as the line can be gone by then.
         toggleButton.current?.focus();
         toggleButton.current?.click();

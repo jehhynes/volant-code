@@ -457,11 +457,11 @@ describe('the list header', () => {
     expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('2 work items shown');
     await click('.search-toggle');
     expect(titles()).toEqual([['progress', ['Fix the inbox']], ['done', []]]);
-    // Work of the hidden source that waits on the operator puts the amber dot on the line, and none on the button.
+    // Work of the hidden source that waits on the operator puts the amber dot on the button, and none on the line.
     source.emit('list', { groups: [listGroup('blocked', [listRow(2, { source: 'desk', sourceKind: 'zoho', stripe: 'warning' })]), listGroup('progress', [listRow(1, { source: 'gh' })])] });
     await rendered();
-    expect(root.querySelector('.filter-line .project-waiting')?.getAttribute('aria-label')).toBe('A hidden source has work waiting on you');
-    expect(root.querySelector('.search-toggle .project-waiting, .search-toggle .unread-dot')).toBeNull();
+    expect(root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')).toBe('Filter: A hidden source has work waiting on you');
+    expect(root.querySelector('.filter-line .project-waiting')).toBeNull();
     await click('[data-action="filter-line-open"]');
     expect(root.querySelector('.source-filter-menu [data-value$=" desk"] .project-waiting')).not.toBeNull();
     // The search text stays and is named too.
@@ -469,7 +469,7 @@ describe('the list header', () => {
     await click('.search-toggle');
     expect(line()).toBe('“#1” · github');
     await click('[data-action="filter-line-clear"]');
-    expect(root.querySelector('.filter-line')).toBeNull();
+    expect(root.querySelector('.filter-line, .search-toggle .project-waiting')).toBeNull();
     expect(titles()).toHaveLength(2);
     expect(document.activeElement).toBe(root.querySelector('.search-toggle'));
     // One source leaves nothing to choose.

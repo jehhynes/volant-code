@@ -248,22 +248,25 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
 }
 
 /**
- * The filter's button and its panel. The button has no dot, as the filter line says what applies (operator decision 2026-12-28). On a phone the
- * panel is a sheet drawn into `sheet.host`, whose dialogs the page's layers take in on `sheet.sync`; without a host the sheet draws in place.
+ * The filter's button and its panel. The button has an amber dot, with `waiting` its reason, while hidden work waits on the operator; the filter
+ * line has none, as a dot there would seem to be about the project or source the line names (operator decision 2026-12-28). On a phone the panel
+ * is a sheet drawn into `sheet.host`, whose dialogs the page's layers take in on `sheet.sync`; without a host the sheet draws in place.
  */
-export function FilterButton({ buttonRef, sheet, ...filter }: FilterProps & { buttonRef: Ref<HTMLButtonElement>; sheet?: { host: HTMLElement; sync(): void } | undefined }) {
+export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterProps & { buttonRef: Ref<HTMLButtonElement>; waiting: string | null; sheet?: { host: HTMLElement; sync(): void } | undefined }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const phone = isPhone();
   const inSheet = phone && sheetOpen;
   const sync = sheet?.sync;
+  const title = waiting === null ? 'Filter' : `Filter: ${waiting}`;
   const button = {
     look: 'icon',
     class: 'search-toggle',
     action: 'list-search',
     popup: 'dialog',
-    title: 'Filter',
-    name: 'Filter',
+    title,
+    name: title,
     icon: 'filter',
+    after: waiting === null ? null : <span class="project-waiting" aria-hidden="true"></span>,
     buttonRef,
   } as const;
 
@@ -300,8 +303,8 @@ export function FilterButton({ buttonRef, sheet, ...filter }: FilterProps & { bu
   );
 }
 
-/** The line under the header while a filter applies: what applies, which a press opens the panel to change, and × to clear it all; an amber dot, with `waiting` its reason, while hidden work waits on the operator. */
-export function FilterLine({ parts, waiting, open, clear }: { parts: readonly string[]; waiting: string | null; open(): void; clear(): void }) {
+/** The line under the header while a filter applies: what applies, which a press opens the panel to change, and × to clear it all. */
+export function FilterLine({ parts, open, clear }: { parts: readonly string[]; open(): void; clear(): void }) {
   if (parts.length === 0) {
     return null;
   }
@@ -313,7 +316,6 @@ export function FilterLine({ parts, waiting, open, clear }: { parts: readonly st
       <button type="button" class="filter-line-open" data-action="filter-line-open" data-tip={text} aria-label={`Change the filters: ${text}`} onClick={open}>
         <span class="codicon codicon-filter" aria-hidden="true"></span>
         <span class="filter-line-text">{text}</span>
-        {waiting === null ? null : <span class="project-waiting" data-tip={waiting} aria-label={waiting}></span>}
       </button>
       <button type="button" class="icon" data-action="filter-line-clear" data-tip="Clear all filters" aria-label="Clear all filters" onClick={clear}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
