@@ -159,8 +159,8 @@ function CheckList({ name, class: own, children }: { name: string; class: string
   );
 }
 
-/** The panel's content; `focus` gives the search box the focus as it opens, which on a phone would raise the keyboard over the sheet. */
-function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, focus }: FilterProps & { focus: boolean }) {
+/** The panel's search box, time range, projects and sources; `focus` gives the search box the focus as it opens, which on a phone would raise the keyboard over the sheet. */
+function FilterFields({ search, sources, hiddenSources, projects, focus }: FilterProps & { focus: boolean }) {
   const box = useRef<HTMLInputElement>(null);
   const searched = search.get();
   const waiting = search.waitingSources();
@@ -225,24 +225,25 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
           <SourceRows search={search} sources={sources} hidden={hiddenSources} waiting={waiting} />
         </CheckList>
       )}
-      <div class="filter-foot">
-        <span role="status">{searched.more ? t('list.filter.shownMore.status', { shown }) : t('list.filter.shown.status', { count: shown })}</span>
-        <button
-          type="button"
-          class="link"
-          data-action="filter-clear"
-          disabled={filterParts({ search, sources, hiddenSources, projects }).length === 0}
-          onClick={(event) => {
-            clear();
-            // The button turns off, so the focus stays in the panel or the sheet.
-            if (focus) box.current?.focus();
-            else event.currentTarget.closest('.dialog')?.querySelector<HTMLElement>('.dialog-close')?.focus();
-          }}
-        >
-          {t('list.filter.clearAll.label')}
-        </button>
-      </div>
     </>
+  );
+}
+
+/** Clears every filter, and turns off as none applies: `refocus` then keeps the focus in the panel or the sheet. */
+function ClearAll({ class: look, refocus, ...filter }: FilterProps & { class: string; refocus(button: HTMLElement): void }) {
+  return (
+    <button
+      type="button"
+      class={look}
+      data-action="filter-clear"
+      disabled={filterParts(filter).length === 0}
+      onClick={(event) => {
+        filter.clear();
+        refocus(event.currentTarget);
+      }}
+    >
+      {t('list.filter.clearAll.label')}
+    </button>
   );
 }
 
@@ -254,6 +255,8 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
 export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterProps & { buttonRef: Ref<HTMLButtonElement>; waiting: string | null; sheet?: { host: HTMLElement; sync(): void } | undefined }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const phone = isPhone();
+  const { shown, search } = filter;
+  const { more } = search.get();
   const inSheet = phone && sheetOpen;
   const sync = sheet?.sync;
   const title = waiting === null ? t('list.filter.open.label') : t('list.filter.openWaiting.label', { why: waiting });
@@ -280,7 +283,11 @@ export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterPro
       <MenuButton {...button} attrs={{ 'data-key': 'filter' }}>
         {() => (
           <div class="glass menu filter-panel" role="dialog" aria-label={t('common.filters.label')}>
-            <FilterPanel {...filter} focus />
+            <FilterFields {...filter} focus />
+            <div class="filter-foot">
+              <span role="status">{more ? t('list.filter.shownMore.status', { shown }) : t('list.filter.shown.status', { count: shown })}</span>
+              <ClearAll {...filter} class="link" refocus={(from) => from.closest('.filter-panel')?.querySelector<HTMLElement>('.search-box')?.focus({ preventScroll: true })} />
+            </div>
           </div>
         )}
       </MenuButton>
@@ -288,9 +295,18 @@ export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterPro
   }
 
   const shut = (): void => setSheetOpen(false);
+  // Each choice applies as it is made, so the sheet's button only closes it, and its count shows that the choices apply (operator decision 2026-12-29).
+  const buttons = (
+    <>
+      <ClearAll {...filter} class="dialog-button" refocus={(from) => from.closest('.dialog')?.querySelector<HTMLElement>('.dialog-close')?.focus()} />
+      <button type="button" class="dialog-button primary" data-action="filter-show" onClick={shut}>
+        {more ? t('list.filter.showMore.label', { shown }) : t('list.filter.show.label', { count: shown })}
+      </button>
+    </>
+  );
   const frame = !inSheet ? null : (
-    <ModalFrame title={t('common.filters.label')} titleId="list-filters-title" dismiss={shut} escape={shut} close focus=".dialog-close" wide="filter-sheet">
-      <FilterPanel {...filter} focus={false} />
+    <ModalFrame title={t('common.filters.label')} titleId="list-filters-title" dismiss={shut} escape={shut} close focus=".dialog-close" wide="filter-sheet" buttons={buttons}>
+      <FilterFields {...filter} focus={false} />
     </ModalFrame>
   );
 

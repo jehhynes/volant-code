@@ -2117,6 +2117,8 @@ export interface Messages {
   'list.filter.range.label': null;
   'list.filter.search.label': null;
   'list.filter.search.placeholder': null;
+  'list.filter.show.label': { count: number };
+  'list.filter.showMore.label': { shown: string | number };
   'list.filter.shown.status': { count: number };
   'list.filter.shownMore.status': { shown: string | number };
   'list.filter.someSources.label': { all: string | number; checked: string | number };

@@ -454,7 +454,7 @@ describe('the list header', () => {
     expect(boxes().map((one) => [one.getAttribute('aria-checked'), one.getAttribute('aria-disabled')])).toEqual([['true', 'true'], ['false', 'false']]);
     // The only checked source shows by its name.
     expect(line()).toBe('github');
-    expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('2 work items shown');
+    expect(root.querySelector('[data-action="filter-show"]')?.textContent).toBe('Show 2 work items');
     await click('.search-toggle');
     expect(titles()).toEqual([['progress', ['Fix the inbox']], ['done', []]]);
     // Work of the hidden source that waits on the operator puts the amber dot on the button, and none on the line.
@@ -497,7 +497,7 @@ describe('the list header', () => {
     await vi.waitFor(() => expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "refund badge" from the selected sources in the last month.'));
     expect(titles()).toEqual([]);
     expect(root.querySelector('.filter-line-text')?.textContent).toBe('"refund badge" · Last month · 0 of 1 sources');
-    expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('0 work items shown');
+    expect(root.querySelector('[data-action="filter-show"]')?.textContent).toBe('Show 0 work items');
     // Checking it shows its rows.
     act(() => root.querySelector<HTMLElement>('[data-action="source-check"]')!.click());
     await rendered();
@@ -519,7 +519,7 @@ describe('the list header', () => {
     expect(titles()).toEqual([]);
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for "refund" from the selected sources in the results returned.');
     expect(root.querySelector('.search-note')?.textContent).toBe('Showing finished work back to October 3, 2026');
-    expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('0+ work items shown');
+    expect(root.querySelector('[data-action="filter-show"]')?.textContent).toBe('Show 0+ work items');
     // Show more finds only the hidden source's rows again: the date moves.
     answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { search: 'refund', project: 'p', source: 'desk', sourceKind: 'zoho' })], more: false, through: 0 } };
     await click('[data-action="list-search-more"]');

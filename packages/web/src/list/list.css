@@ -60,6 +60,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :is(.filter-list, .project-menu) > .menu-heading:first-child { margin-top: 0; border-top: none; }
 .filter-foot { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--vc-space) * 2); padding-top: calc(var(--vc-space) * 2); border-top: 1px solid var(--vc-menu-separator); color: var(--vc-muted); }
 .filter-list > .menu-heading { padding-left: var(--vc-row-padding-x); }
+/* The sheet's main button takes the width Clear all leaves. */
+.filter-sheet > .dialog-foot { flex-wrap: nowrap;
+  & > .primary { flex: 1; }
+}
 /* The field around the box shows the focus, in a dialog too. */
 .filter-sheet .search-field .search-box:focus-visible { outline: none; box-shadow: none; }
 /* Under the header while a filter applies. */

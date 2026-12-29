@@ -283,7 +283,10 @@ describe('the page in use', () => {
     await click('[data-action="filter-clear"]');
     expect(root.querySelector('.filter-line')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.filter-sheet .dialog-close'));
-    await click('.filter-sheet .dialog-close');
+    // The sheet's main button names how many work items the filters leave, and closes the sheet.
+    expect(root.querySelector('.filter-sheet .dialog-foot .primary')?.textContent).toMatch(/^Show \d+ work items?$/);
+    await click('[data-action="filter-show"]');
+    expect(root.querySelector('.filter-sheet')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.search-toggle'));
     page.close();
   });
