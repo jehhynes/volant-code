@@ -13,12 +13,16 @@ import { withinTest } from '../../../../../tools/vitest-wait.js';
 const run = (command: string, args: readonly string[]): Promise<{ code: number; stdout: string }> =>
   new Promise((done) => execFile(command, args, { timeout: 30_000 }, (error, stdout, stderr) => done({ code: error === null ? 0 : typeof error.code === 'number' ? error.code : 1, stdout: `${stdout}${stderr}` })));
 
-/** A stand-in server.js: records each run by its command, and as `supervise` keeps running, as the supervisor does, until launchd ends it. */
+/**
+ * A stand-in server.js: records each run by its command, and its PATH. As `supervise` it keeps running, as the supervisor does, until launchd
+ * ends it, and takes a moment to exit, so launchd still has the job when `bootout` answers.
+ */
 const BUNDLE = [
   "const { writeFileSync } = require('node:fs');",
   "const home = process.argv.find((arg) => arg.startsWith('--home='))?.slice('--home='.length);",
+  "writeFileSync(`${home}/.volant/ran-${process.argv[2]}-path`, process.env.PATH);",
   "writeFileSync(`${home}/.volant/ran-${process.argv[2]}`, String(process.pid));",
-  "if (process.argv[2] === 'supervise') setInterval(() => {}, 1_000);",
+  "if (process.argv[2] === 'supervise') { setInterval(() => {}, 1_000); process.on('SIGTERM', () => setTimeout(() => process.exit(0), 200)); }",
   '',
 ].join('\n');
 
@@ -89,6 +93,23 @@ describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER
 
     rmSync(temp, { recursive: true, force: true });
   });
+
+  it('loads the new supervisor agent over a running one', async () => {
+    const ran = join(volantFolderOf(entry.home), 'ran-supervise');
+    const off = { login: null, link: null, supervisor: null, supervising: false };
+    const path = `/reloaded:${deps.env['PATH']}`;
+
+    expect(await applySteps(macAutostart.onSteps(entry, deps, off), deps)).toBeNull();
+    await expect.poll(() => existsSync(ran), withinTest()).toBe(true);
+
+    const first = Number(readFileSync(ran, 'utf8'));
+    const again = { ...deps, env: { PATH: path } };
+
+    expect(await applySteps(macAutostart.onSteps(entry, again, off), again)).toBeNull();
+    // Only the new definition has this PATH, so launchd did not just start the old one again.
+    await expect.poll(() => readFileSync(`${ran}-path`, 'utf8'), withinTest()).toBe(path);
+    expect(alive(first)).toBe(false);
+  }, 120_000);
 
   it('loads the supervisor agent, opens a volant: link through the link app, reads both back and unloads them', async () => {
     const ran = (command: string) => join(volantFolderOf(entry.home), `ran-${command}`);

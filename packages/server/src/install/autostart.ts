@@ -285,6 +285,12 @@ export async function refreshAutostartPath(cli: AutostartCli): Promise<string | 
     return `Autostart keeps its old PATH, because part of autostart is off or starts another server. To turn on every part with this terminal's PATH, run: node "${cli.bundle}" autostart on`;
   }
 
+  const refused = system.refuse?.(cli) ?? null;
+
+  if (refused !== null) {
+    return `Autostart keeps its old PATH: ${refused}.`;
+  }
+
   // As lingering already, so the steps neither turn it on nor record that they did.
   const kept: AutostartState = linger === undefined ? state : { ...state, linger: { on: true, ours: linger.ours } };
 

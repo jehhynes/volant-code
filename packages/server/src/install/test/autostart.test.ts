@@ -658,6 +658,8 @@ describe('server.js autostart on macOS', () => {
       [LSREGISTER, '-f', app],
       // launchctl's answer for a job that is not loaded counts as done.
       ['/bin/launchctl', 'bootout', `gui/501/${label}`],
+      // bootout answers before launchd has removed the job, and bootstrap fails until then.
+      ['/bin/sh', '-c', expect.stringContaining('/bin/launchctl print "$0"'), `gui/501/${label}`],
       ['/bin/launchctl', 'bootstrap', 'gui/501', unit],
     ]);
     expect(supervising.stops).toEqual([supervisorAddress(HOME, 'darwin')]);
@@ -717,6 +719,21 @@ describe('server.js autostart on macOS', () => {
     expect(err.join('')).toContain('failed with exit code 5: Bootstrap failed: 5: Input/output error');
   });
 
+  it('keeps the entries as they are when root restarts the server, and says why', async () => {
+    const runs: string[][] = [];
+    const { cli } = mac(runs);
+    const login = join(osHome, 'Library', 'LaunchAgents', `${supervisorName(ENTRY, osHome, 'darwin').replace('.supervisor.', '.start.')}.plist`);
+
+    expect(await runAutostart(['on'], cli)).toBe(0);
+
+    const before = readFileSync(login, 'utf8');
+
+    runs.length = 0;
+    expect(await refreshAutostartPath({ ...cli, uid: 0, env: { PATH: '/new/bin' } })).toBe('Autostart keeps its old PATH: autostart belongs to the user who logs in, not to root. Run the command again without sudo.');
+    expect(runs).toEqual([]);
+    expect(readFileSync(login, 'utf8')).toBe(before);
+  });
+
   it('leaves the link app in place when rebuilding it fails before the move', async () => {
     const runs: string[][] = [];
     const { cli } = mac(runs);
@@ -754,10 +771,11 @@ describe('server.js autostart on macOS', () => {
     expect(linkScript(ENTRY, undefined)).toContain(`do shell script "\\"${NODE_MAC}\\"`);
   });
 
-  it('refuses a path the shell command would need escaped, and an unknown user ID, changing nothing', async () => {
+  it('refuses a path the shell command would need escaped, an unknown user ID and root, changing nothing', async () => {
     for (const [overrides, message] of [
       [{ home: '/Users/$me', bundle: '/Users/$me/.volant/server.js' }, 'holds a character the login start cannot quote safely'],
       [{ uid: undefined }, 'Refused: the user ID is unknown, so the agents cannot be loaded into its launchd domain.\n'],
+      [{ uid: 0 }, 'Refused: autostart belongs to the user who logs in, not to root. Run the command again without sudo.\n'],
     ] as const) {
       const runs: string[][] = [];
       const { cli, err } = mac(runs, overrides);

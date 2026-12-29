@@ -14,6 +14,12 @@ export const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Fra
 /** launchctl's exit codes for a job that is not loaded: 3, No such process, and 113, Could not find specified service. */
 export const NOT_LOADED = [3, 113];
 
+/**
+ * Waits until launchd no longer has the job `$0`. `bootout` answers before launchd has removed the job, and `bootstrap` fails until then. Any
+ * other answer of `launchctl print` is asked again, until the run's time limit.
+ */
+const WAIT_UNLOADED = `while :; do ${LAUNCHCTL} print "$0" >/dev/null 2>&1; case $? in ${NOT_LOADED.join('|')}) exit 0;; esac; /bin/sleep 0.1; done`;
+
 /** The `volant:` link app's bundle ID; one per user, as Linux's link entry is. */
 export const LINK_BUNDLE_ID = `${LAUNCHD_PREFIX}.link`;
 export const LINK_NAME = 'Volant Code Link';
@@ -137,7 +143,12 @@ export const macAutostart: AutostartSystem = {
   platform: 'darwin',
   supervisorLabel: (name) => `launchd agent ${name}`,
   supervisorKind: 'supervisor agent',
-  refuse: (deps) => (deps.uid === undefined ? 'the user ID is unknown, so the agents cannot be loaded into its launchd domain' : null),
+  refuse: (deps) => {
+    if (deps.uid === undefined) return 'the user ID is unknown, so the agents cannot be loaded into its launchd domain';
+
+    // sudo keeps the user's HOME, so root would write files there that the user cannot replace.
+    return deps.uid === 0 ? 'autostart belongs to the user who logs in, not to root. Run the command again without sudo' : null;
+  },
   async state(entry, deps) {
     const paths = macPaths(entry, deps);
 
@@ -180,6 +191,7 @@ export const macAutostart: AutostartSystem = {
       // The job is unloaded and its supervisor stopped, so the new definition's supervisor takes the lock rather than exiting beside the old.
       { kind: 'run', command: LAUNCHCTL, args: ['bootout', `${domain(deps)}/${label}`], ok: NOT_LOADED },
       { kind: 'stop-supervisor', address: supervisorAddress(entry.home, 'darwin') },
+      { kind: 'run', command: '/bin/sh', args: ['-c', WAIT_UNLOADED, `${domain(deps)}/${label}`] },
       { kind: 'run', command: LAUNCHCTL, args: ['bootstrap', domain(deps), paths.supervisor] },
     ];
   },
