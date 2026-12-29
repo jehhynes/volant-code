@@ -7,6 +7,7 @@ import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import { t } from '../language/pageTexts.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from './tabSets.js';
@@ -173,7 +174,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     canInstallExtension({
       userAgent: navigator.userAgent,
       userAgentData: (navigator as Navigator & BrowserIdentity).userAgentData,
-      ...(typeof window.matchMedia === 'function' ? { finePointer: window.matchMedia('(any-pointer: fine)').matches } : {}),
+      ...(typeof window.matchMedia === 'function' ? { finePointer: window.matchMedia('(any-pointer: fine)').matches } : {}), // not UI text: a media query
     });
   const tabs = linksSlice(ports.store, ports.linkKinds);
   /** Whether the extension's host shows this page: only its frame may frame the page, and only while embedded link tabs are enabled (`frame-ancestors`). */
@@ -407,7 +408,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   window.addEventListener('pagehide', () => iframe.configure(false), { signal });
   window.addEventListener('pageshow', () => { if (tabs.atLoad() === owners.settings.iframeBrowser()) iframe.configure(embedding()); }, { signal });
   /** Opens Volant Code in the extension's host; an older extension, which refuses a launch with no link, is not asked. */
-  const launchHost = (): Promise<string | null> => (tabs.hostLaunch() ? iframe.launch() : Promise.resolve('Update the Volant Code extension and reload it, then retry.'));
+  const launchHost = (): Promise<string | null> => (tabs.hostLaunch() ? iframe.launch() : Promise.resolve(t('tabs.extension.old.error')));
   const iframePlace = setInterval(() => reportFrames(), PLACE_MS);
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 

@@ -1,5 +1,4 @@
-// The page's text is in packages/shared/src/language (docs/architecture.md § UI text), so text written in its code fails here, but in the
-// folders not converted yet (`NOT_CONVERTED`):
+// The page's text is in packages/shared/src/language (docs/architecture.md § UI text), so text written in its code fails here:
 // JSX text; a text attribute, prop or property (`TEXT_NAMES`); showToast's first argument; and any other string that starts with a capitalized
 // word or holds two words in a row, but for codes, such as class names, and strings that code compares or logs. A single word in lower case is
 // not found outside a text name: the pseudo-language tests find one that shows.
@@ -9,8 +8,6 @@ import { pathToFileURL } from 'node:url';
 import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
-/** The folders and files of src whose text is not in the language files yet. Take one off when its text is; add none, so a new folder is checked. */
-const NOT_CONVERTED = ['console', 'plugins', 'tabs'];
 /** What marks a string on its line that is no UI text though it reads as one, with the reason. */
 const MARK = /\/\/ not UI text: \S/;
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
@@ -125,7 +122,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const path = join(entry.parentPath, entry.name);
     const name = relative(src, path).replaceAll('\\', '/');
 
-    if (!entry.isFile() || !/\.tsx?$/.test(name) || name.split('/').includes('test') || NOT_CONVERTED.some((one) => name === one || name.startsWith(`${one}/`))) continue;
+    if (!entry.isFile() || !/\.tsx?$/.test(name) || name.split('/').includes('test')) continue;
     for (const at of codeTexts(name, readFileSync(path, 'utf8'))) found.push(`src/${name}:${at}`);
   }
 

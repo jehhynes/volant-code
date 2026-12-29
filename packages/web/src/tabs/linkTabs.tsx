@@ -1,5 +1,6 @@
 // The embedded link tabs' kind: a tab per link while the page has them, else the Browser tab, and the
 // Browser pane the extension's frame shows in (iframeBrowser.ts).
+import { t } from '../language/pageTexts.js';
 import type { IframeBrowser } from './iframeBrowser.js';
 import type { FrameLink } from './linkTab.js';
 import { SourceLogo } from '../list/listHeader.js';
@@ -36,7 +37,7 @@ function LinkTab({ link, selected, icons, input }: { link: FrameLink; selected: 
   return (
     <span class={`tab artifact-tab link-tab${selected ? ' selected' : ''}`} role="presentation">
       <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} data-tip={linkTip(link)} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
-      <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={`Close ${link.name}`} data-tip="Close" tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
+      <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={t('common.closeItem.label', { name: link.name })} data-tip={t('common.close.label')} tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
     </span>
   );
 }
@@ -60,7 +61,7 @@ export function linksStrip(input: LinksStripInput): StripKind {
       const links = input.links();
 
       if (links === undefined) {
-        return input.browser() ? [fixedTab('browser', 'Browser', 'globe', context, FIT_REST)] : [];
+        return input.browser() ? [fixedTab('browser', t('tabs.browser.tab.label'), 'globe', context, FIT_REST)] : [];
       }
 
       return links.map((link): TabView => {

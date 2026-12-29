@@ -7,6 +7,7 @@
  * off, so a pointer over it never types, and the terminal's own answers to the program's queries are never sent.
  */
 
+import type { PlainKey, Texts } from '@volant/shared/language/texts';
 import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
 import { lightScheme } from '../shell/scheme.js';
 import { onThemeChange } from '../shell/appearance.js';
@@ -50,6 +51,8 @@ export interface TermOptions {
 }
 
 export interface ConsoleOptions {
+  /** The page's texts: the console's own script holds no language. */
+  t: Texts['t'];
   /** The console stream's URL, with the page key and the session. */
   url: string;
   EventSource: new (url: string, init?: EventSourceInit) => EventSource;
@@ -96,7 +99,7 @@ export const FLING_WINDOW_MS = 100;
 export const FLING_DECAY = 0.995;
 export const FLING_STOP = 0.05;
 /** The fonts the console draws with: VS Code's editor font. */
-const FONT_FAMILY = 'Consolas, "Courier New", monospace';
+const FONT_FAMILY = 'Consolas, "Courier New", monospace'; // not UI text: fonts
 
 /** The modes of a DECSET the console lets through: all but the report modes. */
 export function keptModes(params: ReadonlyArray<number | number[]>): number[] {
@@ -123,19 +126,19 @@ export function fittedSize(width: number, height: number, cell: { width: number;
 }
 
 /**
- * The keys a phone's on-screen keyboard lacks, on the bar over it while the console types on a touch screen: each key's label, its codicon
- * if it has one, its name for a screen reader, and what it sends. An arrow's `ESC [` becomes `ESC O` in application cursor mode. Ctrl
+ * The keys a phone's on-screen keyboard lacks, on the bar over it while the console types on a touch screen: the keys of
+ * each key's label and of its name for a screen reader, its codicon if it has one, and what it sends. An arrow's `ESC [` becomes `ESC O` in application cursor mode. Ctrl
  * is no key of its own: it holds Ctrl down for the next key, from the bar or the keyboard.
  */
-export const CONSOLE_KEYS: ReadonlyArray<{ id: string; label: string; icon?: string; name: string; data?: string }> = [
-  { id: 'esc', label: 'Esc', name: 'Escape', data: '\u001b' },
-  { id: 'tab', label: 'Tab', name: 'Tab', data: '\t' },
-  { id: 'shift-tab', label: '⇧Tab', name: 'Shift+Tab', data: '\u001b[Z' },
-  { id: 'ctrl', label: 'Ctrl', name: 'Ctrl for the next key' },
-  { id: 'left', label: '', icon: 'arrow-left', name: 'Left', data: '\u001b[D' },
-  { id: 'up', label: '', icon: 'arrow-up', name: 'Up', data: '\u001b[A' },
-  { id: 'down', label: '', icon: 'arrow-down', name: 'Down', data: '\u001b[B' },
-  { id: 'right', label: '', icon: 'arrow-right', name: 'Right', data: '\u001b[C' },
+export const CONSOLE_KEYS: ReadonlyArray<{ id: string; label?: PlainKey; icon?: string; tip: PlainKey; data?: string }> = [
+  { id: 'esc', label: 'console.key.esc.label', tip: 'console.key.esc.tip', data: '\u001b' },
+  { id: 'tab', label: 'console.key.tab.label', tip: 'console.key.tab.tip', data: '\t' },
+  { id: 'shift-tab', label: 'console.key.shiftTab.label', tip: 'console.key.shiftTab.tip', data: '\u001b[Z' },
+  { id: 'ctrl', label: 'console.key.ctrl.label', tip: 'console.key.ctrl.tip' },
+  { id: 'left', icon: 'arrow-left', tip: 'console.key.left.tip', data: '\u001b[D' },
+  { id: 'up', icon: 'arrow-up', tip: 'console.key.up.tip', data: '\u001b[A' },
+  { id: 'down', icon: 'arrow-down', tip: 'console.key.down.tip', data: '\u001b[B' },
+  { id: 'right', icon: 'arrow-right', tip: 'console.key.right.tip', data: '\u001b[C' },
 ];
 
 /**
@@ -184,6 +187,7 @@ const INPUT_EVENTS = ['keydown', 'keypress', 'paste', 'input', 'compositionend']
 
 /** Mounts the console in `host` and opens its stream. */
 export function mountConsole(host: HTMLElement, createTerm: (options: TermOptions) => ConsoleTerm, options: ConsoleOptions): MountedConsole {
+  const { t } = options;
   // Built from nodes rather than HTML: the console's bundle stays without Preact, and nothing it shows is markup.
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, attributes: Record<string, string> = {}): HTMLElementTagNameMap[K] => {
     const node = document.createElement(tag);
@@ -193,22 +197,22 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     return node;
   };
   // No bar above the screen: the focus border alone shows that it types.
-  const screen = element('div', 'console-screen', { role: 'group', 'aria-label': 'Session console' });
+  const screen = element('div', 'console-screen', { role: 'group', 'aria-label': t('console.screen.label') });
   const foot = element('div', 'console-foot');
   const note = element('p', 'console-note', { role: 'alert' });
   const reconnect = element('button', 'console-reconnect', { type: 'button' });
   // The keys bar: console.css shows it only on a touch screen while the console types. Its buttons never take the focus, so the textarea keeps it
   // and the on-screen keyboard stays open.
-  const keysBar = element('div', 'console-keys', { role: 'toolbar', 'aria-label': 'Terminal keys' });
+  const keysBar = element('div', 'console-keys', { role: 'toolbar', 'aria-label': t('console.keys.label') });
   const keyButtons = new Map<string, HTMLButtonElement>();
 
   for (const key of CONSOLE_KEYS) {
-    const button = element('button', `console-key key-${key.id}`, { type: 'button', tabindex: '-1', 'aria-label': key.name, 'data-tip': key.name, 'data-key': key.id });
+    const button = element('button', `console-key key-${key.id}`, { type: 'button', tabindex: '-1', 'aria-label': t(key.tip), 'data-tip': t(key.tip), 'data-key': key.id }); // not UI text: class names
 
     if (key.icon !== undefined) {
-      button.append(element('span', `codicon codicon-${key.icon}`, { 'aria-hidden': 'true' }));
-    } else {
-      button.textContent = key.label;
+      button.append(element('span', `codicon codicon-${key.icon}`, { 'aria-hidden': 'true' })); // not UI text: class names
+    } else if (key.label !== undefined) {
+      button.textContent = t(key.label);
     }
 
     if (key.data === undefined) {
@@ -220,7 +224,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   }
 
   reconnect.hidden = true;
-  reconnect.textContent = 'Reconnect';
+  reconnect.textContent = t('console.reconnect.label');
   note.hidden = true;
   foot.hidden = true;
   foot.append(note, reconnect);
@@ -731,6 +735,9 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     return fittedSize(width, height, measure());
   };
 
+  /** The error of the keys refused last, which goes once keys are typed again. */
+  let notTyped: string | null = null;
+
   async function flush(): Promise<void> {
     if (sending || disposed || (pending === '' && !sizeWanted)) {
       return;
@@ -764,8 +771,8 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       const dropped = data.length + pending.length;
 
       pending = '';
-      error = `Not typed: ${why}${dropped === 0 ? '' : ` ${dropped} character${dropped === 1 ? ' was' : 's were'} not typed.`}`;
-    } else if (error?.startsWith('Not typed: ') === true) {
+      error = notTyped = dropped === 0 ? t('console.notTyped.error', { why }) : t('console.notTypedDropped.error', { why, count: dropped });
+    } else if (error !== null && error === notTyped) {
       error = null;
     }
 
@@ -911,7 +918,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       const map = readLightColors(data['lightColors']);
 
       if (map === null) {
-        end('The console received invalid terminal colors.');
+        end(t('console.colorsInvalid.error'));
         return;
       }
 
@@ -935,15 +942,15 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     on('replayed', () => drawState());
     on('exited', (data) => {
       term.write(colors?.flush() ?? '');
-      term.write(`\r\n\u001b[2m[The session exited with code ${String(data['exitCode'])}.]\u001b[0m\r\n`);
-      end('The session exited.');
+      term.write(`\r\n\u001b[2m${t('console.exitedCode.note', { code: String(data['exitCode']) })}\u001b[0m\r\n`);
+      end(t('console.exited.note'));
     });
-    on('closed', (data) => end(typeof data['error'] === 'string' ? data['error'] : 'The console closed.'));
-    on('unavailable', (data) => end(String(data['reason'] ?? 'The session has no console.')));
+    on('closed', (data) => end(typeof data['error'] === 'string' ? data['error'] : t('console.closed.note')));
+    on('unavailable', (data) => end(String(data['reason'] ?? t('console.none.note'))));
     // The browser would open the stream again by itself and replay the screen over it; the operator reconnects instead.
     own.addEventListener('error', () => {
       if (source === own) {
-        end('The console lost its connection to the server.');
+        end(t('console.lost.error'));
       }
     });
     drawState();

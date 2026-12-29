@@ -1,3 +1,4 @@
+import { t } from '../../language/pageTexts.js';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
@@ -184,6 +185,7 @@ function mounted(type: ConsoleOptions['type'] = async () => null, init?: EventSo
       return term;
     },
     {
+      t,
       url: '/v1/conversation/console?pageKey=pk&sessionId=s',
       EventSource: FakeSource as unknown as typeof EventSource,
       ...(init === undefined ? {} : { init }),

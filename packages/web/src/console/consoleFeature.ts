@@ -3,6 +3,7 @@
 import { h } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
+import { t } from '../language/pageTexts.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
@@ -112,7 +113,7 @@ export function consoleFeature(
 
     host.className = 'console';
     host.dataset['console'] = id;
-    host.append(emptyLine('Loading the console…'));
+    host.append(emptyLine(t('console.loading.status')));
     void load().then((module) => {
       if (screen.ended) {
         return;
@@ -124,19 +125,20 @@ export function consoleFeature(
       }
 
       if (module === null) {
-        host.replaceChildren(emptyLine('The console could not be loaded. Reload the page to try again.'));
+        host.replaceChildren(emptyLine(t('console.loadFailed.error')));
         return;
       }
 
       host.replaceChildren();
       screen.mounted = module.mount(host, {
+        t,
         url: environmentUrl(pageKey.environment, `/v1/conversation/console?pageKey=${encodeURIComponent(pageKey.value)}&sessionId=${encodeURIComponent(sessionId)}`),
         EventSource: ports.EventSource,
         ...(streamInit(pageKey.environment) === undefined ? {} : { init: streamInit(pageKey.environment)! }),
         type: async (data, size) => {
           const answer = await call(ports.post, CONSOLE_INPUT, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), sessionId, launch, data, ...size });
 
-          return 'value' in answer ? null : String(answer.failed.body['error'] ?? `The keys were not sent to the session (status ${answer.failed.status}).`);
+          return 'value' in answer ? null : String(answer.failed.body['error'] ?? t('console.keysNotSent.error', { status: String(answer.failed.status) }));
         },
         copy: (text) => void copyText(text),
       });
@@ -178,7 +180,7 @@ export function consoleFeature(
     const why = consoleNote(current);
 
     if (why !== null || current === null || key === null) {
-      return h('p', { class: 'empty' }, why ?? 'Connecting to the server…');
+      return h('p', { class: 'empty' }, why ?? t('app.connection.connecting.status'));
     }
 
     const id = `${keyText(key)} ${session.scope()?.scopeGen ?? ''} ${current.id} ${current.launch ?? ''}`;

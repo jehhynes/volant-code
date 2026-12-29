@@ -2,6 +2,7 @@ import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
 import type { FrameControls, FrameHole, FrameLayers, FrameReport, FrameStep, PageMessage } from '@volant/shared/routes/embedding';
+import { t } from '../language/pageTexts.js';
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkOwner, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
@@ -190,7 +191,7 @@ export class IframeBrowser {
     if (this.#hosted && sites !== this.#sites()) { void this.renew(); return; }
     this.#requestedSites = sites;
     const ok = reply?.ok === true;
-    this.deps.tabs.answered(ok, ok ? '' : String(reply?.error ?? 'Install the Volant Code browser extension in this browser, then select Retry.'));
+    this.deps.tabs.answered(ok, ok ? '' : String(reply?.error ?? t('tabs.extension.install.error')));
     this.#settleVisits(ok);
   }
   /**
@@ -291,9 +292,9 @@ export class IframeBrowser {
   async launch(): Promise<string | null> {
     try {
       const answer = (await this.deps.send({ type: 'iframe-launch', workItemId: null, url: null })) as { ok?: unknown; error?: unknown } | null;
-      return answer?.ok === true ? null : String(answer?.error ?? 'Could not reach the extension. Reload it in the browser\'s extensions page, then retry.');
+      return answer?.ok === true ? null : String(answer?.error ?? t('tabs.extension.unreachable.error'));
     } catch {
-      return 'Could not reach the extension. Reload it in the browser\'s extensions page, then retry.';
+      return t('tabs.extension.unreachable.error');
     }
   }
   /** Where the website frame's slot lies on the page, while it is in the page, for the layers that would draw under the sibling frame. */

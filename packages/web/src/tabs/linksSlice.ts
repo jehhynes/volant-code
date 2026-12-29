@@ -4,6 +4,7 @@ import { FRAME_ZOOMS } from '@volant/shared/routes/embedding';
 import type { FrameControls } from '@volant/shared/routes/embedding';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import { t } from '../language/pageTexts.js';
 import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import { frameItem, frameLink, frameLinks, frameUrl } from './linkTab.js';
@@ -13,7 +14,6 @@ import type { FrameLink, LinkOwner, LinkSet } from './linkTab.js';
 const LINK_SETS_KEPT = 30;
 /** Each site's page zoom, by host, on this device; none for 100%. */
 const ZOOMS_KEY = 'volant.linkZooms';
-const CONNECTING = 'Connecting to the browser extension…';
 
 /** A work item, and the link of it, the extension's host asked the page to show (`volant-iframe-select`). */
 export interface HostSelection {
@@ -119,7 +119,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
   const slice = store.own<'links', Links>('links', {
     followed: NONE,
     kept: new Map(),
-    extension: { ready: false, available: false, note: CONNECTING, reload: false },
+    extension: { ready: false, available: false, note: t('tabs.browser.connecting.status'), reload: false },
     asking: false,
     zooms: keptZooms(),
     embedded: false,
@@ -313,7 +313,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
 
     // ---- Commands: the extension ----
     /** Embedded tabs were turned on or off: the extension is asked again, and no reload waits. */
-    connecting: (): void => update({ extension: answer({ ready: false, available: false, note: CONNECTING, reload: false }) }),
+    connecting: (): void => update({ extension: answer({ ready: false, available: false, note: t('tabs.browser.connecting.status'), reload: false }) }),
     /** The link tabs' sites changed, so the extension takes their rules before it embeds them. */
     newSites: (): void => update({ extension: answer({ ready: false }) }),
     /** A tab was closed: whether the extension embeds the link tabs is taken as it is now, after any new site rules were asked for. */
@@ -323,7 +323,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     /** The extension answered: it embeds the tabs, or why not. */
     answered: (ok: boolean, note: string): void => update({ extension: answer({ ready: ok, available: ok, note }), embedded: ok }),
     /** The Browser tab setting changed since the page loaded. */
-    reloadNeeded: (): void => update({ extension: answer({ reload: true, note: 'Reload the page to use the Browser tab setting.' }) }),
+    reloadNeeded: (): void => update({ extension: answer({ reload: true, note: t('tabs.browser.reloadNeeded.note') }) }),
     /** The extension answered whether it opens the page's links in its tab group. */
     tabGroupAnswered: (opens: boolean): void => update({ tabGroup: opens }),
     /** The extension answered the `links` probe: whether it opens the page's links in its tab group, and its host with no link. */

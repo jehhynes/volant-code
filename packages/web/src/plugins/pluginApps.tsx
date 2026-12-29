@@ -5,6 +5,7 @@
 import type { ComponentChild, VNode } from 'preact';
 import { useState } from 'preact/hooks';
 import type { PluginIcon, PluginSlots } from '@volant/shared/routes/pluginRoutes';
+import { t } from '../language/pageTexts.js';
 import { environmentName } from '../connection/environment.js';
 import { EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
@@ -109,8 +110,8 @@ export function AppHead({ apps }: { apps: PluginApps }): VNode {
     <div class="header plugin-app-header">
       <h2 class="plugin-app-title">{app?.name ?? apps.shown()}</h2>
       <EnvironmentPicker choice={apps.choice} />
-      <MenuButton as="span" anchor="menu-anchor plugin-app-more" look="icon" action="plugin-app-more" name="App actions" title="App actions" icon="ellipsis" menu="">
-        {(close) => <MenuRow action="plugin-app-reload" icon="refresh" label="Reload" onClick={() => (close(true), apps.reload())} />}
+      <MenuButton as="span" anchor="menu-anchor plugin-app-more" look="icon" action="plugin-app-more" name={t('plugins.actions.label')} title={t('plugins.actions.label')} icon="ellipsis" menu="">
+        {(close) => <MenuRow action="plugin-app-reload" icon="refresh" label={t('common.reload.label')} onClick={() => (close(true), apps.reload())} />}
       </MenuButton>
     </div>
   );
@@ -129,12 +130,12 @@ export function AppPane({ apps, pages, projects }: { apps: PluginApps; pages: Pl
   const failed = (error: string): VNode => (
     <div class="empty-pane plugin-empty">
       <p class="error">{apps.apps().find((one) => one.id === id)?.name ?? id}: {error}</p>
-      <p class="empty">Fix it in Settings › Plugins.</p>
+      <p class="empty">{t('plugins.fix.note')}</p>
     </div>
   );
 
   if (slots === null) {
-    return <div class="empty-pane plugin-empty"><p class="empty">{client.link.connected() ? `${environmentName(client.environment)} no longer runs this app.` : `${environmentName(client.environment)} is not reached.`}</p></div>;
+    return <div class="empty-pane plugin-empty"><p class="empty">{t(client.link.connected() ? 'plugins.appGone.empty' : 'common.notReached.error', { environment: environmentName(client.environment) })}</p></div>;
   }
 
   if (slots.problem !== undefined) {
@@ -144,16 +145,16 @@ export function AppPane({ apps, pages, projects }: { apps: PluginApps; pages: Pl
   if (client.link.key() === null) {
     return (
       <div class="empty-pane plugin-empty">
-        <p class="empty">{environmentName(client.environment)} is not reached.</p>
-        <button type="button" class="dialog-button primary" data-action="plugin-try-again" onClick={() => (client.link.retryNow(), redraw((one) => one + 1))}>Try again</button>
+        <p class="empty">{t('common.notReached.error', { environment: environmentName(client.environment) })}</p>
+        <button type="button" class="dialog-button primary" data-action="plugin-try-again" onClick={() => (client.link.retryNow(), redraw((one) => one + 1))}>{t('common.tryAgain.label')}</button>
       </div>
     );
   }
 
   if (loaded === null) {
     return apps.runsHere(id)
-      ? <div class="empty-pane plugin-empty"><p class="empty">Loading {slots.name}…</p></div>
-      : <div class="empty-pane plugin-empty"><p class="empty">This page's environment does not run {slots.name}, and a page runs only its own environment's plugins. Open {slots.name} from the page of an environment that runs it.</p></div>;
+      ? <div class="empty-pane plugin-empty"><p class="empty">{t('plugins.loading.status', { plugin: slots.name })}</p></div>
+      : <div class="empty-pane plugin-empty"><p class="empty">{t('plugins.otherEnvironment.empty', { plugin: slots.name })}</p></div>;
   }
 
   if ('error' in loaded) {
@@ -163,7 +164,7 @@ export function AppPane({ apps, pages, projects }: { apps: PluginApps; pages: Pl
   const App = loaded.page.App;
 
   if (App === undefined) {
-    return failed('its page module draws no app. Update the plugin.');
+    return failed(t('plugins.noApp.error'));
   }
 
   return (

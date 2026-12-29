@@ -1,3 +1,4 @@
+import { t } from '../language/pageTexts.js';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 
 /** Whether the Console tab has a console to show: an active session, not ended, in terminal mode, that the terminal holder may hold. */
@@ -11,9 +12,9 @@ export function hasConsole(session: SessionView | null): boolean {
  */
 export function consoleNote(session: SessionView | null): string | null {
   if (session === null) {
-    return 'No session has started yet.';
+    return t('conversation.composer.noSession.placeholder');
   }
 
   // The server says why, such as for a session whose start failed.
-  return session.conversation === 'none' ? (session.reason ?? 'No console is available for this session.') : null;
+  return session.conversation === 'none' ? (session.reason ?? t('console.noneForSession.empty')) : null;
 }

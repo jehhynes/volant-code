@@ -9,7 +9,7 @@ import type { TabSetPart } from '../tabs/tabSets.js';
 import { TabButton } from '../tabs/strip.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { TabKind, TabView } from '../tabs/tabs.js';
-import { PluginBoundary } from './pluginPages.js';
+import { failureText, PluginBoundary } from './pluginPages.js';
 import type { PluginPages, WorkItemTab, WorkItemTabItem, WorkItemTabProps } from './pluginPages.js';
 import type { ListRow } from '../list/listState.js';
 
@@ -69,7 +69,7 @@ export function pluginTabs(store: Store, input: PluginTabsInput): PluginTabs {
   const fail = (plugin: string, run: number, error: unknown): void => {
     threw.add(`${plugin} ${run}`);
     // Recorded after the draw that asked, so no selector writes the store.
-    soon(() => input.pages.failed(plugin, `${error instanceof Error ? error.message : String(error)}. Update the plugin.`), 'A plugin tab failure');
+    soon(() => input.pages.failed(plugin, failureText(error)), 'A plugin tab failure');
   };
 
   /**

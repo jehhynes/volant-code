@@ -1,11 +1,14 @@
 // Server, from the icon strip, More actions or a notice's Review: the `held` slice, which holds whether it is open, the page it shows and what
 // Sessions lists and asks, its commands, and Server's navigation, heads and pages.
 // Only this module writes the slice.
+import type { PlainKey } from '@volant/shared/language/texts';
 import { createPortal } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { HeldView } from '@volant/shared/routes/heldRoutes';
 import { HELD_LIST, HELD_STOP } from '@volant/shared/routes/heldRoutes';
+import { t } from '../language/pageTexts.js';
+import { RichText } from '../language/richText.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
@@ -26,10 +29,7 @@ import { showWorking } from '../shell/working.js';
 export type HeldRow = Readonly<HeldView> & { readonly environment: EnvironmentChoice };
 
 /** Server's own pages, in its navigation's order; the plugins' pages follow them. */
-const PAGES = [
-  { page: 'sessions', label: 'Sessions' },
-  { page: 'log', label: 'Server log' },
-] as const;
+const ownPages = () => [{ page: 'sessions', label: t('console.sessions.page.label') }, { page: 'log', label: t('console.sessions.log.label') }] as const;
 
 /** A plugin's page in Server's navigation (pluginPages.tsx `serverPageParts`): its entry's label, and what it draws for the picked environment. */
 export interface PluginServerPage {
@@ -38,10 +38,10 @@ export interface PluginServerPage {
   draw(address: string): ComponentChild;
 }
 
-export type ServerPage = (typeof PAGES)[number]['page'] | PluginServerPage['page'];
+export type ServerPage = 'sessions' | 'log' | PluginServerPage['page'];
 
 /** Server's pages: its own, then the plugins'. */
-const pagesOf = (plugins: readonly PluginServerPage[]): ReadonlyArray<{ readonly page: ServerPage; readonly label: string }> => [...PAGES, ...plugins];
+const pagesOf = (plugins: readonly PluginServerPage[]): ReadonlyArray<{ readonly page: ServerPage; readonly label: string }> => [...ownPages(), ...plugins];
 
 /**
  * What Server holds: whether it is open, the page it shows, whether a phone shows its navigation or that page, the rows (null while they load),
@@ -216,11 +216,11 @@ export function heldSessions(store: Store, environments: HeldEnvironments, signa
       targets.map(async (environment): Promise<{ rows: HeldRow[] } | { error: string }> => {
         const post = environments.postAt(environment.address);
 
-        if (post === null) return { error: `${environment.name} is not reached.` };
+        if (post === null) return { error: t('common.notReached.error', { environment: environment.name }) };
 
         const answer = await call(post, HELD_LIST, {});
 
-        return 'value' in answer ? { rows: answer.value.held.map((row) => ({ ...row, environment })) } : { error: String(answer.failed.body['error'] ?? 'Open sessions could not be listed.') };
+        return 'value' in answer ? { rows: answer.value.held.map((row) => ({ ...row, environment })) } : { error: String(answer.failed.body['error'] ?? t('console.sessions.unread.error')) };
       }),
     );
 
@@ -383,11 +383,12 @@ export function heldSessions(store: Store, environments: HeldEnvironments, signa
 
       // The outcome names its environment unless Sessions now shows that one alone, as when the environments shown changed meanwhile.
       const named = ((now) => now.length !== 1 || now[0]!.address !== stopping.environment.address)(shown());
-      const on = named ? ` on ${stopping.environment.name}` : '';
-      const refused = answer === null ? `${stopping.environment.name} is not reached.` : 'failed' in answer ? `${on === '' ? '' : `${stopping.environment.name}: `}${String(answer.failed.body['error'] ?? 'The server did not answer.')}` : null;
+      const environment = stopping.environment.name;
+      const why = answer !== null && 'failed' in answer ? String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) : null;
+      const refused = answer === null ? t('common.notReached.error', { environment }) : why !== null && named ? t('console.sessions.failedOn.error', { environment, why }) : why;
 
       update({ busy: false, stopping: null, error: refused });
-      if (answer !== null && 'value' in answer) showToast(`Stopped open session ${stopping.session}${on}.`, 'default', { icon: 'debug-stop' });
+      if (answer !== null && 'value' in answer) showToast(named ? t('console.sessions.stoppedOn.status', { session: stopping.session, environment }) : t('console.sessions.stopped.status', { session: stopping.session }), 'default', { icon: 'debug-stop' });
       await refresh();
     },
   };
@@ -395,23 +396,23 @@ export function heldSessions(store: Store, environments: HeldEnvironments, signa
 
 export type HeldSessions = ReturnType<typeof heldSessions>;
 
-const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string; readonly numeric?: boolean; readonly tip?: string }> = [
-  { key: 'item', label: 'Work item' },
-  { key: 'environment', label: 'Environment', tip: 'Environment' },
-  { key: 'state', label: 'State' },
-  { key: 'memory', label: 'Memory', numeric: true },
-  { key: 'idle', label: 'Idle', numeric: true },
-  { key: 'clients', label: 'Terminals', numeric: true },
-  { key: 'cwd', label: 'Folder' },
-  { key: 'session', label: 'ID', tip: 'Volant Code ID' },
-  { key: 'nativeSessionId', label: 'Agent ID' },
+const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: PlainKey; readonly numeric?: boolean; readonly tip?: PlainKey }> = [
+  { key: 'item', label: 'console.sessions.item.label' },
+  { key: 'environment', label: 'common.environment.label', tip: 'common.environment.label' },
+  { key: 'state', label: 'console.sessions.state.label' },
+  { key: 'memory', label: 'console.sessions.memory.label', numeric: true },
+  { key: 'idle', label: 'console.sessions.idle.label', numeric: true },
+  { key: 'clients', label: 'console.sessions.terminals.label', numeric: true },
+  { key: 'cwd', label: 'common.folder.label' },
+  { key: 'session', label: 'console.sessions.id.label', tip: 'console.sessions.volantId.label' },
+  { key: 'nativeSessionId', label: 'console.sessions.agentId.label' },
 ];
 
 /** Server's head in the list's column: its title. It has no Back: the bottom bar's Work, or the icon strip outside a phone, leads back. */
 export function ServerSideHead(): VNode {
   return (
     <div class="settings-head">
-      <h1 class="settings-title server-title">Server</h1>
+      <h1 class="settings-title server-title">{t('common.serverView.label')}</h1>
     </div>
   );
 }
@@ -421,7 +422,7 @@ export function ServerNav({ held, plugins = [] }: { held: HeldSessions; plugins?
   const state = held.get();
 
   return (
-    <SideNav label="Server pages">
+    <SideNav label={t('console.sessions.pages.label')}>
       <div class="settings-nav-list">
         {pagesOf(plugins).map(({ page, label }) => (
           <SideNavEntry current={state.page === page} data={{ 'data-page': page }} onClick={() => held.show(page)}>
@@ -443,13 +444,13 @@ export function ServerHead({ held, plugins = [], pickers = {} }: { held: HeldSes
 
   return (
     <div class="settings-head settings-main-head">
-      <button type="button" class="icon settings-back" aria-label="Server" data-tip="Server" onClick={() => held.back()}>
+      <button type="button" class="icon settings-back" aria-label={t('common.serverView.label')} data-tip={t('common.serverView.label')} onClick={() => held.back()}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <h2 class="settings-title server-page-title">{pagesOf(plugins).find(({ page }) => page === state.page)?.label ?? PAGES[0].label}</h2>
+      <h2 class="settings-title server-page-title">{pagesOf(plugins).find(({ page }) => page === state.page)?.label ?? ownPages()[0].label}</h2>
       {picker}
       {state.page !== 'sessions' ? null : (
-        <button type="button" class="icon server-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
+        <button type="button" class="icon server-refresh" data-action="list-held-refresh" data-tip={t('common.refresh.label')} aria-label={t('common.refresh.label')} disabled={state.busy} onClick={() => held.refresh()}>
           <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         </button>
       )}
@@ -474,7 +475,7 @@ const StateMark = ({ row }: { row: HeldRow }): VNode => {
 
 /** A row's work item: its link, led by the briefcase, or a child session's mark in its place, or "No work item". */
 const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
-  const child = row.parent === undefined ? null : `Child of ${row.parent.name}`;
+  const child = row.parent === undefined ? null : t('console.sessions.childOf.label', { session: row.parent.name });
   const icon = child === null ? <WorkItemIcon class="hs-item-icon" /> : <ChildSessionMark class="hs-item-icon" label={child} />;
 
   return (
@@ -495,8 +496,8 @@ const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
 };
 
 /** A measure's cell: its value over its caption in the list; the table's header names it, the caption kept for screen readers. */
-const Stat = ({ name, label, value, none }: { name: string; label: string; value: string; none: boolean }): VNode => (
-  <div role="cell" class={`hs-cell hs-stat ${name}`}>
+const Stat = ({ kind, label, value, none }: { kind: string; label: string; value: string; none: boolean }): VNode => (
+  <div role="cell" class={`hs-cell hs-stat ${kind}`}>
     <span class={`hs-value${none ? ' none' : ''}`}>{value}</span>
     <span class="hs-label">{label}</span>
   </div>
@@ -506,31 +507,32 @@ const Stat = ({ name, label, value, none }: { name: string; label: string; value
 export function totalMemory(rows: readonly HeldRow[]): string {
   const total = rows.reduce((sum, row) => sum + Math.max(0, parseMemoryBytes(row.memory)), 0);
 
-  return total >= 1024 ** 3 ? `${(total / 1024 ** 3).toFixed(1)} GB` : `${Math.round(total / 1024 ** 2)} MB`;
+  return total >= 1024 ** 3 ? `${(total / 1024 ** 3).toFixed(1)} GB` : `${Math.round(total / 1024 ** 2)} MB`; // not UI text: units
 }
 
 /** A value More actions shows: its caption and full value, with Copy unless it has none. */
 interface Fact {
+  readonly id: 'folder' | 'session' | 'agent' | 'clients' | 'parent';
   readonly label: string;
   readonly value: string;
   readonly copy: boolean;
 }
 
 const factsOf = (row: HeldRow): Fact[] => [
-  { label: 'Folder', value: row.cwd, copy: true },
-  { label: 'Volant Code ID', value: row.session, copy: true },
-  { label: 'Agent ID', value: row.nativeSessionId, copy: row.nativeSessionId !== '-' && row.nativeSessionId !== '' },
+  { id: 'folder', label: t('common.folder.label'), value: row.cwd, copy: true },
+  { id: 'session', label: t('console.sessions.volantId.label'), value: row.session, copy: true },
+  { id: 'agent', label: t('console.sessions.agentId.label'), value: row.nativeSessionId, copy: row.nativeSessionId !== '-' && row.nativeSessionId !== '' },
   // The terminals attached to its console, which a phone's row leaves to here (operator decision 2026-12-19).
-  { label: 'Terminals', value: String(row.clients), copy: false },
-  ...(row.parent === undefined ? [] : [{ label: 'Parent', value: row.parent.name, copy: false }]),
+  { id: 'clients', label: t('console.sessions.terminals.label'), value: String(row.clients), copy: false },
+  ...(row.parent === undefined ? [] : [{ id: 'parent' as const, label: t('console.sessions.parent.label'), value: row.parent.name, copy: false }]),
 ];
 
 /** Copies a fact's value, saying "Copied." only once the browser took it. */
 const copy = async (fact: Fact): Promise<void> => {
   const copied = await copyText(fact.value);
 
-  if (copied) showToast('Copied.', 'default', { icon: 'check' });
-  else showToast(`${fact.label} could not be copied.`);
+  if (copied) showToast(t('common.copied.status'), 'default', { icon: 'check' });
+  else showToast(t('console.sessions.notCopied.error', { name: fact.label }));
 };
 
 /**
@@ -540,11 +542,11 @@ const copy = async (fact: Fact): Promise<void> => {
 const RowActions = ({ row, inMenu, busy, done, stop }: { row: HeldRow; inMenu: boolean; busy: boolean; done(): void; stop(): void }): VNode => (
   <>
     {factsOf(row).map((fact) => (
-      <div class="hs-fact" key={fact.label} role={inMenu ? 'none' : undefined}>
+      <div class="hs-fact" key={fact.id} role={inMenu ? 'none' : undefined}>
         <span class="hs-fact-label" aria-hidden={inMenu && fact.copy ? 'true' : undefined}>
           {fact.label}
         </span>
-        <span class={`hs-fact-value${fact.label === 'Parent' || fact.label === 'Terminals' ? ' plain' : ''}`} aria-hidden={inMenu && fact.copy ? 'true' : undefined}>
+        <span class={`hs-fact-value${fact.id === 'parent' || fact.id === 'clients' ? ' plain' : ''}`} aria-hidden={inMenu && fact.copy ? 'true' : undefined}>
           {fact.value}
         </span>
         {fact.copy ? (
@@ -553,9 +555,9 @@ const RowActions = ({ row, inMenu, busy, done, stop }: { row: HeldRow; inMenu: b
             class="icon hs-copy"
             role={inMenu ? 'menuitem' : undefined}
             data-action="held-copy"
-            data-copy={fact.label}
-            data-tip="Copy"
-            aria-label={`Copy ${fact.label} ${fact.value}`}
+            data-copy={fact.id}
+            data-tip={t('common.copy.label')}
+            aria-label={t('console.sessions.copy.label', { name: fact.label, value: fact.value })}
             onClick={() => {
               done();
               void copy(fact);
@@ -571,7 +573,7 @@ const RowActions = ({ row, inMenu, busy, done, stop }: { row: HeldRow; inMenu: b
     ))}
     <div class="menu-separator" role="separator"></div>
     {inMenu ? (
-      <MenuRow class="danger hs-stop" action="list-held-stop" data={{ 'data-id': row.session }} icon="debug-stop" label="Stop" disabled={busy || row.exited} onClick={stop} />
+      <MenuRow class="danger hs-stop" action="list-held-stop" data={{ 'data-id': row.session }} icon="debug-stop" label={t('console.sessions.stop.label')} disabled={busy || row.exited} onClick={stop} />
     ) : (
       // The phone's sheet is a dialog, not a menu: an ordinary button, drawn as the menu's row.
       <button type="button" class="menu-row danger hs-stop" data-action="list-held-stop" data-id={row.session} disabled={busy || row.exited} onClick={stop}>
@@ -579,7 +581,7 @@ const RowActions = ({ row, inMenu, busy, done, stop }: { row: HeldRow; inMenu: b
           <span class="codicon codicon-debug-stop"></span>
         </span>
         <span class="title">
-          <span class="title-text">Stop</span>
+          <span class="title-text">{t('console.sessions.stop.label')}</span>
         </span>
       </button>
     )}
@@ -612,8 +614,8 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
   const columns = many ? COLUMNS : COLUMNS.filter(({ key }) => key !== 'environment');
   // A sort by Environment lapses while one environment shows.
   const sort = columns.some(({ key }) => key === picked.column) ? picked : null;
-  const label = (column: SortColumn): string => COLUMNS.find(({ key }) => key === column)!.tip ?? COLUMNS.find(({ key }) => key === column)!.label;
-  const sortName = sort === null ? 'Sort' : `Sort: ${label(sort.column)}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`;
+  const label = (column: SortColumn): string => t(COLUMNS.find(({ key }) => key === column)!.tip ?? COLUMNS.find(({ key }) => key === column)!.label);
+  const sortName = sort === null ? t('console.sessions.sort.label') : t(sort.direction === 'asc' ? 'console.sessions.sortedUp.label' : 'console.sessions.sortedDown.label', { column: label(sort.column) });
   const loads = environments.flatMap((environment) => ((line) => (line === null || line === undefined ? [] : [{ environment, line }]))(load(environment.address)));
   const toggleSort = (column: SortColumn): void => {
     const numeric = COLUMNS.find(({ key }) => key === column)?.numeric === true;
@@ -647,7 +649,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
   const portal = (content: VNode | null): ComponentChild => (content === null || sheet === undefined ? content : createPortal(content, sheet.host));
   const more = (row: HeldRow): VNode => {
     const key = heldKey(row);
-    const button = { look: 'icon', class: 'hs-more', action: 'held-more', data: { 'data-key': key }, name: 'More actions', title: 'More actions', icon: 'ellipsis' } as const;
+    const button = { look: 'icon', class: 'hs-more', action: 'held-more', data: { 'data-key': key }, name: t('common.moreActions.label'), title: t('common.moreActions.label'), icon: 'ellipsis' } as const;
 
     return phone ? (
       <PopupButton
@@ -660,7 +662,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
         }}
       />
     ) : (
-      <MenuButton as="span" anchor="menu-anchor hs-more-anchor" {...button} menu="hs-row-menu" menuName="More actions">
+      <MenuButton as="span" anchor="menu-anchor hs-more-anchor" {...button} menu="hs-row-menu" menuName={t('common.moreActions.label')}>
         {(close) => <RowActions row={row} inMenu busy={state.busy} done={() => close(true)} stop={() => (close(), ask(row))} />}
       </MenuButton>
     );
@@ -679,7 +681,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
       ) : (
         <>
           {loads.length === 0 ? null : (
-            <div class={`server-loads${many ? ' named' : ''}`} role="group" aria-label="Load">
+            <div class={`server-loads${many ? ' named' : ''}`} role="group" aria-label={t('console.sessions.load.label')}>
               {loads.map(({ environment, line }) => (
                 <div class="server-load" key={environment.address}>
                   {many ? <EnvironmentName environment={environment} /> : null}
@@ -701,42 +703,42 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
           {rows === null ? (
             state.listErrors.length === 0 ? (
               <p class="task-manager-empty" role="status">
-                Loading…
+                {t('common.loading.status')}
               </p>
             ) : null
           ) : rows.length === 0 ? (
-            state.listErrors.length === 0 ? <p class="task-manager-empty">No open sessions.</p> : null
+            state.listErrors.length === 0 ? <p class="task-manager-empty">{t('console.sessions.none.empty')}</p> : null
           ) : (
             <>
               <div class="hs-bar">
                 <span class="hs-count">
-                  <b>{rows.length}</b> {rows.length === 1 ? 'session' : 'sessions'} · <b>{totalMemory(rows)}</b>
+                  <RichText text={t('console.sessions.count.status', { count: rows.length })} /> · <b>{totalMemory(rows)}</b>
                 </span>
                 {/* The list's sort, in place of the table's headers; from 1080 px every column has its header and it hides (heldSessions.css). */}
-                <MenuButton as="span" anchor="menu-anchor hs-sort-anchor" look="bar" class="hs-sort-menu-button" action="held-sort" name={sortName} title={sortName} icon="list-ordered" label={sort === null ? 'Sort' : label(sort.column)} after={sort === null ? undefined : <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} hs-sort-arrow`} aria-hidden="true"></span>} menu="hs-sort-menu" menuName="Sort by">
+                <MenuButton as="span" anchor="menu-anchor hs-sort-anchor" look="bar" class="hs-sort-menu-button" action="held-sort" name={sortName} title={sortName} icon="list-ordered" label={sort === null ? t('console.sessions.sort.label') : label(sort.column)} after={sort === null ? undefined : <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} hs-sort-arrow`} aria-hidden="true"></span>} menu="hs-sort-menu" menuName={t('console.sessions.sortBy.label')}>
                   {() =>
                     columns.map((column) => (
-                      <MenuRow check="radio" checked={sort?.column === column.key} data={{ 'data-sort': column.key }} label={label(column.key)} note={sort?.column === column.key ? (sort.direction === 'asc' ? 'Ascending' : 'Descending') : undefined} onClick={() => toggleSort(column.key)} />
+                      <MenuRow check="radio" checked={sort?.column === column.key} data={{ 'data-sort': column.key }} label={label(column.key)} note={sort?.column === column.key ? (t(sort.direction === 'asc' ? 'console.sessions.ascending.note' : 'console.sessions.descending.note')) : undefined} onClick={() => toggleSort(column.key)} />
                     ))
                   }
                 </MenuButton>
               </div>
-              <div class={`hs-table${many ? '' : ' one-env'}`} role="table" aria-label="Open sessions">
+              <div class={`hs-table${many ? '' : ' one-env'}`} role="table" aria-label={t('console.sessions.table.label')}>
                 <div class="hs-head" role="row">
                   {columns.map((column) => {
                     const active = sort?.column === column.key;
 
                     return (
-                      <div role="columnheader" class={`hs-h hs-h-${column.key}${column.numeric ? ' num' : ''}`} key={column.key} aria-label={column.tip ?? column.label} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
-                        <button type="button" class="hs-sort" data-sort={column.key} data-tip={column.tip} onClick={() => toggleSort(column.key)}>
-                          {column.key === 'environment' ? <span class="codicon codicon-vm" aria-hidden="true"></span> : <span>{column.label}</span>}
+                      <div role="columnheader" class={`hs-h hs-h-${column.key}${column.numeric ? ' num' : ''}`} key={column.key} aria-label={label(column.key)} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        <button type="button" class="hs-sort" data-sort={column.key} data-tip={column.tip === undefined ? undefined : t(column.tip)} onClick={() => toggleSort(column.key)}>
+                          {column.key === 'environment' ? <span class="codicon codicon-vm" aria-hidden="true"></span> : <span>{t(column.label)}</span>}
                           {active ? <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} hs-sort-arrow`} aria-hidden="true"></span> : null}
                         </button>
                       </div>
                     );
                   })}
                   <div role="columnheader" class="hs-h hs-h-actions">
-                    <span class="sr-only">Actions</span>
+                    <span class="sr-only">{t('console.sessions.actions.label')}</span>
                   </div>
                 </div>
                 {rows.map((row) => (
@@ -754,9 +756,9 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
                       <StateMark row={row} />
                       <span>{row.state}</span>
                     </div>
-                    <Stat name="memory" label="Memory" value={row.memory} none={parseMemoryBytes(row.memory) < 0} />
-                    <Stat name="idle" label="Idle" value={row.idle} none={parseIdleSeconds(row.idle) < 0} />
-                    <Stat name="clients" label="Terminals" value={String(row.clients)} none={row.clients === 0} />
+                    <Stat kind="memory" label={t('console.sessions.memory.label')} value={row.memory} none={parseMemoryBytes(row.memory) < 0} />
+                    <Stat kind="idle" label={t('console.sessions.idle.label')} value={row.idle} none={parseIdleSeconds(row.idle) < 0} />
+                    <Stat kind="clients" label={t('console.sessions.terminals.label')} value={String(row.clients)} none={row.clients === 0} />
                     {/* The folder and the ID share the work item's second line in the middle table (heldSessions.css). */}
                     <div role="none" class="hs-where">
                       <div role="cell" class="hs-cell hs-folder" data-tip={row.cwd}>
@@ -782,7 +784,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
           )}
           {portal(
             sheetOf === null ? null : (
-              <ModalFrame title="More actions" subtitle={sheetOf.item} titleId="held-more-title" dismiss={closeSheet} escape={closeSheet} close wide="hs-more-sheet">
+              <ModalFrame title={t('common.moreActions.label')} subtitle={sheetOf.item} titleId="held-more-title" dismiss={closeSheet} escape={closeSheet} close wide="hs-more-sheet">
                 <div class="hs-row-menu in-sheet">
                   <RowActions row={sheetOf} inMenu={false} busy={state.busy} done={closeSheet} stop={() => ask(sheetOf)} />
                 </div>
@@ -792,7 +794,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
           {portal(
             stopping === null ? null : (
               <ModalFrame
-                title="Stop this session?"
+                title={t('console.sessions.stop.question')}
                 titleId="held-stop-title"
                 dismiss={() => held.cancel()}
                 escape={() => held.cancel()}
@@ -801,10 +803,10 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
                 buttons={
                   <>
                     <button type="button" class="dialog-button" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
-                      Cancel
+                      {t('common.cancel.label')}
                     </button>
                     <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={(event) => showWorking(event.currentTarget, held.stop)}>
-                      Stop
+                      {t('console.sessions.stop.label')}
                     </button>
                   </>
                 }
@@ -819,7 +821,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
                     <span class="hs-stop-id">{stopping.session}</span>
                   </span>
                 </div>
-                <p class="dialog-detail">Its process ends and anything it is doing stops.</p>
+                <p class="dialog-detail">{t('console.sessions.stop.help')}</p>
               </ModalFrame>
             ),
           )}

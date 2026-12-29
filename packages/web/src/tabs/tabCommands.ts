@@ -64,7 +64,7 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
   let registered: { choice: TabChoice; kinds: readonly TabKind[] } | null = null;
   const kinds = (): { choice: TabChoice; kinds: readonly TabKind[] } => {
     if (registered === null) {
-      throw new Error('The tab kinds are not registered.');
+      throw new Error('The tab kinds are not registered.'); // not UI text: a programming error
     }
 
     return registered;

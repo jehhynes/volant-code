@@ -3,6 +3,7 @@
 import { cloneElement } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { MenuButton, MenuRow, UnreadDot } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import type { Readable } from '../shell/store.js';
@@ -80,8 +81,8 @@ export function closableTab(tab: string, label: string, icon: string, context: P
           class="tab-close"
           type="button"
           data-action={`close-${tab}`}
-          aria-label={`Close ${label}`}
-          data-tip="Close"
+          aria-label={t('common.closeItem.label', { name: label })}
+          data-tip={t('common.close.label')}
           tabindex={selected ? 0 : -1}
           onClick={(event) => closeTab(event.currentTarget.closest(`.${tab}-tab`)?.contains(document.activeElement) === true)}
         >
@@ -97,7 +98,7 @@ export function closableTab(tab: string, label: string, icon: string, context: P
  * More's Show more row, which shows or hides the archived rows under it, and how many there are; it is no row to choose, so the menu stays open.
  */
 function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; toggle: () => void }) {
-  const label = shown ? 'Show less' : 'Show more';
+  const label = t(shown ? 'common.showLess.label' : 'common.showMore.label');
 
   return (
     <button class="menu-row archived-toggle" type="button" role="menuitem" data-action="archived-artifacts" aria-expanded={shown} aria-label={`${label}, ${count}`} onClick={toggle}>
@@ -124,7 +125,7 @@ function MoreRows({ others, rows, archived, close }: { others: ReadonlyArray<Lis
   const [archiveShown, setArchiveShown] = useState(false);
 
   return (
-    <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row:not(.archived-toggle)') !== null && close()}>
+    <div class="menu glass tab-menu" role="menu" aria-label={t('tabs.more.menu.label')} onClickCapture={(event) => (event.target as Element).closest('.menu-row:not(.archived-toggle)') !== null && close()}>
       {others.map((tab) => tab.row())}
       {others.length > 0 && rows.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
       {rows.map((one) => one.row())}
@@ -149,11 +150,12 @@ function MoreMenu({ others, rows: given, shown, closeOn }: { others: ReadonlyArr
   // A row whose tab shows in the strip is counted, and has its dot, there.
   const out = (one: MoreRow): boolean => one.tab === undefined || !shown.has(one.tab);
   const count = others.length + rows.filter(out).length;
-  const title = count === 0 ? 'More' : `${count} more ${count === 1 ? 'tab' : 'tabs'}${archived.length > 0 ? `, ${archived.length} archived` : ''}`;
+  const tabs = t('tabs.more.count.label', { count });
+  const title = count === 0 ? t('tabs.more.label') : archived.length > 0 ? t('tabs.more.archived.label', { tabs, archived: archived.length }) : tabs;
   const unreadCount = [...others, ...given.filter(out)].filter((one) => one.unread).length;
 
   return (
-    <MenuButton as="span" anchor="tab-more" closeOn={closeOn} class="tab tab-more-button" action="tab-menu" name={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title} icon="chevron-down" after={unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}>
+    <MenuButton as="span" anchor="tab-more" closeOn={closeOn} class="tab tab-more-button" action="tab-menu" name={unreadCount > 0 ? t('tabs.more.unread.label', { tabs: title, unread: unreadCount }) : title} title={title} icon="chevron-down" after={unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}>
       {(close) => <MoreRows others={others} rows={rows} archived={archived} close={close} />}
     </MenuButton>
   );
@@ -222,7 +224,7 @@ export function tabKeys(event: KeyboardEvent): void {
  */
 export function renderSideSwitch(shown: string, strip: TabStripOptions, end: ComponentChildren = null): VNode {
   return (
-    <nav class="tabs side-switch" role="tablist" aria-label="Side panel" onKeyDown={tabKeys}>
+    <nav class="tabs side-switch" role="tablist" aria-label={t('tabs.panel.label')} onKeyDown={tabKeys}>
       {stripContent('wide', shown, strip)}
       {end}
     </nav>
@@ -231,7 +233,7 @@ export function renderSideSwitch(shown: string, strip: TabStripOptions, end: Com
 
 /** The column's maximize button, at its strip's end: it covers the whole page with the column, or restores it. */
 export function renderMaximize(maximized: boolean, toggle: () => void): VNode {
-  const label = maximized ? 'Restore panel' : 'Maximize panel';
+  const label = t(maximized ? 'tabs.panel.restore.label' : 'tabs.panel.maximize.label');
 
   return (
     <button type="button" class="tab panel-max" data-action="panel-max" onClick={toggle} data-tip={label} aria-label={label} aria-controls="detail">

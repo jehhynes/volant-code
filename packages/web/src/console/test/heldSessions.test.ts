@@ -519,13 +519,13 @@ describe('heldSessions (Server)', () => {
     let refuse = false;
 
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => (refuse ? Promise.reject(new Error('denied')) : void writes.push(text)) } });
-    await click('.hs-row-menu [data-copy="Agent ID"]');
+    await click('.hs-row-menu [data-copy="agent"]');
     await vi.waitFor(() => expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Copied.'));
     expect(root.querySelector('#toast .toast-icon')?.className).toBe('codicon codicon-check toast-icon');
     expect([writes, root.querySelector('.hs-row-menu')]).toEqual([['native-8'], null]);
     refuse = true;
     await click('.hs-row[data-session="exited"] [data-action="held-more"]');
-    await click('.hs-row-menu [data-copy="Folder"]');
+    await click('.hs-row-menu [data-copy="folder"]');
     await vi.waitFor(() => expect(root.querySelector('#toast')?.textContent).toContain('Folder could not be copied.'));
     await click('.hs-row[data-session="exited"] [data-action="held-more"]');
     // An exited session has nothing to stop: its disabled Stop asks nothing.

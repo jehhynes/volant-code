@@ -5,6 +5,7 @@ import type { FrameStep } from '@volant/shared/routes/embedding';
 import type { PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import type { IframeBrowser } from './iframeBrowser.js';
 import { frameUrl, typedAddress } from './linkTab.js';
 import type { FrameLink } from './linkTab.js';
@@ -54,12 +55,12 @@ export function BrowserPane({ iframe, links, row, review, external, getExtension
         <div class="iframe-actions">
           {!reload && frameUrl(url) ? (
             <button type="button" onClick={() => external(url)}>
-              Open in a browser tab
+              {t('tabs.browser.openTab.label')}
             </button>
           ) : null}
           {reload ? null : (
             <button type="button" onClick={getExtension}>
-              Get the browser extension
+              {t('tabs.browser.getExtension.label')}
             </button>
           )}
           <button
@@ -72,7 +73,7 @@ export function BrowserPane({ iframe, links, row, review, external, getExtension
               location.reload();
             }}
           >
-            {reload ? 'Reload page' : 'Retry'}
+            {t(reload ? 'tabs.browser.reloadPage.label' : 'common.retry.label')}
           </button>
         </div>
       </>
@@ -93,20 +94,20 @@ export function BrowserPane({ iframe, links, row, review, external, getExtension
 function failure(error: string | null): string {
   switch (error) {
     case null:
-      return 'Did not load';
+      return t('tabs.browser.didNotLoad.error');
     case 'net::ERR_BLOCKED_BY_RESPONSE':
-      return 'Refused here';
+      return t('tabs.browser.refused.error');
     case 'net::ERR_NAME_NOT_RESOLVED':
-      return 'Address not found';
+      return t('tabs.browser.notFound.error');
     case 'net::ERR_CONNECTION_REFUSED':
-      return 'Connection refused';
+      return t('tabs.browser.connectionRefused.error');
     case 'net::ERR_INTERNET_DISCONNECTED':
-      return 'Offline';
+      return t('tabs.browser.offline.error');
     case 'net::ERR_TIMED_OUT':
     case 'net::ERR_CONNECTION_TIMED_OUT':
-      return 'Timed out';
+      return t('tabs.browser.timedOut.error');
     default:
-      return error.startsWith('net::ERR_CERT_') ? 'Certificate not trusted' : `Did not load (${error.replace('net::', '')})`;
+      return error.startsWith('net::ERR_CERT_') ? t('tabs.browser.certificate.error') : t('tabs.browser.didNotLoadCode.error', { code: error.replace('net::', '') });
   }
 }
 
@@ -138,23 +139,23 @@ function AddressBar({ link, location, links, icons, go, step, visit, external }:
     <div class="artifact-head address-bar">
       {location === null ? null : (
         <span class="file-tools address-steps">
-          {controls === null ? null : <BarButton icon="arrow-left" label="Back" disabled={!controls.back} onClick={() => step('back')} />}
-          {controls === null ? null : <BarButton icon="arrow-right" label="Forward" disabled={!controls.forward} onClick={() => step('forward')} />}
-          {loading ? <BarButton icon="close" label="Stop" onClick={() => step('stop')} /> : <BarButton icon="refresh" label="Reload" onClick={() => (controls === null ? go(reloaded(at)) : step('reload'))} />}
+          {controls === null ? null : <BarButton icon="arrow-left" label={t('common.back.label')} disabled={!controls.back} onClick={() => step('back')} />}
+          {controls === null ? null : <BarButton icon="arrow-right" label={t('tabs.browser.forward.label')} disabled={!controls.forward} onClick={() => step('forward')} />}
+          {loading ? <BarButton icon="close" label={t('tabs.browser.stop.label')} onClick={() => step('stop')} /> : <BarButton icon="refresh" label={t('common.reload.label')} onClick={() => (controls === null ? go(reloaded(at)) : step('reload'))} />}
         </span>
       )}
-      {loading ? <span class="codicon codicon-loading codicon-modifier-spin" role="img" aria-label="Loading"></span> : failed ? <span class="codicon codicon-warning address-warning" role="img" aria-label={reason}></span> : <LinkIcon link={link} icons={icons} />}
+      {loading ? <span class="codicon codicon-loading codicon-modifier-spin" role="img" aria-label={t('tabs.browser.loading.label')}></span> : failed ? <span class="codicon codicon-warning address-warning" role="img" aria-label={reason}></span> : <LinkIcon link={link} icons={icons} />}
       <Address at={at} visit={visit} />
       {failed ? <span class="address-note" data-tip={reason}>{reason}</span> : null}
       {failed ? (
-        <button class="address-open emphasis" type="button" aria-label="Open in browser" onClick={() => external(at)}>
+        <button class="address-open emphasis" type="button" aria-label={t('tabs.browser.open.label')} onClick={() => external(at)}>
           <span class="codicon codicon-link-external" aria-hidden="true"></span>
-          <span class="address-open-label">Open in browser</span>
+          <span class="address-open-label">{t('tabs.browser.open.label')}</span>
         </button>
       ) : null}
       <span class="file-tools">
-        <CopyButton class="icon" label="Copy link" onCopy={() => copyText(at)} />
-        {failed ? null : <BarButton icon="link-external" label="Open in browser" onClick={() => external(at)} />}
+        <CopyButton class="icon" label={t('tabs.browser.copyLink.label')} onCopy={() => copyText(at)} />
+        {failed ? null : <BarButton icon="link-external" label={t('tabs.browser.open.label')} onClick={() => external(at)} />}
         <MoreMenu zoom={controls === null ? null : links.zoom(at)} zoomTo={(zoom) => links.zoomTo(at, zoom)} home={location === null || samePage(at, link.url) ? null : () => go(link.url)} />
       </span>
     </div>
@@ -211,7 +212,7 @@ function Address({ at, visit }: { at: string; visit(to: string): void }): VNode 
         class="address"
         type="text"
         inputMode="url"
-        aria-label="Address"
+        aria-label={t('tabs.browser.address.label')}
         aria-invalid={error === null ? undefined : 'true'}
         autocomplete="off"
         spellcheck={false}
@@ -232,8 +233,8 @@ function Address({ at, visit }: { at: string; visit(to: string): void }): VNode 
           } else if (event.key === 'Enter') {
             const to = typedAddress(text);
 
-            if (to === null) return setError('Not a web address');
-            if (!frameUrl(to)) return setError('This address cannot open in a tab');
+            if (to === null) return setError(t('tabs.browser.notAddress.error'));
+            if (!frameUrl(to)) return setError(t('tabs.browser.notInTab.error'));
             visit(to);
             end();
           }
@@ -251,20 +252,20 @@ function MoreMenu({ zoom, zoomTo, home }: { zoom: number | null; zoomTo(zoom: nu
   const row = (icon: string, label: string, to: number | undefined, note?: string): VNode => <MenuRow icon={icon} label={label} note={note} disabled={to === undefined || to === zoom} onClick={() => zoomTo(to!)} />;
 
   return (
-    <MenuButton as="span" look="icon" class="address-more" action="address-more" name="More actions" title="More actions" icon="ellipsis" menu="address-menu">
+    <MenuButton as="span" look="icon" class="address-more" action="address-more" name={t('common.moreActions.label')} title={t('common.moreActions.label')} icon="ellipsis" menu="address-menu">
       {(close) => (
         <>
           {zoom === null ? null : (
             <>
-              {row('zoom-in', 'Zoom in', FRAME_ZOOMS.find((one) => one > zoom))}
-              {row('zoom-out', 'Zoom out', FRAME_ZOOMS.filter((one) => one < zoom).at(-1))}
-              {row('discard', 'Reset zoom', 1, `${Math.round(zoom * 100)}%`)}
+              {row('zoom-in', t('tabs.browser.zoomIn.label'), FRAME_ZOOMS.find((one) => one > zoom))}
+              {row('zoom-out', t('tabs.browser.zoomOut.label'), FRAME_ZOOMS.filter((one) => one < zoom).at(-1))}
+              {row('discard', t('tabs.browser.resetZoom.label'), 1, `${Math.round(zoom * 100)}%`)}
             </>
           )}
           {home === null ? null : (
             <MenuRow
               icon="home"
-              label="Back to the link"
+              label={t('tabs.browser.home.label')}
               action="address-home"
               onClick={() => {
                 home();

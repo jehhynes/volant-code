@@ -8,6 +8,7 @@ import { Component } from 'preact';
 import type { ComponentChildren, ComponentType, VNode } from 'preact';
 import { PLUGIN_CALL, pluginPagePath } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
+import { t } from '../language/pageTexts.js';
 import type { PluginServerPage } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
@@ -158,7 +159,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
   /** Records why plugin `id`'s module failed, which its places and its row show. */
   const fail = (id: string, one: Loaded, error: unknown): void => {
     if (one.error !== null) return;
-    one.error = error instanceof PluginError ? error.message : `${error instanceof Error ? error.message : String(error)}. Update the plugin.`;
+    one.error = error instanceof PluginError ? error.message : failureText(error);
     drawn.set(drawn.get() + 1);
   };
 
@@ -217,11 +218,11 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
     call: async (route, input, address) => {
       const client = address === undefined ? deps.environments.own : deps.environments.of(address);
 
-      if (client === null) throw new Error(`${address} is not reached.`);
+      if (client === null) throw new Error(t('common.notReached.error', { environment: address! }));
 
       const answer = await call(client.post, PLUGIN_CALL, { plugin: id, route, input });
 
-      if ('failed' in answer) throw new Error(String(answer.failed.body['error'] ?? `${route} failed.`));
+      if ('failed' in answer) throw new Error(String(answer.failed.body['error'] ?? t('plugins.callFailed.error', { route })));
       return answer.value.value;
     },
     openServer: deps.openServer,
@@ -244,7 +245,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
 
       // The plugin went off, or another build replaced this one, while it imported.
       if (loaded.get(id) !== one) return;
-      if (typeof module.default !== 'function') throw new Error(`its page module ${id}.mjs has no start function`);
+      if (typeof module.default !== 'function') throw new Error(t('plugins.noStart.error', { module: `${id}.mjs` }));
 
       const page = (module.default as (host: PluginHost) => PluginPage)(hostOf(id, one)) ?? {};
       const server = page.server as unknown;
@@ -257,7 +258,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
           // A module that fails to stop is gone all the same.
         }
 
-        throw new Error('its server page needs a label and a Page');
+        throw new Error(t('plugins.badServerPage.error'));
       }
 
       if (!validWorkItemTab(page.workItem as unknown)) {
@@ -267,7 +268,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
           // A module that fails to stop is gone all the same.
         }
 
-        throw new Error('its work item tab needs a label, an icon and a Tab');
+        throw new Error(t('plugins.badTab.error'));
       }
 
       one.page = page;
@@ -386,8 +387,11 @@ function validWorkItemTab(value: unknown): boolean {
 
   const tab = value as Record<string, unknown>;
 
-  return typeof tab['label'] === 'string' && tab['label'] !== '' && typeof tab['icon'] === 'string' && tab['icon'] !== '' && typeof tab['Tab'] === 'function' && (tab['shows'] === undefined || typeof tab['shows'] === 'function');
+  return typeof tab['label'] === 'string' && tab['label'] !== '' && typeof tab['icon'] === 'string' && tab['icon'] !== '' && typeof tab['Tab'] === 'function' && (tab['shows'] === undefined || typeof tab['shows'] === 'function'); // not UI text: types
 }
+
+/** Why a plugin's page code failed, as its places and its row show it. */
+export const failureText = (error: unknown): string => t('plugins.failed.error', { why: error instanceof Error ? error.message : String(error) });
 
 /** A failure already worded for the operator. */
 class PluginError extends Error {}
@@ -397,7 +401,7 @@ export class PluginBoundary extends Component<{ fallback: (error: string) => Com
   override state = { error: null as string | null };
 
   override componentDidCatch(error: unknown): void {
-    const message = `${error instanceof Error ? error.message : String(error)}. Update the plugin.`;
+    const message = failureText(error);
 
     this.setState({ error: message });
     this.props.failed?.(message);
@@ -451,7 +455,7 @@ export function gaugeParts(found: NonNullable<ReturnType<PluginPages['gauge']>>,
 
             return drawn === undefined ? undefined : <PluginBoundary fallback={() => null} failed={failed}>{drawn}</PluginBoundary>;
           } catch (error) {
-            failed(`${error instanceof Error ? error.message : String(error)}. Update the plugin.`);
+            failed(failureText(error));
             return undefined;
           }
         },
