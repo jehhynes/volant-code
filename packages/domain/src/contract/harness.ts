@@ -481,6 +481,8 @@ export interface MarkerReading {
   observed: { state: LiveState; detail: string | null } | null;
   /** A held session's compaction, which says nothing about whether a turn runs: a manual `/compact` ends with no Stop. */
   compacted?: true;
+  /** The permission mode the marker says the session is in, by the name Volant Code gives it. */
+  permissionMode?: string;
 }
 
 /** What a restarted server learns about a session it left starting; `pending` says why it cannot tell yet, and the server asks again at its next roster read. */

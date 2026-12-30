@@ -122,6 +122,21 @@ describe("Claude's signals", () => {
     expect((await unread.signals.observe([held])).identities).toEqual([expect.objectContaining({ nativeSessionId: 'native-3', limit: UNREAD_LIMIT })]);
   });
 
+  it("tells the permission mode a session's marker last said, also once an event says none, and none for its next launch", () => {
+    const one = session();
+    const held: Record<string, MarkerReading> = { 'native-1': marker('running', null, { permissionMode: 'auto' }) };
+    const { signals: read } = signals([one], { held });
+
+    expect(read.permissionMode(one)).toBeNull();
+    read.read();
+    expect(read.permissionMode(one)).toBe('auto');
+    held['native-1'] = marker('running');
+    read.read();
+    expect(read.permissionMode(one)).toBe('auto');
+    // Restarted in a mode chosen on the page: the earlier launch's mode must not replace it.
+    expect(read.permissionMode({ ...one, launchId: 'launch-2' })).toBeNull();
+  });
+
   it("asks for no marker of a session Volant Code does not hold, nor of another harness's session", () => {
     const unheld = session({ harnessRecord: null });
     const other = session({ id: 's2', harness: 'codex', nativeSessionId: 'thread-2', harnessRecord: null });

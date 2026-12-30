@@ -26,6 +26,7 @@ import { CONTROL_MS, SETTLE_MS } from './live.js';
 import type { Live, StructuredSessions } from './live.js';
 import type { ToolRequest } from './stream.js';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
+import { permissionModeName } from '../settings.js';
 
 /** How long a structured send waits for the CLI to queue or start its message before its delivery is uncertain (§6). */
 export const ACCEPT_MS = 10_000;
@@ -224,7 +225,7 @@ export class StructuredInput {
 
   permissionMode(session: Session): string | null {
     const mode = this.#live(session)?.reader.permissionMode ?? null;
-    return mode === 'default' ? 'manual' : mode;
+    return mode === null ? null : permissionModeName(mode);
   }
 
   async setPermissionMode(session: Session, mode: string): Promise<void> {

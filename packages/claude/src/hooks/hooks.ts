@@ -198,13 +198,17 @@ try {
       // process changed its ID.
       const launch = text(process.env.VOLANT_LAUNCH) || null;
       let startSource = null;
+      // The permission mode the session is in; an event that does not say, such as a notification, keeps the launch's last.
+      let permissionMode = text(payload.permission_mode);
 
       if (launch !== null) {
         if (payload.hook_event_name === 'SessionStart' && payload.source !== 'compact') {
           startSource = ['clear', 'fork', 'resume'].includes(payload.source) ? payload.source : null;
         } else {
           try {
-            startSource = text(JSON.parse(readFileSync(marker, 'utf8')).startSource);
+            const previous = JSON.parse(readFileSync(marker, 'utf8'));
+            startSource = text(previous.startSource);
+            permissionMode ??= previous.launch === launch ? text(previous.permissionMode) : null;
           } catch {}
         }
       }
@@ -226,7 +230,7 @@ try {
         backgroundTypes: Array.isArray(payload.background_tasks) ? payload.background_tasks.map((task) => text(task?.type) ?? 'unknown') : [],
         error: failed ? text(payload.error) : null,
         errorMessage: failed && typeof payload.last_assistant_message === 'string' ? payload.last_assistant_message.slice(0, ${ERROR_MESSAGE_LIMIT}) : null,
-        ...(launch === null ? {} : { launch, startSource }),
+        ...(launch === null ? {} : { launch, startSource, permissionMode }),
       }));
       // Two hooks of one session can race; Windows then refuses the rename, so the newer marker wins and the file goes.
       try {
@@ -463,6 +467,8 @@ export interface Marker {
   launch?: string;
   /** For a Code Mode process: `clear`, `fork` or `resume` when a SessionStart of that source began this session ID, else null. */
   startSource?: string | null;
+  /** For a Code Mode process: the permission mode its latest event that says one ran in, in Claude Code's words; absent in a marker an older hook writer left. */
+  permissionMode?: string | null;
 }
 
 const WAITING_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);

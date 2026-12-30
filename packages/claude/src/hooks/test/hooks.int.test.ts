@@ -73,6 +73,21 @@ describe('hook writer', () => {
     }
   });
 
+  it("keeps the permission mode of a launch's latest event that says one", () => {
+    const written = () => JSON.parse(readFileSync(markerPath(), 'utf8'));
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
+
+    // Claude Code 2.1.356's payloads as a plan was approved with auto mode (M213).
+    run({ session_id: 'abc-123', hook_event_name: 'UserPromptSubmit', permission_mode: 'plan' }, held);
+    expect(written().permissionMode).toBe('plan');
+    run({ session_id: 'abc-123', hook_event_name: 'PostToolUse', tool_name: 'ExitPlanMode', permission_mode: 'auto' }, held);
+    run({ session_id: 'abc-123', hook_event_name: 'Notification', notification_type: 'permission_prompt' }, held);
+    expect(written()).toMatchObject({ event: 'Notification', permissionMode: 'auto' });
+    // Another launch may have started in another mode.
+    run({ session_id: 'abc-123', hook_event_name: 'Notification', notification_type: 'permission_prompt' }, { ...held, VOLANT_LAUNCH: 'launch-2' });
+    expect(written().permissionMode).toBeNull();
+  });
+
   /** Hook payloads of the permission prompts spike's steps S1 and S2 (Claude Code 2.1.346), rebuilt in the shape the hooks receive. */
   const recorded = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'permission-hooks.json'), 'utf8')) as Array<{ run: string; payload: Record<string, unknown> }>;
   const permissionLog = () => join(dir, 'activity', 'launch-1.permissions.jsonl');

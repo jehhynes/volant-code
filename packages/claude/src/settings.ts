@@ -39,6 +39,11 @@ export function claudeSettings(values: HarnessValues): ClaudeSettings {
   return { permissionMode: values['permissionMode'] as string, codeMode: values['codeMode'] as boolean };
 }
 
+/** Claude Code's name for a permission mode as Volant Code names it: its hooks, stream and transcript call Manual `default`. */
+export function permissionModeName(mode: string): string {
+  return mode === 'default' ? 'manual' : mode;
+}
+
 /** The mode new Claude sessions start in (`harnesses.claude.mode`), structured when settings.json holds no valid value. */
 export function claudeMode(values: HarnessValues): SessionMode {
   return SESSION_MODES.find((one) => one === values['mode']) ?? 'structured';

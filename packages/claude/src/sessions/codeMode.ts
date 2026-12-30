@@ -22,6 +22,7 @@ import { failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
 import { START_PROMPT } from '../view.js';
 import { heldOf } from './record.js';
+import { permissionModeName } from '../settings.js';
 
 /** The line Claude prints under its banner when Code Mode is on, the start's positive evidence. */
 export const CODE_MODE_ON = 'Code Mode (experimental) is on';
@@ -764,7 +765,7 @@ export class CodeModeRunner implements SessionRunner {
       const marker = heldOf(session)?.mode === 'structured' ? undefined : ownMarker(markers, session);
 
       if (marker !== undefined) {
-        readings.set(marker.sessionId, { at: marker.at ?? 0, observed: this.state(session, marker), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });
+        readings.set(marker.sessionId, { at: marker.at ?? 0, observed: this.state(session, marker), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}), ...(marker.permissionMode == null ? {} : { permissionMode: permissionModeName(marker.permissionMode) }) });
       }
     }
 

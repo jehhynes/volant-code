@@ -89,6 +89,8 @@ export interface ClaudeConversationDeps {
   undelivered?(messageId: string, error: string): void;
   /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
   delivery: ConversationPorts['delivery'];
+  /** The permission mode a terminal session is in, as its hooks last said; null while none did. */
+  terminalPermissionMode?(session: Session): string | null;
   /** The screen, read at `at`, showed that Claude Code rewound the session's prompt into its input box, which ended the turn. */
   rewound?(sessionId: string, at: number): void;
   /** What the page shows of a session from the adapter changed: its native requests or its activity. */
@@ -257,7 +259,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    * Claude has no speed to switch.
    */
   readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
-    current: (session) => this.deps.structured?.input.permissionMode(session) ?? null,
+    current: (session) => (isStructured(session) ? this.deps.structured?.input.permissionMode(session) : this.deps.terminalPermissionMode?.(session)) ?? null,
     switch: async (session, mode) => {
       if (this.deps.structured === undefined) throw new Error(t('claude.reconnecting.error'));
       await this.deps.structured.input.setPermissionMode(session, mode);

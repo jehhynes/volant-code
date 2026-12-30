@@ -865,6 +865,10 @@ describe('CodeModeRunner.observe', () => {
 
     marker(NATIVE, { event: 'SessionStart', source: 'compact', launch: LAUNCH, at: 43 });
     expect(runner().markers([session()]).get(NATIVE)).toEqual({ at: 43, observed: null, compacted: true });
+
+    // Claude Code calls Manual `default`.
+    marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 44, permissionMode: 'default' });
+    expect(runner().markers([session()]).get(NATIVE)).toMatchObject({ permissionMode: 'manual' });
   });
 
   it('reads a running turn as ended once its transcript ends at an interruption written after the marker, as Esc fires no hook', () => {

@@ -250,3 +250,11 @@ describe('a prompt the screen shows rewound into the input box', () => {
     reading.close();
   });
 });
+
+it("gives a terminal session's permission mode from its hooks, and never a structured one's", () => {
+  const reading = adapter(64 * 1024, undefined, { terminalPermissionMode: () => 'auto' });
+
+  expect(reading.permissionsConfig.current!(session())).toBe('auto');
+  expect(reading.permissionsConfig.current!({ ...session(), harnessRecord: heldRecord(true, 'structured') })).toBeNull();
+  reading.close();
+});

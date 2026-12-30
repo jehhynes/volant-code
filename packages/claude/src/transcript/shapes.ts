@@ -69,7 +69,7 @@ export const TRANSCRIPT_IGNORED: Ignored = {
   'attachment/task_status': CONTEXT,
   'attachment/thinking_drop': CONTEXT,
   'attachment/total_tokens_reminder': CONTEXT,
-  'permission-mode': 'Not read yet: the session’s permission mode after a change.',
+  'permission-mode': 'The hook markers say the permission mode, with the launch it belongs to, which this line does not name.',
   mode: BOOKKEEPING,
   'cost-state': 'Cost is not a product value.',
   'last-prompt': BOOKKEEPING,

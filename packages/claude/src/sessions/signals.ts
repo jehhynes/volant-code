@@ -54,8 +54,18 @@ export class ClaudeSignals {
   /** The turn ends read for a limit since the server started, by session, launch and turn end time. */
   readonly #limitTurns = new Set<string>();
 
+  /** The permission mode each terminal session's marker last said, with its launch: a session's next launch may start in another. */
+  readonly #modes = new Map<string, { launch: string | null; mode: string }>();
+
   constructor(private readonly ports: ClaudeSignalPorts) {
     ports.onHolderGone(() => this.#holderGone());
+  }
+
+  /** The permission mode a terminal session's launch is in, as its hooks last said; null while none did. */
+  permissionMode(session: Session): string | null {
+    const known = this.#modes.get(session.id);
+
+    return known !== undefined && known.launch === (session.launchId ?? null) ? known.mode : null;
   }
 
   /** Sends the state of each live session whose marker shows another state. */
@@ -66,6 +76,14 @@ export class ClaudeSignals {
   #read(): void {
     const started = this.ports.started().filter(claude);
     const markers = this.ports.held.markers(started.filter(isHeld));
+
+    for (const session of started) {
+      const mode = session.nativeSessionId === null ? undefined : markers.get(session.nativeSessionId)?.permissionMode;
+
+      if (mode !== undefined) {
+        this.#modes.set(session.id, { launch: session.launchId ?? null, mode });
+      }
+    }
 
     // A new marker from an ended session can mean a client outside Volant Code resumed it; only the roster can revive it.
     const changed = started.filter((session) => {

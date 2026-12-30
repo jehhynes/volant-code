@@ -257,7 +257,7 @@ export function claudeHarness(deps: {
     oneShot: (input) => oneShot({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
-      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions, terminalTools: tools, rewound: (sessionId, at) => (rewinds.set(sessionId, at), signals.read()) }, changed);
+      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions, terminalTools: tools, terminalPermissionMode: (session) => signals.permissionMode(session), rewound: (sessionId, at) => (rewinds.set(sessionId, at), signals.read()) }, changed);
     },
     switchMode: (action, settle, operation) => switches.switchMode(action, settle, operation),
     start: (action) => runner.start(action),
