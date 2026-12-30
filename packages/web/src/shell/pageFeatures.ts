@@ -503,10 +503,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         starts,
         environment: () => link.id() ?? link.environment.address,
         harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null,
-        // A pool ticket's start draft: its row, the environment that lists it, and its place, which ends once it is picked.
+        // A pool ticket's start draft: its row and the environment that lists it.
         rowByKey: (key) => listed.rowByKey(key),
         clientOf: (address) => (address === null ? own : environments.of(address)),
-        picked: (key) => cover.pool() === key && cover.end(),
       },
     },
   );
@@ -843,12 +842,20 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   });
   // A pool ticket's draft leaves the conversation's place once the phone's list shows there, as by Back; the draft is kept.
   signal.addEventListener('abort', shownLayout.subscribe(() => cover.pool() !== null && shownLayout.listing() && cover.end()));
-  // New session follows the checked projects; a pool ticket's draft leaves the conversation's place once its row left the list.
+  // New session follows the checked projects; once a pool ticket's row left the list, its work item opens in its draft's place, or with none the draft leaves.
   signal.addEventListener(
     'abort',
     listed.subscribe(() => {
       sessionForm.projectsChanged();
-      if (cover.pool() !== null && listed.rowByKey(cover.pool()!) === null) cover.end();
+
+      const pool = cover.pool();
+
+      if (pool === null || listed.rowByKey(pool) !== null) return;
+
+      const started = away() ? null : listed.startedFrom(pool);
+
+      if (started === null) cover.end();
+      else void selecting.select(started.workItemId!, null, false, started.environment ?? null);
     }),
   );
   // Sessions reads each environment its own picker checks of those Server log's offers.

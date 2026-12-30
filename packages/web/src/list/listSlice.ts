@@ -488,6 +488,9 @@ export function listSlice(
     row,
     /** A row of the list by its key (`rowKey`); null for one it does not have. */
     rowByKey: (key: string): ListRow | null => rows().find((one) => rowKey(one) === key) ?? null,
+    /** The row of the open work item of the pool ticket whose row had `key`, as once the ticket started; null with none. */
+    startedFrom: (key: string): ListRow | null =>
+      slice.get().groups.filter((group) => group.key !== 'done').flatMap((group) => group.rows).find((one) => one.workItemId !== null && one.history !== null && rowKey({ ...one, workItemId: null, ticketId: one.history.ticketId }) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
     /** The registered harnesses of the list's header, the managing environment's. */

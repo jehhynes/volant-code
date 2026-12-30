@@ -1309,13 +1309,11 @@ describe('the page in use', () => {
     expect([...root.querySelectorAll('#detail [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'))).toEqual(['https://github.com/o/r/issues/1']);
     expect(told()).toMatchObject({ item: 1, tabs: ['https://github.com/o/r/issues/1'] });
 
-    // Its head's Start picks the ticket, not the work item under it, and the work item shows again; a ticket that left the pool gives way too.
+    // Its head's Start picks the ticket, not the work item under it; a ticket that left the pool with no work item gives way to the one before.
     await click('#list .row[data-row="ticket:9"]'); await flush(); await flush();
     await click('.pool-head .row-main'); await flush(); await flush();
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, id: 'start', prompt: 'Fix the ticket.' });
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
-    expect(root.querySelector('.pool-head')).toBeNull();
-    await click('#list .row[data-row="ticket:9"]'); await flush();
     expect(root.querySelector('.pool-head')).not.toBeNull();
     await hello(source, { settings: { iframeBrowser: true }, groups: [groups[0]!, listGroup('unstarted', [bare])] }); await flush();
     expect(root.querySelector('.pool-head')).toBeNull();

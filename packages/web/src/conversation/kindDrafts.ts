@@ -18,8 +18,11 @@ import { emptyDraft, keepKindDraft, keepOpenKind, keptDraft, openKind } from './
 export type OtherKind = Exclude<DraftKind, 'reply'>;
 /** A draft target of a kind other than the reply. */
 export type OtherTarget = DraftTarget;
-/** A draft's send: done, refused with why, or no answer, so whether it went is unknown. */
-export type DraftOutcome = { readonly done: true } | { readonly refused: string } | { readonly unknown: string };
+/**
+ * A draft's send: done, refused with why, or no answer, so whether it went is unknown. With `stays`, a draft done shows read-only until its owner
+ * goes, as a pool ticket's does until the list has its work item.
+ */
+export type DraftOutcome = { readonly done: true; readonly stays?: true } | { readonly refused: string } | { readonly unknown: string };
 
 /** The draft shown: what it is for, the opId its sends keep, and whether it is being edited, on its way, or sent with no answer yet. */
 export interface ShownDraft {
@@ -153,6 +156,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     }
 
     if ('done' in outcome) {
+      if (outcome.stays === true) return false;
       close();
       return true;
     }

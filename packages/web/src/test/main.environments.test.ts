@@ -1052,7 +1052,7 @@ describe('a page that reaches two environments', () => {
     });
   });
 
-  it("starts a pool ticket another environment lists from its start draft there, with that environment's harnesses, while this computer's work item stays open", async () => {
+  it("starts a pool ticket another environment lists from its start draft there, with that environment's harnesses, and opens the laptop's work item, not this computer's of an equal ticket ID", async () => {
     const { page, own, laptop } = await start();
     const harnesses = (id: string, label: string) => ({ status: 200, body: { defaultHarness: id, harnesses: [{ id, label, icon: id }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} } });
     const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
@@ -1080,8 +1080,13 @@ describe('a page that reaches two environments', () => {
     await rendered();
     await click('#composer .send');
     await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/pool-action')).map((one) => [one.url, one.body['ticketId'], one.body['id'], one.body['prompt']])).toEqual([[`${LAPTOP}/v1/conversation/pool-action`, 9, 'start', "Fix the laptop's ticket."]]));
-    // Picked, its draft's place goes, and this computer's work item shows again.
-    await vi.waitFor(() => expect(root.querySelector('.pool-head')).toBeNull());
+    // Started, the laptop's work item opens in its draft's place once the laptop lists it; this computer's own ticket 9 is another one.
+    act(() => own.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Desktop work', order: [5], history: { ticketId: 9, key: 'gh 9' } })])] }));
+    await rendered();
+    expect(root.querySelector('.pool-head')).not.toBeNull();
+    act(() => laptop.emit('list', { groups: [listGroup('progress', [listRow(7, { title: 'Pool ticket', order: [1], history: { ticketId: 9, key: 'gh 9' } })])] }));
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/select')).at(-1)).toMatchObject({ url: `${LAPTOP}/v1/conversation/select`, body: { workItemId: 7 } }));
+    expect(root.querySelector('.pool-head')).toBeNull();
     page.close();
   });
 

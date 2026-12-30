@@ -128,7 +128,7 @@ export interface ComposerOwners {
    * What a not-started work item's start draft reads: the selected work item's row and its changes, and the starts sent to other environments;
    * with none, no start draft shows.
    */
-  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment' | 'harnessListAt'> & Partial<Pick<StartDraftOwners, 'rowByKey' | 'clientOf' | 'picked'>> & { subscribe(listener: () => void): () => void };
+  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment' | 'harnessListAt'> & Partial<Pick<StartDraftOwners, 'rowByKey' | 'clientOf'>> & { subscribe(listener: () => void): () => void };
   /**
    * The draft shown in the conversation's place (newSession.ts), the list header's New session or a pool ticket's start: the owner it is kept by
    * and its kind while it shows, which the composer follows before the work item shown; null while none shows.
@@ -293,7 +293,6 @@ export function composerFeature(
       keyOf,
       ...(starting?.harnessListAt === undefined ? {} : { harnessListAt: starting.harnessListAt }),
       ...(starting?.clientOf === undefined ? {} : { clientOf: starting.clientOf }),
-      picked: starting?.picked ?? (() => undefined),
       // An answer the draft waited for fills its box while nothing was typed in it.
       fill: (typed) => {
         if (text().trim() === '') controls.setText(typed);

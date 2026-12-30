@@ -105,7 +105,7 @@ Under **Advanced**:
 
 ### Start work from the pool
 
-The pool lists the open tickets in scope that you can take: tickets that are unassigned, and tickets assigned to a member of one of your **Pool teams** or to an automation agent. The triage model has already chosen a playbook for each ticket. Select a ticket to read or edit its prompt and to change its playbook, agent or model. Selecting a ticket does not claim it. To claim the ticket and start work, press **Start**.
+The pool lists the open tickets in scope that you can take: tickets that are unassigned, and tickets assigned to a member of one of your **Pool teams** or to an automation agent. The triage model has already chosen a playbook for each ticket. Select a ticket to read or edit its prompt and to change its playbook, agent or model. Selecting a ticket does not claim it. To claim the ticket and start work, press **Start**. Volant then opens the new work item.
 
 ## Turn a source on and off
 

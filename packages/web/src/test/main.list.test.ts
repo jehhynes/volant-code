@@ -561,12 +561,44 @@ describe('the page in use', () => {
     await click('.pool-head .row-main');
     await settled();
     expect(picks().at(-1)).toMatchObject({ prompt: 'Build #9 on staging.', choice: 'dev:build' });
-    // Picked, the draft, its choices and its place go.
+    // Started, the draft stays read-only with no Start until the list has the work item, which then opens in its place.
+    expect([root.querySelector('.pool-head .title')?.textContent, poolBox().value, poolBox().readOnly, root.querySelector('#composer .send')]).toEqual(['Pool ticket', 'Build #9 on staging.', true, null]);
+    const started = listRow(42, { title: 'Pool ticket', ticket: 'gh 9', url: pool.url, history: { ticketId: 9, key: 'gh 9' } });
+    act(() => source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), started])] }));
+    await settled();
+    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ workItemId: 42 });
+    expect([root.querySelector('.opening-head .title')?.textContent, location.hash]).toEqual(['Pool ticket', '#w=42']);
+    // Back in the pool, the ticket has a new draft.
+    act(() => source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })]), listGroup('unstarted', [pool])] }));
+    await settled();
     expect([root.querySelector('.pool-head'), JSON.parse(localStorage.getItem('volant.composerDrafts') ?? '{}')['pool:ticket:9']]).toEqual([null, undefined]);
     answers['/pool-start-draft'] = poolDraft('Fix #9.');
     await click('#list [data-row="ticket:9"]');
     await settled();
     expect(poolBox().value).toBe('Fix #9.');
+    page.close();
+  });
+
+  it.each([
+    ['opens the work item when the list has it before the answer', { ticketId: 9 }, 42],
+    ['shows the work item before again when the ticket left the pool without a start', { ticketId: 8 }, null],
+  ])("%s", async (_name, history, opens) => {
+    const { page, source } = start();
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', actions: [START], main: 'start', playbook: 'dev:fix' });
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' })])];
+    let answer = (): void => {};
+
+    answers['/pool-start-draft'] = poolDraft('Fix #9.');
+    answers['/pool-action'] = { status: 200, body: { done: true }, wait: new Promise((resolve) => { answer = resolve; }) };
+    await hello(source, { groups: [...groups, listGroup('unstarted', [pool])] });
+    await click('#list [data-row="ticket:9"]');
+    await settled();
+    if (opens !== null) await click('#composer .send');
+    act(() => source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(42, { title: 'Other', history: { ...history, key: 'gh 9' } })])] }));
+    answer();
+    await settled();
+    expect(root.querySelector('.pool-head')).toBeNull();
+    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body['workItemId'] ?? null).toBe(opens);
     page.close();
   });
 

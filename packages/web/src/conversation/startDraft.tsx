@@ -141,8 +141,6 @@ export interface StartDraftOwners {
   readonly rowByKey: (key: string) => ListRow | null;
   /** The commands of the environment at `address` (null for the page's own), which a pool ticket's row is listed by, null while the page does not reach it; the shown one's when left out. */
   readonly clientOf?: (address: string | null) => Pick<ComposerServer, 'callRoute'> | null;
-  /** A pool ticket's start went: its draft's place ends, by its row's key. */
-  readonly picked: (row: string) => void;
   /** Puts an answer's text in the box while nothing is typed in it, as Change start…'s pending guidance. */
   readonly fill: (text: string) => void;
   /** Puts `text` in the box of `item`'s start draft while it shows and is editable, keeping the focus where it is. */
@@ -153,7 +151,7 @@ export interface StartDraftOwners {
 
 /** Adds the `startDraft` slice to the store and the `start` kind to the composer's drafts. */
 export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute'>, owners: StartDraftOwners, drafts: KindDrafts) {
-  const { session, connection, row: selected, starts, environment, keyOf, harnessListAt, rowByKey, picked, fill, replaceText } = owners;
+  const { session, connection, row: selected, starts, environment, keyOf, harnessListAt, rowByKey, fill, replaceText } = owners;
   const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, list: null, filled: null, replace: false, asking: null, open: false, blank: true });
   const set = (change: Partial<StartDraftState>): void => slice.set({ ...slice.get(), ...change });
   /** The work items started from this page whose rows still offer Start, as before the list has their new status. */
@@ -695,10 +693,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         const choices = new Map(slice.get().choices);
 
         choices.delete(shown.target.item);
-        // A picked ticket shows as a work item in the list, so its draft's place ends.
-        if (poolOf(shown.target.item) === null) started.add(shown.target.item);
-        else picked(poolOf(shown.target.item)!);
         set({ choices });
+        // A pool ticket's draft goes with its row, once the list has its work item (pageFeatures.ts).
+        if (poolOf(shown.target.item) !== null) return { done: true, stays: true };
+        started.add(shown.target.item);
       }
 
       return outcome;
