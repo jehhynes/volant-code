@@ -55,7 +55,7 @@ function setup(read: ((record: RecordCall[]) => Promise<RecordCall[] | null>) | 
   const unexpected = () => {
     throw new Error('Unexpected call');
   };
-  const adapter: ConversationAdapter = { poll: async () => {}, readEnded: () => {}, send: unexpected, resolve: unexpected, commands: () => [], cannotSend: () => null, close: () => {}, ...(read === null ? {} : { toolCalls: reads }) };
+  const adapter: ConversationAdapter = { poll: async () => {}, readEnded: () => {}, record: unexpected, gone: () => false, send: unexpected, resolve: unexpected, commands: () => [], cannotSend: () => null, close: () => {}, ...(read === null ? {} : { toolCalls: reads }) };
   const pageEvents = pageEventsOf(scopes, () => now);
   const service = declaredAnswers(
     claudeService({

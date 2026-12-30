@@ -12,6 +12,7 @@ import { sessionView } from '../conversation.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/viewFixtures.js';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { answerVia, commandsVia, declaredAnswers, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
 import { PermissionAnswers } from '../permissions.js';
 import { ChildResults } from '../childResults.js';
@@ -43,7 +44,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const appServer={generation:1,connection:'1',restarting:false,listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},listenLost:()=>()=>{},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
-  const runner={startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
+  const runner={startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),hasTurns:vi.fn(async(_id:string)=>true),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,pageEvents,harnessView:(session)=>sessionViewOf(BUILT_IN_HARNESSES,session),now:()=>now});
@@ -56,6 +57,38 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
 }
 
 describe('Codex conversation adapter and shared service',()=>{
+  it('sends the page a new hello without the stored text once Codex says an ended thread is gone',async()=>{
+    const c=setup();
+    c.turns([{startedAt:1,items:[{id:'i1',type:'agentMessage',text:'Secret plan.'}]}]);
+    await c.service.poll();
+    c.store.sessions.updateSession('s1',{state:'ended'});
+    c.runner.hasTurns.mockRejectedValue(new AppServerError('invalid paginated history lineage for thread-1: missing source rollout',true));
+    c.frames.length=0;
+    c.service.scopesChanged([c.key]);
+    await vi.waitFor(()=>expect(c.frames.filter((frame)=>frame['type']==='hello').at(-1)).toMatchObject({items:[],unread:0,sessions:[{gone:true,conversation:'none'}]}));
+    expect(c.frames.filter((frame)=>frame['type']==='hello')).toHaveLength(2);
+  });
+
+  it('keeps the stored items, their order and seen marks when a thread longer than the limit is read again',async()=>{
+    const c=setup();
+    const items=(count:number):Json[]=>Array.from({length:count},(_,at)=>at%2===0?{id:`i${at}`,type:'userMessage',content:[{type:'text',text:`i${at}`}]}:{id:`i${at}`,type:'agentMessage',text:`i${at}`});
+    const stored=()=>c.store.conversations.conversation('s1',null,1_000).items.map((one)=>one.id);
+    const total=CONVERSATION_RETENTION+20;
+
+    c.turns([{startedAt:1,items:items(total)}]);
+    await c.service.poll();
+    const before=stored();
+    expect(before).toHaveLength(CONVERSATION_RETENTION);
+    c.store.conversations.markSeen('s1',c.store.conversations.conversation('s1',null,1_000).items.flatMap((one)=>one.type==='reply'?[one.id]:[]),5);
+
+    c.turns([{startedAt:1,items:items(total+2)}]);
+    c.appServer.generation++;
+    c.advance();
+    await c.service.poll();
+    expect(stored().slice(0,-2)).toEqual(before.slice(2));
+    expect(c.store.conversations.unreadCount('s1')).toBe(1);
+  });
+
   it('reads no history of an ended Codex session that was not an app-server thread when a page opens it',()=>{
     const p=setup();
     p.store.sessions.updateSession('s2',{harnessRecord:null,state:'ended',endedAt:1_000});

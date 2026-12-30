@@ -29,6 +29,11 @@ export interface ConversationStore {
   latestMessageId(sessionId: string): string | null;
   /** Whether a transcript entry is already in the session's conversation. */
   hasTranscriptEntry(sessionId: string, uuid: string): boolean;
+  /**
+   * How many of the first entries of `ids`, the session's whole record in order, retention already deleted from its conversation. A harness that
+   * reads its whole record again passes over them, since they would come back as new.
+   */
+  prunedEntries(sessionId: string, ids: readonly string[]): number;
   reply(id: string): ConversationReply | null;
   /**
    * Sets the transcript line a reply belongs to; on a note, the line it waits to follow (`SessionConversation.note`), and its `source` once it
@@ -65,6 +70,16 @@ export interface RecordCall {
   at: number;
   label: string;
   stage?: true;
+}
+
+/** A message or reply as a harness's record holds it, with the native ID its stored copy would have. */
+export interface RecordItem {
+  type: 'message' | 'reply';
+  nativeId: string;
+  text: string;
+  at: number;
+  /** The reply is progress by its place in the record, which the view dims. */
+  aside?: boolean;
 }
 
 /** Where a published copy came from: a terminal's screen, a structured leg's stream, or the transcript, which replaces either in place. */
@@ -264,6 +279,16 @@ export interface ConversationAdapter {
    * a chapter's calls. Null once the record is gone; throws when it cannot be read now, as when another process holds it.
    */
   toolCalls?(session: Session): Promise<RecordCall[] | null>;
+  /**
+   * Reads the session's messages and replies from its whole record, oldest first, when the page asks for items older than the stored ones. Null
+   * once the record is gone; throws when it cannot be read now.
+   */
+  record(session: Session): Promise<RecordItem[] | null>;
+  /**
+   * Whether the harness no longer has an ended session's record, as known now; false while it cannot tell. A harness that asks its program checks
+   * again on each `readEnded` and calls `viewChanged` when the answer changes.
+   */
+  gone(session: Session): boolean;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /**
    * Ends the running turn and keeps the session, holding its input like an answer (`guard.reserve`); a harness that can takes the messages

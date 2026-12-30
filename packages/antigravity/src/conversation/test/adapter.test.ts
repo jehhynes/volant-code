@@ -41,11 +41,13 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
   const notes: string[] = [];
   /** The steps an earlier server stored. */
   const known = new Set<string>();
+  /** How many of the record's first steps retention deleted. */
+  const pruned = { steps: 0 };
   const switched = vi.fn();
   const viewChanged = vi.fn();
   const ports = {
     sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), settle: () => {}, note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
-    store: { sessions: { session: () => stored }, conversations: { hasTranscriptEntry: (_session: string, id: string) => known.has(id) } },
+    store: { sessions: { session: () => stored }, conversations: { hasTranscriptEntry: (_session: string, id: string) => known.has(id), prunedEntries: () => pruned.steps } },
     screen: async () => null,
     input: { write: async () => ({ rev: 1 }) },
     now: () => Date.parse('2026-12-15T02:04:40Z'),
@@ -58,7 +60,7 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
 
   const folder = join(home, '.volant', 'messages');
 
-  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, known, switched, viewChanged, observed };
+  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, known, pruned, switched, viewChanged, observed };
 }
 
 describe('AgyConversationAdapter', () => {
@@ -320,6 +322,33 @@ describe('AgyConversationAdapter', () => {
     old.known.add(`${CONVERSATION}:10`);
     await old.subject.poll([session()]);
     expect(old.notes).toEqual([]);
+  });
+
+  it('passes over the steps retention deleted when it reads the transcript again, and gives the whole record when asked', async () => {
+    const t = adapter();
+
+    await t.subject.poll([session()]);
+    const all = [...t.messages, ...t.replies].map((one) => one.nativeId);
+    const step = (id: string) => Number(id.split(':').at(-1));
+    const cut = step(t.replies[0]!.nativeId) + 1;
+
+    const again = adapter();
+
+    again.pruned.steps = cut;
+    await again.subject.poll([session()]);
+    expect([...again.messages, ...again.replies].map((one) => one.nativeId)).toEqual(all.filter((id) => step(id) >= cut));
+
+    const record = (await again.subject.record(session()))!;
+
+    expect(record.map((one) => one.nativeId)).toEqual([...all].sort((a, b) => step(a) - step(b)));
+    expect(record.filter((one) => one.type === 'reply').map((one) => [one.text, one.aside])).toEqual(t.replies.map((one) => [one.text, one.aside]));
+    expect(again.subject.gone(session())).toBe(false);
+    rmSync(again.path);
+    expect(await again.subject.record(session())).toBeNull();
+    expect(again.subject.gone(session())).toBe(true);
+    // A file that is there and cannot be read says nothing of what it holds.
+    mkdirSync(again.path);
+    await expect(again.subject.record(session())).rejects.toThrow('Could not read');
   });
 
   it('types a message, counts it sent by its USER_INPUT step, and ties that step to the message', async () => {

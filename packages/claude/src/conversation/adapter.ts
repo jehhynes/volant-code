@@ -7,10 +7,11 @@ import { isSessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, InterruptGuard, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, RecordCall, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, InterruptGuard, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, RecordCall, RecordItem, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { TerminalTools } from '../terminal/tools.js';
 import { recordCalls } from '../transcript/tools.js';
+import { recordItems } from '../transcript/record.js';
 import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, readInputScreen, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputScreen, InputSteps, InterruptIo } from '../terminal/input.js';
@@ -73,7 +74,7 @@ export interface ClaudeConversationDeps {
   /** The server's log of a session's conversation, which publishes the replies the session's reader finds. */
   sessionLog(session: Session): SessionLog;
   /** Claude's transcripts, shared with the parts of the harness that also read them. */
-  transcripts: Pick<ClaudeTranscripts, 'file'>;
+  transcripts: Pick<ClaudeTranscripts, 'file' | 'gone'>;
   /** Claude's global config, whose theme says whether inline code is palette blue. */
   claudeConfig: string;
   screen: ReadHeldScreen;
@@ -231,6 +232,15 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     const file = this.#transcript(session);
 
     return file === null ? null : recordCalls(file.path);
+  }
+  /** The session's messages and replies, read from the transcripts of each Claude session ID it had; null while the current one has none. */
+  async record(session: Session): Promise<RecordItem[] | null> {
+    const file = this.#transcript(session);
+
+    return file === null ? null : recordItems([...session.retiredIds.flatMap((id) => this.deps.transcripts.file(session.cwd, id)?.path ?? []), file.path]);
+  }
+  gone(session: Session): boolean {
+    return session.nativeSessionId !== null && this.deps.transcripts.gone(session.cwd, session.nativeSessionId);
   }
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     if (this.deps.structured === undefined || !isStructured(session)) throw new Error(t('claude.answerInTerminal.error'));

@@ -231,6 +231,10 @@ describe('the page', () => {
     source.emit('session', { session: session({ state: 'ended', conversation: 'none' }) });
     await rendered();
     expect(input.placeholder).toBe("This session ended and cannot be resumed.");
+    // One whose conversation is gone says so in the conversation, not here too.
+    source.emit('session', { session: session({ state: 'ended', conversation: 'none', gone: true, reason: 'Claude no longer has this conversation.' }) });
+    await rendered();
+    expect(input.placeholder).toBe("This session ended and cannot be resumed.");
 
     // The open work item's active issue still shows above the composer of an ended session, with no Resume.
     source.emit('list', { groups: [listGroup('blocked', [listRow(1, { issue: { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' } })])] });

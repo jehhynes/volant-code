@@ -11,6 +11,10 @@ Open a work item to see its conversation with the agent: Claude Code, Codex or A
 
 If a session has ended, a message resumes the session with the earlier conversation.
 
+To read further back, select **Show earlier messages** at the top. Volant Code keeps the newest messages of each session and reads older ones from the agent's own record, so a very long conversation can take a few seconds.
+
+An agent can delete its own record of a conversation. Claude Code does so 30 days after a session's last use, unless you set `cleanupPeriodDays` in its settings. The session then cannot continue, and the page shows a notice with only Volant Code's own notes and the messages that the agent never received.
+
 ## Use a slash command
 
 Type `/` in a session's message box to list the session's commands. Select a command, add what the command needs, and send the message.

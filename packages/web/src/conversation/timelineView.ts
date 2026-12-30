@@ -260,6 +260,7 @@ export function timelineView(
       session: shown.session,
       items,
       more: shown.more,
+      earlierFailed: shown.earlierFailed,
       chapters: shown.chapters,
       questions,
       artifacts: documents.artifacts(),

@@ -794,6 +794,8 @@ export interface TimelineData {
   readonly session: SessionView | null;
   readonly items: readonly Readonly<ItemView>[];
   readonly more: boolean;
+  /** Why the last read of earlier messages failed; null or left out for none. */
+  readonly earlierFailed?: string | null;
   /** The chapters of each turn with an item in `items` (`turnChapters`); none from an older server. */
   readonly chapters?: readonly TurnView[];
   readonly questions: QuestionsView | null;
@@ -996,15 +998,16 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   return (
     <>
       {/* An ended session's reason shows in the composer's placeholder instead. */}
-      {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
+      {state.session.reason === null || (state.session.state === 'ended' && state.session.gone !== true) ? null : <p class="notice">{state.session.reason}</p>}
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (
         <button key={`earlier:${state.owner ?? ''}`} class="earlier-items" type="button" onClick={(event) => showWorking(event.currentTarget, actions.earlier)}>
           {t('conversation.timeline.earlier.label')}
         </button>
       ) : null}
+      {state.earlierFailed == null ? null : <p class="notice" role="alert">{state.earlierFailed}</p>}
       {rows.length === 0 && spinner === null ? (
-        <p class="empty">{t('conversation.timeline.noMessages.empty')}</p>
+        state.session.gone === true ? null : <p class="empty">{t('conversation.timeline.noMessages.empty')}</p>
       ) : (
         <ol class="timeline" aria-label={t('conversation.timeline.page.label')}>
           {rows}

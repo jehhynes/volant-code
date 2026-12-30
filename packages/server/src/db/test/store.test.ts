@@ -352,7 +352,8 @@ describe('Store', () => {
     databaseAt(path, 166, SCHEMA);
 
     const raw = new DatabaseSync(path);
-    raw.exec(`INSERT INTO tickets (id, project, source, sourceKey, title, url, assigned, repoRoot, claimKey) VALUES
+    raw.exec(`ALTER TABLE sessions DROP COLUMN prunedTo; ALTER TABLE replies DROP COLUMN follows;
+      INSERT INTO tickets (id, project, source, sourceKey, title, url, assigned, repoRoot, claimKey) VALUES
         (1, 'p', 'github', '1', 'Held', 'u1', 1, '', 'k1'), (2, 'p', 'github', '2', 'Held with work', 'u2', 1, '', 'k2'),
         (3, 'p', 'github', '3', 'Another environment', 'u3', 1, '', 'k3'), (4, 'p', 'github', '4', 'Released before', 'u4', 1, '', NULL);
       INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 2, 'unstarted', 1);
@@ -612,6 +613,7 @@ describe('Store', () => {
       ALTER TABLE states ADD COLUMN seenAt INTEGER;
       INSERT INTO states (id, sessionId, workItemId, replyId, at, headline, body, seenAt) VALUES ('st1', 's1', ${id}, 'r1', 5, 'Fixing tests', '- one\n- two', NULL);
       ${MESSAGES_BEFORE_141}
+      ALTER TABLE replies DROP COLUMN follows;
       PRAGMA user_version = 135;`);
     raw.close();
 
@@ -636,7 +638,7 @@ describe('Store', () => {
     store.close();
 
     const raw = new DatabaseSync(path);
-    raw.exec(`DROP TABLE sessionCredentials; ALTER TABLE workItems ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0; ${MESSAGES_BEFORE_141} PRAGMA user_version = 138;`);
+    raw.exec(`DROP TABLE sessionCredentials; ALTER TABLE workItems ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0; ${MESSAGES_BEFORE_141} ALTER TABLE replies DROP COLUMN follows; PRAGMA user_version = 138;`);
     raw.close();
 
     Store.open(path).close();
@@ -1107,7 +1109,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 168. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 169. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -1123,8 +1125,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 168. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [169, 'The database is schema version 169, and this build needs version 168. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 169. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [170, 'The database is schema version 170, and this build needs version 169. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -1146,7 +1148,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 168\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 169\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

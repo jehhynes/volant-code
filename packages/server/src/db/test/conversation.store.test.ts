@@ -293,6 +293,40 @@ describe('conversation store', () => {
     expect(store.conversations.checkpoint('s1')).toMatchObject({ transcript: 'b.jsonl', offset: 0 });
   });
 
+  it('keeps notes past retention with the entry each follows, and knows which entries of a record it deleted', () => {
+    const store = migrated.open();
+    storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
+    const { conversations } = store;
+
+    conversations.addReply(reply('n0', 0, { kind: 'note' }));
+    conversations.addReply(reply('r1', 1, { transcriptUuid: 'u1' }));
+    conversations.addReply(reply('n1', 2, { kind: 'note' }));
+    for (let at = 3; at < CONVERSATION_RETENTION; at++) conversations.addReply(reply(`r${at}`, at, { transcriptUuid: `u${at}` }));
+
+    // At the limit, and nothing deleted yet.
+    expect([conversations.prunedTo('s1'), conversations.prunedEntries('s1', ['u1', 'u3'])]).toEqual([null, 0]);
+
+    for (let at = 0; at < 4; at++) conversations.addReply(reply(`late${at}`, 900 + at, { transcriptUuid: `late${at}` }));
+
+    const kept = conversations.conversation('s1', null, CONVERSATION_RETENTION + 10);
+
+    expect([kept.items.length, kept.items[0]!.id, kept.more]).toEqual([CONVERSATION_RETENTION, 'r4', false]);
+    expect(conversations.keptNotes('s1').map(({ follows, note }) => [follows, note.id])).toEqual([['', 'n0'], ['u1', 'n1']]);
+    expect(conversations.prunedTo('s1')).toBe('u3');
+    // Each item a page may still show knows the entry before it.
+    expect(['n0', 'r1', 'n1', 'r3', 'r4'].map((id) => conversations.prunedAfter.get(id))).toEqual([null, null, 'u1', 'u1', undefined]);
+    expect(conversations.prunedEntries('s1', ['u1', 'u3', 'u4', 'u5'])).toBe(2);
+    // A record without that entry is read up to the first one stored.
+    expect(conversations.prunedEntries('s1', ['x1', 'x2', 'x3', 'u4'])).toBe(3);
+    expect(conversations.prunedEntries('s1', ['x1'])).toBe(0);
+
+    // A deleted row does not make the conversation look whole again.
+    conversations.addMessage({ id: 'm1', sessionId: 's1', workItemId: 1, at: 950, origin: 'typed', text: 'x', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'o', pastedAt: null });
+    conversations.deleteMessage('m1');
+    expect(conversations.prunedTo('s1')).toBe('u4');
+    store.close();
+  });
+
   it("drops a deleted work item's messages, replies, statuses and checkpoints", () => {
     const store = migrated.open();
     const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
@@ -412,7 +446,7 @@ describe('conversation store', () => {
     old.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     old.close();
     // The refusal is the one Store.open gives (store.test.ts).
-    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 169, and this build needs version 168\. A newer build wrote it/);
+    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 170, and this build needs version 169\. A newer build wrote it/);
   });
 });
 

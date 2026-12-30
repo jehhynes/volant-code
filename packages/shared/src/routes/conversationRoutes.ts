@@ -247,22 +247,26 @@ const earlier = expecting(
   }),
 );
 
-/** A page of a session's items, with the chapters of each turn that has an item on it; an older server sends no chapters. */
+/**
+ * A page of a session's items, with the chapters of each turn that has an item on it; an older server sends no chapters. `cursor`: what to ask
+ * the page before this one by (`before`), in place of its first item's ID, for items read from the harness's record.
+ */
 export interface ConversationPage {
   items: ItemView[];
   more: boolean;
+  cursor?: string;
   chapters?: TurnView[];
 }
 
 /**
- * Older items of the page's current session, or of the earlier session it shows. 403 outside the page's scope, 409 when its work item changed
- * since `scopeGen`.
+ * Older items of the page's current session, or of the earlier session it shows: the stored ones, then those only its harness's record holds.
+ * 403 outside the page's scope, 409 when its work item changed since `scopeGen` or the record could not be read now.
  */
 export const CONVERSATION_HISTORY: Route<ConversationHistoryRequest, ConversationPage> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}history`,
   input: earlier,
-  response: objectOf<ConversationPage>({ items: arrayOf(itemSchema), more: booleanSchema, chapters: absentOr(arrayOf(turnSchema)) }),
+  response: objectOf<ConversationPage>({ items: arrayOf(itemSchema), more: booleanSchema, cursor: absentOr(stringSchema), chapters: absentOr(arrayOf(turnSchema)) }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };

@@ -133,6 +133,14 @@ export function hasTag(markdown: string): boolean {
   return taggedLines(markdown.replace(/\r/g, '').split('\n')).includes('tag');
 }
 
+/** A reply's Markdown without its `[questions]` tag lines, so its questions show as text where no card shows them. */
+export function withoutTagLines(markdown: string): string {
+  const lines = markdown.replace(/\r/g, '').split('\n');
+  const marks = taggedLines(lines);
+
+  return lines.filter((_, at) => marks[at] !== 'tag').join('\n').trim();
+}
+
 /**
  * A reply still being written, without what its `[questions]` blocks hold, its `[withdraw: …]` lines, which would close a card and drop its draft
  * though the reply may be cut off, or a last line that starts to spell the tag, so no question shows

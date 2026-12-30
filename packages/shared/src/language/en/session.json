@@ -151,6 +151,7 @@
   "session.question.tooLong.error": "The answers are longer than {{max}} characters.",
   "session.question.withdrawn.error": "That question was withdrawn.",
   "session.reconnectFailed.error": "Could not reconnect to the session after the server restarted. Send the message again.",
+  "session.recordGone.note": "{{harness}} no longer has this conversation, so Volant Code cannot show or resume it.",
   "session.relaunched.error": "The session was relaunched meanwhile.",
   "session.reloadToAnswer.error": "Reload the page to answer.",
   "session.restarted.error": "The server restarted while typing the message and could not read the input box. Check the terminal before you send the message again.",

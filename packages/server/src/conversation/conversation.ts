@@ -6,7 +6,7 @@ import type { Harness, Session, WorkItem } from '@volant/domain/model';
 import { isSession } from '@volant/domain/sources/builtInSources';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
-import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, RecordCall, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, RecordCall, RecordItem, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { activeModes, runsIn } from '@volant/domain/harnesses/harness';
@@ -19,7 +19,9 @@ import { backgroundCounts } from '@volant/domain/list/group';
 import { continuesAfterLimit, timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { REFUSAL } from '@volant/shared/routes/route';
-import { messageTags } from '@volant/shared/conversation/messageTags';
+import { messageTags, stripMessageTags } from '@volant/shared/conversation/messageTags';
+import { withoutTagLines } from '@volant/shared/conversation/questions';
+import { parseReply } from '@volant/shared/conversation/replyTags';
 import type { BackgroundCounts, EarlierReply, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, WaitingSession, COMMANDS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
@@ -200,6 +202,22 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
+/** Before the native ID in a record item's ID on the page (`recordView`), which is also the cursor to the items before it. */
+const RECORD_ID = 't-';
+
+/** An item read from a session's harness record as the page shows it: never unread, and its questions as text, as no card asks them any more. */
+function recordView(session: Session, item: RecordItem, ord: number): ItemView {
+  const shared = { id: `${RECORD_ID}${item.nativeId}`, sessionId: session.id, at: item.at, ord, provisional: false, withdrawn: false };
+
+  if (item.type === 'message') {
+    return { type: 'message', ...shared, workItemId: session.workItemId, origin: 'terminal', text: stripMessageTags(item.text), delivery: null, error: null };
+  }
+
+  const { kind, opening, primaryResponse } = parseReply(withoutTagLines(item.text));
+
+  return { type: 'reply', ...shared, kind: item.aside === true ? 'aside' : kind, answers: null, opening, source: 'transcript', unread: false, primaryResponse: item.aside === true ? null : primaryResponse };
+}
+
 /** A turn as the page shows it: without the items and native IDs the server reads its calls by. */
 export function turnView({ itemIds: _, native: __, ...turn }: TurnChapters): TurnView {
   return turn;
@@ -296,6 +314,8 @@ export interface ConversationQuestions {
   itemChanged(sessionId: string, change: { type: 'message'; message: ConversationMessage } | { type: 'reply'; reply: ConversationReply }): void;
   /** The answer message for a card's Send, or why not. */
   answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>): AnswerText | { refused: string };
+  /** The session's questions changed outside its items, as when its conversation is gone. */
+  changedNow(sessionId: string): void;
   /** What a typed or dictated message answers. */
   resolveTyped(sessionId: string, text: string, via: MessageAnswer['via']): MessageAnswer[];
   /** A card's answer message `messageId` told these dismissals. */
@@ -309,7 +329,7 @@ export interface ConversationServiceDeps {
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog, delivery: ConversationPorts['delivery']): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
     ConversationDeps['store'] &
-    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'turnCalls' | 'setTurnCalls' | 'stageReports' | 'nativeIds' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'artifacts' | 'announceArtifact'>;
+    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'hasEarlier' | 'prunedAfter' | 'keptNotes' | 'ownItems' | 'turnCalls' | 'setTurnCalls' | 'stageReports' | 'nativeIds' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'artifacts' | 'announceArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome. */
@@ -738,7 +758,7 @@ export class ConversationService {
     const serverRequests = held.filter((one) => one.kind === 'message-approval');
     const newWorkRequests = held.filter((one) => one.kind === 'new-approval');
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), ...OLDER_PAGE_VIEW, interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(this.gone(session.id) ? { gone: true, conversation: 'none' as const, reason: t('session.recordGone.note', { harness: this.deps.models?.(session.harness).label ?? session.harness }) } : {}), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), ...OLDER_PAGE_VIEW, interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === null) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -950,6 +970,9 @@ export class ConversationService {
 
   /** Why the session takes no message from the page now, as its composer shows it; null while it takes one. */
   refusesMessages(session: Session): string | null {
+    // No page may have shown it since the server started.
+    this.#checkGone(session);
+
     const view = this.#view(session);
 
     return view.conversation === 'full' ? null : (view.reason ?? t('harness.cannotResume.note'));
@@ -1126,7 +1149,7 @@ export class ConversationService {
    * Sends each window that lists the session's work item, while it is that work item's current session, its unread count when it changed.
    */
   #unreadChanged(sessionId: string): void {
-    const count = this.deps.conversations.unreadCount(sessionId);
+    const count = this.#unread(sessionId);
     const session = this.deps.sessions.session(sessionId);
 
     if (session !== null && this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
@@ -1174,7 +1197,7 @@ export class ConversationService {
       sessionId: session?.id ?? null,
       state: view?.state ?? null,
       conversation: view?.conversation ?? null,
-      unread: session === null ? 0 : this.deps.conversations.unreadCount(session.id),
+      unread: session === null ? 0 : this.#unread(session.id),
       ...(view?.harness === undefined ? {} : { harness: view.harness }),
       ...(session === null ? {} : { sessionTitle: this.#sessionName(session, standalone), sessionSpans: spans.get(session.id) ?? [], ...staged(session) }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
@@ -1405,12 +1428,49 @@ export class ConversationService {
     }
   }
 
+  /** The ended sessions whose harness no longer has their conversation, each as last checked while a page showed it (`#checkGone`). */
+  readonly #gone = new Set<string>();
+
+  /** Whether the harness of the session no longer has its conversation. It reads no file, so the list may ask. */
+  gone(sessionId: string): boolean {
+    return this.#gone.has(sessionId);
+  }
+
+  /**
+   * Checks whether the harness still has the conversation of a session a page shows. When that changed, the session's questions and unread count
+   * change with it, and the pages that show it start again from a new `hello`, but `opening`, which gets one now.
+   */
+  #checkGone(session: Session, opening?: string): void {
+    // A session that never got an entry of a record, as one that failed to start, has none to lose.
+    const gone = session.state === 'ended' && this.#adapters.get(session.harness)?.gone(session) === true && [...this.deps.conversations.nativeIds(session.id).values()].some((ids) => ids.length > 0);
+
+    if (gone === this.#gone.has(session.id)) return;
+    if (gone) this.#gone.add(session.id);
+    else this.#gone.delete(session.id);
+
+    this.deps.log(`session ${session.id}: its harness ${gone ? 'no longer has its conversation, so only what Volant Code stores itself shows' : 'has its conversation again'}`);
+    this.deps.questions.changedNow(session.id);
+    this.#unreadChanged(session.id);
+
+    for (const key of this.#openPages(session.id)) {
+      if (key !== opening) this.deps.pageEvents.notify(key, HELLO, this.deps.pageEvents.hello(key));
+    }
+  }
+
+  /** How many replies of the session are unread; none that no page can show. */
+  #unread(sessionId: string): number {
+    return this.gone(sessionId) ? 0 : this.deps.conversations.unreadCount(sessionId);
+  }
+
   /** Reads the rest of the transcript of the ended session the key's page shows, which can add replies, questions and list changes. */
   #readShown(key: string): void {
     const sessionId = this.deps.pageScopes.scope(key)?.sessionId ?? null;
     const session = sessionId === null ? null : this.deps.sessions.session(sessionId);
 
-    if (session !== null) this.#adapter(session)?.readEnded(session);
+    if (session !== null) {
+      this.#adapter(session)?.readEnded(session);
+      this.#checkGone(session, key);
+    }
   }
 
   /** The service's part of a window's `hello`: its scope, its work item's sessions, and its current session's newest items. */
@@ -1423,12 +1483,12 @@ export class ConversationService {
     }
 
     const current = scope.sessionId === null ? null : this.deps.sessions.session(scope.sessionId);
-    const page = scope.sessionId === null ? { items: [], more: false } : this.deps.conversations.conversation(scope.sessionId, null, PAGE_ITEMS, false);
+    const page = scope.sessionId === null ? { items: [], more: false } : this.#storedPage(scope.sessionId, null, PAGE_ITEMS);
     const state = this.state(scope);
 
     this.deps.pageEvents.remember(key, 'state', state);
 
-    const unread = scope.sessionId === null ? 0 : this.deps.conversations.unreadCount(scope.sessionId);
+    const unread = scope.sessionId === null ? 0 : this.#unread(scope.sessionId);
     const view = this.scopeView(scope)!;
 
     this.deps.pageEvents.remember(key, 'workItem', view.workItem);
@@ -1650,6 +1710,9 @@ export class ConversationService {
       if (session === null) {
         continue;
       }
+
+      // A harness that asks its program for the session's record may have heard the answer.
+      this.#checkGone(session);
 
       const view = this.#shownView(scope!, session);
 
@@ -2438,17 +2501,66 @@ export class ConversationService {
 
     this.#unreadChanged(sessionId);
 
-    return { status: 200, body: { unread: this.deps.conversations.unreadCount(sessionId) } };
+    return { status: 200, body: { unread: this.#unread(sessionId) } };
   }
 
   /**
-   * Older items of the session the window shows.
+   * Older items of the session the window shows: the stored ones, at once, then those retention deleted, from its harness's record.
    */
-  history({ sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
-    const page = this.deps.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
+  async history({ sessionId, before, limit }: ConversationHistoryRequest): Promise<ReplyTo<typeof CONVERSATION_HISTORY>> {
+    const most = Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS);
+    const page = this.#storedPage(sessionId, before, most);
+    const earlier = !this.gone(sessionId) && this.deps.conversations.hasEarlier(sessionId);
+
+    if (earlier && page.items.length === 0) {
+      return this.#recordPage(sessionId, before, most);
+    }
+
     const items = page.items.filter((item) => !item.withdrawn);
 
-    return { status: 200, body: { items: items.map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))), more: page.more, chapters: this.#pageChapters(sessionId, items) } };
+    return { status: 200, body: { items: items.map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))), more: page.more || earlier, chapters: this.#pageChapters(sessionId, items) } };
+  }
+
+  /** A page of the session's stored items; once its harness no longer has the conversation, of those no record holds. */
+  #storedPage(sessionId: string, before: string | null, limit: number): ReturnType<Store['conversations']['conversation']> {
+    return this.gone(sessionId) ? this.deps.conversations.ownItems(sessionId, before, limit) : this.deps.conversations.conversation(sessionId, before, limit, false);
+  }
+
+  /**
+   * At most `limit` items of the session's harness record before the item `before`, with the notes kept past retention, each after the entry it
+   * follows; a note whose entry the record does not hold comes before all of them. The record's order stands, since its times are not in order.
+   */
+  async #recordPage(sessionId: string, before: string | null, limit: number): Promise<ReplyTo<typeof CONVERSATION_HISTORY>> {
+    const session = this.deps.sessions.session(sessionId);
+    const adapter = session === null ? undefined : this.#adapters.get(session.harness);
+    let entries: RecordItem[] | null;
+
+    try {
+      entries = session === null || adapter === undefined ? null : await adapter.record(session);
+    } catch (error) {
+      return { status: 409, body: { error: t('conversation.timeline.earlierUnread.error', { why: plainError(error) }) } };
+    }
+
+    if (session !== null && !this.#closed) this.#checkGone(session);
+
+    // The pages of a session found gone meanwhile started again.
+    if (session === null || this.#closed || this.gone(sessionId)) return { status: 200, body: { items: [], more: false } };
+    if (entries === null) return { status: 409, body: { error: t('conversation.timeline.recordMissing.error') } };
+
+    const ids = entries.map((entry) => entry.nativeId);
+    // An item retention took while the page still showed it: the entries up to the one before it are older.
+    const after = before === null ? undefined : this.deps.conversations.prunedAfter.get(before);
+    const end = before?.startsWith(RECORD_ID) === true ? Math.max(0, ids.indexOf(before.slice(RECORD_ID.length))) : after === null ? 0 : (after === undefined ? 0 : ids.lastIndexOf(after) + 1) || this.deps.conversations.prunedEntries(sessionId, ids);
+    const start = Math.max(0, end - limit);
+    const known = new Set(ids);
+    const notes = this.deps.conversations.keptNotes(sessionId);
+    const notesAfter = (id: string) => notes.filter((one) => one.follows === id).map(({ note }) => itemView({ type: 'reply', ...note }));
+    // Before every stored item, whose places count up from 1.
+    const place = (at: number): number => at - entries.length;
+    const items = entries.slice(start, end).flatMap((entry, offset) => [recordView(session, entry, place(start + offset)), ...notesAfter(entry.nativeId).map((note, nth) => ({ ...note, ord: place(start + offset) + (nth + 1) / (notes.length + 1) }))]);
+    const unplaced = start > 0 ? [] : notes.filter((one) => !known.has(one.follows)).map(({ note }, nth) => ({ ...itemView({ type: 'reply', ...note }), ord: place(-notes.length + nth) }));
+
+    return { status: 200, body: { items: [...unplaced, ...items], more: start > 0, ...(start > 0 ? { cursor: `${RECORD_ID}${ids[start]!}` } : {}) } };
   }
 
   /**
@@ -2526,7 +2638,7 @@ export class ConversationService {
    */
   #pageChapters(sessionId: string, items: ReadonlyArray<{ id: string }>, key?: string): TurnView[] {
     const shown = new Set(items.map((item) => item.id));
-    const turns = items.length === 0 ? [] : this.#turns(sessionId).filter((turn) => turn.itemIds.some((id) => shown.has(id))).map(turnView);
+    const turns = items.length === 0 || this.gone(sessionId) ? [] : this.#turns(sessionId).filter((turn) => turn.itemIds.some((id) => shown.has(id))).map(turnView);
 
     if (key !== undefined) {
       for (const turn of turns) this.deps.pageEvents.remember(key, chapterSlot(sessionId, turn.id), turn);
@@ -2607,7 +2719,7 @@ export class ConversationService {
   #sendChapters(sessionId: string): void {
     const keys = this.#openPages(sessionId);
 
-    if (this.#closed || keys.length === 0) return;
+    if (this.#closed || keys.length === 0 || this.gone(sessionId)) return;
     const turns = this.#turns(sessionId).map(turnView);
 
     for (const key of keys) {

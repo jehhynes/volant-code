@@ -9,11 +9,17 @@ import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import type { Store } from '../shell/store.js';
 
 export interface ShownSession {
+  /** How many times a `hello` started the conversation from empty, so an answer asked before the last one is told apart. */
+  readonly hellos: number;
   /** The selected work item's group, its current session and what it shows; null before the page selected one. */
   readonly scope: ScopeView | null;
   readonly session: SessionView | null;
   readonly items: readonly Readonly<ItemView>[];
   readonly more: boolean;
+  /** What the server gave to ask the items before those shown by, in place of the first one's ID; null for none. */
+  readonly cursor: string | null;
+  /** Why the last read of earlier items failed, until the next one; null for none. */
+  readonly earlierFailed: string | null;
   /** The chapters of each turn with an item the page holds, older turns first (`turnChapters`). */
   readonly chapters: readonly TurnView[];
   /** The state History shows at its top. */
@@ -23,7 +29,7 @@ export interface ShownSession {
   readonly questions: QuestionsView | null;
 }
 
-export const NO_SESSION: ShownSession = { scope: null, session: null, items: [], more: false, chapters: [], state: null, unread: 0, questions: null };
+export const NO_SESSION: ShownSession = { hellos: 0, scope: null, session: null, items: [], more: false, cursor: null, earlierFailed: null, chapters: [], state: null, unread: 0, questions: null };
 
 /** In the transcript first, in its line order; then what is not in it yet, in the order first seen. */
 function place(item: ItemView): [number, number] {
@@ -84,10 +90,13 @@ function applied(shown: ShownSession, event: PageEvent): ShownSession {
   switch (event.type) {
     case 'hello':
       return {
+        hellos: shown.hellos + 1,
         scope: event.scope ?? null,
         session: event.sessions?.find((one) => one.current) ?? null,
         items: (event.items ?? []).filter((item) => !notSent(item)),
         more: event.more === true,
+        cursor: null,
+        earlierFailed: null,
         chapters: event.chapters ?? [],
         state: event.state ?? null,
         unread: event.unread ?? 0,
@@ -147,13 +156,15 @@ export function sessionSlice(store: Store) {
      * Takes the older items a `history` page brought, before those shown, whether more remain, and the turns of its chapters the page does not
      * hold: the stream keeps those it holds current, and a history page read before a turn ended must not undo its end.
      */
-    earlier: (items: readonly Readonly<ItemView>[], more: boolean, chapters: readonly TurnView[] = []): void => {
+    earlier: (items: readonly Readonly<ItemView>[], more: boolean, chapters: readonly TurnView[] = [], cursor: string | null = null): void => {
       const shown = slice.get();
       const known = new Set(shown.items.map((item) => item.id));
       const held = new Set(shown.chapters.map((turn) => turn.id));
 
-      slice.set({ ...shown, items: [...items.filter((item) => !known.has(item.id) && !notSent(item)), ...shown.items], more, chapters: [...chapters.filter((turn) => !held.has(turn.id)), ...shown.chapters] });
+      slice.set({ ...shown, items: [...items.filter((item) => !known.has(item.id) && !notSent(item)), ...shown.items], more, cursor, earlierFailed: null, chapters: [...chapters.filter((turn) => !held.has(turn.id)), ...shown.chapters] });
     },
+    /** Takes why a read of earlier items failed, which shows beside Show earlier messages. */
+    earlierFailed: (error: string): void => slice.set({ ...slice.get(), earlierFailed: error }),
   };
 }
 

@@ -10,15 +10,30 @@ const items = [
   reply('n2', 2, { kind: 'note', opening: 'Codex is retrying.\nAttempt 2 of 5.' }),
 ];
 
-const draw = (host: HTMLElement, open: string[] = [], shown = items) =>
+const draw = (host: HTMLElement, open: string[] = [], shown = items, current = session()) =>
   render(
     <MarkdownLinksContext.Provider value={markdownHandlers()}>
-      {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items: shown, ...timelineUi(), open: new Set(open), asker: 'Claude', drafting: false, now: Date.now() }, timelineHandlers(), cardHandlers())}
+      {renderTimeline({ ...NOTHING, connected: true, scope, session: current, items: shown, ...timelineUi(), open: new Set(open), asker: 'Claude', drafting: false, now: Date.now() }, timelineHandlers(), cardHandlers())}
     </MarkdownLinksContext.Provider>,
     host,
   );
 
 describe('a note in the timeline', () => {
+  it("shows why an ended session's conversation is gone above the notes kept of it, and says so alone with none", () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const gone = session({ state: 'ended', conversation: 'none', gone: true, reason: 'Claude Code no longer has this conversation.' });
+
+    draw(host, [], items, gone);
+    expect([host.querySelector('.notice')!.textContent, host.querySelectorAll('li.note').length]).toEqual([gone.reason, 2]);
+    draw(host, [], [], gone);
+    expect([host.querySelector('.notice')!.textContent, host.querySelector('.empty')]).toEqual([gone.reason, null]);
+    // Any other ended session's reason shows in the composer alone.
+    draw(host, [], [], session({ state: 'ended', conversation: 'none', reason: 'It cannot be resumed.' }));
+    expect([host.querySelector('.notice'), host.querySelector('.empty')!.textContent]).toEqual([null, 'No messages yet.']);
+    render(null, host);
+    host.remove();
+  });
+
   it('draws a note that fits as plain text, and one with more lines as a closed fold of its first line ending in an ellipsis, each under its ID', () => {
     const host = document.body.appendChild(document.createElement('div'));
 

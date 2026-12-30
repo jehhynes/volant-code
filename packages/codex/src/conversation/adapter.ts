@@ -6,7 +6,7 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import { detectedVersion } from '@volant/core/shapes';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch, ModelSwitching, PermissionRequests, RecordCall, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch, ModelSwitching, PermissionRequests, RecordCall, RecordItem, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import { runningLabel } from '@volant/domain/conversation/tools';
 import { STANDARD_SPEED } from '@volant/shared/models';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
@@ -44,7 +44,32 @@ const NOTE_CHARS = 300;
 
 /** Whether Codex refused to read a thread because it no longer has it, so its tool calls are gone. */
 function threadGone(error: unknown): boolean {
-  return error instanceof AppServerError && error.refused && /not found|no rollout|not materialized|does not exist/i.test(error.message);
+  return error instanceof AppServerError && error.refused && /not found|no rollout|missing source rollout|not materialized|does not exist/i.test(error.message);
+}
+
+/** Whether Codex refused a read because it knows no thread with the ID ("thread not loaded: <id>", Codex CLI 0.180.0); one it knows it reads unloaded. */
+function threadUnknown(error: unknown): boolean {
+  return error instanceof AppServerError && error.refused && /^thread not loaded/i.test(error.message);
+}
+
+/** The items of a thread's turns, in order, each with when its turn started, epoch milliseconds. */
+function historyItems(turns: readonly Json[]): Array<{ item: Json; at: number }> {
+  return turns.flatMap((turn) => items(turn).map((item) => ({ item, at: Number(turn['startedAt'] ?? 0) * 1_000 })));
+}
+
+/** A thread item as a message or reply, `at` where it has no time of its own; null for any other item. */
+function recordItem(item: Json, at: number): RecordItem | null {
+  if (typeof item['id'] !== 'string') return null;
+  const own = { nativeId: item['id'], at: typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at };
+
+  if (item['type'] === 'userMessage') {
+    const content = Array.isArray(item['content']) ? item['content'].map(object) : [];
+
+    return { type: 'message', ...own, text: content.filter((one) => one['type'] === 'text').map((one) => String(one['text'] ?? '')).join('\n') };
+  }
+
+  // A commentary message is progress within the turn, which the view dims.
+  return item['type'] === 'agentMessage' && typeof item['text'] === 'string' ? { type: 'reply', ...own, text: item['text'], aside: item['phase'] === 'commentary' } : null;
 }
 
 /**
@@ -123,7 +148,7 @@ interface Approval {
 export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
-  store: { sessions: ConversationPorts['store']['sessions']; conversations: Pick<ConversationPorts['store']['conversations'], 'openMessages' | 'updateMessage' | 'message' | 'hasTranscriptEntry'> };
+  store: { sessions: ConversationPorts['store']['sessions']; conversations: Pick<ConversationPorts['store']['conversations'], 'openMessages' | 'updateMessage' | 'message' | 'hasTranscriptEntry' | 'prunedEntries'> };
   /** The latest Codex session with the thread ID, so an event never reaches another harness's session with the same native ID. */
   sessionByNativeId(threadId: string): Session | null;
   /** Where the session's conversation items go; asked once per session. */
@@ -265,6 +290,32 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
   }
 
+  /** The thread's messages and replies, read from its history; null once Codex no longer has the thread. */
+  async record(session: Session): Promise<RecordItem[] | null> {
+    if (session.nativeSessionId === null) return null;
+
+    try {
+      return historyItems(await this.deps.runner.history(session.nativeSessionId)).flatMap(({ item, at }) => recordItem(item, at) ?? []);
+    } catch (error) {
+      if (threadGone(error)) return null;
+      throw error;
+    }
+  }
+
+  /** The ended sessions whose thread Codex last said it no longer has. */
+  readonly #gone = new Set<string>();
+
+  gone(session: Session): boolean { return this.#gone.has(session.id); }
+
+  /** Asks Codex whether it still has an ended session's thread, on each open; a failure that says nothing of the thread changes nothing. */
+  async #checkGone(session: Session): Promise<void> {
+    const gone = await this.deps.runner.hasTurns(session.nativeSessionId!).then(() => false, (error: unknown) => (threadGone(error) || threadUnknown(error) ? true : null));
+    if (gone === null || this.#closed || gone === this.#gone.has(session.id)) return;
+    if (gone) this.#gone.add(session.id);
+    else this.#gone.delete(session.id);
+    this.deps.viewChanged();
+  }
+
   requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.connection === this.deps.appServer.connection).map(r => r.view); }
 
   /**
@@ -381,13 +432,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   readEnded(session: Session): void {
-    if (session.state !== 'ended' || session.nativeSessionId === null || this.#followed.get(session.id) === `ended:${this.#revision(session)}`) return;
+    if (session.state !== 'ended' || session.nativeSessionId === null) return;
+    void this.#checkGone(session);
+    if (this.#followed.get(session.id) === `ended:${this.#revision(session)}`) return;
     this.#log(session);
     this.#followed.set(session.id, `ended:${this.#revision(session)}`);
     void this.#history(session).then(() => {
       for (const item of this.#buffered.get(session.id) ?? []) this.#item(session, item, this.deps.now());
       this.#buffered.delete(session.id);
-    }).catch(error => { this.#followed.delete(session.id); this.deps.log(`Codex history unavailable: ${String(error)}`, 'warn'); });
+    }).catch(error => { this.#followed.delete(session.id); if (!threadGone(error) && !threadUnknown(error)) this.deps.log(`Codex history unavailable: ${String(error)}`, 'warn'); });
   }
 
   /** Refuses a request once the connection is another than `generation`. */
@@ -398,8 +451,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
   async #history(session: Session, check?: () => string | null): Promise<Json[]> {
     const turns = await this.deps.runner.history(session.nativeSessionId!, check);
     if (this.#closed) return turns;
-    const read = turns.flatMap(turn => items(turn).map(item => ({ item, at: Number(turn['startedAt'] ?? 0) * 1_000 })));
+    const read = historyItems(turns);
+    const pruned = this.deps.store.conversations.prunedEntries(session.id, read.map(({ item }) => String(item['id'])));
     for (const [nth, { item, at }] of read.entries()) {
+      // Retention deleted it, so it is not new; a message the server sent is still confirmed by its line.
+      if (nth < pruned && (typeof item['clientId'] !== 'string' || this.deps.store.conversations.message(item['clientId']) === null)) continue;
       if (item['type'] === 'contextCompaction') {
         const next = read.slice(nth + 1).find(({ item: later }) => later['type'] === 'userMessage' || later['type'] === 'agentMessage');
         // One with a later entry already stored was read before Volant Code noted compactions; its note would follow that entry.
@@ -430,14 +486,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   #item(session: Session, item: Json, at: number): void {
     if (typeof item['id'] !== 'string') return;
-    const time = typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at || this.deps.now();
-    if (item['type'] === 'userMessage') {
-      const content = Array.isArray(item['content']) ? item['content'].map(object) : [];
-      const text = content.filter(c => c['type'] === 'text').map(c => String(c['text'] ?? '')).join('\n');
-      this.#log(session).message(item['id'], text, time, typeof item['clientId'] === 'string' ? item['clientId'] : null);
-    } else if (item['type'] === 'agentMessage' && typeof item['text'] === 'string') {
-      // A commentary message is progress within the turn, which the view dims.
-      this.#log(session).reply(item['id'], item['text'], time, item['phase'] === 'commentary');
+    const read = recordItem(item, at || this.deps.now());
+    if (read?.type === 'message') {
+      this.#log(session).message(read.nativeId, read.text, read.at, typeof item['clientId'] === 'string' ? item['clientId'] : null);
+    } else if (read?.type === 'reply') {
+      this.#log(session).reply(read.nativeId, read.text, read.at, read.aside);
     } else if (item['type'] === 'contextCompaction') {
       this.#log(session).note(t('codex.compacted.note'), null, `${session.id}-${item['id']}`);
     }

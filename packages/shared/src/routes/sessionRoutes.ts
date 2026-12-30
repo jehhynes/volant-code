@@ -31,6 +31,8 @@ export interface SessionView {
   readonly current: boolean;
   readonly conversation: 'full' | 'read-only' | 'none';
   readonly reason: string | null;
+  /** The session ended and its harness no longer has its conversation, so only what Volant Code itself stores of it shows; absent otherwise. */
+  readonly gone?: boolean;
   readonly harness?: string;
   /** What the session waits on the operator to answer: its harness's questions and approvals, or a prompt in its terminal. */
   readonly interactions: readonly Interaction[];
@@ -199,6 +201,7 @@ const sessionView = viewOf<SessionView>({
   current: booleanSchema,
   conversation: oneOf('full', 'read-only', 'none'),
   reason: nullOr(stringSchema),
+  gone: absentOr(booleanSchema),
   interactions: arrayOf(interaction),
   permissions: absentOr(arrayOf(permissionCardSchema)),
   waitingSessions: absentOr(arrayOf(viewOf<WaitingSession>({ id: stringSchema, name: stringSchema, launch: nullOr(stringSchema), permissions: arrayOf(permissionCardSchema), requests: arrayOf(request) }))),

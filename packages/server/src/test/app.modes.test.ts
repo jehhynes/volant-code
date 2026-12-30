@@ -128,6 +128,8 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
       ...((calls.ports = ports), {}),
       poll: async () => {},
       readEnded: () => {},
+      record: async () => null,
+      gone: () => false,
       send: (_session, _message, _text, done) => done({ delivery: 'sent' }),
       resolve: (_message, _text, done) => done({ delivery: 'sent' }),
       commands: () => [],

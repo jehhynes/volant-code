@@ -209,6 +209,8 @@ function given<T extends object>(patch: T): Partial<T> {
  */
 const MESSAGE_PLACE = '(provisional = 1 AND withdrawn = 0)';
 const REPLY_PLACE = "(source <> 'transcript' AND withdrawn = 0)";
+/** Leaves out the notes kept past retention (`keptNotes`), which are not among the newest items. */
+const NOT_KEPT = 'follows IS NULL';
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND kind <> 'note' AND opening <> ''";
 
@@ -241,6 +243,10 @@ export class ConversationQueries implements ConversationStore {
    * (its unresolved questions).
    */
   beforePrune: ((sessionId: string, items: ConversationItem[]) => void) | null = null;
+  /**
+   * For each item retention took since the server started, which a page may still show, the native ID of the last entry before it; null for none.
+   */
+  readonly prunedAfter = new Map<string, string | null>();
 
   /** `sessions` tells whether a new state's session is still stored. */
   constructor(db: DatabaseSync, sessions: Pick<SessionQueries, 'session'>) {
@@ -565,10 +571,22 @@ export class ConversationQueries implements ConversationStore {
     const bind = { id: sessionId, place: cursor.place, ord: cursor.ord, limit: limit + 1 };
     const merged = [
       ...this.#messages(`SELECT * FROM messages WHERE ${older(MESSAGE_PLACE)}`, bind).map((message) => ({ type: 'message' as const, ...message })),
-      ...this.#replies(`SELECT * FROM replies WHERE ${older(REPLY_PLACE)}`, bind).map((reply) => ({ type: 'reply' as const, ...reply })),
+      ...this.#replies(`SELECT * FROM replies WHERE ${NOT_KEPT} AND ${older(REPLY_PLACE)}`, bind).map((reply) => ({ type: 'reply' as const, ...reply })),
     ].sort((a, b) => placeOf(b) - placeOf(a) || b.ord - a.ord);
 
     return { items: merged.slice(0, limit).reverse(), more: merged.length > limit };
+  }
+
+  /** The session's items no harness record holds, as `conversation` gives them: the messages its harness never received and Volant Code's notes. */
+  ownItems(sessionId: string, before: string | null, limit: number): { items: ConversationItem[]; more: boolean } {
+    const items: ConversationItem[] = [
+      ...this.#messages('SELECT * FROM messages WHERE sessionId = ? AND transcriptUuid IS NULL AND withdrawn = 0', sessionId).map((message) => ({ type: 'message' as const, ...message })),
+      ...this.#replies("SELECT * FROM replies WHERE sessionId = ? AND kind = 'note' AND withdrawn = 0", sessionId).map((reply) => ({ type: 'reply' as const, ...reply })),
+    ].sort((a, b) => placeOf(a) - placeOf(b) || a.ord - b.ord);
+    const end = before === null ? items.length : Math.max(0, items.findIndex((item) => item.id === before));
+    const start = Math.max(0, end - limit);
+
+    return { items: items.slice(start, end), more: start > 0 };
   }
 
   checkpoint(sessionId: string): TranscriptCheckpoint | null {
@@ -749,11 +767,45 @@ export class ConversationQueries implements ConversationStore {
     return number.read(row['ord'], 'messages', 'ord') + 1;
   }
 
-  /** Deletes a session's items beyond the newest `CONVERSATION_RETENTION`, counting messages and replies together. */
+  /**
+   * The native ID of the newest entry retention deleted from the session's conversation, so its record holds older items than the store; empty
+   * when not known, and null when retention deleted none.
+   */
+  prunedTo(sessionId: string): string | null {
+    return optionalText.read(this.#get('SELECT prunedTo FROM sessions WHERE id = ?', sessionId)?.['prunedTo'] ?? null, 'sessions', 'prunedTo');
+  }
+
+  /** Whether there are items older than the stored pages: entries retention deleted, which the record holds, or notes it kept. */
+  hasEarlier(sessionId: string): boolean {
+    return this.prunedTo(sessionId) !== null || this.#get(`SELECT 1 FROM replies WHERE sessionId = ? AND NOT (${NOT_KEPT}) LIMIT 1`, sessionId) !== undefined;
+  }
+
+  prunedEntries(sessionId: string, ids: readonly string[]): number {
+    const to = this.prunedTo(sessionId);
+    const pruned = to === null ? 0 : ids.lastIndexOf(to) + 1;
+
+    if (to === null || pruned > 0) {
+      return pruned;
+    }
+
+    const stored = new Set([...this.nativeIds(sessionId).values()].flat());
+
+    return Math.max(0, ids.findIndex((id) => stored.has(id)));
+  }
+
+  /** The session's notes older than its newest items, oldest first, each with the native ID of the entry it follows; empty when not known. */
+  keptNotes(sessionId: string): Array<{ follows: string; note: ConversationReply }> {
+    return this.#all(`SELECT * FROM replies WHERE sessionId = ? AND NOT (${NOT_KEPT}) ORDER BY ord`, sessionId).map((row) => ({ follows: text.read(row['follows'], 'replies', 'follows'), note: decodeReply(row) }));
+  }
+
+  /**
+   * Deletes a session's items beyond the newest `CONVERSATION_RETENTION`, counting messages and replies together. A note stays, set apart with
+   * the entry it follows (`keptNotes`), since no transcript holds it.
+   */
   #prune(sessionId: string): void {
     // The oldest item kept; everything before it, by place, goes.
     const kept = this.#get(
-      `SELECT place, ord FROM (SELECT ${MESSAGE_PLACE} AS place, ord FROM messages WHERE sessionId = :id UNION ALL SELECT ${REPLY_PLACE} AS place, ord FROM replies WHERE sessionId = :id) ORDER BY place DESC, ord DESC LIMIT 1 OFFSET :offset`,
+      `SELECT place, ord FROM (SELECT ${MESSAGE_PLACE} AS place, ord FROM messages WHERE sessionId = :id UNION ALL SELECT ${REPLY_PLACE} AS place, ord FROM replies WHERE sessionId = :id AND ${NOT_KEPT}) ORDER BY place DESC, ord DESC LIMIT 1 OFFSET :offset`,
       { id: sessionId, offset: CONVERSATION_RETENTION - 1 },
     );
 
@@ -765,22 +817,32 @@ export class ConversationQueries implements ConversationStore {
     // A message not yet written stays: the server's queue still holds it, and sends it only while its row is there.
     const older = (place: string): string => `sessionId = :id AND (${place} < :place OR (${place} = :place AND ord < :ord))${place === MESSAGE_PLACE ? " AND delivery IS NOT 'open'" : ''}`;
 
-    if (this.beforePrune !== null) {
-      const items: ConversationItem[] = [
-        ...this.#messages(`SELECT * FROM messages WHERE ${older(MESSAGE_PLACE)}`, bind).map((message) => ({ type: 'message' as const, ...message })),
-        ...this.#replies(`SELECT * FROM replies WHERE ${older(REPLY_PLACE)}`, bind).map((reply) => ({ type: 'reply' as const, ...reply })),
-      ];
+    const items: ConversationItem[] = [
+      ...this.#messages(`SELECT * FROM messages WHERE ${older(MESSAGE_PLACE)}`, bind).map((message) => ({ type: 'message' as const, ...message })),
+      ...this.#replies(`SELECT * FROM replies WHERE ${NOT_KEPT} AND ${older(REPLY_PLACE)}`, bind).map((reply) => ({ type: 'reply' as const, ...reply })),
+    ].sort((a, b) => placeOf(a) - placeOf(b) || a.ord - b.ord);
 
-      if (items.length > 0) {
-        this.beforePrune(sessionId, items.sort((a, b) => placeOf(a) - placeOf(b) || a.ord - b.ord));
+    if (items.length === 0) {
+      return;
+    }
+
+    this.beforePrune?.(sessionId, items);
+    this.#changed(sessionId);
+
+    let to = this.prunedTo(sessionId);
+
+    for (const item of items) {
+      this.prunedAfter.set(item.id, to);
+
+      if (item.type === 'reply' && item.kind === 'note') {
+        this.#run('UPDATE replies SET follows = ? WHERE id = ?', to ?? '', item.id);
+      } else {
+        to = item.transcriptUuid ?? to ?? '';
+        this.#run(`DELETE FROM ${item.type === 'message' ? 'messages' : 'replies'} WHERE id = ?`, item.id);
       }
     }
 
-    this.#changed(sessionId);
-
-    for (const [table, place] of [['messages', MESSAGE_PLACE], ['replies', REPLY_PLACE]] as const) {
-      this.#run(`DELETE FROM ${table} WHERE ${older(place)}`, bind);
-    }
+    this.#run('UPDATE sessions SET prunedTo = ? WHERE id = ?', to, sessionId);
 
     // A turn's counts go with its message.
     this.#run('DELETE FROM turnCalls WHERE sessionId = ? AND turnId NOT IN (SELECT id FROM messages WHERE sessionId = ?)', sessionId, sessionId);

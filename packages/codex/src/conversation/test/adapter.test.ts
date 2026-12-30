@@ -32,6 +32,8 @@ function setup(sessions: Session[] = [thread()]) {
   const written: string[] = [];
   /** The entries an earlier server stored. */
   const known = new Set<string>();
+  /** How many of the history's first items retention deleted. */
+  const pruned = { items: 0 };
   const logs: string[] = [];
   const warnings: string[] = [];
   let changed = 0;
@@ -61,6 +63,7 @@ function setup(sessions: Session[] = [thread()]) {
       if (why !== null) throw new AppServerError(why, false, true);
       return turns;
     }),
+    hasTurns: vi.fn(async (_threadId: string) => true),
     restoreInstructions: vi.fn(async () => {}),
     configure: vi.fn(async () => {}),
     send: vi.fn(async (..._args: unknown[]) => {}),
@@ -71,6 +74,7 @@ function setup(sessions: Session[] = [thread()]) {
       openMessages: () => [...messages.values()].filter((one) => one.delivery === 'open' || one.delivery === 'uncertain'),
       message: (id: string) => messages.get(id) ?? null,
       hasTranscriptEntry: (_session: string, id: string) => known.has(id),
+      prunedEntries: () => pruned.items,
       updateMessage: (id: string, patch: Partial<ConversationMessage>) => messages.set(id, { ...messages.get(id)!, ...patch }),
     },
   };
@@ -117,7 +121,7 @@ function setup(sessions: Session[] = [thread()]) {
     appServer.connection = next;
   };
 
-  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, known, logs, warnings, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
+  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, known, pruned, logs, warnings, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
 
 const userItem = (recorded.user['params'] as Json)['item'] as Json;
@@ -125,6 +129,52 @@ const guard: ResolveGuard = { check: () => null, reserve: async () => ({ current
 const replyItem = (recorded.reply['params'] as Json)['item'] as Json;
 
 describe("Codex's conversation adapter", () => {
+  it('asks Codex on each open whether it still has an ended thread, and takes only a refusal about the thread as gone', async () => {
+    const ended = thread({ state: 'ended' });
+    const c = setup([ended]);
+    const open = async (error: Error | null) => {
+      const before = c.changed();
+
+      if (error !== null) {
+        c.runner.hasTurns.mockRejectedValueOnce(error);
+        c.runner.history.mockRejectedValueOnce(error);
+      }
+      c.adapter.readEnded(ended);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      return [c.adapter.gone(ended), c.changed() - before];
+    };
+
+    expect(await open(null)).toEqual([false, 0]);
+    // Codex CLI 0.180.0's refusal once the rollout is deleted, and its answer for a thread it does not know.
+    expect(await open(new AppServerError('invalid paginated history lineage for thread-1: missing source rollout', true))).toEqual([true, 1]);
+    expect(await open(new AppServerError('The connection to Codex closed.'))).toEqual([true, 0]);
+    expect(await open(null)).toEqual([false, 1]);
+    expect(await open(new AppServerError('The connection to Codex closed.'))).toEqual([false, 0]);
+    expect(await open(new AppServerError('thread not loaded: thread-1', true))).toEqual([true, 1]);
+  });
+
+  it('passes over the history items retention deleted, but not a message the server sent, and gives the whole record when asked', async () => {
+    const c = setup();
+    const item = (id: string, type: string, extra: Json = {}): Json => ({ id, type, ...(type === 'userMessage' ? { content: [{ type: 'text', text: id }] } : { text: id }), ...extra });
+
+    c.turns([{ startedAt: 2, items: [item('u1', 'userMessage'), item('a1', 'agentMessage', { phase: 'commentary' }), item('u2', 'userMessage', { clientId: 'm-1' }), item('a2', 'agentMessage')] }]);
+    c.message('m-1', { delivery: 'uncertain' });
+    c.pruned.items = 3;
+    await c.adapter.poll([thread()]);
+    expect(c.written).toEqual(['s1 message u2 m-1 u2', 's1 reply a2 a2']);
+    expect(await c.adapter.record(thread())).toEqual([
+      { type: 'message', nativeId: 'u1', text: 'u1', at: 2_000 },
+      { type: 'reply', nativeId: 'a1', text: 'a1', at: 2_000, aside: true },
+      { type: 'message', nativeId: 'u2', text: 'u2', at: 2_000 },
+      { type: 'reply', nativeId: 'a2', text: 'a2', at: 2_000, aside: false },
+    ]);
+    c.runner.history.mockRejectedValueOnce(new AppServerError('no rollout found for thread id thread-1', true));
+    expect(await c.adapter.record(thread())).toBeNull();
+    c.runner.history.mockRejectedValueOnce(new AppServerError('The connection to Codex closed.'));
+    await expect(c.adapter.record(thread())).rejects.toThrow('closed');
+  });
+
   it("serves app-server threads, takes a dictated message's text as written, and offers /compact and the enabled skills after a poll", async () => {
     const c = setup();
 

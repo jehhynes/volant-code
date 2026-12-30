@@ -1,7 +1,8 @@
 // Claude's one transcript reader: every part that reads a session's transcript reads it through its
 // `TranscriptFile`, with one rule for a replaced file and one decode per line.
 import { TranscriptFile, READ_BATCH_BYTES } from '@volant/core/transcript/jsonlFile';
-import { findTranscript } from '../sessions/transcript.js';
+import { transcriptGone } from '@volant/core/transcript/gone';
+import { findTranscript, projectSlug } from '../sessions/transcript.js';
 
 export { MAX_LINE_BYTES, READ_BATCH_BYTES, READ_BATCH_LINES, TranscriptFile, TranscriptLine } from '@volant/core/transcript/jsonlFile';
 export type { CursorScope, CursorStart, TranscriptConsumer, TranscriptCursor } from '@volant/core/transcript/jsonlFile';
@@ -32,5 +33,10 @@ export class ClaudeTranscripts {
     }
 
     return file;
+  }
+
+  /** Whether Claude deleted the transcript of Claude session `nativeId`, started in `cwd`. */
+  gone(cwd: string, nativeId: string): boolean {
+    return transcriptGone(this.file(cwd, nativeId)?.path ?? `${this.projectsDir}/${projectSlug(cwd)}/${nativeId}.jsonl`, this.projectsDir);
   }
 }

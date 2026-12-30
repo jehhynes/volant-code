@@ -612,6 +612,11 @@ export const MIGRATIONS: readonly string[] = [
     'The turn ended without an approval report.',
     'The session ended without an approval report.'
   );`,
+  // 169: how far retention deleted a session's conversation (`ConversationQueries.prunedTo`), unknown for one at or
+  // just under its limit of 500 items, as deleting a message that was not sent leaves a pruned one; and the entry a note kept past retention follows.
+  `ALTER TABLE sessions ADD COLUMN prunedTo TEXT;
+  UPDATE sessions SET prunedTo = '' WHERE (SELECT COUNT(*) FROM messages m WHERE m.sessionId = sessions.id) + (SELECT COUNT(*) FROM replies r WHERE r.sessionId = sessions.id) >= 490;
+  ALTER TABLE replies ADD COLUMN follows TEXT;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -841,6 +846,7 @@ export const SCHEMA = `
     permissionMode TEXT,
     name TEXT,
     title TEXT,
+    prunedTo TEXT,
     CHECK ((kind = 'child') = (parentId IS NOT NULL))
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
@@ -929,7 +935,8 @@ export const SCHEMA = `
     apiMessageId TEXT,
     blocks TEXT,
     seenAt INTEGER,
-    primaryResponse TEXT
+    primaryResponse TEXT,
+    follows TEXT
   );
   CREATE INDEX repliesBySession ON replies (sessionId, at);
   CREATE INDEX repliesByOrd ON replies (ord);

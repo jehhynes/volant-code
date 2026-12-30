@@ -1382,10 +1382,12 @@ export interface Messages {
   'conversation.subagents.show.tip': null;
   'conversation.subagents.unread.error': null;
   'conversation.timeline.earlier.label': null;
+  'conversation.timeline.earlierUnread.error': { why: string | number };
   'conversation.timeline.ended.note': null;
   'conversation.timeline.noMessages.empty': null;
   'conversation.timeline.noSession.empty': null;
   'conversation.timeline.page.label': null;
+  'conversation.timeline.recordMissing.error': null;
   'conversation.tools.running.status': { more: string | number; tool: string | number };
   'conversation.turn.agentMessages.label': { count: number };
   'conversation.turn.start.label': null;
@@ -2886,6 +2888,7 @@ export interface Messages {
   'session.question.tooLong.error': { max: string | number };
   'session.question.withdrawn.error': null;
   'session.reconnectFailed.error': null;
+  'session.recordGone.note': { harness: string | number };
   'session.relaunched.error': null;
   'session.reloadToAnswer.error': null;
   'session.restarted.error': null;

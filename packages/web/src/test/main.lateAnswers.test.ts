@@ -110,6 +110,45 @@ describe('the page against late answers', () => {
     page.close();
   });
 
+  it('drops earlier messages that answer after the same conversation started again', async () => {
+    const { page, source } = start(/history/);
+
+    await helloFor(source, 1, 3, [message('a1', 1, { workItemId: 1 })]);
+    root.querySelector<HTMLElement>('.earlier-items')!.click();
+    await rendered();
+    // As when the server found its transcript gone during the read: the new hello says more remains, the answer that nothing does.
+    await helloFor(source, 1, 3, [message('n1', 1, { workItemId: 1 })]);
+    pending.shift()!.resolve({ status: 200, body: { items: [], more: false } });
+    await flush();
+    await rendered();
+    expect(root.querySelector('.earlier-items')).not.toBeNull();
+    page.close();
+  });
+
+  it('says why earlier messages could not be read, and asks again by the cursor the server gave', async () => {
+    const { page, source } = start(/history/);
+    const asked = () => posts.filter((post) => post.url.endsWith('/history')).map((post) => post.body['before']);
+    const press = async (answer: { status: number; body: unknown }) => {
+      root.querySelector<HTMLElement>('.earlier-items')!.click();
+      await rendered();
+      pending.shift()!.resolve(answer);
+      await flush();
+      await rendered();
+    };
+    const failure = () => root.querySelector('.earlier-items + .notice')?.textContent ?? null;
+
+    await helloFor(source, 1, 3, [message('a1', 1, { workItemId: 1 })]);
+    await press({ status: 409, body: { error: 'Earlier messages could not be read: busy' } });
+    expect(failure()).toBe('Earlier messages could not be read: busy');
+    await press({ status: 200, body: { items: [message('n0', 0, { workItemId: 1 })], more: true, cursor: 't-u7' } });
+    expect(failure()).toBeNull();
+    await press({ status: 200, body: { items: [message('t-u6', -2, { workItemId: 1 })], more: false } });
+    expect(asked()).toEqual(['a1', 'a1', 't-u7']);
+    expect([...root.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].map((item) => item.dataset['id'])).toEqual(['t-u6', 'n0', 'a1']);
+    expect(root.querySelector('.earlier-items')).toBeNull();
+    page.close();
+  });
+
   it('ends on the work item clicked last, whatever order the selects answer in', async () => {
     const { page, source } = start(/select/);
 

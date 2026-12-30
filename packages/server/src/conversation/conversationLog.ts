@@ -87,7 +87,9 @@ export class ConversationLog implements ConversationSink, SessionLog {
       return;
     }
     if (existing !== null && existing.blocks[0]?.text === text) return;
-    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers: this.#lastMessage, transcriptUuid: nativeId, move: false, ...(aside ? { aside: true as const } : {}) });
+    // A reply read again answers the message it did: the one before it may be deleted by retention and so not read again.
+    const answers = (existing === null ? null : this.deps.store.reply(existing.replyId)?.answers) ?? this.#lastMessage;
+    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers, transcriptUuid: nativeId, move: false, ...(aside ? { aside: true as const } : {}) });
     this.deps.store.setApiMessage(id, nativeId, [{ uuid: nativeId, text }]);
   }
 

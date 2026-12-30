@@ -62,6 +62,10 @@ export class MemoryConversations implements ConversationStore {
     return this.#sessionMessages(sessionId).filter((message) => message.transcriptUuid === uuid).at(-1) ?? null;
   }
 
+  prunedEntries(): number {
+    return 0;
+  }
+
   provisionalMessages(sessionId: string): ConversationMessage[] {
     return this.#sessionMessages(sessionId).filter((message) => message.provisional && !message.withdrawn);
   }

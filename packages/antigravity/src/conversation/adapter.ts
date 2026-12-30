@@ -1,5 +1,5 @@
 import { t } from '@volant/shared/language/serverTexts';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PlainKey } from '@volant/shared/language/texts';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
@@ -15,6 +15,7 @@ import type {
   SendGuard,
   TerminalPrompts,
   RecordCall,
+  RecordItem,
 } from '@volant/domain/contract/conversation';
 import { runningLabel } from '@volant/domain/conversation/tools';
 import type { Session } from '@volant/domain/model';
@@ -25,6 +26,7 @@ import { agyOf } from '../view.js';
 import { agyMode, sharedMode } from '../settings.js';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
 import { auditShape } from '@volant/core/shapes';
+import { transcriptGone } from '@volant/core/transcript/gone';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import type { InterruptIo } from '@volant/core/terminal/escape';
 import { AgyInput, interruptAgy, pasteText } from '../terminal/input.js';
@@ -36,9 +38,12 @@ import { readSteps, STEP_IGNORED, STEP_READ, stepCalls, stepId, stepItem, userTe
 import type { Step, TranscriptSigns } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
 
+/** The folder that holds every conversation's own. */
+const brainFolder = (home: string): string => join(home, '.gemini', 'antigravity-cli', 'brain');
+
 /** The transcript of a conversation in `agy`'s data folder, where its hooks' `transcriptPath` points (AG11). */
 export function transcriptPath(home: string, conversation: string): string {
-  return join(home, '.gemini', 'antigravity-cli', 'brain', conversation, '.system_generated', 'logs', 'transcript_full.jsonl');
+  return join(brainFolder(home), conversation, '.system_generated', 'logs', 'transcript_full.jsonl');
 }
 
 const structured = (session: Session) => agyOf(session, ANTIGRAVITY_ID)?.structured === true;
@@ -274,18 +279,43 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
   /** The session's tool calls, read from its transcript; null once the transcript is gone. */
   async toolCalls(session: Session): Promise<RecordCall[] | null> {
+    const steps = this.#steps(session);
+
+    return steps === null ? null : stepCalls(session.nativeSessionId!, steps);
+  }
+
+  /** The session's messages and replies, read from its transcript; null once the transcript is gone. */
+  async record(session: Session): Promise<RecordItem[] | null> {
+    return (
+      this.#steps(session)?.flatMap((step): RecordItem[] => {
+        const item = stepItem(step);
+        const own = { nativeId: stepId(session.nativeSessionId!, step.index), at: step.at };
+
+        return item?.kind === 'message' ? [{ type: 'message', ...own, text: item.text }] : item?.kind === 'reply' ? [{ type: 'reply', ...own, text: item.text, aside: item.aside }] : [];
+      }) ?? null
+    );
+  }
+
+  gone(session: Session): boolean {
     const path = this.#path(session);
 
-    if (path === null || session.nativeSessionId === null || !existsSync(path)) return null;
+    return path !== null && transcriptGone(path, brainFolder(this.deps.home));
+  }
+
+  /** Every step of the session's transcript; null once the transcript is gone, and throws when it cannot be read now. */
+  #steps(session: Session): Step[] | null {
+    const path = this.#path(session);
+
+    if (path === null || session.nativeSessionId === null) return null;
 
     const read = readSteps(path);
 
     if ('error' in read) {
-      if (!existsSync(path)) return null;
+      if (this.gone(session)) return null;
       throw new Error(read.error);
     }
 
-    return stepCalls(session.nativeSessionId, read.steps);
+    return read.steps;
   }
 
   readEnded(session: Session): void {
@@ -350,16 +380,20 @@ export class AgyConversationAdapter implements ConversationAdapter {
     const sink = this.#sink(session);
     const conversation = session.nativeSessionId!;
     const typed = this.#typed.get(session.id) ?? [];
+    const pruned = this.ports.store.conversations.prunedEntries(session.id, read.steps.map((step) => stepId(conversation, step.index)));
 
     for (const [nth, step] of read.steps.entries()) {
       const item = stepItem(step);
 
       auditShape(this.ports.log, ANTIGRAVITY_ID, step.type, STEP_READ, STEP_IGNORED);
 
+      if (nth < pruned && item?.kind !== 'message') continue;
       if (item?.kind === 'message') {
         const match = typed.findIndex((one) => flat(one.text) === flat(item.text) && step.at >= Math.floor(one.at / 1000) * 1000);
         const clientId = match === -1 ? null : typed.splice(match, 1)[0]!.id;
 
+        // Retention deleted it, so it is not new; one the server sent is still confirmed by its step.
+        if (nth < pruned && clientId === null) continue;
         sink.message(stepId(conversation, step.index), item.text, step.at, clientId);
       } else if (item?.kind === 'reply') {
         sink.reply(stepId(conversation, step.index), item.text, step.at, item.aside);

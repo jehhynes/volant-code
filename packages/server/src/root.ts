@@ -882,6 +882,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     actor: (key) => scopes.signInOf(key),
     now,
     listChanged: () => listStream.changed(),
+    gone: (sessionId) => conversation.gone(sessionId),
     // A dismissal can leave a session waiting on questions with none open.
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
   });

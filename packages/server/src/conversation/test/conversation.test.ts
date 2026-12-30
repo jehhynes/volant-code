@@ -1,12 +1,12 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { backgroundDetail } from '@volant/domain/list/group';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session as StoredSession } from '@volant/domain/model';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, heldRecord } from '@volant/claude';
-import { currentSpans, sessionView } from '../conversation.js';
+import { BACKGROUND_DETAIL, ClaudeConversationAdapter, PERMISSION_PROMPT, projectSlug, heldRecord } from '@volant/claude';
+import { currentSpans, PAGE_ITEMS, sessionView } from '../conversation.js';
 import type { WorkItemEntry } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';
@@ -18,7 +18,7 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, select } from './conversationFixtures.js';
 import { commandsVia, declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
-import { claudeService } from '../../test/claudeService.js';
+import { claudeService, questionsOf } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { threadRecord } from '@volant/codex';
 import { applySessionReport } from '../../reports/reportsStore.js';
@@ -271,7 +271,15 @@ describe('ConversationService', () => {
       return { key, frames, stream };
     };
 
-    return { store, view, scopes, service, pageEvents, transcript, reply, open, logs, held };
+    /** Writes session s2's transcript and polls until its last line is stored. */
+    const read = async (lines: string[]) => {
+      transcript('D:/w12', 'n2', lines);
+      for (let polls = 0; polls < 20 && !store.conversations.hasTranscriptEntry('s2', (JSON.parse(lines.at(-1)!) as { uuid: string }).uuid); polls++) await service.poll();
+    };
+    const earlier = async (key: string, before: string | null) =>
+      (await historyVia(service, { pageKey: key, scopeGen: scopes.scope(key)!.scopeGen, opId: `h${before}`, sessionId: 's2', before })) as { status: number; body: { items: Array<{ id: string; opening: string; ord: number }>; more: boolean; cursor?: string; error?: string } };
+
+    return { store, view, scopes, service, pageEvents, transcript, reply, open, logs, held, read, earlier };
   }
 
   it('sends the questions a reply asks or withdraws with the reply, not once the conversation settles', async () => {
@@ -316,6 +324,106 @@ describe('ConversationService', () => {
     await new Promise((resolve) => setTimeout(resolve, QUESTIONS_SETTLE_MS * 3));
     expect(mine.frames.filter((frame) => frame.type === 'reply')).toHaveLength(lines.length);
     expect(latest()).toMatchObject({ open: 1, carried: [expect.stringMatching(/^reply:/)] });
+  });
+
+  it('pages from the stored items into the transcript with its notes in place, says why a read failed, and reads no transcript for stored items', async () => {
+    const { service, reply, open, read, earlier } = setup();
+    const mine = open(2);
+    const total = CONVERSATION_RETENTION + 150;
+    const at = (index: number) => (index === 3 ? '1. Port? {#port-choice}\n   - A) 1\n   - B) 2' : `Reply ${index}`);
+    // Line order is the conversation's order, whatever the times say.
+    const lines = Array.from({ length: total }, (_, index) => JSON.stringify({ ...(JSON.parse(reply(`a${index}`, index === 3 ? `[questions]\n${at(3)}\n[/questions]` : at(index))) as object), timestamp: new Date(NOW - index * 1_000).toISOString() }));
+    const ask = (before: string | null) => earlier(mine.key, before);
+
+    await read(lines.slice(0, 41));
+    service.sessionNote('s2', 'A note.');
+    await read(lines);
+
+    const shown: Array<{ id: string; opening: string; ord: number }> = [];
+    const record = vi.spyOn(ClaudeConversationAdapter.prototype, 'record');
+    let answer = await ask(null);
+
+    for (let pages = 0; pages < 10; pages++) {
+      expect(answer.status).toBe(200);
+      shown.unshift(...answer.body.items);
+      if (shown.length === CONVERSATION_RETENTION) {
+        // Every stored page came without the transcript, and more is known to be there.
+        expect([record.mock.calls.length, answer.body.more]).toEqual([0, true]);
+        record.mockRejectedValueOnce(new Error('EBUSY: the file is busy'));
+        expect(await ask(shown[0]!.id)).toMatchObject({ status: 409, body: { error: expect.stringContaining('EBUSY') as string } });
+        // Not found for a session that did not end: refused too, never taken as the start of the conversation.
+        record.mockResolvedValueOnce(null);
+        expect(await ask(shown[0]!.id)).toMatchObject({ status: 409, body: { error: expect.stringContaining('did not find') as string } });
+      }
+      if (!answer.body.more) break;
+      answer = await ask(answer.body.cursor ?? answer.body.items[0]!.id);
+    }
+
+    record.mockRestore();
+    expect(shown.map((one) => one.opening)).toEqual([...Array.from({ length: 41 }, (_, index) => at(index)), 'A note.', ...Array.from({ length: total - 41 }, (_, index) => at(index + 41))]);
+    expect(new Set(shown.map((one) => one.id)).size).toBe(total + 1);
+    expect(shown.map((one) => one.ord)).toEqual(shown.map((one) => one.ord).sort((a, b) => a - b));
+  });
+
+  it("shows only Volant Code's own items of an ended session whose transcript is gone, and all of it once the transcript is back", async () => {
+    const { service, scopes, pageEvents, reply, open, store, read } = setup();
+    // The list's count of the work item's questions, which reads no transcript.
+    const list = questionsOf({ store, pageScopes: scopes, pageEvents, harnessView: (one) => sessionViewOf(BUILT_IN_HARNESSES, one), now: () => NOW, gone: (id) => service.gone(id) });
+    const lines = [...Array.from({ length: PAGE_ITEMS + 5 }, (_, index) => reply(`a${index}`, `Reply ${index}`)), reply('q1', '1. Port? {#port-choice}\n   - A) 1\n   - B) 2')];
+    const path = join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl');
+    const waiting = () => list.waiting({ status: 'running', sessions: [{ id: 's2' }] });
+
+    service.sessionNote('s2', 'An early note.');
+    await read(lines);
+    store.conversations.addMessage({ id: 'lost', sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed', text: 'Never received.', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'unconfirmed', error: 'x', opId: 'o', pastedAt: null });
+    // A live session's transcript may only not be written yet.
+    rmSync(path);
+    const live = open(2);
+
+    expect(live.frames[0]).toMatchObject({ more: true, unread: PAGE_ITEMS + 6 });
+    live.stream.close();
+    store.sessions.updateSession('s2', { state: 'ended' });
+    expect(waiting()).toBe(1);
+
+    const gone = open(2);
+
+    expect(gone.frames[0]).toMatchObject({ type: 'hello', unread: 0, more: false, chapters: [], questions: { open: 0, cards: [] }, sessions: [{ gone: true, conversation: 'none', reason: expect.stringContaining('no longer has this conversation') as string }] });
+    expect((gone.frames[0]!['items'] as Array<{ opening?: string; text?: string }>).map((one) => one.opening ?? one.text)).toEqual(['An early note.', 'Never received.']);
+    expect(waiting()).toBe(0);
+    expect(store.conversations.unreadCount('s2')).toBe(PAGE_ITEMS + 6);
+    gone.stream.close();
+
+    writeFileSync(path, lines.map((line) => `${line}\n`).join(''));
+    expect(open(2).frames[0]).toMatchObject({ unread: PAGE_ITEMS + 6, more: true, questions: { open: 1 }, sessions: [{ conversation: 'full' }] });
+    expect(waiting()).toBe(1);
+
+    // Deleted again, with no page opened since: a message finds out itself.
+    rmSync(path);
+    expect(service.sessionMessage('s3', 's2', 'Please go on.')).toEqual({ refused: expect.stringContaining('no longer has this conversation') as string });
+  });
+
+  it('pages back from an item retention took while the page still showed it, and to a note it kept, without repeating one', async () => {
+    const { service, reply, open, store, read, earlier } = setup();
+    const mine = open(2);
+    const lines = Array.from({ length: CONVERSATION_RETENTION + 30 }, (_, index) => reply(`a${index}`, `Reply ${index}`));
+    const oldest = (items: number) => store.conversations.conversation('s2', null, items).items[0]!.id;
+    const page = async (before: string) => (await earlier(mine.key, before)).body;
+
+    service.sessionNote('s2', 'The first note.');
+    await read(lines.slice(0, 30));
+    // The oldest item a page opened now holds, were its page 10 long.
+    const held = oldest(10);
+
+    // The note alone was taken: no message or reply was deleted yet.
+    await read(lines.slice(0, CONVERSATION_RETENTION));
+    expect(await page(oldest(CONVERSATION_RETENTION))).toMatchObject({ items: [{ opening: 'The first note.' }], more: false });
+
+    await read(lines);
+    expect(store.conversations.reply(held)).toBeNull();
+
+    const { items, more } = await page(held);
+
+    expect([items.map((one) => one.opening), more]).toEqual([['The first note.', ...Array.from({ length: 20 }, (_, index) => `Reply ${index}`)], false]);
   });
 
   it("counts its session's unread replies, marks each seen on its own, and tells its own windows", async () => {

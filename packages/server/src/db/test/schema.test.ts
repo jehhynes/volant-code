@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 168]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 169]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -140,6 +140,22 @@ describe('migration 164', () => {
         ['done', 5, 'none', 'm-1'],
         ['done', 5, 'kept', null],
       ]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('migration 169', () => {
+  it('marks a session at the limit of 500 items, or short of it by messages that were not sent, as one whose record may hold more, and no shorter one', () => {
+    const db = schemaOf('CREATE TABLE sessions (id TEXT); CREATE TABLE messages (sessionId TEXT); CREATE TABLE replies (sessionId TEXT);');
+
+    try {
+      db.exec("INSERT INTO sessions VALUES ('full'), ('unsent'), ('short')");
+      for (let at = 0; at < 499; at++) db.exec(`INSERT INTO replies VALUES ('full'), ('unsent')${at < 480 ? ", ('short')" : ''}`);
+      db.exec("INSERT INTO messages VALUES ('full')");
+      db.exec(MIGRATIONS[169 - FIRST_VERSION - 1]!);
+      expect(db.prepare('SELECT id, prunedTo FROM sessions ORDER BY id').all().map((row) => Object.values(row))).toEqual([['full', ''], ['short', null], ['unsent', '']]);
     } finally {
       db.close();
     }

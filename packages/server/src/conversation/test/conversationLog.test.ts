@@ -44,6 +44,19 @@ describe('ConversationLog native entries', () => {
     store.close();
   });
 
+  it('keeps the message a reply answers when its text changed and it is read again without that message', () => {
+    const store = migrated.open(); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0;
+    const deps = { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: () => {} };
+    const log = new ConversationLog('s1', 1, deps);
+
+    log.message('u1', 'first', 1, null);
+    log.reply('a1', 'Draft.', 2);
+    log.message('u2', 'second', 3, null);
+    new ConversationLog('s1', 1, deps).reply('a1', 'Whole.', 2);
+    expect(store.conversations.latestReplies('s1', 1)[0]).toMatchObject({ opening: 'Whole.', answers: store.conversations.messageByTranscriptUuid('s1', 'u1')!.id });
+    store.close();
+  });
+
   it('passes on the artifact tags of a transcript copy once per reply and tag, never those of a screen copy', () => {
     const store = migrated.open(); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0; const changes: ConversationChange[] = [];
     const log = new Screen('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) });

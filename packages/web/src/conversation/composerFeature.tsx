@@ -600,7 +600,8 @@ export function composerFeature(
         ? session.scope()?.earlier === true
           ? t(EARLIER_NOTES[shownSession?.earlier ?? 'resumes'][1] ?? 'conversation.composer.message.placeholder')
           : t('conversation.composer.message.placeholder')
-        : (shownSession?.reason ??
+        : // The conversation itself says why nothing shows when it is gone.
+          ((shownSession?.gone === true ? null : shownSession?.reason) ??
           (shownSession?.state === 'ended' && shownSession.conversation === 'none'
             ? t('conversation.composer.cannotResume.placeholder')
             : connection.connected()

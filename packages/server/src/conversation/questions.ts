@@ -147,6 +147,8 @@ export interface QuestionsDeps {
   now(): number;
   /** The list's rows count each work item's open questions. */
   listChanged?(): void;
+  /** Whether the session's harness no longer has its conversation (`ConversationService.gone`), so no card shows; false when left out. */
+  gone?(sessionId: string): boolean;
   /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them. */
   questionsSettled?(sessionId: string): void;
 }
@@ -179,9 +181,9 @@ export class Questions implements HelloPart, ConversationQuestions {
     this.#timers.clear();
   }
 
-  /** A session's question ledger, shared with the runtime until the conversation changes. */
+  /** A session's question ledger, shared with the runtime until the conversation changes; empty once its harness no longer has the conversation. */
   ledger(sessionId: string): QuestionLedger {
-    return this.deps.index.ledger(sessionId);
+    return this.deps.gone?.(sessionId) === true ? NO_QUESTIONS : this.deps.index.ledger(sessionId);
   }
 
   /**
@@ -214,6 +216,10 @@ export class Questions implements HelloPart, ConversationQuestions {
    * has not changed, even one the question index no longer keeps.
    */
   #openCount(sessionId: string): number {
+    if (this.deps.gone?.(sessionId) === true) {
+      return 0;
+    }
+
     const revision = this.deps.conversations.conversationRevision(sessionId);
     const kept = this.#openCounts.get(sessionId);
 
@@ -285,7 +291,7 @@ export class Questions implements HelloPart, ConversationQuestions {
       }
     }
 
-    return { sessionId, ...questionsProjection(ledger, this.deps.conversations.questionCarry(sessionId) as CarriedQuestion[]), drafts: Object.fromEntries(drafts) };
+    return { sessionId, ...questionsProjection(ledger, this.deps.gone?.(sessionId) === true ? [] : (this.deps.conversations.questionCarry(sessionId) as CarriedQuestion[])), drafts: Object.fromEntries(drafts) };
   }
 
   /** The open card's current question, which a lone letter answers: the card the operator last worked in, else the oldest open one. */

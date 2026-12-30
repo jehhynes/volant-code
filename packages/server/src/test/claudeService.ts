@@ -20,8 +20,8 @@ export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questi
   Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'harnessTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions } & Partial<Pick<QuestionsDeps, 'actor'>>;
 
 /** The sessions' questions over a conversation service's deps, as the server makes them; without `actor`, no page has a sign-in. */
-export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes' | 'pageEvents' | 'harnessView' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled'>>): Questions {
-  const { store, pageScopes, listChanged, questionsSettled } = deps;
+export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes' | 'pageEvents' | 'harnessView' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled' | 'gone'>>): Questions {
+  const { store, pageScopes, listChanged, questionsSettled, gone } = deps;
 
   return new Questions({
     index: questionIndex(store),
@@ -36,6 +36,7 @@ export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes'
     now: deps.now,
     ...(listChanged === undefined ? {} : { listChanged }),
     ...(questionsSettled === undefined ? {} : { questionsSettled }),
+    ...(gone === undefined ? {} : { gone }),
   });
 }
 
@@ -47,8 +48,8 @@ export function claudeService(deps: ClaudeServiceDeps): ConversationService {
   const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, harnessTitle: _title, sleep: _sleep, questions: given, actor: _actor, store, ...service } = deps;
   // One reader per transcript file for the titles and the conversation, as Claude's harness builds them.
   const transcripts = new ClaudeTranscripts(projectsDir, transcriptReadBytes);
-  const questions = given ?? questionsOf(deps);
-  const made = new ConversationService({
+  const questions = given ?? questionsOf({ ...deps, gone: (sessionId) => made.gone(sessionId) });
+  const made: ConversationService = new ConversationService({
     ...service,
     conversations: store.conversations,
     sessions: store.sessions,

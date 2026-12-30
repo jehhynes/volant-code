@@ -92,6 +92,8 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
           }
         },
         readEnded: () => {},
+        record: async () => null,
+        gone: () => false,
         send: (session, message, text, done, guard) => {
           void (async () => {
             const reservation = await guard.reserve();
