@@ -14,8 +14,9 @@ import { recordCalls } from '../transcript/tools.js';
 import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, readInputScreen, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputScreen, InputSteps, InterruptIo } from '../terminal/input.js';
+import { answerByKeys } from '../terminal/answer.js';
 import { typeCommands } from '../terminal/command.js';
-import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
+import { promptInput, readDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
 import { isInterruption } from '../transcript/transcript.js';
@@ -29,9 +30,7 @@ import { answerLine, isQuestion, lastingKey, nativeRequest, permissionLine, perm
 import type { ToolRequest } from '../structured/stream.js';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionAnswer, PermissionRequest } from '@volant/domain/contract/permission';
-import { writeSteps } from '@volant/domain/harnesses/sessionWrites';
-import type { StagedOutcome } from '@volant/domain/harnesses/sessionWrites';
-import { answerRefusal, reasonRefusal } from '@volant/domain/conversation/permissions';
+import { answerRefusal } from '@volant/domain/conversation/permissions';
 
 const SCREEN_AFTER_MS = 5_000;
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
@@ -242,13 +241,16 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (isStructured(session)) return this.deps.structured === undefined ? Promise.resolve(t('session.noTurnToInterrupt.error')) : this.deps.structured.input.interrupt(session, guard);
     return interruptTurn(this.#keys(session, guard));
   }
-  /** What writes keys to a terminal session under the server's input reservation: its screen and the holder's revision-checked write. */
+  /** What writes keys to a terminal session under the server's input reservation. */
   #keys(session: Session, guard: ResolveGuard): InterruptIo {
+    return { ...this.#keyIo(session, guard), reserve: () => guard.reserve() };
+  }
+  /** What reads a terminal session's screen and writes keys to it: the holder's revision-checked write, while `guard` holds. */
+  #keyIo(session: Session, guard: Pick<ResolveGuard, 'check'>): Omit<InterruptIo, 'reserve'> {
     return {
       snapshot: () => this.deps.screen(session.id, 0).catch(() => null),
       write: (data, rev) => this.deps.input.write(session.id, data, rev),
       check: () => guard.check(),
-      reserve: () => guard.reserve(),
       now: this.deps.now,
       sleep: (ms) => this.#sleep(ms),
     };
@@ -303,17 +305,6 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    * passed it, which keeps a slash command's `/`.
    */
   joinMessages(messages: readonly ConversationMessage[]): string { return messages.length === 1 ? terminalText(messages[0]!) : joinMessages(messages.map(terminalText)); }
-  /** A terminal session's screen as an answer reads it, with the permission dialog it shows. */
-  #answerRead(session: Session) {
-    return async () => {
-      const snapshot = await this.deps.screen(session.id, 0).catch(() => null);
-
-      if (snapshot === null) return null;
-      const rows = await screenRows(snapshot);
-
-      return { rows, rev: snapshot.rev, keyAt: snapshot.keyAt, dialog: readPermissionDialog(rows, this.deps.now()) };
-    };
-  }
   /** Permission requests: a structured leg's from its stream, answered by a `control_response`; a terminal launch's from its tracker, by keys. */
   #permissions(tracker: TerminalPermissions | undefined): PermissionRequests {
     return {
@@ -335,42 +326,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       },
       answer: (session, id, answer, from, guard) => {
         if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error(t('session.noPermissionPrompts.error'))) : this.#answerStructured(session, id, answer, from, () => guard.check());
-        return tracker === undefined ? Promise.reject(new Error(t('session.noPermissionPrompts.error'))) : this.#answerTerminal(tracker, session, id, answer, from, () => guard.check());
+        return tracker === undefined ? Promise.reject(new Error(t('session.noPermissionPrompts.error'))) : answerByKeys(tracker, session, id, answer, from, { ...this.#keyIo(session, guard), log: this.deps.log });
       },
     };
-  }
-  /**
-   * Gives a terminal launch's request the operator's answer by keys (design §6.2): the tracker claims it and names the steps, written one at a
-   * time with the holder's revision-checked write, each while `check` holds and the screen still shows the dialog; the words go on one line,
-   * since Enter would confirm the field. Throws when the keys did not all take.
-   */
-  async #answerTerminal(tracker: TerminalPermissions, session: Session, id: string, answer: PermissionAnswer, from: string, check: () => string | null): Promise<void> {
-    const read = this.#answerRead(session);
-    // The words are checked as typed, then their tabs and line breaks become spaces.
-    const refused = answer.reason === undefined ? null : reasonRefusal(answer.reason);
-
-    if (refused !== null) throw new Error(refused);
-    const words = answer.reason?.replace(/ *[\r\n\t]+ */g, ' ').trim();
-    const claimed = await tracker.answer(session, id, { decision: answer.decision, ...(words === undefined || words === '' ? {} : { reason: words }) }, from, read);
-    let outcome: StagedOutcome = 'partial';
-
-    try {
-      outcome = await writeSteps((screen) => screen.promptId === claimed.promptId, claimed.steps, {
-        read: () => tracker.screen(read),
-        write: (data, rev) => this.deps.input.write(session.id, data, rev),
-        check,
-        now: this.deps.now,
-        sleep: (ms) => this.#sleep(ms),
-      });
-    } finally {
-      // Every claim reports one outcome, a failed screen read too; unknown counts as partial.
-      claimed.wrote(outcome);
-    }
-
-    if (outcome !== 'confirmed') {
-      this.deps.log(`session ${session.id}: the page's answer to permission request ${id} stopped ${outcome === 'none' ? 'before its first key' : 'partway'}`);
-      throw new Error(outcome === 'none' ? t('session.prompt.changed.error') : t('harness.prompt.stalled.note'));
-    }
   }
   /** Permission prompts, questions and start prompts read from the session's screen. */
   readonly prompts: TerminalPrompts = {
