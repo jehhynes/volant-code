@@ -752,13 +752,14 @@ export class ConversationService {
     const carded = permissions.length > 0 && shown.waitsOn === 'permission';
     const interactions = [...(requests ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
+    const turnWarning = session.state === 'running' ? (adapter?.turnWarning?.(session) ?? null) : null;
     const model = this.#modelView(session);
     const permissionMode = this.#permissionView(session);
     const held = this.deps.serverRequests?.(session) ?? [];
     const serverRequests = held.filter((one) => one.kind === 'message-approval');
     const newWorkRequests = held.filter((one) => one.kind === 'new-approval');
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(this.gone(session.id) ? { gone: true, conversation: 'none' as const, reason: t('session.recordGone.note', { harness: this.deps.models?.(session.harness).label ?? session.harness }) } : {}), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), ...OLDER_PAGE_VIEW, interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(this.gone(session.id) ? { gone: true, conversation: 'none' as const, reason: t('session.recordGone.note', { harness: this.deps.models?.(session.harness).label ?? session.harness }) } : {}), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), ...OLDER_PAGE_VIEW, interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(turnWarning === null ? {} : { turnWarning }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === null) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };

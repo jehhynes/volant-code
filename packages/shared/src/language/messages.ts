@@ -824,6 +824,7 @@ export interface Messages {
   'codex.resumeFailed.error': { why: string | number };
   'codex.resumeSlow.error': { seconds: string | number };
   'codex.retrying.note': { why: string | number };
+  'codex.retrying.status': null;
   'codex.rolloutGone.error': { archived: string | number; folder: string | number; thread: string | number };
   'codex.rolloutUnread.error': { why: string | number };
   'codex.routing.notToml.error': { file: string | number };

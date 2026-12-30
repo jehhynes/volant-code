@@ -60,6 +60,8 @@ export interface SessionView {
   readonly background: Readonly<BackgroundCounts> | null;
   /** While a turn runs: what it does now, such as `Bash: npm test`, as its harness reads it live; absent when not known. */
   readonly activity?: string;
+  /** While a turn runs: a problem its harness reported that the turn may still recover from. */
+  readonly turnWarning?: string;
   /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
   readonly earlier?: EarlierReply;
   /** The modes the session runs in, from its harness's view. */
@@ -210,6 +212,7 @@ const sessionView = viewOf<SessionView>({
   limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),
   background: nullOr(objectOf<BackgroundCounts>({ agents: numberSchema, shells: numberSchema, other: numberSchema })),
   activity: absentOr(stringSchema),
+  turnWarning: absentOr(stringSchema),
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only', 'child')),
   parent: absentOr(objectOf<NonNullable<SessionView['parent']>>({ id: stringSchema, name: stringSchema })),
   modes,

@@ -81,6 +81,7 @@ describe("a structured session's timeline", () => {
   it('shows what the running turn does in place of Thinking, and Thinking without it', () => {
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).toContain('Bash: npm test');
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).not.toContain('Thinking');
+    expect(drawn(session({ state: 'running', modes: STRUCTURED, turnWarning: 'Codex is trying again.' })).host.querySelector('.working')).toBeNull();
     expect(drawn(session({ state: 'running', modes: STRUCTURED })).host.querySelector('.working')?.textContent).toContain('Thinking…');
   });
 

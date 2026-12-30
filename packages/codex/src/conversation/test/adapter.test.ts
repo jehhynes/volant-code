@@ -300,6 +300,38 @@ describe("Codex's conversation adapter", () => {
     expect(running()).toBe(START.model);
   });
 
+  it('warns while Codex retries the model, until the turn continues or ends, the launch changes or the connection is lost', async () => {
+    const session = thread({ state: 'running' });
+    const c = setup([session]);
+    const emit = (method: string, params: Json) => c.emit({ method, params: { threadId: 'thread-1', ...params } });
+    const retry = (willRetry = true) => emit('error', { turnId: 'turn-1', willRetry, error: { message: 'Reconnecting... 2/5' } });
+    const fallback = () => emit('warning', { message: 'Falling back from WebSockets to HTTPS transport. stream disconnected before completion: Connection reset without closing handshake' });
+    const warning = 'Codex reported an error and is trying again. You can wait or stop the turn.';
+
+    retry(false);
+    emit('warning', { message: 'Model metadata not found; defaulting to fallback.' });
+    expect(c.adapter.turnWarning(session)).toBeNull();
+
+    retry();
+    retry();
+    fallback();
+    emit('item/started', { item: userItem });
+    expect(c.adapter.turnWarning(session)).toBe(warning);
+    expect(c.changed()).toBe(1);
+    expect(c.adapter.turnWarning({ ...session, launchId: 'launch-2' })).toBeNull();
+    // The model's answer can start with a tool call and no text.
+    emit('item/started', { item: { type: 'collabAgentToolCall', id: 'call-1' } });
+    expect(c.adapter.turnWarning(session)).toBeNull();
+
+    fallback();
+    expect(c.adapter.turnWarning(session)).toBe(warning);
+    emit('turn/completed', { turn: { id: 'turn-1', status: 'interrupted' } });
+    expect(c.adapter.turnWarning(session)).toBeNull();
+    retry();
+    c.reconnect('c2');
+    expect(c.adapter.turnWarning(session)).toBeNull();
+  });
+
   it('stores no report credential that a retry or a warning echoes, redacting it before the note is clipped', () => {
     const c = setup();
     const sentinel = `vsc_${'N'.repeat(43)}`;

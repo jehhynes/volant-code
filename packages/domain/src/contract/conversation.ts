@@ -274,6 +274,8 @@ export interface ConversationAdapter {
   requests?(session: Session): NativeRequest[];
   /** What the session's running turn does now, such as the tool it runs, for a harness that reads it live; null when not known. Not stored. */
   activity?(session: Session): string | null;
+  /** A problem the harness reported that its running turn may still recover from; null for none. Not stored. */
+  turnWarning?(session: Session): string | null;
   /**
    * Reads the session's tool calls from its record, oldest first, for a harness that counts them: once when a turn ends, and when the page opens
    * a chapter's calls. Null once the record is gone; throws when it cannot be read now, as when another process holds it.

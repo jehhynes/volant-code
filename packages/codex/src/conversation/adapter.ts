@@ -41,6 +41,8 @@ const STOP_READ_MS = 5_000;
 export const PARTIAL_MS = 250;
 /** The longest note a retry or warning makes. */
 const NOTE_CHARS = 300;
+/** How the `warning` starts that Codex sends when it repeats a request over HTTPS; the turn can then wait long without another event. */
+const HTTPS_FALLBACK = 'Falling back from WebSockets to HTTPS transport.';
 
 /** Whether Codex refused to read a thread because it no longer has it, so its tool calls are gone. */
 function threadGone(error: unknown): boolean {
@@ -206,6 +208,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #current = new Map<string, ThreadSettings & { launch?: string | null | undefined }>();
   /** The model Codex runs each session's turn on instead of the thread's, until the turn ends: the next turn asks for the thread's again. */
   #rerouted = new Map<string, { launch: string | null; model: string }>();
+  /** The launch in which Codex reported, by session, that its running turn retries the model, until the turn continues or ends. */
+  #retrying = new Map<string, string | null>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
@@ -276,6 +280,16 @@ export class CodexConversationAdapter implements ConversationAdapter {
     const running = this.#running.get(session.id);
 
     return running === undefined || running.launch !== (session.launchId ?? null) ? null : runningLabel([...running.calls.values()]);
+  }
+
+  turnWarning(session: Session): string | null {
+    return this.#retrying.get(session.id) === (session.launchId ?? null) ? t('codex.retrying.status') : null;
+  }
+
+  #retries(session: Session): void {
+    if (this.turnWarning(session) !== null) return;
+    this.#retrying.set(session.id, session.launchId ?? null);
+    this.deps.viewChanged();
   }
 
   /** The thread's tool calls, read from its history; null once Codex no longer has the thread. */
@@ -550,12 +564,16 @@ export class CodexConversationAdapter implements ConversationAdapter {
     // A retry gets one note per turn; an error that ends the turn fails it through turn/completed.
     if (event['method'] === 'error') {
       const message = object(params['error'])['message'];
-      if (params['willRetry'] === true) this.#log(session).note(redactCredentials(t('codex.retrying.note', { why: typeof message === 'string' ? message : t('codex.anError.label') })).slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
+      if (params['willRetry'] === true) {
+        this.#retries(session);
+        this.#log(session).note(redactCredentials(t('codex.retrying.note', { why: typeof message === 'string' ? message : t('codex.anError.label') })).slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
+      }
       return;
     }
     // A warning is noted once per launch; an approval Codex's automatic review gave is not a warning, so it leaves no note.
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
       if (event['method'] === 'guardianWarning' && AUTO_APPROVED.test(params['message'])) return;
+      if (event['method'] === 'warning' && params['message'].startsWith(HTTPS_FALLBACK)) this.#retries(session);
       this.#log(session).note(redactCredentials(t('codex.warns.note', { text: params['message'] })).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
       return;
     }
@@ -577,6 +595,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#settingsChanged(session, settings);
       return;
     }
+    // Any item of the model's shows that it answers again, such as a tool call without text.
+    if (((event['method'] === 'item/started' && object(params['item'])['type'] !== 'userMessage') || event['method'] === 'turn/completed') && this.#retrying.delete(session.id)) this.deps.viewChanged();
     if (event['method'] === 'item/started' || event['method'] === 'item/completed') this.#track(session, event['method'], object(params['item']));
     if (event['method'] === 'item/started' && object(params['item'])['type'] === 'agentMessage') {
       const item = object(params['item']);
@@ -718,12 +738,18 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.#fileChanges.clear();
     this.#running.clear();
     this.#rerouted.clear();
+    this.#retrying.clear();
     this.#settleReplies(() => true);
     if (!this.#closed) this.deps.viewChanged();
   }
 
   /** Ends the approvals of a launch that no longer runs: one whose session ended or runs another launch now. */
   #sweep(active: readonly Session[]): void {
+    for (const [sessionId, launch] of this.#retrying) {
+      const session = active.find(one => one.id === sessionId) ?? this.deps.store.sessions.session(sessionId);
+
+      if (session === null || session.state === 'ended' || (session.launchId ?? null) !== launch) this.#retrying.delete(sessionId);
+    }
     for (const [sessionId, running] of this.#running) {
       const session = active.find(one => one.id === sessionId) ?? this.deps.store.sessions.session(sessionId);
 

@@ -107,6 +107,20 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('[data-action="select"]')).not.toBeNull();
   });
 
+  it("shows a running turn's warning before a work item's issue, and adds it to an earlier session's note", () => {
+    const actions = { showCurrent: () => {}, stop: () => {} };
+    const note = document.createElement('div');
+    const turnWarning = 'Codex is trying again.';
+
+    note.innerHTML = html(renderSessionNote(session({ state: 'running', turnWarning }), actions, null, { tone: 'muted', text: 'Stopped by you.' }));
+    expect(note.querySelector('[role="status"]')!.textContent).toBe(turnWarning);
+    expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-warning state-icon tone-attention');
+
+    note.innerHTML = html(renderSessionNote(session({ state: 'running', earlier: 'running', turnWarning }), actions, 7));
+    expect(note.querySelector('.session-note-text')!.textContent).toMatch(/\S Codex is trying again\.$/);
+    expect(note.querySelector('[data-action="stop-earlier"]')).not.toBeNull();
+  });
+
   it('adds no note to a prompt card with options', () => {
     const card = document.createElement('div');
 

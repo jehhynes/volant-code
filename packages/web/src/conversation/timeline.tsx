@@ -1120,8 +1120,8 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
     );
   }
 
-  // A request draws its own card, which may come before the session's waiting state.
-  if (!awaiting || session === null || requested) {
+  // A request draws its own card, which may come before the session's waiting state; a warning shows above the composer (`renderSessionNote`).
+  if (!awaiting || session === null || requested || session.turnWarning !== undefined) {
     return null;
   }
 

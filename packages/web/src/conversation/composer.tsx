@@ -314,15 +314,17 @@ export function renderSubagentNote(owner: SessionView | null, nested: boolean, a
 }
 
 /**
- * The note above the composer for an earlier session or an active work item error or warning. An ended session has none: the header's icon shows
+ * The note above the composer for an earlier session, a running turn's warning, or an active work item error or warning, in that order. An ended session has none: the header's icon shows
  * it ended, and a message resumes it or the box's placeholder says why it can't be resumed.
  */
 export function renderSessionNote(session: SessionView | null, actions: SessionNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
+  const warning = session?.turnWarning;
+
   // An earlier session of work item `earlierOf` warns what a reply does, offers a way back
   // to the current session, and Stop session while it still runs; why one takes no reply is the box's placeholder.
   if (earlierOf !== null && session !== null && session.earlier !== 'child') {
     const reply = session.earlier ?? 'read-only';
-    const text = t(EARLIER_NOTES[reply][0]);
+    const text = [t(EARLIER_NOTES[reply][0]), warning].filter((one) => one !== undefined).join(' ');
 
     return (
       <div class={`session-note${reply === 'read-only' ? '' : ' earlier-warning'}`} role="status">
@@ -339,6 +341,8 @@ export function renderSessionNote(session: SessionView | null, actions: SessionN
       </div>
     );
   }
+
+  if (warning !== undefined) return <Note icon="warning" tone="attention" text={warning} />;
 
   return issue === null ? null : <Note icon={ISSUE_ICONS[issue.tone]} tone={issue.tone} text={issue.text} />;
 }

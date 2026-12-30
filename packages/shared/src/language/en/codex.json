@@ -89,6 +89,7 @@
   "codex.resumeFailed.error": "Codex could not resume the session: {{why}}",
   "codex.resumeSlow.error": "Codex did not resume the session within {{seconds}} seconds",
   "codex.retrying.note": "Codex is retrying: {{why}}",
+  "codex.retrying.status": "Codex reported an error and is trying again. You can wait or stop the turn.",
   "codex.rolloutGone.error": "Codex has no rollout of thread {{thread}}, which may have been deleted. Look for the rollout under {{folder}} or {{archived}}.",
   "codex.rolloutUnread.error": "Could not read Codex's rollout: {{why}}",
   "codex.routing.notToml.error": "Codex's config at {{file}} is not valid TOML.",

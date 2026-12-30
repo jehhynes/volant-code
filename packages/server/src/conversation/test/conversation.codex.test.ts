@@ -382,6 +382,19 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(shown()).not.toHaveProperty('activity');
   });
 
+  it("sends a retrying turn's warning in the running session's view, and none once the turn ended", async () => {
+    const p = setup();
+    await p.service.poll();
+    p.store.sessions.updateSession('s1', { state: 'running' });
+    const shown = () => (p.pageEvents.hello(p.key) as { sessions: Array<{ turnWarning?: string }> }).sessions[0]!;
+
+    expect(shown()).not.toHaveProperty('turnWarning');
+    p.emit({ method: 'error', params: { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'Reconnecting... 1/5' } } });
+    expect(shown().turnWarning).toContain('is trying again');
+    p.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } } });
+    expect(shown()).not.toHaveProperty('turnWarning');
+  });
+
   it('replays native question cards and answers only a pending request in the current window and connection',async()=>{
     const p=setup();await p.service.poll();p.emit(recorded.question);
     const requests=p.adapter().requests(p.store.sessions.session('s1')!);
