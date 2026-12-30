@@ -15,6 +15,8 @@ const answers = {
 };
 const requested = [];
 let stream = null;
+/** The `hello` each stream gets as it opens, as the server's do: the page can open its stream again as it starts. */
+let greeting = null;
 
 /** Answers the page's own requests of `origin`; false for any other. */
 export function respondApp(origin, request, response) {
@@ -28,6 +30,7 @@ export function respondApp(origin, request, response) {
   } else if (name === '/v1/conversation/events') {
     response.writeHead(200, { 'Content-Type': 'text/event-stream' }).flushHeaders();
     stream = response;
+    if (greeting !== null) emit('hello', greeting);
   } else {
     const last = name.split('/').at(-1);
     requested.push(last);
@@ -43,11 +46,11 @@ const group = (key, rows) => ({ key, title: key, glyph: '\u{ea70}', empty: null,
 /** `host` is the extension's host page, which has just opened with the built page in it; `link` and `next` are pages the fixture serves. */
 export async function checkStart(host, link, next) {
   await host.setViewportSize({ width: 1600, height: 900 });
-  await waitForExtension('The page\'s stream', () => stream !== null);
   const app = host.frameLocator('#app');
   const hello = { key: 'k', settings: { iframeBrowser: true }, sessions: [], items: [], more: false, state: null, artifacts: [], unread: 0, header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: answers.harnesses.harnesses } };
   const start = { id: 'start', label: 'Start', icon: 'play', group: 'main', form: null };
-  emit('hello', { ...hello, scope: null, groups: [group('unstarted', [row({ ticketId: 9, url: link, actions: [start], main: 'start' })])] });
+  greeting = { ...hello, scope: null, groups: [group('unstarted', [row({ ticketId: 9, url: link, actions: [start], main: 'start' })])] };
+  if (stream !== null) emit('hello', greeting);
   await app.locator('[data-action="open-pool"]').click();
   await waitForExtension('The ticket\'s website', () => host.frames().some((one) => one.url() === link));
   await host.frames().find((one) => one.url() === link).evaluate((url) => { location.href = url; }, next);
