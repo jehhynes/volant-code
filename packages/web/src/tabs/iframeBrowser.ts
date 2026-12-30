@@ -137,8 +137,8 @@ export class IframeBrowser {
   get available(): boolean { return this.deps.tabs.available(); }
   /** Whether the extension's host shows this page, the only place a link tab shows its website. */
   get hosted(): boolean { return this.#hosted; }
-  /** The work item the host is told the tabs are of; null for a pool ticket's, which the host takes as tabs of no work item. */
-  #hostItem(): number | null { const item = this.deps.tabs.item(); return typeof item === 'number' ? item : null; }
+  /** What the host is told the tabs are of, a number it only tells frames apart by (`frames` in linksSlice.ts). */
+  #hostItem(): number | null { return this.deps.tabs.frames(); }
   get tabs(): readonly FrameLink[] { return this.deps.tabs.tabs(); }
   get selected(): string { return this.deps.tabs.selected(); }
   follow(row: PageRow | null, review = false): void {
@@ -237,10 +237,10 @@ export class IframeBrowser {
   }
   /** The work items left whose frames the host keeps now. */
   #keep(): number[] { return this.deps.tabs.retire(this.deps.now(), this.deps.done); }
-  /** The page shows another environment's work items, whose IDs can be the same: every frame goes. */
+  /** The page shows another environment's work items, whose IDs can be the same: every frame goes, but a followed pool ticket's. */
   forgetItems(): void {
     this.deps.tabs.forgetItems();
-    this.#discardFrame();
+    if (this.deps.tabs.item() === null) this.#discardFrame();
   }
   /** Takes the shown frame down; those of the work items in `keep` stay loaded. */
   #discardFrame(keep: number[] = this.#keep()): void {

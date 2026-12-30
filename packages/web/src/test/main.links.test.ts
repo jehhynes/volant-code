@@ -1267,13 +1267,13 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .iframe-browser.hosted')).not.toBeNull();
     expect(root.querySelector('#head .tabs')).toBeNull();
     expect(root.querySelector('#panel .timeline')).toBeNull();
-    expect(told()).toMatchObject({ item: null, tabs: [ticket, forum.url], url: ticket });
+    expect(told()).toMatchObject({ item: expect.any(Number), tabs: [ticket, forum.url], url: ticket });
     expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
 
     // Its link's pill and tab show that link.
     await click('#list .row[data-row="ticket:9"] .row-link.link'); await flush();
     expect(shown()).toBe(forum.url);
-    expect(told()).toMatchObject({ item: null, url: forum.url });
+    expect(told()).toMatchObject({ item: expect.any(Number), url: forum.url });
     await click(`#detail [data-action="iframe-open"][data-url="${ticket}"]`); await flush();
     expect(shown()).toBe(ticket);
 
@@ -1323,6 +1323,87 @@ describe('the page in use', () => {
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
     expect(sessionStorage.getItem('volant.scroll')).not.toBeNull();
+    page.close();
+  });
+
+  /** A page in the extension's host with pool ticket 9 shown and started, its work item 42 listed but not yet shown, and what the host was told since Start. */
+  const startedInHost = async (width: number) => {
+    const host = extensionHost();
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = width;
+    const opened: string[] = [];
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => (url.endsWith('/pool-action') ? { done: true } : serverAnswer(url, init)) }; }) as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, toExtension: async () => ({ ok: true }), openUrl: (url) => opened.push(url),
+    });
+    const source = FakeSource.last!;
+    const ticket = 'https://desk.zoho.com/agent/ticket/9';
+    const forum = 'https://forum.example.com/t/9';
+    const links = [{ label: 'Forum', url: forum, kind: 'url' as const, badge: 'Forum', glyph: '\u{eb15}', color: null, mentioned: true }];
+    const START = { id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null };
+    const row = { title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: ticket, links, history: { ticketId: 9, key: 'zoho 9' } };
+    const first = listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' });
+    const groups = [listGroup('progress', [first, listRow(42, row)])];
+    const told = () => host.postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe');
+    const selected = () => root.querySelector('[data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
+
+    await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [first]), listGroup('unstarted', [listRow(0, { ...row, workItemId: null, ticketId: 9, actions: [START], main: 'start' })])] }); await flush();
+    await click('#list .row[data-row="ticket:9"]'); await flush(); await flush();
+    if (width < 1200) await click('#head .tabs [role="tab"]');
+    const pane = root.querySelector('.iframe-browser.hosted');
+    if (pane !== null) await click('.address-bar .address-text, .address-bar button.address');
+    host.postMessage.mockClear();
+    posts = [];
+    await click('.pool-head .row-main'); await flush();
+    act(() => source.emit('list', { groups })); await flush(); await flush();
+    expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([42]);
+    expect(root.querySelector('.opening-head .title')?.textContent).toBe('Pool ticket');
+
+    /** The server shows a work item: its scope, then its hello. */
+    const show = async (workItemId: number, title: string) => {
+      const next = { ...scope, title, scopeGen: scope.scopeGen + workItemId, workItemId, workItem: { ...scope.workItem, workItemId, title, sessionId: null }, sessionId: null };
+
+      act(() => source.emit('scope', { scope: next })); await flush();
+      await hello(source, { settings: { iframeBrowser: true }, groups, scope: next, sessions: [], items: [], state: null, artifacts: [], more: false }); await flush();
+    };
+
+    return { page, host, told, selected, show, ticket, forum, pane, opened };
+  };
+
+  it("keeps a pool ticket's link tabs and website in place while its work item opens, and after another work item", async () => {
+    const { page, host, told, selected, show, ticket, forum, pane, opened } = await startedInHost(1920);
+    const same = () => new Set(told().map((message) => JSON.stringify([message['item'], message['tabs']])));
+    const field = root.querySelector<HTMLInputElement>('.address-bar input');
+
+    expect([pane !== null, field !== null]).toEqual([true, true]);
+    const { item } = told().at(-1)!;
+    expect([same().size, told().every((message) => message['url'] === ticket), root.querySelector('.opening-side'), root.querySelector('#detail .opening-tabs')]).toEqual([1, true, null, null]);
+    expect([root.querySelector('.iframe-browser.hosted') === pane, root.querySelector('.address-bar input') === field]).toEqual([true, true]);
+
+    // A link tab pressed meanwhile is the carried one, not the work item's the server still shows.
+    await click(`#detail [data-action="iframe-open"][data-url="${forum}"]`); await flush();
+    expect([selected(), told().at(-1)!['url'], opened, posts.filter((post) => post.url.endsWith('/page-tabs'))]).toEqual([forum, forum, [], []]);
+    await click(`#detail [data-action="iframe-open"][data-url="${ticket}"]`); await flush();
+    await show(42, 'Pool ticket');
+    expect([root.querySelector('.opening-head'), root.querySelector('.iframe-browser.hosted') === pane, selected()]).toEqual([null, true, ticket]);
+    expect([same().size, told().every((message) => message['url'] !== undefined)]).toEqual([1, true]);
+
+    // The host says where the frame is, as one that keeps the frames of a work item left does; then that work item is left and opened again.
+    window.dispatchEvent(new MessageEvent('message', { source: host as unknown as Window, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-location', url: ticket, item, at: `${ticket}#read`, refused: false } })); await flush();
+    await click('#list [data-work-item="1"]'); await show(1, 'Fix it');
+    expect(told().at(-1)).toMatchObject({ item: 1, keep: [item] });
+    await click('#list [data-work-item="42"]'); await show(42, 'Pool ticket');
+    expect(told().at(-1)).toMatchObject({ item, tabs: [ticket, forum], url: ticket });
+    page.close();
+  });
+
+  it("opens a pool ticket's work item on Agent on a narrow page, its website's frame kept", async () => {
+    const { page, told, show } = await startedInHost(1024);
+
+    await show(42, 'Pool ticket');
+    expect([root.querySelector('#head .tabs [aria-selected="true"]')?.textContent, new Set(told().map((message) => JSON.stringify([message['item'], message['tabs']]))).size, told().some((message) => message['url'] !== undefined)]).toEqual(['Agent', 1, false]);
     page.close();
   });
 

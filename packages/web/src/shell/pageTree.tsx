@@ -3,6 +3,7 @@
 // part does once drawn is its own component's layout effect; the tree orders only two: the root's classes first, which lay out what the
 // others measure, and the focus a command named before the panes, so a pane that focuses what it drew has the last word.
 import { t } from '../language/pageTexts.js';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { Post } from '../connection/call.js';
 import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -126,7 +127,7 @@ export interface PageTreeOwners {
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly stopping: SessionStop;
-  readonly pool: Pick<Pool, 'row' | 'covers' | 'strip' | 'closeTabs' | 'Pane'>;
+  readonly pool: Pick<Pool, 'row' | 'carried' | 'covers' | 'strip' | 'closeTabs' | 'Pane' | 'frames'>;
   /** The draft in the conversation's place (newSession.ts): the list header's New session, or a pool ticket's start, by its row's key. */
   readonly cover: { shown(): boolean; pool(): string | null; showAgent(): void };
   readonly links: Pick<Links, 'Place' | 'hostLaunch' | 'external'>;
@@ -356,7 +357,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const panesTree = (main: PaneShown | null, side: PaneShown | null): ComponentChild =>
     h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]], scope: scrollScope(link) })));
   /** A kind's pane for the work item shown, as a pane host shows it. */
-  const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
+  const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${(kind.id === 'browser' ? pool.frames() : null) ?? workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
+  /** The link tabs a pool ticket's draft has beside it, and its work item while it opens, and their pane. */
+  const poolColumn = (row: PageRow) => ({
+    strip: { fit: tabFit.fit, row: rowKey(row), kinds: [pool.strip], pick: () => owners.cover.showAgent(), close: pool.closeTabs, browse: owners.links.external, openWindow: siteWindow },
+    website: { id: `browser ${pool.frames() ?? ''}`, classes: ['browser-pane'], content: h(pool.Pane, {}) }, // not UI text: a pane's ID
+  });
   /** What the page shows: the main view, the pool ticket's link tabs beside its draft, the work item opening, whether the column has its own place, and the scope. */
   const shownNow = () => {
     const view = list.views.shown();
@@ -455,8 +461,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (ticket !== null) {
       // As a not-started work item: its head, its draft's stage over the note and the composer, and its link tabs in the column, or on a narrow
       // page in one strip after Agent.
-      const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent(), close: pool.closeTabs, browse: owners.links.external, openWindow: siteWindow };
-      const website = poolRow === null ? null : { id: `pool:${rowKey(ticket)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) };
+      const { strip, website: pane } = poolColumn(ticket);
+      const website = poolRow === null ? null : pane;
       const stage = { id: `pool-start:${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: t('common.workItem.notStarted.status') }) };
 
       return tree(
@@ -478,13 +484,17 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }
 
     if (scope === null || pending !== null) {
+      // The link tabs of the pool ticket the work item started from stay as they are.
+      const carried = pool.carried();
+      const column = carried === null || !side ? null : poolColumn(carried);
+
       return tree(
         pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
-        pending === null ? null : renderOpeningTabs(true),
+        column !== null ? renderSideSwitch('browser', column.strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))) : pending === null ? null : renderOpeningTabs(true),
         pending === null
           ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected()) }
           : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) },
-        side && pending !== null ? { id: 'opening-side', classes: [], content: renderOpeningSide(pending) } : null,
+        column !== null ? column.website : side && pending !== null ? { id: 'opening-side', classes: [], content: renderOpeningSide(pending) } : null,
       );
     }
 

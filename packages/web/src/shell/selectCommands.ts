@@ -105,9 +105,6 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
 
       // The work item left keeps its tabs, for when it is opened again; each of its panes keeps its own place as it ends.
       parts().workTabs.remember();
-      // A work item chosen shows in a pool ticket's place, and in New session's draft's.
-      cover?.end();
-
       // Choosing a work item closes Server and hides the drawer, unless the control acts in place.
       if (!behind) {
         parts().held?.close();
@@ -122,6 +119,8 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       const placeholder = !behind && (!same || (asking !== null && asking !== workItemId));
 
       selection.choose({ workItemId, sessionId, ...(at === null ? {} : { environment: at }) }, placeholder);
+      // A work item chosen shows in a pool ticket's place, and in New session's draft's: once chosen, so the ticket's link tabs go to its work item.
+      cover?.end();
       // The maximized column restores for the placeholder, so the opening, or why it failed, shows.
       if (placeholder) layout.maximize(false);
       toast.clear('danger');

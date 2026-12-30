@@ -43,6 +43,9 @@ export function rowKey(row: Pick<ListRow, 'workItemId' | 'ticketId' | 'environme
   return row.workItemId !== null ? `item:${before}${row.workItemId}` : `ticket:${before}${row.ticketId ?? ''}`;
 }
 
+/** The key its pool ticket's row had, for the row of a work item; null for a row with no ticket History. */
+export const poolRowKey = (row: Pick<ListRow, 'history' | 'environmentId'>): string | null => (row.history === null ? null : rowKey({ ...row, workItemId: null, ticketId: row.history.ticketId }));
+
 /** The key of a work item's row in the environment with `environmentId`, null for the page's own (`rowKey`). */
 export function itemRowKey(workItemId: number, environmentId: string | null = null): string {
   return `item:${environmentId === null ? '' : `${environmentId}/`}${workItemId}`;

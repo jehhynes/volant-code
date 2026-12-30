@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@volant/shared/folders/serverRecord';
 import { extensionChromium } from './extension-chromium.mjs';
 import { waitForExtension, withExtensionBrowser } from './extension-browser.mjs';
+import { checkStart, respondApp } from './check-extension-start.mjs';
 
 const dist = resolve(import.meta.dirname, '../../../extensions/chrome/dist');
 const origin = 'http://127.0.0.1:32101';
@@ -16,6 +17,8 @@ const second = 'http://docs.contoso.example/start';
 const slow = 'http://localhost:32102/slow';
 const bridge = 'http://127.0.0.1:' + EXTENSION_PORT;
 let enabled = false;
+/** Whether the built page answers at `origin`, in place of the plain one. */
+let built = false;
 /** Requests of `slow` held until the check releases them. */
 let held = [];
 let verifiedOrigins = [origin];
@@ -26,6 +29,8 @@ function respond(request, response) {
   if (url === bridge + '/iframe' || url === origin + '/v1/browser/iframe') {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify(url.startsWith(bridge) ? { enabled: true, origins: verifiedOrigins } : { enabled }));
+  } else if (built && respondApp(origin, request, response)) {
+    // Answered.
   } else if (url === origin + '/page/') {
     response.setHeader('Content-Type', 'text/html');
     response.end('<title>Test page</title><p>Volant Code child</p>');
@@ -193,6 +198,11 @@ async function check(context) {
   await waitForExtension('Removal of expired frame rules', async () =>
     (await rules()).length === 0);
   console.log('The cleanup alarm removes the expired frame rules.');
+
+  await host.close();
+  built = true;
+  const [appHost] = await Promise.all([context.waitForEvent('page'), message(page, { type: 'iframe-launch', workItemId: null, url: null })]);
+  await checkStart(appHost, website + '/b', website + '/c');
 }
 
 /** The address bar's controls: each command is sent as the page sends it, then the host's next answer and the frame's own state are read. */

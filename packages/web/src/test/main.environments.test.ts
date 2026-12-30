@@ -5,7 +5,7 @@ import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { GRACE_MS } from '../connection/connection.js';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { FakeSource, listGroup, listRow, message, questionsOf, reply, scope, serverAnswer, session } from './pageFixtures.js';
+import { extensionHost, FakeSource, listGroup, listRow, message, questionsOf, reply, scope, serverAnswer, session } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** Another environment this device added, with the ID it paired with. */
@@ -53,7 +53,7 @@ describe('a page that reaches two environments', () => {
 
   /** A test's own answer to a request, as a slow or refused one; undefined leaves it to the fixtures. */
   let answer: (url: string) => Promise<{ status: number; body: unknown }> | undefined = () => undefined;
-  const start = async () => {
+  const start = async (deps: Partial<Parameters<typeof startPage>[1]> = {}) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
@@ -70,7 +70,7 @@ describe('a page that reaches two environments', () => {
 
       return { status: 200, ok: true, json: async () => body, text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: Streams as unknown as typeof EventSource, now: () => 10_000, standalone: () => false });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: Streams as unknown as typeof EventSource, now: () => 10_000, standalone: () => false, ...deps });
 
     await vi.waitFor(() => expect(Streams.all.map((one) => one.url)).toEqual(['/v1/conversation/events?page=1', `${LAPTOP}/v1/conversation/events?page=1`]));
 
@@ -1087,6 +1087,37 @@ describe('a page that reaches two environments', () => {
     act(() => laptop.emit('list', { groups: [listGroup('progress', [listRow(7, { title: 'Pool ticket', order: [1], history: { ticketId: 9, key: 'gh 9' } })])] }));
     await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/select')).at(-1)).toMatchObject({ url: `${LAPTOP}/v1/conversation/select`, body: { workItemId: 7 } }));
     expect(root.querySelector('.pool-head')).toBeNull();
+    page.close();
+  });
+
+  it("keeps the website of another environment's pool ticket in place as it starts over this computer's work item", async () => {
+    const host = extensionHost();
+
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
+    window.innerWidth = 1920;
+
+    const { page, own, laptop } = await start({ toExtension: async () => ({ ok: true }) });
+    const url = 'https://github.com/o/r/issues/9';
+    const row = { title: 'Pool ticket', url, order: [1], history: { ticketId: 9, key: 'gh 9' } };
+    const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
+    const told = () => host.postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe');
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { title: 'Desktop work', order: [5] })])], header: header('acme'), scope: null }));
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('unstarted', [listRow(0, { ...row, workItemId: null, ticketId: 9, actions: [START], main: 'start' })])], header: header('acme'), scope: null }));
+    await rendered();
+    await click('#list .row[data-row="item:1"]');
+    act(() => own.emit('hello', { key: 'k', settings: { iframeBrowser: true }, scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] }));
+    await rendered();
+    await click('#list [data-action="open-pool"]');
+    await vi.waitFor(() => expect(told().at(-1)).toMatchObject({ tabs: [url], url }));
+    host.postMessage.mockClear();
+    act(() => laptop.emit('list', { groups: [listGroup('progress', [listRow(7, row)])] }));
+    await vi.waitFor(() => expect(posted('/select').at(-1)).toBe(`${LAPTOP}/v1/conversation/select`));
+    await rendered();
+    // The next report, a heartbeat or a draw, still shows the website.
+    await vi.waitFor(() => expect(told().length).toBeGreaterThan(0));
+    expect(new Set(told().map((message) => JSON.stringify([message['tabs'], message['url']])))).toEqual(new Set([JSON.stringify([[url], url])]));
+    expect(new Set(told().map((message) => message['item'])).size).toBe(1);
     page.close();
   });
 

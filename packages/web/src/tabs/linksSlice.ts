@@ -39,6 +39,11 @@ export interface FrameLocation {
 interface Followed {
   /** Whose tabs they are (`frameItem`); null for none. */
   readonly item: LinkOwner | null;
+  /**
+   * The number the extension's host knows their frames by: the work item's ID, or for a pool ticket one no work item has, which the work item
+   * started from it keeps (`carry`), so its frames stay as they are.
+   */
+  readonly frames: number;
   readonly links: readonly FrameLink[];
   readonly closed: ReadonlySet<string>;
   /** The link tab selected; empty for none. */
@@ -64,6 +69,7 @@ interface Extension {
 /** A work item left with frames loaded, which the extension's host keeps. */
 interface Left {
   readonly at: number;
+  readonly frames: number;
   readonly locations: Followed['locations'];
   /** Its link tabs, which `kept` can drop sooner. */
   readonly set: LinkSet;
@@ -94,7 +100,7 @@ interface Links {
   readonly host: HostSelection | null;
 }
 
-const NONE: Followed = { item: null, links: [], closed: new Set(), selected: '', opened: null, locations: new Map() };
+const NONE: Followed = { item: null, frames: 0, links: [], closed: new Set(), selected: '', opened: null, locations: new Map() };
 
 /** The open tabs of `followed`. */
 const openTabs = (followed: Followed): readonly FrameLink[] => followed.links.filter((link) => !followed.closed.has(link.url));
@@ -144,6 +150,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     host: null,
   });
   const update = (change: Partial<Links>): void => slice.set({ ...slice.get(), ...change });
+  /** The next pool ticket's `frames`, so two pool tickets never share frames. */
+  let poolFrames = Number.MAX_SAFE_INTEGER;
   const followed = (): Followed => slice.get().followed;
   const answer = (change: Partial<Extension>): Extension => ({ ...slice.get().extension, ...change });
   /**
@@ -176,6 +184,10 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     // ---- Selectors ----
     /** Whose link tabs are followed (`frameItem`); null for none. */
     item: (): LinkOwner | null => followed().item,
+    /** The number the extension's host knows the followed tabs' frames by (`Followed`); null for none followed. */
+    frames: (): number | null => (followed().item === null ? null : followed().frames),
+    /** Whether work item `item` is followed with the frames of the pool ticket it started from. */
+    carried: (item: number | null): boolean => item !== null && followed().item === item && followed().frames !== item,
     /** The followed row's open link tabs. */
     tabs: (): readonly FrameLink[] => openTabs(followed()),
     /** The link tab selected; empty for none. */
@@ -221,9 +233,12 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     // ---- Commands: the link tabs ----
     /**
      * The page shows another environment's work items: the link tabs kept in this page by work item ID are the one before's, so they go, and
-     * each work item's come back from what the device keeps (tabSets.ts), which names its environment.
+     * each work item's come back from what the device keeps (tabSets.ts), which names its environment. A followed pool ticket's, whose key names
+     * its environment too, stay for the work item started from it.
      */
-    forgetItems: (): void => slice.set({ ...slice.get(), followed: NONE, left: new Map(), kept: new Map() }),
+    forgetItems: (): void => slice.set({ ...slice.get(), followed: typeof followed().item === 'string' ? followed() : NONE, left: new Map(), kept: new Map() }),
+    /** The followed pool ticket started as work item `item`, which takes its link tabs over as they are. */
+    carry: (item: number): void => update({ followed: { ...followed(), item, opened: null } }),
     /**
      * Follows `row`'s link tabs: another row's keep the tabs left for when it is followed again, and take its own kept tabs; the same row's add
      * the links it gained. A new row's selection is its pull request's in Ready for review (`review`), else its first. True when it followed
@@ -248,10 +263,10 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       const left = new Map(slice.get().left);
 
       // Without `keepsAt` the host discards the frames of the row before, and with them where they were. A pool ticket's it always does.
-      if (keepsAt !== null && typeof now.item === 'number' && now.locations.size > 0) left.set(now.item, { at: keepsAt, locations: now.locations, set: keptSet(now) });
+      if (keepsAt !== null && typeof now.item === 'number' && now.locations.size > 0) left.set(now.item, { at: keepsAt, frames: now.frames, locations: now.locations, set: keptSet(now) });
 
       const back = typeof item === 'number' ? left.get(item) : undefined;
-      const next: Followed = { item, links: fresh, closed: new Set(), selected, opened: now.opened, locations: back?.locations ?? new Map() };
+      const next: Followed = { item, frames: typeof item === 'string' ? poolFrames-- : (back?.frames ?? item ?? 0), links: fresh, closed: new Set(), selected, opened: now.opened, locations: back?.locations ?? new Map() };
 
       if (typeof item === 'number') left.delete(item);
 
@@ -260,7 +275,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       update({ kept, left, followed: set === undefined ? next : apply(next, set) });
       return true;
     },
-    /** Lets go of the work items left longer than {@link PAGES_KEPT_MS} ago, past the latest {@link PAGES_KEPT} or in `done`; the others, whose frames the host keeps. */
+    /** Lets go of the work items left longer than {@link PAGES_KEPT_MS} ago, past the latest {@link PAGES_KEPT} or in `done`; the `frames` of the others, which the host keeps. */
     retire: (now: number, done: () => ReadonlySet<number>): number[] => {
       const { left } = slice.get();
 
@@ -270,7 +285,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       const next = new Map([...left].filter(([item, one]) => now - one.at < PAGES_KEPT_MS && !closed.has(item)).slice(-PAGES_KEPT));
 
       if (next.size !== left.size) update({ left: next });
-      return [...next.keys()];
+      return [...next.values()].map((one) => one.frames);
     },
     /** Lets go of the followed tabs, kept for when their row is followed again, as when every frame is discarded. */
     leave: (): void => {

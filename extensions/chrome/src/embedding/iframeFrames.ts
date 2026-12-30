@@ -141,7 +141,7 @@ export class IframeFrames {
     let back = false;
     if (workItemId !== this.#workItemId) {
       for (const frame of this.frames.values()) this.#hide(frame);
-      // A pool ticket's frames have no work item to come back for.
+      // Frames of no work item, as a pool ticket's of an earlier page, have none to come back for.
       if (this.#workItemId === null) this.#remove(this.frames, () => true);
       else this.#kept.set(this.#workItemId, this.frames);
       const kept = workItemId === null ? undefined : this.#kept.get(workItemId);

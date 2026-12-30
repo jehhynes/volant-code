@@ -14,7 +14,7 @@ import { environmentName } from '../connection/environment.js';
 import type { Environment } from '../connection/environment.js';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
-import { rowKey, rowSource, savedKeys } from './listState.js';
+import { poolRowKey, rowKey, rowSource, savedKeys } from './listState.js';
 import type { ListRow, ProjectLook } from './listState.js';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { startTargets, withStarts } from './startTargets.js';
@@ -461,11 +461,13 @@ export function listSlice(
   const headerOfRow = (row: PageRow): PageHeader | null => headerAt((row as Partial<Pick<ListRow, 'environment'>>).environment);
   /** Whether a row is the shown environment's. */
   const inShown = (row: ListRow): boolean => (row.environment ?? null) === shownAddress();
-  /** The row of the selected work item, which carries its actions; null before a select or while neither the list nor the older rows have it. */
+  /** The row of a work item of the shown environment; null while neither the list nor the older rows have it. */
+  const itemRow = (id: number): ListRow | null => [...rows(), ...older()].find((one) => one.workItemId === id && inShown(one)) ?? null;
+  /** The row of the selected work item, which carries its actions; null before a select or without its row. */
   const row = (): ListRow | null => {
     const id = session.scope()?.workItemId ?? null;
 
-    return id === null ? null : ([...rows(), ...older()].find((one) => one.workItemId === id && inShown(one)) ?? null);
+    return id === null ? null : itemRow(id);
   };
 
   /** Keeps the checked projects on this device, whole, and merges the list again. */
@@ -486,11 +488,12 @@ export function listSlice(
     /** Runs `listener` after each change of the list, as a `list` event's, with the value before it. */
     subscribe: slice.subscribe,
     row,
+    itemRow,
     /** A row of the list by its key (`rowKey`); null for one it does not have. */
     rowByKey: (key: string): ListRow | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The row of the open work item of the pool ticket whose row had `key`, as once the ticket started; null with none. */
     startedFrom: (key: string): ListRow | null =>
-      slice.get().groups.filter((group) => group.key !== 'done').flatMap((group) => group.rows).find((one) => one.workItemId !== null && one.history !== null && rowKey({ ...one, workItemId: null, ticketId: one.history.ticketId }) === key) ?? null,
+      slice.get().groups.filter((group) => group.key !== 'done').flatMap((group) => group.rows).find((one) => one.workItemId !== null && poolRowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
     /** The registered harnesses of the list's header, the managing environment's. */

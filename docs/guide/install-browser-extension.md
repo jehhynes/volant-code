@@ -29,6 +29,7 @@ In the list header, open **More actions** (⋯) and select **Open in the extensi
 
 - Each work item has a tab for its ticket and for every link attached to the ticket. Click a link to open its tab.
 - A tab keeps its place and anything you typed while you look at another tab. When you close a tab, its page ends.
+- When you press **Start** on a ticket in the pool, the tabs of the ticket stay open and keep their pages while Volant opens the new work item.
 - When you select another work item, the pages in your tabs stay loaded for 30 minutes. If you return to the work item in that time, each page is as you left it. Volant keeps the pages of the 10 work items that you left last.
 - The pages of a work item also end when you reload Volant, when you select a work item of another environment, or when you leave a work item that is done. A page that ends does not warn you about unsaved changes.
 - Ctrl+click a link, or Cmd+click on a Mac, to open the link outside Volant. Open the link this way where a site's sign-in does not work inside a tab, then reopen the tab.

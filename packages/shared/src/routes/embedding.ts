@@ -66,8 +66,8 @@ export const FRAME_ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 
 
 /**
  * The page's link tabs, sent to the host on every change and as a heartbeat. `epoch` names the page instance and `seq` orders its reports;
- * `item` is the work item the tabs are of, null for none; `scheme` the color scheme the page shows, which the host's frames take, as its
- * device's setting does without one. `keep` has the other work items whose frames stay loaded, hidden; the host removes those of any other, and
+ * `item` is a number for what the tabs are of, null for none: a work item's ID, or for a pool ticket and the work item started from it one no
+ * work item has. `scheme` is the color scheme the page shows, which the host's frames take, as its device's setting does without one. `keep` has the numbers of those left whose frames stay loaded, hidden; the host removes those of any other, and
  * an extension before 0.0.4 keeps none. With `url` the selected tab shows at the rectangle, under the page's layers.
  */
 export type FrameReport = {
