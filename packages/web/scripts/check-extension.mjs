@@ -90,7 +90,7 @@ async function check(context) {
   await draft.fill('unsaved text');
   verifiedOrigins = [];
   await host.evaluate(() => window.dispatchEvent(new Event('online')));
-  await host.getByText(/Sign in to Volant Code and enable/).waitFor();
+  await host.getByText(/Sign in to Volant Code and turn on "Embedded browser tabs"/).waitFor();
   assert.equal(await host.locator('#app').isVisible(), false);
   const frame = host.locator('.browser');
   assert.equal(await frame.isVisible(), false, 'Revoking host authority must hide the open website');
@@ -112,7 +112,7 @@ async function check(context) {
   verifiedOrigins = [origin];
   enabled = false;
   await host.evaluate(() => window.dispatchEvent(new Event('online')));
-  await host.getByText(/Embedded browser tabs is off/).waitFor();
+  await host.getByText(/"Embedded browser tabs" is off/).waitFor();
   assert.equal(await host.locator('#app').isVisible(), false);
   enabled = true;
   await host.evaluate(() => window.dispatchEvent(new Event('online')));
