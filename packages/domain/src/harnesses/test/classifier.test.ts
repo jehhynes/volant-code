@@ -43,7 +43,7 @@ describe('classification contract', () => {
   it('validates playbooks and drops unavailable or invalid ratings and focus', () => {
     expect(validateClassification(null, choices, false, [], 'Codex')).toEqual({ error: 'Codex returned no playbook.' });
     expect(validateClassification({}, choices, false, [], 'Claude')).toEqual({ error: 'Claude returned no playbook.' });
-    expect(validateClassification({ playbook: 'other' }, choices, false, [], 'Codex')).toEqual({ error: 'Triage chose an unknown playbook: other.' });
+    expect(validateClassification({ playbook: 'other' }, choices, false, [], 'Codex')).toEqual({ error: 'The triage model chose an unknown playbook: other.' });
     const value = { playbook: 'dev:build', immediacy: 'URGENT', severity: 'HIGH', focus: 'ticket' };
     expect(validateClassification(value, choices, true, ['ticket'], 'Codex')).toEqual(value);
     expect(validateClassification(value, choices, false, [], 'Codex')).toEqual({ playbook: 'dev:build', immediacy: null, severity: null, focus: null });

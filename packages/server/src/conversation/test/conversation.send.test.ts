@@ -81,7 +81,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(scopes.select(key, 2, 'e1')).toBe(true);
     const gen = scopes.scope(key)!.scopeGen;
 
-    refuse = 'A reply cannot go to an earlier session while the work item is triaging, queued or setting up a worktree.';
+    refuse = 'You cannot reply in an earlier session during triage or worktree setup, or while the work item is queued.';
     expect(await sendVia(service, { pageKey: key, scopeGen: gen, opId: 'r-1', sessionId: 'e1', launch: null, text: 'Go on here' })).toEqual({ status: 409, body: { error: refuse } });
     expect(store.conversations.messageByOpId('e1', 'r-1')).toBeNull();
 
@@ -945,7 +945,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       { id: 'm-untyped', delivery: 'not-sent', error: 'The server restarted before typing the message. Send the message again.', giveBack: true },
       { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Volant Code cleared the message from the input box. Send the message again.', giveBack: true },
     ]);
-    expect(logs).toContain('session s2: message m-held left open by a stopped server is settled from the transcript and the screen');
+    expect(logs).toContain('session s2: message m-held was being sent when the previous server stopped; checking the transcript and the screen for the message');
 
     // One typed into an earlier launch of the session, or by a server that kept no launch, is never cleared.
     held.box = 'other launch';
@@ -1006,7 +1006,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
-    expect(logs).toContain('session s2: messages m-first, m-second left open by a stopped server are settled from the transcript and the screen');
+    expect(logs).toContain('session s2: messages m-first, m-second were being sent when the previous server stopped; checking the transcript and the screen for the messages');
     expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Volant Code cleared the message'))).toHaveLength(2);
   });
 

@@ -65,7 +65,7 @@ describe('sessions waiting beside the one shown', () => {
     codex.querySelector<HTMLButtonElement>('[data-value="8765"]')!.click();
     expect(actions.requestValue).toHaveBeenCalledWith('f1:q', '8765', true, 'c2');
     // Nothing to answer here: a line says so, and its name opens the session.
-    expect(writer.textContent).toBe('Writer waits on you');
+    expect(writer.textContent).toBe('Writer is waiting for you');
     expect(writer.querySelector('.request')).toBeNull();
     writer.querySelector<HTMLButtonElement>('[data-action="open-waiting-session"]')!.click();
     expect(actions.openSession).toHaveBeenCalledWith(scope.workItemId, 'c3');

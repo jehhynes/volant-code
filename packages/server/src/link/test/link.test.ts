@@ -940,7 +940,7 @@ describe('plugin installs', () => {
     expect(manager.calls.slice(-2)).toEqual(['/v1/link/challenge', LINK_PLUGIN_INSTALL.path]);
     expect(deadlines.at(-1)).toBe(LINK_INSTALL_MS);
     expect(manager.installs).toEqual([['week-log', PIN]]);
-    expect(manager.logged).toEqual(['link: laptop.example.ts.net asked to install week-log v1.1.0 here: v1.1.0 is on.']);
+    expect(manager.logged).toEqual(['link: laptop.example.ts.net asked to install week-log v1.1.0 on this environment: v1.1.0 is on.']);
   });
 
   it('is refused without the pairing and from another machine, installing nothing', async () => {
@@ -1072,7 +1072,7 @@ describe('work items a paired environment\'s session makes here', () => {
     expect(await post({ ...NEW, title: 'Linux build', folder: 'D:/git/app' })).toEqual({ status: 200, body: { outcome: 'made', session: 's-60', harness: 'Codex', title: 'Run the Linux build' } });
     expect(manager.news).toEqual([[S_ID, 'laptop', { ...NEW, title: 'Linux build', folder: 'D:/git/app' }]]);
     expect(await post({ ...NEW, project: 'globex' })).toEqual({ status: 409, body: { error: 'This environment does not run project globex.' } });
-    expect(manager.logged.slice(-2)).toEqual(["link: laptop.example.ts.net's session s1 asked for a work item here: made", "link: laptop.example.ts.net's session s1 asked for a work item here: refused, This environment does not run project globex."]);
+    expect(manager.logged.slice(-2)).toEqual(["link: laptop.example.ts.net's session s1 asked for a work item on this environment: made", "link: laptop.example.ts.net's session s1 asked for a work item on this environment: refused, This environment does not run project globex."]);
   });
 
   it('is refused with an unknown token, from another machine, from a build without session-new, and with a message over the limit', async () => {

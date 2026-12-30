@@ -53,7 +53,7 @@
   "harness.note.agentDenied.note": "Denied by the agent: {{call}}.",
   "harness.note.agentDeniedWhy.note": "Denied by the agent: {{call}} ({{why}}).",
   "harness.note.allowed.note": "You allowed {{call}} (from {{from}}).",
-  "harness.note.alwaysAllowed.note": "You always allowed {{call}} (from {{from}}).",
+  "harness.note.alwaysAllowed.note": "You allowed {{call}} and later matching requests (from {{from}}).",
   "harness.note.answered.note": "Answered in {{where}}: {{call}}.",
   "harness.note.denied.note": "You denied {{call}} (from {{from}}).",
   "harness.note.gone.note": "Gone: {{call}}. {{why}}",

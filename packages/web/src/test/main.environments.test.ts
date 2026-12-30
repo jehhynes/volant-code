@@ -1347,7 +1347,7 @@ describe('a page that reaches two environments', () => {
     // The saved set goes whole, a key no machine reports included; the laptop, of an earlier build, takes no bind.
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']]]));
     // Contoso, unchecked, has work waiting, which the filter button and Contoso's row say.
-    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')]).toEqual(['ACME', 'Filter: You have work to review or answer in a hidden project']);
+    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')]).toEqual(['ACME', 'Filter: A work item in a hidden project needs your attention']);
     await click('[data-action="list-search"]');
     expect(document.querySelector('.project-menu [data-value="contoso"] .project-waiting')).not.toBeNull();
 

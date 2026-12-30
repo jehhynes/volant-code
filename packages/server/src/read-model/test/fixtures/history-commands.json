@@ -10,7 +10,7 @@
       "playbook": "dev:question",
       "facts": [
         "In your queue since 9:00 AM",
-        "Waited on you 26m",
+        "Waited 26m for you",
         "1 work item, 1 session, 3h 31m"
       ],
       "links": [
@@ -34,7 +34,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 3h 31m",
-            "Waited on you 26m (logged)"
+            "Waited 26m for you (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -61,7 +61,7 @@
               "at": 1791378060000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix",
+              "text": "The triage model chose dev:fix",
               "lines": [
                 "Status: Triaging → Not started"
               ],
@@ -193,7 +193,7 @@
               "at": 1791389100000,
               "category": "session",
               "icon": "debug-continue",
-              "text": "Volant Code sent \"continue\" to session abc12345 after its usage limit",
+              "text": "Volant Code asked session abc12345 to continue after its usage limit",
               "lines": [],
               "detail": "Attempt 1",
               "shortId": "abc12345",
@@ -431,7 +431,7 @@
       "playbook": "dev:fix",
       "facts": [
         "In your queue since 9:00 AM",
-        "Waited on you 3h 30m",
+        "Waited 3h 30m for you",
         "1 work item, 2 sessions, 8m"
       ],
       "links": [
@@ -455,7 +455,7 @@
           "facts": [
             "Created 9:00 AM",
             "2 sessions, 8m",
-            "Waited on you 3h 30m (logged)"
+            "Waited 3h 30m for you (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -482,7 +482,7 @@
               "at": 1791378120000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix",
+              "text": "The triage model chose dev:fix",
               "lines": [
                 "Status: Triaging → Not started"
               ],
@@ -829,7 +829,7 @@
       "playbook": "dev:fix",
       "facts": [
         "In your queue since 9:00 AM",
-        "Waited on you 3h 30m",
+        "Waited 3h 30m for you",
         "1 work item, 0 sessions"
       ],
       "links": [
@@ -853,7 +853,7 @@
           "facts": [
             "Created 9:00 AM",
             "Done 12:34 PM",
-            "Waited on you 3h 30m (logged)"
+            "Waited 3h 30m for you (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -880,7 +880,7 @@
               "at": 1791378240000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix",
+              "text": "The triage model chose dev:fix",
               "lines": [
                 "Status: Triaging → Not started"
               ],
@@ -1407,7 +1407,7 @@
       "playbook": null,
       "facts": [
         "In your queue since 9:13 AM",
-        "Waited on you 1m",
+        "Waited 1m for you",
         "1 work item, 0 sessions"
       ],
       "links": [],
@@ -1420,7 +1420,7 @@
           "tone": null,
           "facts": [
             "Created 9:13 AM",
-            "Waited on you 1m (logged)"
+            "Waited 1m for you (logged)"
           ],
           "prompt": "Tidy the docs and the README.",
           "entries": [

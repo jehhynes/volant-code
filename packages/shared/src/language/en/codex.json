@@ -49,7 +49,7 @@
   "codex.inFolder.label": "in {{folder}}",
   "codex.interruptFailed.error": "Codex interrupt failed: {{why}}",
   "codex.interruptSlow.error": "Codex did not end the turn within {{seconds}} seconds, so it is unknown whether the turn was interrupted.",
-  "codex.itsParent.label": "its parent",
+  "codex.itsParent.label": "the parent agent",
   "codex.longHistory.error": "Codex history exceeds 10,000 turns.",
   "codex.lost.error": "The connection to Codex was lost.",
   "codex.lostConnecting.error": "Codex disconnected while connecting.",

@@ -3423,8 +3423,8 @@ export interface Messages {
   'settings.playbook.allIn.label': { namespace: string | number };
   'settings.playbook.approveInNewSession.help': null;
   'settings.playbook.approveInNewSession.label': null;
-  'settings.playbook.approvePublishes.help': null;
-  'settings.playbook.approvePublishes.label': null;
+  'settings.playbook.sendMark.help': null;
+  'settings.playbook.sendMark.label': null;
   'settings.playbook.autoStart.help': null;
   'settings.playbook.autoStart.label': null;
   'settings.playbook.badConcurrency.error': null;

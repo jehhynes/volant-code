@@ -689,16 +689,16 @@ describe("a message held for the operator's Allow", () => {
 
     store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's6', shortId: 'short-s6', launchId: 'L-s6', state: 'running', currentAt: undefined as never, currents: undefined as never });
     expect(commands.serverRequests(store.sessions.session('s1')!)).toEqual([]);
-    expect(commands.answerApproval('s1', id, 'allow')).toEqual({ refused: "Its session is no longer the work item's current session. The message was dropped." });
+    expect(commands.answerApproval('s1', id, 'allow')).toEqual({ refused: "The session that made the request is no longer the current session of a work item. The message was dropped." });
     expect(store.approvals.granted(1, 'env-laptop', 'message')).toBe(false);
-    expect(notes).toEqual([['s1', "The message to laptop:s-51 waiting for approval was dropped: Its session is no longer the work item's current session."]]);
+    expect(notes).toEqual([['s1', "The message to laptop:s-51 waiting for approval was dropped: The session that made the request is no longer the current session of a work item."]]);
 
     const done = commanding();
     await holding(done);
     done.store.work.updateWorkItem(1, { status: 'done' });
     done.commands.sweep();
     expect(done.store.approvals.forSession('s1')).toBeNull();
-    expect(done.notes).toEqual([['s1', 'The message to laptop:s-51 waiting for approval was dropped: Its work item is done.']]);
+    expect(done.notes).toEqual([['s1', 'The message to laptop:s-51 waiting for approval was dropped: The work item of the session that made the request is done.']]);
     // A second sweep finds nothing.
     done.commands.sweep();
     expect(done.notes).toHaveLength(1);
@@ -875,7 +875,7 @@ describe('SessionCommands.newItem on a paired environment', () => {
     store.approvals.hold({ sessionId: 's1', workItemId: 1, environment: 'env-laptop', machine: 'laptop', kind: 'new', target: null, options: { harness: 'codex' }, text: 'Go.', at: 0 });
     store.work.updateWorkItem(1, { status: 'done' });
     commands.sweep();
-    expect(notes).toEqual([['s1', 'The new work item on laptop waiting for approval was dropped: Its work item is done.']]);
+    expect(notes).toEqual([['s1', 'The new work item on laptop waiting for approval was dropped: The work item of the session that made the request is done.']]);
     expect(store.approvals.all()).toEqual([]);
   });
 });

@@ -70,7 +70,7 @@ describe("another environment's claim", () => {
 
     const answer = h.send(notice()).notice;
 
-    expect(answer).toEqual({ answer: 'refused', reason: expect.stringContaining('has started') });
+    expect(answer).toEqual({ answer: 'refused', reason: expect.stringContaining('already started work') });
     expect([h.store.work.workItemsForTicket(ticketId).length, h.store.work.ticket(ticketId)?.claimKey, h.store.link.ticketWork(ticketId)]).toEqual([1, null, 'env-b']);
   });
 
@@ -83,7 +83,7 @@ describe("another environment's claim", () => {
     const item = h.store.work.workItemsForTicket(ticketId)[0]!;
 
     h.store.work.updateWorkItem(item.id, { status: 'queued', queuedAt: h.now, playbook: 'dev' });
-    expect(h.send(notice()).notice).toEqual({ answer: 'refused', reason: expect.stringContaining('has started') });
+    expect(h.send(notice()).notice).toEqual({ answer: 'refused', reason: expect.stringContaining('already started work') });
     expect(h.store.work.workItem(item.id)).not.toBeNull();
   });
 

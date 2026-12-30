@@ -521,7 +521,7 @@ describe('messages held while a permission request is open', () => {
     const next = await restart();
     const frames = reload(next);
 
-    expect(logs).toContain('session s2: messages m-1, m-2 left waiting by a stopped server go back in its queue');
+    expect(logs).toContain('session s2: messages m-1, m-2 waited when the previous server stopped; checking whether to queue the messages again');
     await settled(() => expect(shown(frames).get('m-2')).toMatchObject({ hold: { on: 'queue' } }));
     expect(shown(frames).get('m-1')).toMatchObject({ hold: { on: 'permission', requestId: 'L:1' } });
     expect(held.writes).toEqual([]);

@@ -79,7 +79,7 @@ describe('the invitation to add Volant Code to the home screen (installInvite.ts
     expect(shown.hasAttribute('aria-modal')).toBe(false);
     expect(document.getElementById(shown.getAttribute('aria-labelledby')!)?.textContent).toBe('Add Volant Code to your home screen');
     expect(document.getElementById(shown.getAttribute('aria-describedby')!)?.textContent).toBe('Volant Code will open full screen, like an app.');
-    expect(steps()).toEqual(["1Tap  Share in Safari's bar", '2Tap  Add to Home Screen']);
+    expect(steps()).toEqual([`1Press  "Share" in Safari's bar`, '2Select  "Add to Home Screen"']);
     expect(host.querySelectorAll('.install-invite-steps svg[aria-hidden="true"]')).toHaveLength(2);
     expect(buttons()).toEqual(['Not now', 'Got it']);
     expect(host.querySelector('[data-action="install-invite-close"]')?.getAttribute('aria-label')).toBe('Close');
@@ -87,10 +87,10 @@ describe('the invitation to add Volant Code to the home screen (installInvite.ts
 
   it("names the browser's bar in another iOS browser, and shows on an iPad whose Safari says it is a Mac", () => {
     start({ userAgent: IPHONE_CHROME });
-    expect(steps()[0]).toBe("1Tap  Share in the browser's bar");
+    expect(steps()[0]).toBe(`1Press  "Share" in the browser's bar`);
     restart();
     start({ userAgent: IPAD, maxTouchPoints: 5 }, { touch: false });
-    expect(steps()[0]).toBe("1Tap  Share in Safari's bar");
+    expect(steps()[0]).toBe(`1Press  "Share" in Safari's bar`);
   });
 
   it('never shows on a desktop, a Mac without touch included, nor as the installed app', () => {
@@ -140,7 +140,7 @@ describe('the invitation to add Volant Code to the home screen (installInvite.ts
     events.dispatchEvent(promptEvent(new Error('already shown')));
     press('install');
     await vi.waitFor(() => expect(buttons()).toEqual(['Not now', 'Got it']));
-    expect(steps()).toEqual(["1Open the browser's ⋮ menu", '2Tap Add to Home screen or Install app']);
+    expect(steps()).toEqual(["1Open the browser's \"⋮\" menu", '2Select "Add to Home screen" or "Install app"']);
     expect(kept.size).toBe(0);
   });
 
@@ -149,7 +149,7 @@ describe('the invitation to add Volant Code to the home screen (installInvite.ts
     vi.advanceTimersByTime(PROMPT_WAIT_MS - 1);
     expect(card()).toBeNull();
     vi.advanceTimersByTime(1);
-    expect(steps()).toEqual(["1Open the browser's ⋮ menu", '2Tap Add to Home screen or Install app']);
+    expect(steps()).toEqual(["1Open the browser's \"⋮\" menu", '2Select "Add to Home screen" or "Install app"']);
     expect(host.querySelector('.install-invite-menu')?.getAttribute('aria-hidden')).toBe('true');
     expect(buttons()).toEqual(['Not now', 'Got it']);
     events.dispatchEvent(promptEvent('accepted'));

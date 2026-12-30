@@ -137,7 +137,7 @@ describe('Antigravity ACP', () => {
     const start = pipe.start('/work', 'auto', 'gemini-4-carbon-low');
     await t.reply('initialize', { protocolVersion: 1 });
     await t.reply(method, opened);
-    await expect(start).rejects.toThrow(/does not offer Auto on this computer: Auto needs Antigravity's terminal sandbox.*Choose Accept edits or Bypass permissions\./);
+    await expect(start).rejects.toThrow(/does not offer "Auto" on this computer\. "Auto" needs Antigravity's terminal sandbox.*Select "Accept edits" or "Bypass permissions"\./);
     expect(t.writes.map((one) => one.method)).toEqual(['initialize', method]);
   });
   it('selects Auto where agy offers it', async () => {

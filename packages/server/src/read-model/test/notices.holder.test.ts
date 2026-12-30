@@ -40,7 +40,7 @@ describe('readModel holder notice', () => {
         label: 'Restart and resume',
         confirm: {
           question: 'Restart open sessions on the installed build?',
-          detail: 'The restart will stop the 3 open sessions and resume them on the installed build. These sessions are not idle, so the restart will interrupt their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other open sessions will end and not resume.',
+          detail: 'Volant Code will stop the 3 open sessions and try to resume them on the installed build. Volant Code will interrupt the turns of these sessions: Issue <8> (gh 108), Issue <9> (gh 109). 2 other open sessions will end and not resume.',
           action: 'Restart and resume',
         },
       },
@@ -51,7 +51,7 @@ describe('readModel holder notice', () => {
     const one = readModel(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(one)?.text).toBe('Open sessions run an older build.');
-    expect(confirmOf(holderOf(one))?.detail).toBe('The restart will stop the open session and resume it on the installed build. This session is not idle, so the restart will interrupt its turn: Issue <8> (gh 108).');
+    expect(confirmOf(holderOf(one))?.detail).toBe('Volant Code will stop the open session and try to resume it on the installed build. Volant Code will interrupt the turn of this session: Issue <8> (gh 108).');
 
     const none = readModel(snapshot([], { holder: older }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
@@ -66,7 +66,7 @@ describe('readModel holder notice', () => {
     const view = readModel(snapshot(items, { holder: older, held: [held('s1'), held('s2/console', { session: 's2', role: 'console', workItemId: 8, key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(view)?.text).toBe('Open sessions run an older build.');
-    expect(confirmOf(holderOf(view))?.detail).toBe('The restart will stop the open session and resume it on the installed build. 1 Console terminal will end; its session keeps running.');
+    expect(confirmOf(holderOf(view))?.detail).toBe('Volant Code will stop the open session and try to resume it on the installed build. 1 Console terminal will end; its session keeps running.');
 
     const consoles = readModel(snapshot([items[1]!], { holder: older, held: [held('s2/console', { session: 's2', role: 'console', workItemId: 8 }), held('s3/console', { session: 's3', role: 'console', workItemId: 9 })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 

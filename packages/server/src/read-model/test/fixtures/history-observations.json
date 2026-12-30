@@ -10,7 +10,7 @@
       "playbook": "dev:fix",
       "facts": [
         "In your queue since 9:00 AM",
-        "Waited on you 18m",
+        "Waited 18m for you",
         "1 work item, 1 session, 13m"
       ],
       "links": [
@@ -34,7 +34,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 13m",
-            "Waited on you 18m (logged)"
+            "Waited 18m for you (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -61,7 +61,7 @@
               "at": 1791378060000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix",
+              "text": "The triage model chose dev:fix",
               "lines": [
                 "Status: Triaging → Not started"
               ],
@@ -371,7 +371,7 @@
       "playbook": "dev:fix",
       "facts": [
         "In your queue since 9:00 AM",
-        "Waited on you 12m",
+        "Waited 12m for you",
         "1 work item, 1 session, 15m"
       ],
       "links": [
@@ -395,7 +395,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 15m",
-            "Waited on you 12m (logged)"
+            "Waited 12m for you (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -422,7 +422,7 @@
               "at": 1791378120000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix",
+              "text": "The triage model chose dev:fix",
               "lines": [
                 "Status: Triaging → Not started"
               ],
@@ -591,7 +591,7 @@
       "playbook": "dev:fix",
       "facts": [
         "In your queue since 9:00 AM",
-        "Waited on you 23m",
+        "Waited 23m for you",
         "1 work item, 1 session, 6m"
       ],
       "links": [
@@ -615,7 +615,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 6m",
-            "Waited on you 23m (logged)"
+            "Waited 23m for you (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -642,7 +642,7 @@
               "at": 1791378180000,
               "category": "triage",
               "icon": "filter",
-              "text": "Triage chose dev:fix",
+              "text": "The triage model chose dev:fix",
               "lines": [
                 "Status: Triaging → Not started"
               ],

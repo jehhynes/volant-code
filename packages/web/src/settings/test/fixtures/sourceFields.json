@@ -86,7 +86,7 @@
       "key": "maxPages",
       "label": "Page limit",
       "type": "integer",
-      "help": "The most pages of 100 issues that a source check reads. If the search for the board's issues finds more pages, the source check fails.",
+      "help": "The maximum number of pages that a source check reads, with up to 100 issues on each page. If the search for the board's issues finds more pages, the source check fails.",
       "default": 5,
       "advanced": true
     }
@@ -107,7 +107,7 @@
       "key": "tokenCommand",
       "label": "Token command",
       "type": "text",
-      "help": "Prints a Desk access token. Runs in Git Bash."
+      "help": "A command that prints a Desk access token. Volant Code runs the command in Bash, which is Git Bash on Windows."
     },
     {
       "key": "scopeField",
@@ -171,7 +171,7 @@
       "key": "maxPages",
       "label": "Page limit",
       "type": "integer",
-      "help": "The most pages of tickets that a source check reads. If the search finds more pages, the source check fails.",
+      "help": "The maximum number of pages of tickets that a source check reads. If the search finds more pages, the source check fails.",
       "default": 20,
       "advanced": true
     }

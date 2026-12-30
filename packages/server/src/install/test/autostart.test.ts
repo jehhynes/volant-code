@@ -330,7 +330,7 @@ describe('server.js autostart on Windows', () => {
       [{ system: null, os: 'freebsd' }, 'server.js autostart works on Windows, Linux and macOS, not freebsd.\n'],
       [{ home: 'C:\\Users\\100%', bundle: 'C:\\Users\\100%\\.volant\\server.js' }, 'Refused: C:\\Users\\100%\\.volant\\server.js holds a character the login start cannot quote safely (" % or a line break).\n'],
       [{ env: { SystemRoot: 'C:\\Windows' } }, 'Refused: USERNAME is not set, so the supervisor task cannot name the user whose logon starts it.\n'],
-      [{ exists: () => false }, `No server is installed in ${BUNDLE}; run <extension folder>/dist/server.js install first.\n`],
+      [{ exists: () => false }, `No server is installed in ${BUNDLE}. First run npx volant-code@latest, or npm run install-local in the repository.\n`],
       [{ exists: (path: string) => path !== NODE }, `Refused: ${NODE}, which runs this command, was removed. In a terminal, run: node "${BUNDLE}" autostart on\n`],
       [{ configDir: async () => ({ error: 'C:\\Users\\me\\.volant\\config.json is not valid JSON; fix it, or run server.js config set configDir <folder>' }) }, 'Refused: C:\\Users\\me\\.volant\\config.json is not valid JSON; fix it, or run server.js config set configDir <folder>.\n'],
     ];

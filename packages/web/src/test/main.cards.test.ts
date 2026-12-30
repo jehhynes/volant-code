@@ -207,7 +207,7 @@ describe('the page in use', () => {
       expect(root.classList.contains('off-conversation')).toBe(false);
       expect(posts.filter((post) => post.url.endsWith('/select')).every((post) => post.body['sessionId'] === undefined)).toBe(true);
       expect(scrolled).toEqual(['c1']);
-      expect(root.querySelector('.waiting-session')!.textContent).toContain('Finder waits on you');
+      expect(root.querySelector('.waiting-session')!.textContent).toContain('Finder is waiting for you');
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
       page.close();

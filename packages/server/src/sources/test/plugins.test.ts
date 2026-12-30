@@ -289,7 +289,7 @@ describe('PluginRegistry with a release pin', () => {
 
     installRelease('development');
     expect((await registry.use([both])).plugins[0]).toMatchObject({ folder: join(temp.home, 'plugins', 'forum'), release: { source: 'development', installed: { tag: 'v1.0.0' } } });
-    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json has no development folder for the plugin. Press "Use release".']]);
+    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json has no development folder for the plugin. To run the release, press "Use release" on the plugin\'s card, or select "Use release" in the card\'s menu.']]);
   });
 });
 
@@ -309,7 +309,7 @@ describe('parseManifest', () => {
       expect(error(change)).toMatch(/app needs an icon/);
     }
     for (const change of [{ server: '../server.js' }, { page: '../page.mjs' }, { page: 'dist/page.js' }]) {
-      expect(error(change)).toMatch(/must name files inside the plugin's folder, its page a \.mjs file/);
+      expect(error(change)).toMatch(/must name a file inside the plugin's folder, and the page must be a \.mjs file/);
     }
   });
 
@@ -328,7 +328,7 @@ describe('parseManifest', () => {
     expect(error({ id: 'Week Log' })).toMatch(/needs an id/);
     expect(error({ name: ' ' })).toMatch(/needs a name and a version/);
     for (const key of ['path', 'off', 'release', 'api.token']) {
-      expect(error({ fields: [{ key, label: 'Key', type: 'text' }] })).toMatch(/each keyed by one plain key other than path, off, release/);
+      expect(error({ fields: [{ key, label: 'Key', type: 'text' }] })).toMatch(/cannot contain a dot or be one of path, off, release/);
     }
   });
 });
@@ -379,7 +379,7 @@ describe('sourcePlugin', () => {
     expect(withFields([{ key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }])).toBeNull();
     const mistyped = [{ type: 'path', default: false }, { type: 'select', default: 'quiet' }, { type: 'select', options: ['quiet', 2] }, { type: 'select', default: 1, options: ['quiet'] }, { type: 'text', default: 5 }, { type: 'integer', default: '5' }, { type: 'integer', default: 1.5 }, { type: 'boolean', default: 'true' }, { type: 'list', default: [1] }, { type: 'map', default: {} }, { type: 'text', hint: 3 }];
     for (const fields of [undefined, {}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'secret' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
-      expect(withFields(fields)).toMatch(/^the source kind's settings.fields must list fields, each with a key/);
+      expect(withFields(fields)).toMatch(/^the source kind's settings.fields must be a list of fields\. Each field needs a key that is not empty/);
     }
     // A key every source has, such as repository, is read before the plugin sees its keys.
     expect(withFields([{ key: 'repository', label: 'Repository', type: 'text' }])).toBe('the source kind\'s settings.fields declares repository, which every source has.');

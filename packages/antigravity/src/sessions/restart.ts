@@ -179,7 +179,7 @@ export class AgyRestart {
       else if (entry?.owner?.launch === from) step({ ...base, step: 'failed', error: t('antigravity.restartInterrupted.error'), harnessRecord: settled });
       else step({ ...base, step: 'failed', error: `${t('antigravity.interruptedBefore.error')} ${t('harness.sendToStart.note')}`, ended: true, harnessRecord: settled });
 
-      this.ports.log(`session ${session.id}: settled a restart a stopped server left`, 'warn');
+      this.ports.log(`session ${session.id}: found the result of a restart that the previous server had begun`, 'warn');
     }
   }
 }

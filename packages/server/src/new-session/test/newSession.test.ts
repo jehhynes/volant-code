@@ -264,7 +264,7 @@ describe("the New session form's routes", () => {
     expect(made).toEqual([]);
 
     // The work item is the page's, never one it names; the flow's refusal comes back as it is.
-    refuse = 'A session of this work item is in a turn.';
+    refuse = 'The turn of a session of this work item is still running.';
     expect(await ask({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
     refuse = null;
     expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', harness: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });

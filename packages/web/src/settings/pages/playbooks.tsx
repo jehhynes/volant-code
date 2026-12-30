@@ -242,7 +242,7 @@ function tableColumns(playbooks: readonly PlaybookFields[], autoStart: boolean):
       columns.push({ path: `reports.${report.kind}`, label: report.label, help: report.help, group: t('settings.playbook.reports.label') });
 
       if (report.kind === 'review') {
-        columns.push({ path: 'approvalSends', label: t('settings.playbook.approvePublishes.label'), help: t('settings.playbook.approvePublishes.help'), group: t('settings.playbook.reports.label') });
+        columns.push({ path: 'approvalSends', label: t('settings.playbook.sendMark.label'), help: t('settings.playbook.sendMark.help'), group: t('settings.playbook.reports.label') });
         columns.push({ path: 'reviewBeforeDone', label: t('settings.playbook.reviewBeforeDone.label'), help: t('settings.playbook.reviewBeforeDone.help'), group: t('settings.playbook.reports.label') });
         columns.push({ path: 'approveInNewSession', label: t('settings.playbook.approveInNewSession.label'), help: t('settings.playbook.approveInNewSession.help'), group: t('settings.playbook.reports.label') });
       }
@@ -454,7 +454,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   fields.push(...reportFields().map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
 
   if (playbook.reports.includes('review')) {
-    fields.push({ path: 'approvalSends', label: t('settings.playbook.approvePublishes.label'), kind: 'boolean', help: t('settings.playbook.approvePublishes.help') });
+    fields.push({ path: 'approvalSends', label: t('settings.playbook.sendMark.label'), kind: 'boolean', help: t('settings.playbook.sendMark.help') });
   }
 
   if (gateable(playbook.reports)) {

@@ -300,7 +300,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
     const installed = await deps.installPlugin(input.id, input.release);
 
-    deps.log(`link: ${caller.machine} asked to install ${input.id} ${input.release.tag} here: ${installed.message}`);
+    deps.log(`link: ${caller.machine} asked to install ${input.id} ${input.release.tag} on this environment: ${installed.message}`);
     return { status: 200, body: installed };
   };
 
@@ -384,7 +384,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const { token: _token, protocol: _protocol, ...request } = input;
     const answer = deps.sessionNew(pairing.peer, deps.machineName(pairing.peer), request);
 
-    deps.log(`link: ${caller.machine}'s session ${input.from.session} asked for a work item here: ${'refused' in answer ? `refused, ${answer.refused}` : answer.outcome}`);
+    deps.log(`link: ${caller.machine}'s session ${input.from.session} asked for a work item on this environment: ${'refused' in answer ? `refused, ${answer.refused}` : answer.outcome}`);
     return 'refused' in answer ? refusal(409, answer.refused) : { status: 200, body: answer };
   };
 

@@ -799,10 +799,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
         this.deps.viewChanged();
       } else if (outcome === 'unknown' && stop.unknown !== true) {
         stop.unknown = true;
-        this.deps.log(`session ${sessionId}: its thread does not show whether the turn Deny and stop canceled ended; messages stay held`, 'warn');
+        this.deps.log(`session ${sessionId}: Codex did not confirm that the turn ended after "Deny and stop"; messages stay queued`, 'warn');
       }
     } catch (error) {
-      this.deps.log(`session ${sessionId}: reading its thread after a Deny and stop failed: ${String(error)}`, 'warn');
+      this.deps.log(`session ${sessionId}: could not read its thread after "Deny and stop": ${String(error)}`, 'warn');
     } finally {
       stop.reading = false;
     }

@@ -244,7 +244,7 @@
       "playbook": null,
       "facts": [
         "In your queue since Wed, Oct 7, 9:04 AM",
-        "Waited on you 1d 3h",
+        "Waited 1d 3h for you",
         "1 work item, 0 sessions"
       ],
       "links": [],
@@ -257,7 +257,7 @@
           "tone": "accent",
           "facts": [
             "Created Wed, Oct 7, 9:04 AM",
-            "Waited on you 1d 3h (logged)"
+            "Waited 1d 3h for you (logged)"
           ],
           "prompt": "Fix the flaky test\nIn store.test.ts",
           "entries": [
@@ -886,7 +886,7 @@
       "playbook": null,
       "facts": [
         "In your queue since 12:07 PM",
-        "Waited on you 3m",
+        "Waited 3m for you",
         "1 work item, 0 sessions"
       ],
       "links": [],
@@ -899,7 +899,7 @@
           "tone": "accent",
           "facts": [
             "Created 12:07 PM",
-            "Waited on you 3m (logged)"
+            "Waited 3m for you (logged)"
           ],
           "prompt": "Tidy the docs",
           "entries": [

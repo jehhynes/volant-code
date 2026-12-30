@@ -444,9 +444,9 @@ describe("ModelPicker as a running session's chip", () => {
   });
 
   it('is a plain label while nothing can be chosen, its reason the tooltip, opening nothing', () => {
-    show({ ...chip, readOnly: 'A reply resumes this session on Opus 5.5.', warning: 'Refused.' });
+    show({ ...chip, readOnly: 'When you reply, Volant Code will resume this session on Opus 5.5.', warning: 'Refused.' });
     expect(host.querySelector('button[data-action="model-picker"]')).toBeNull();
-    expect(host.querySelector('.mp-label')?.getAttribute('data-tip')).toBe('A reply resumes this session on Opus 5.5.');
+    expect(host.querySelector('.mp-label')?.getAttribute('data-tip')).toBe('When you reply, Volant Code will resume this session on Opus 5.5.');
     expect(host.querySelector('.mp-warn')?.getAttribute('data-tip')).toBe('Refused.');
     click('[data-action="model-picker"]');
     expect(menu()).toBeNull();

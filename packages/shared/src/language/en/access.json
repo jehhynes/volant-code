@@ -28,7 +28,7 @@
   "access.pair.label": "Pair this device",
   "access.pair.submit.label": "Pair",
   "access.pair.wrongCode.error": "That code is wrong or has expired. Get a new code from \"Pair a device…\".",
-  "access.pairPage.origin.error": "Another page can pair here only from this tailnet, through tailscale serve.",
+  "access.pairPage.origin.error": "A page can pair with this environment only from the same tailnet, through tailscale serve.",
   "access.pairPage.wrongCode.error": "That code is wrong or has expired. Get a new code from \"Pair a device…\" on that environment.",
   "access.pairingOff.device.error": "Pairing a device needs remote access. In Settings › Devices, press \"Set up Tailscale\", or set \"Allowed hosts\" and \"Allowed logins\".",
   "access.pairingOff.environment.error": "Pairing an environment needs remote access. In Settings › Devices, press \"Set up Tailscale\", or set \"Allowed hosts\" and \"Allowed logins\".",

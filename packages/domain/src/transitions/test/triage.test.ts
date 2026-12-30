@@ -251,9 +251,9 @@ describe('result', () => {
 
   it('fails the attempt when triage chose a playbook that is not a loaded task playbook', () => {
     expect(triageSucceeded(result({ playbook: null }), succeeded({ playbook: 'support:gone' }), NOW)).toEqual({
-      triage: { id: 30, patch: { endedAt: NOW, error: 'Triage chose an unknown playbook: support:gone.', context: 'The context.' } },
+      triage: { id: 30, patch: { endedAt: NOW, error: 'The triage model chose an unknown playbook: support:gone.', context: 'The context.' } },
       links: [],
-      item: { id: 9, playbook: null, status: { status: 'failed', error: 'Triage chose an unknown playbook: support:gone.' } },
+      item: { id: 9, playbook: null, status: { status: 'failed', error: 'The triage model chose an unknown playbook: support:gone.' } },
       // History says what triage chose.
       fact: { ...TRIAGED, playbook: 'support:gone' },
     });
@@ -297,10 +297,10 @@ describe('failure and cancellation', () => {
 
 describe('History', () => {
   it('words a result with its rating and model, and a stale one with why it waits, saying the fields the line covers', () => {
-    expect(triageLine(TRIAGED)).toEqual({ category: 'triage', icon: 'filter', text: 'Triage chose support:case', detail: 'Model: haiku', says: ['playbook'] });
-    expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', model: null })).toMatchObject({ text: 'Triage chose support:case (URGENT)', detail: null });
+    expect(triageLine(TRIAGED)).toEqual({ category: 'triage', icon: 'filter', text: 'The triage model chose support:case', detail: 'Model: haiku', says: ['playbook'] });
+    expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', model: null })).toMatchObject({ text: 'The triage model chose support:case (URGENT)', detail: null });
     expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', severity: 'HIGH', stale: true })).toMatchObject({
-      text: 'Triage chose support:case (URGENT · HIGH). Volant Code did not start the work, because no ticket activity is newer than the earlier work item',
+      text: 'The triage model chose support:case (URGENT · HIGH). Volant Code did not start the work, because no ticket activity is newer than the earlier work item',
       says: ['playbook', 'error'],
     });
   });

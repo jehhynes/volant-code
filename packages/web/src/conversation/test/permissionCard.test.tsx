@@ -233,7 +233,7 @@ describe("a message Volant Code holds for the operator's Allow", () => {
   it('asks whether the work item may message the environment, names the session it goes to and shows the message, with Allow for this work item as its primary action', async () => {
     const { host } = await held();
 
-    expect(host.querySelector('.permission-asker')?.textContent).toBe('Let this work item message sessions on laptop?');
+    expect(host.querySelector('.permission-asker')?.textContent).toBe('Let sessions of this work item message sessions on laptop?');
     expect(host.querySelector('.permission-why')?.textContent).toBe('To laptop:s-51');
     expect(host.querySelector('.permission-summary')?.textContent).toBe('Run the Linux build.');
     expect(host.querySelector('.permission-detail pre')?.textContent).toBe('Run the Linux build.\nThen report.');
@@ -273,7 +273,7 @@ describe("a new work item Volant Code holds for the operator's Allow", () => {
     document.body.append(host);
     await act(() => void mount(host, <ServerRequestView request={request} values={new Map()} answer={answer} requestValue={vi.fn()} now={() => NOW} />));
 
-    expect(host.querySelector('.permission-asker')?.textContent).toBe('Let this work item start work items on laptop?');
+    expect(host.querySelector('.permission-asker')?.textContent).toBe('Let sessions of this work item start work items on laptop?');
     expect(host.querySelector('.permission-why')?.textContent).toBe('On laptop: Codex · gpt-5.5, in D:/git/app, titled "Linux build"');
     expect(host.querySelector('.permission-summary')?.textContent).toBe('Run the Linux build.');
     await act(async () => host.querySelector<HTMLButtonElement>('button[data-decision="allow"]')!.click());

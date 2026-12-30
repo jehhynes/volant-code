@@ -647,7 +647,7 @@ export class StructuredSessions {
     } catch (error) {
       if (this.#lives.get(live.sessionId) !== live) return;
       live.uncertain = t('claude.missed.note');
-      this.ports.log(`session ${live.sessionId}: the reattach initialize failed, so its open requests are uncertain: ${(error as Error).message}`, 'warn');
+      this.ports.log(`session ${live.sessionId}: could not initialize the connection again, so its open requests are uncertain: ${(error as Error).message}`, 'warn');
 
       if (live.reader.unsettled().length > 0 || live.reader.needsEvidence) {
         for (const listener of this.#listeners) listener.note(live.sessionId, t('claude.missed.note'), null);
@@ -717,7 +717,7 @@ export class StructuredSessions {
         () => {
           live.reader.acked = Math.max(live.reader.acked, floor);
         },
-        (error: Error) => this.ports.log(`session ${live.sessionId}: acking its lines failed: ${error.message}`, 'debug'),
+        (error: Error) => this.ports.log(`session ${live.sessionId}: could not confirm the lines it received: ${error.message}`, 'debug'),
       );
     }, ACK_MS);
   }

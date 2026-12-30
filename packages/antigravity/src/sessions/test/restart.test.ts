@@ -81,7 +81,7 @@ describe('AgyRestart', () => {
 
     expect((await run({ observed: { state: 'waiting', detail: 'permission-prompt' } })).result).toEqual({ error: expect.stringContaining('prompt') });
     expect((await run({ observed: { state: 'running', detail: null } })).result).toEqual({ error: 'A turn is running.' });
-    expect((await run({ observed: { state: 'running', detail: '1 background task' } })).result).toEqual({ error: '1 background task. The switch will end this work.', background: true });
+    expect((await run({ observed: { state: 'running', detail: '1 background task' } })).result).toEqual({ error: '1 background task. If you switch, Volant Code will end this work.', background: true });
     expect((await run({ observed: { state: 'running', detail: '1 background task' } }, { endsBackgroundWork: true })).result).toBeNull();
     expect((await run({ typedAt: 90_000 })).result).toEqual({ error: expect.stringContaining('typed') });
     expect((await run({ screen: { data: screenOf('draft'), cols: 120, rows: 40, keyAt: null } })).result).toEqual({ error: expect.stringContaining('draft') });

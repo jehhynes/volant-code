@@ -282,7 +282,7 @@ describe('History model', () => {
 
     expect(texts(entries)).toEqual([
       'Work item created: Triaging',
-      'Triage chose dev:question',
+      'The triage model chose dev:question',
       'You started the work item',
       'Session abc12345 started',
       'Session abc12345 finished its turn',
@@ -303,7 +303,7 @@ describe('History model', () => {
     expect(entries[1]!.lines.some((line) => line.startsWith('Error'))).toBe(false);
     expect(texts(entries)).toEqual([
       'Work item created: Triaging',
-      'Triage chose dev:question. Volant Code did not start the work, because no ticket activity is newer than the earlier work item',
+      'The triage model chose dev:question. Volant Code did not start the work, because no ticket activity is newer than the earlier work item',
     ]);
   });
 
@@ -314,12 +314,12 @@ describe('History model', () => {
 
     expect(view).toMatchObject({ key: 'gh 77', title: 'Inbox badge' });
     expect(view).toMatchObject({ status: 'Queued', tone: null, playbook: 'dev:question' });
-    expect(view.facts).toEqual([`In your queue since ${timeText(T0, run.now)}`, 'Waited on you 2h 12m', '1 work item, 1 session, 2h 11m']);
+    expect(view.facts).toEqual([`In your queue since ${timeText(T0, run.now)}`, 'Waited 2h 12m for you', '1 work item, 1 session, 2h 11m']);
     expect(view.links.map((link) => link.label)).toEqual(['Open ticket']);
-    expect(item).toMatchObject({ title: 'dev:question', status: 'Queued', facts: [`Created ${timeText(T0, run.now)}`, '1 session, 2h 11m', 'Waited on you 2h 12m (logged)'] });
+    expect(item).toMatchObject({ title: 'dev:question', status: 'Queued', facts: [`Created ${timeText(T0, run.now)}`, '1 session, 2h 11m', 'Waited 2h 12m for you (logged)'] });
     expect(texts(item!.entries)).toEqual([
       'Work item created: Triaging',
-      'Triage chose dev:question',
+      'The triage model chose dev:question',
       'You started the work item',
       'Session abc12345 started',
       'researching',
@@ -545,7 +545,7 @@ describe('History model', () => {
         'Model: GPT-6.1 → default',
         'Triage started',
         'Pool triage attached to the work item',
-        'Triage chose dev:x',
+        'The triage model chose dev:x',
         'Triage error: Timed out',
         'Done: marked done',
         'Status: Done → Failed',
@@ -695,7 +695,7 @@ describe('History model', () => {
     const chose: Change = { ticketId: 1, workItemId: 1, sessionId: null, type: 'triage-chose', triageId: 1, playbook: 'dev:question' };
 
     expect(entries({ ...event, changes: [] })).toEqual([]);
-    expect(entries({ ...event, changes: [[chose]] })).toEqual([expect.objectContaining({ text: 'Triage chose dev:question', lines: [] })]);
+    expect(entries({ ...event, changes: [[chose]] })).toEqual([expect.objectContaining({ text: 'The triage model chose dev:question', lines: [] })]);
   });
 
   it('formats times and durations', () => {

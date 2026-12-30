@@ -51,7 +51,7 @@ describe('continuing after a usage limit', () => {
     await c.limits.run();
     expect(c.typed.map(({ sessionId, text }) => ({ sessionId, text }))).toEqual([{ sessionId: 's1', text: expect.stringContaining('Continue the task you were working on when the limit was reached') }]);
     expect(c.sent).toEqual([{ type: 'limit-attempt', sessionId: 's1', error: 'The session is busy.' }]);
-    expect(c.logs).toEqual(['session s1 continued after its usage limit, attempt 1: The session is busy.']);
+    expect(c.logs).toEqual(['session s1: attempt 1 to continue after its usage limit failed: The session is busy.']);
     expect(c.typed[0]!.guard()).toBeNull();
 
     // The attempt's own record, which counts it and moves the next one, leaves its text to be typed; a later attempt, a new reading of the
@@ -66,7 +66,7 @@ describe('continuing after a usage limit', () => {
     expect(c.typed[0]!.guard()).toBe('The session no longer waits on that usage limit.');
     c.stored.set('s1', session());
     c.ticket.snoozed = true;
-    expect(c.typed[0]!.guard()).toBe('The work item no longer runs that session.');
+    expect(c.typed[0]!.guard()).toBe('Volant Code can no longer continue this session automatically.');
   });
 
   it('leaves a session to the operator who typed in its own terminal since the limit, and skips one whose harness cannot tell', async () => {

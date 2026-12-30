@@ -225,7 +225,7 @@ export class Roster {
     const revived = observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId)).flatMap((entry) => store.session(entry.sessionId) ?? []);
 
     // Not awaited, so no report, Stop or resume lands between the checks above and the sends below; a harness holds such a session again as asked.
-    if (revived.length > 0) void this.deps.starts.reconcile(revived).catch((error: unknown) => this.deps.log(`holding sessions found running again failed: ${String(error)}`, 'warn'));
+    if (revived.length > 0) void this.deps.starts.reconcile(revived).catch((error: unknown) => this.deps.log(`could not reconnect to sessions that were found running: ${String(error)}`, 'warn'));
 
     if (fresh.length > 0) {
       const changed = identities.filter((change) => !stale.has(change.sessionId));

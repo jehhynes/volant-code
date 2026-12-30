@@ -18,7 +18,7 @@ describe('snoozeChoices', () => {
       ['Next week', 'Mon, Oct 12, 6:00 AM', six(12)],
       ['In 2 weeks', 'Mon, Oct 19, 6:00 AM', six(19)],
       ['In 4 weeks', 'Mon, Nov 2, 6:00 AM', new Date(2026, 10, 2, 6).getTime()],
-      ['Never', 'Until you unsnooze the work item', null],
+      ['Never', 'Until you unsnooze the ticket', null],
     ]);
   });
 
@@ -40,7 +40,7 @@ describe('snoozeChoices', () => {
       ['In 3 days', 'Tue, Oct 13, 6:00 AM'],
       ['In 2 weeks', 'Sat, Oct 24, 6:00 AM'],
       ['In 4 weeks', 'Sat, Nov 7, 6:00 AM'],
-      ['Never', 'Until you unsnooze the work item'],
+      ['Never', 'Until you unsnooze the ticket'],
     ]);
     // Sunday: Tomorrow is Monday; Friday: In 3 days is.
     expect(labels(at(11, 12)).map(([label]) => label)).toEqual(['Tomorrow', 'In 2 days', 'In 3 days', 'In 2 weeks', 'In 4 weeks', 'Never']);

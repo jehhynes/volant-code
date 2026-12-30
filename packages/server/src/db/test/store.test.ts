@@ -770,7 +770,7 @@ describe('Store', () => {
     const lines = view.sections.flatMap((section) => section.entries).flatMap(({ text, lines }) => [text, ...lines]);
     expect(lines).toEqual(expect.arrayContaining(['Ready for review: Post the answer', 'Status: In review → Running', 'Status: Running → In review']));
     expect(lines.join('\n')).not.toMatch(/undefined|Awaiting/);
-    expect(view.facts).toContain('Waited on you 6m');
+    expect(view.facts).toContain('Waited 6m for you');
     store.close();
 
     const after = new DatabaseSync(path);

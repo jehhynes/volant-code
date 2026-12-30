@@ -144,13 +144,13 @@ describe("a running session's model chip", () => {
     t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
     expect(t.calls.filter(([path]) => !path.endsWith('/harnesses'))).toEqual([]);
     expect(t.chip.chip()).toMatchObject({ held: true, value: { harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' } });
-    expect(t.line()).toBe('Your next message switches this session to Low effort.');
+    expect(t.line()).toBe('When you send a message, Volant Code will switch this session to Low effort.');
     // A live change goes with a message only.
     expect(t.chip.ahead()!.performs).toBe(false);
     expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { effort: 'low' }, consent: {}, text: 'Go on' });
     // A permission mode joins the same choice.
     t.modes('codex')!.pick('auto');
-    expect(t.line()).toBe('Your next message switches this session to Low effort and Auto permissions.');
+    expect(t.line()).toBe('When you send a message, Volant Code will switch this session to Low effort and Auto permissions.');
     expect(t.chip.plan(t.box('Go on'))).toMatchObject({ choice: { effort: 'low', permissionMode: 'auto' } });
     // Picked back to what runs, nothing waits.
     t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' });
@@ -239,7 +239,7 @@ describe("a running session's model chip", () => {
 
     const first = await t.send('Go on', { lost: 'Your message was not sent. The server did not answer.' });
 
-    expect(t.chip.chip()).toMatchObject({ frozen: 'The server did not answer, so your last send may have gone through. "Send again" will repeat the same send, which takes effect only once.', warning: 'Your message was not sent. The server did not answer.' });
+    expect(t.chip.chip()).toMatchObject({ frozen: 'The server did not answer. Volant Code may already have applied your request. To repeat the request, press "Send again". Volant Code will apply the request only once.', warning: 'Your message was not sent. The server did not answer.' });
     expect(t.chip.ahead()).toMatchObject({ performs: true, label: 'Send again', empty: 'Send again' });
     expect(noteOf(t.chip).retry).toBe(true);
     // A pick waits; the box changed; Send sends the operation as it went.
@@ -267,7 +267,7 @@ describe("a running session's model chip", () => {
     t.chip.follow();
     await flush();
     t.modes('codex')!.pick('bypassPermissions');
-    expect(t.line()).toBe('Your next message restarts this session with Bypass permissions. The session\'s background work (1 shell) will end.');
+    expect(t.line()).toBe('When you send a message, Volant Code will restart this session with Bypass permissions. The session\'s background work (1 shell) will end.');
     expect(t.chip.ahead()).toMatchObject({ performs: false, empty: null, label: 'Send and restart this session' });
     expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { permissionMode: 'bypassPermissions' }, consent: { endsBackgroundWork: true } });
   });
@@ -278,7 +278,7 @@ describe("a running session's model chip", () => {
     live.chip.follow();
     await flush();
     live.pick({ harness: 'claude', model: { id: 'sonnet' } });
-    expect(live.line()).toBe('Your next message switches this session to Sonnet 5.5.');
+    expect(live.line()).toBe('When you send a message, Volant Code will switch this session to Sonnet 5.5.');
     expect(live.chip.ahead()!.performs).toBe(false);
     live.pick({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
     expect(live.chip.ahead()!.performs).toBe(false);
@@ -288,10 +288,10 @@ describe("a running session's model chip", () => {
     mode.chip.follow();
     await flush();
     mode.modes('codex')!.pick('bypassPermissions');
-    expect(mode.line()).toBe('Your next message restarts this session with Bypass permissions.');
+    expect(mode.line()).toBe('When you send a message, Volant Code will restart this session with Bypass permissions.');
     // An effort that goes in place joins the one restart.
     mode.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
-    expect(mode.line()).toBe('Your next message restarts this session with Low effort and Bypass permissions.');
+    expect(mode.line()).toBe('When you send a message, Volant Code will restart this session with Low effort and Bypass permissions.');
     expect(mode.chip.plan(mode.box('Go on'))).toMatchObject({ kind: 'message', choice: { effort: 'low', permissionMode: 'bypassPermissions' } });
   });
 
@@ -303,7 +303,7 @@ describe("a running session's model chip", () => {
     earlier.chip.follow();
     await flush();
     earlier.page.state = { ...earlier.page.state, scope: { ...scope, earlier: true } };
-    expect(earlier.chip.chip()).toMatchObject({ readOnly: 'A reply resumes this session on GPT A.' });
+    expect(earlier.chip.chip()).toMatchObject({ readOnly: 'When you reply, Volant Code will resume this session on GPT A.' });
     earlier.show({ conversation: 'read-only', reason: 'You cannot reply in a worktree setup session.' });
     expect(earlier.chip.chip()).toMatchObject({ readOnly: 'You cannot reply in a worktree setup session.' });
 
@@ -320,7 +320,7 @@ describe("a running session's model chip", () => {
     await flush();
     expect(unknown.chip.chip()).toMatchObject({ unresolved: 'Model not reported yet' });
     unknown.page.state = { ...unknown.page.state, scope: { ...scope, earlier: true } };
-    expect(unknown.chip.chip()).toMatchObject({ readOnly: 'A reply resumes this session.' });
+    expect(unknown.chip.chip()).toMatchObject({ readOnly: 'When you reply, Volant Code will resume this session.' });
     expect(start(running).chip.chip()!.unresolved).toBeUndefined();
   });
 
@@ -345,7 +345,7 @@ describe("a running session's model chip", () => {
     // A permission pick there is the first pick: the harness becomes the choice's, on the model it shows.
     t.modes('claude')!.pick('bypassPermissions');
     expect(t.chip.chip()!.held).toBe(true);
-    expect(t.line()).toBe('Sending continues in a new Claude session, with a summary of this one.');
+    expect(t.line()).toBe('When you confirm, Volant Code will start a new Claude session, which can read the messages and tool calls of this work item\'s earlier sessions.');
     expect(t.chip.ahead()).toMatchObject({ performs: true, blocked: false, empty: 'Continue in a new Claude session' });
     t.pick({ harness: 'claude', model: { id: 'opus' } });
     expect((await t.send('Finish the tests.')).outcome).toEqual({ done: true });
@@ -365,7 +365,7 @@ describe("a running session's model chip", () => {
     expect(t.chip.plan(t.box('Go'))).toEqual({ error: 'Reading the conversation to continue in Claude…' });
     answers.shift()!({ failed: { status: 0, body: { error: 'Could not read the conversation.' }, failure: 'network' } });
     await flush();
-    expect(t.line()).toBe('Could not read the conversation. Open the model chip to try again.');
+    expect(t.line()).toBe('Could not read the conversation. To try again, press the button that shows the model.');
     t.chip.chip()!.onOpen!();
     await flush();
     expect(answers).toHaveLength(1);
@@ -393,7 +393,7 @@ describe("a running session's model chip", () => {
     await flush();
     t.pick({ harness: 'claude', model: { id: 'opus' } });
     expect((await t.send('Note')).outcome).toEqual({ lost: 'The server did not answer.' });
-    expect(t.line()).toBe('The server did not answer, so your last send may have gone through. "Send again" will repeat the same send, which takes effect only once.');
+    expect(t.line()).toBe('The server did not answer. Volant Code may already have applied your request. To repeat the request, press "Send again". Volant Code will apply the request only once.');
     expect((await t.send('Changed note')).outcome).toEqual({ done: true });
     expect(t.sentTo('/handoff').map((one) => [(one as { opId: string }).opId, (one as { note: string }).note])).toEqual([['op1', 'Note'], ['op1', 'Note']]);
 
@@ -513,7 +513,7 @@ describe("a running session's model chip", () => {
     await flush();
     expect(t.modes('claude')!.chosen).toBe('auto');
     t.pick({ harness: 'claude', model: { id: 'opus' } });
-    expect(t.line()).toBe('Sending continues in a new Claude session, with a summary of this one. Sending also stops Codex s4 (2 shells), lint.');
+    expect(t.line()).toBe('When you confirm, Volant Code will start a new Claude session, which can read the messages and tool calls of this work item\'s earlier sessions. Volant Code will also stop Codex s4 (2 shells), lint.');
   });
 
   it('on an ended session that resumes, keeps the choice for the reply; one that cannot resume takes no pick in its harness, drops one waiting there, and still hands off', async () => {
@@ -522,7 +522,7 @@ describe("a running session's model chip", () => {
     t.chip.follow();
     await flush();
     t.modes('codex')!.pick('auto');
-    expect(t.line()).toBe('Your reply resumes this session with Auto permissions.');
+    expect(t.line()).toBe('When you reply, Volant Code will resume this session with Auto permissions.');
     expect(t.chip.ahead()!.performs).toBe(false);
     expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { permissionMode: 'auto' } });
 

@@ -268,7 +268,7 @@ describe('SessionStarts.start', () => {
     await lanes.run('s1', 'send', async () => {}, () => {});
     finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
 
-    await vi.waitFor(() => expect(logs).toContain('session s1 finished starting after it was decided; its start was ignored'));
+    await vi.waitFor(() => expect(logs).toContain('session s1: the late result of its start was ignored'));
     expect(acme.stops).toEqual([]);
     expect(subject.unsettled('s1')).toBe(true);
     expect(sent).toEqual([]);
@@ -401,7 +401,7 @@ describe('SessionStarts.start', () => {
     finishers[1]!({ error: 'No such model.' });
 
     await vi.waitFor(() => expect(acme.stops).toEqual([{ type: 'stop-session', sessionId: 's1', harness: 'acme', shortId: 'short-1', reason: 'operator' }]));
-    await vi.waitFor(() => expect(logs).toContain('session s2 finished starting after it was decided; its start was ignored'));
+    await vi.waitFor(() => expect(logs).toContain('session s2: the late result of its start was ignored'));
     expect(sent).toEqual([]);
   });
 
@@ -483,7 +483,7 @@ describe('SessionStarts at the server start', () => {
     await subject.retry();
 
     expect(sent).toEqual([{ type: 'session-start-pending', sessionId: 's1', message: 'The holder is not answering.' }]);
-    expect(logs).toEqual(['session s1 left starting by the server that stopped is not settled yet: The holder is not answering.']);
+    expect(logs).toEqual(['session s1 was starting when the previous server stopped, and it is not known yet whether the session started: The holder is not answering.']);
 
     state.stopped = true;
     await subject.retry();

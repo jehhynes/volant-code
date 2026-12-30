@@ -62,7 +62,7 @@ describe('AgyInput', () => {
     const second = running.input.send('two', (one) => outcomes.push(one), guard());
 
     await Promise.all([first, second]);
-    expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: 'Antigravity is in its turn' } }, { delivery: 'held', hold: { on: 'queue' } }]);
+    expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: 'Antigravity is working' } }, { delivery: 'held', hold: { on: 'queue' } }]);
     expect(running.writes).toEqual([]);
   });
 

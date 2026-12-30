@@ -42,7 +42,7 @@
   "link.start.lookupFailed.error": "Volant Code did not start the work, because it could not look up the ticket: {{why}}",
   "link.start.managedHere.error": "This environment manages {{project}}, so start the work item on this environment.",
   "link.start.noKey.error": "The source {{source}} does not provide an assignment key for {{ticket}}, so only the managing environment can start work on the ticket.",
-  "link.start.noManager.error": "First name the managing environment on the General page of {{project}} in this environment's Settings.",
+  "link.start.noManager.error": "First select the managing environment on the \"General\" page of {{project}} in this environment's Settings.",
   "link.start.noProject.error": "This environment does not run {{project}}, so it cannot start work on the ticket. Add {{project}} with \"New project…\" in this environment's Settings.",
   "link.start.noSource.error": "This environment has no {{kind}} source named {{source}}.",
   "link.start.notAssigned.error": "{{ticket}} is not assigned to you, so Volant Code cannot start work on the ticket.",

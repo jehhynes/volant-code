@@ -2027,7 +2027,7 @@ describe('Settings on the web page', () => {
     };
 
     // The help is hidden until asked for, and is the description of both its control and its icon.
-    expect(help.textContent).toBe('1 to 10. The most sessions that Volant Code runs at the same time. Other work items stay queued. The limit does not apply when you approve a work item.');
+    expect(help.textContent).toBe('1 to 10. The number of session slots. Volant Code starts queued work only when a slot is free. The limit does not apply when you approve a work item.');
     expect(help.hidden).toBe(true);
     expect(help.getAttribute('role')).toBe('tooltip');
     expect(icon.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Session concurrency');
@@ -3010,7 +3010,7 @@ describe('Settings on the web page', () => {
       });
 
       it('offers Use release where this computer chose a development folder settings.json no longer names', async () => {
-        const gone = { ...weekLog, problem: 'settings.json has no development folder for the plugin. Press "Use release".', release: { ...release, source: 'development', development: false } };
+        const gone = { ...weekLog, problem: 'settings.json has no development folder for the plugin. To run the release, press "Use release" on the plugin\'s card, or select "Use release" in the card\'s menu.', release: { ...release, source: 'development', development: false } };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, gone] }) };
         await opened(true, 'plugins');
@@ -3036,14 +3036,14 @@ describe('Settings on the web page', () => {
           await opened(true, 'plugins');
           expect(card('week-log')?.querySelector('.plugin-card-state')?.textContent).toBe('Runs v1.0.0; settings pin v1.1.0');
           answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, tag: 'v1.1.0', installed: 'v1.0.0' } };
-          button('Update here').click();
+          button('Update on this computer').click();
           await settle();
           expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.1.0' });
 
           pinned({ installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' });
           await opened(true, 'plugins');
           expect(cardState('week-log')).toBe('Not installed on this computer; settings pin v1.1.0');
-          expect(button('Install here')).toBeDefined();
+          expect(button('Install on this computer')).toBeDefined();
 
           pinned({ installed: false, source: 'development', development: true, pinTag: 'v1.1.0', tag: 'v1.1.0' });
           await opened(true, 'plugins');

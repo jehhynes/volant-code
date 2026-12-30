@@ -490,7 +490,7 @@ export class ConversationService {
     const sessionId = messages[0]!.sessionId;
     const choices = messages.filter((message) => message.queued?.choice === true);
 
-    this.deps.log(`session ${sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} left waiting by a stopped server ${messages.length === 1 ? 'goes' : 'go'} back in its queue`);
+    this.deps.log(`session ${sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} waited when the previous server stopped; checking whether to queue ${messages.length === 1 ? 'the message' : 'the messages'} again`);
     if (choices.length > 0) this.#choicesLeft.set(sessionId, choices);
 
     for (const message of messages) {
@@ -524,7 +524,7 @@ export class ConversationService {
       }
     };
 
-    this.deps.log(`session ${message.sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} left open by a stopped server ${messages.length === 1 ? 'is' : 'are'} settled from the transcript and the screen`);
+    this.deps.log(`session ${message.sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} ${messages.length === 1 ? 'was' : 'were'} being sent when the previous server stopped; checking the transcript and the screen for ${messages.length === 1 ? 'the message' : 'the messages'}`);
 
     if (session === null) { giveBack({delivery:'not-sent',error:t('session.restartedUntyped.error')}); return; }
     // The input box holds the message as it was typed, with its tags; messages typed as one, joined.
@@ -568,7 +568,7 @@ export class ConversationService {
         (error: unknown) => {
           if (!(error instanceof Paused)) {
             release();
-            this.deps.log(`session ${sessionId}: messages left open by a stopped server could not be settled: ${plainError(error)}`, 'warn');
+            this.deps.log(`session ${sessionId}: could not find out whether the messages that the previous server was sending were received: ${plainError(error)}`, 'warn');
             this.#pump(sessionId);
             return;
           }

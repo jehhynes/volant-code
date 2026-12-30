@@ -371,7 +371,7 @@ export class Tray {
         deps.open(deps.folder);
         return;
       case 'quit':
-        deps.log('tray: quitting: Quit tray');
+        deps.log('tray: quitting: you selected "Quit tray"');
         await this.#quit('quit');
         return;
     }

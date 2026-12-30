@@ -131,7 +131,7 @@ export class SessionStarts {
       if ('pending' in result) {
         if (result.attention === true) this.deps.send({ type: 'session-start-pending', sessionId: result.sessionId, message: result.pending });
         if (this.#unsettled.get(result.sessionId) !== result.pending) {
-          this.deps.log(`session ${result.sessionId} left starting by the server that stopped is not settled yet: ${result.pending}`, 'warn');
+          this.deps.log(`session ${result.sessionId} was starting when the previous server stopped, and it is not known yet whether the session started: ${result.pending}`, 'warn');
         }
         this.#unsettled.set(result.sessionId, result.pending);
         continue;
@@ -220,7 +220,7 @@ export class SessionStarts {
     // changes nothing; what it started is ended when a stop ran for it or the session ended, and otherwise left to the roster reads.
     if (!operation.current() || (now !== null && now.state !== 'starting')) {
       if ('error' in result || (!stopped && now !== null && now.state !== 'ended')) {
-        this.deps.log(`session ${action.sessionId} finished starting after it was decided; its start was ignored`, 'warn');
+        this.deps.log(`session ${action.sessionId}: the late result of its start was ignored`, 'warn');
         return;
       }
 

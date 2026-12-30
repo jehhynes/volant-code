@@ -164,7 +164,7 @@ describe('HeldResume resume', () => {
 
     slow.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => ({ launchId: launchId!, unconfirmed: 'No answer within 15 seconds.' }));
     expect(await new HeldResume(slow.ports).resume('s1')).toBeNull();
-    expect(slow.logs).toContain('session s1 resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: No answer within 15 seconds.');
+    expect(slow.logs).toContain('session s1: the terminal host did not confirm that the session resumed, so Volant Code will check whether it runs the next time it lists the sessions: No answer within 15 seconds.');
   });
 
   it('refuses an unknown session, a missing or failing holder, no work item, and a session it does not hold', async () => {

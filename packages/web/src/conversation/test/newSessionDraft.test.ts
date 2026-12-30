@@ -146,7 +146,7 @@ describe('New session in this work item…', () => {
     const page = pageToast();
     const bodies: Array<Record<string, unknown>> = [];
     const answers: unknown[] = [
-      { failed: { status: 409, body: { error: 'A session of this work item is in a turn.' }, failure: 'refused' } },
+      { failed: { status: 409, body: { error: 'The turn of a session of this work item is still running.' }, failure: 'refused' } },
       { failed: { status: 0, body: { error: 'The server did not answer.' }, failure: 'network' } },
     ];
     const server = { callRoute: async () => ONE_HARNESS, callRetrying: async (_route: unknown, body: () => Record<string, unknown>) => (bodies.push(body()), answers.shift() ?? { value: { workItemId: 1, sessionId: 's2' } }) };
@@ -159,8 +159,8 @@ describe('New session in this work item…', () => {
 
     // Refused: editable again, with why.
     expect(await drafts.send('Why did it fail?')).toBe(false);
-    expect(drafts.get()).toMatchObject({ phase: 'editing', error: 'A session of this work item is in a turn.' });
-    expect(page.current()?.text).toBe('A session of this work item is in a turn.');
+    expect(drafts.get()).toMatchObject({ phase: 'editing', error: 'The turn of a session of this work item is still running.' });
+    expect(page.current()?.text).toBe('The turn of a session of this work item is still running.');
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', sent: false });
     // An editable draft has no Cancel: choosing a session leaves it.
     expect(drafts.spec()!.cancel(drafts.get()!, controls)).toBeNull();

@@ -316,12 +316,12 @@ describe('quotaMeter', () => {
 
     const btn = root.querySelector<HTMLButtonElement>('[data-action="quota-meter"][data-provider="antigravity"]')!;
 
-    expect(btn.getAttribute('data-tip')).toBe('Antigravity: 5-hour ~12% · Weekly ~35% (1 subscription)');
+    expect(btn.getAttribute('data-tip')).toBe('Antigravity: 5-hour ~12% used · Weekly ~35% used (1 subscription)');
     expect(btn.querySelector('.quota-outer')?.getAttribute('data-value')).toBe('12');
     expect(btn.querySelector('.quota-inner')?.getAttribute('data-value')).toBe('35');
 
     act(() => btn.click());
-    expect([...root.querySelectorAll('.quota-section-pct')].map((el) => el.textContent)).toEqual(['12%', '35%']);
+    expect([...root.querySelectorAll('.quota-section-pct')].map((el) => el.textContent)).toEqual(['12% used', '35% used']);
     expect([...root.querySelectorAll('.quota-win-label')].map((el) => el.textContent)).toEqual(['Claude 5h', 'Claude wk', 'Gemini 5h', 'Gemini wk']);
     expect([...root.querySelectorAll('.quota-win-val')].map((el) => el.textContent)).toEqual(['44%', '57%', '12%', '35%']);
   });

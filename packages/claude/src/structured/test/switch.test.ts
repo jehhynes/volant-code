@@ -238,7 +238,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     const background = await setup();
 
     background.host.work = { background_tasks: 1, session_crons: 1 };
-    expect(await background.run()).toEqual({ error: '1 background task runs and 1 wakeup is scheduled. The switch will end this work.', background: true });
+    expect(await background.run()).toEqual({ error: '1 background task runs and 1 wakeup is scheduled. If you switch, Volant Code will end this work.', background: true });
     expect(background.steps).toEqual([]);
     expect(await background.run({ endsBackgroundWork: true })).toBeNull();
   });
@@ -306,7 +306,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     const one = await setup({ harnessRecord: heldRecord(false, 'terminal'), state: 'running', stateDetail: `${BACKGROUND_DETAIL}: 1 shell` });
 
     one.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: `${BACKGROUND_DETAIL}: 1 shell` } }]]);
-    expect(await one.run({ to: 'structured' })).toEqual({ error: '1 background task runs. The switch will end this work.', background: true });
+    expect(await one.run({ to: 'structured' })).toEqual({ error: '1 background task runs. If you switch, Volant Code will end this work.', background: true });
     expect(await one.run({ to: 'structured', endsBackgroundWork: true })).toBeNull();
   });
   it('switches a terminal session to structured, refusing while someone typed in its console within the last minute', async () => {
@@ -549,12 +549,12 @@ describe('a switch refused before it ends anything (§10.1)', () => {
     const tasks = await setup();
 
     tasks.host.work = { background_tasks: 2, session_crons: 0 };
-    expect(await tasks.run()).toEqual({ error: '2 background tasks run. The switch will end this work.', background: true });
+    expect(await tasks.run()).toEqual({ error: '2 background tasks run. If you switch, Volant Code will end this work.', background: true });
 
     const crons = await setup();
 
     crons.host.work = { background_tasks: 0, session_crons: 2 };
-    expect(await crons.run()).toEqual({ error: '2 wakeups are scheduled. The switch will end this work.', background: true });
+    expect(await crons.run()).toEqual({ error: '2 wakeups are scheduled. If you switch, Volant Code will end this work.', background: true });
   });
 
   it("refuses a terminal leg whose marker shows a turn, or whose console activity cannot be read", async () => {

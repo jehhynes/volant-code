@@ -111,8 +111,8 @@ function providerTip(provider: ProviderQuota): string {
   const outer = weightedPool(provider.accounts, 'five_hour');
   const inner = weightedPool(provider.accounts, 'weekly');
   const parts = [
-    ...(outer === null ? [] : [`5-hour ~${Math.round(outer.percent)}%`]),
-    ...(inner === null ? [] : [`Weekly ~${Math.round(inner.percent)}%`]),
+    ...(outer === null ? [] : [`5-hour ~${Math.round(outer.percent)}% used`]),
+    ...(inner === null ? [] : [`Weekly ~${Math.round(inner.percent)}% used`]),
   ];
 
   return `${provider.name}: ${parts.length > 0 ? parts.join(' · ') : 'No readings'} (${provider.accounts.length} ${provider.accounts.length === 1 ? 'subscription' : 'subscriptions'})`;
@@ -273,13 +273,13 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
                       {outer !== null ? (
                         <span class="quota-section-stat">
                           <span>5-hour</span>
-                          <span class={`quota-section-pct ${outer.level}`}>{`${Math.round(outer.percent)}%`}</span>
+                          <span class={`quota-section-pct ${outer.level}`}>{`${Math.round(outer.percent)}% used`}</span>
                         </span>
                       ) : null}
                       {inner !== null ? (
                         <span class="quota-section-stat">
                           <span>Weekly</span>
-                          <span class={`quota-section-pct ${inner.level}`}>{`${Math.round(inner.percent)}%`}</span>
+                          <span class={`quota-section-pct ${inner.level}`}>{`${Math.round(inner.percent)}% used`}</span>
                         </span>
                       ) : null}
                     </span>

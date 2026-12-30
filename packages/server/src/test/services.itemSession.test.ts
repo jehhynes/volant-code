@@ -63,7 +63,7 @@ describe('New session in this work item… beside a session in a turn', () => {
     h.services.flow.send({ type: 'state-observed', sessionId: 's9', state: 'idle', detail: null });
     answer!({ error: 'The acme daemon did not answer.' });
 
-    expect(await started).toEqual({ refused: 'The session in a turn did not stop, so no new session started: The acme daemon did not answer.' });
+    expect(await started).toEqual({ refused: 'The session whose turn is running did not stop, so Volant Code did not start a new session: The acme daemon did not answer.' });
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(1);
     await h.activity.settled();
     h.services.stop();
@@ -88,7 +88,7 @@ describe('New session in this work item… beside a session in a turn', () => {
 
     const result = await h.services.flow.startItemSession(1, 'Look again', 'codex', null, () => {});
 
-    expect(result).toEqual({ refused: 'The session in a turn did not stop, so no new session started: The acme daemon did not answer.' });
+    expect(result).toEqual({ refused: 'The session whose turn is running did not stop, so Volant Code did not start a new session: The acme daemon did not answer.' });
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(1);
     expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: The acme daemon did not answer.' });

@@ -127,8 +127,8 @@ describe("the session dropdown's subagents", () => {
     const t = drawn(null, { ...workItem, sessions: [child('c1', {}), child('c2', { state: 'running', stage: 'fixing tests' })] });
 
     t.open();
-    expect(t.marks().slice(1)).toEqual([['Codex · Waiting on you', 'ring-attention'], ['Codex · Working', 'ring-working']]);
-    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Working', 'Child · Waiting on you', 'Child · fixing tests']);
+    expect(t.marks().slice(1)).toEqual([['Codex · Waiting for you', 'ring-attention'], ['Codex · Working', 'ring-working']]);
+    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Working', 'Child · Waiting for you', 'Child · fixing tests']);
   });
 
   it('opens a level from a chevron without selecting, any depth at one indent, with a back row whose path leaves its middle out', () => {
@@ -224,7 +224,7 @@ describe("the session dropdown's subagents", () => {
     const actions = { back: vi.fn(), session: vi.fn(), retry: vi.fn() };
 
     render(renderSubagentNote(session({ title: 'Plan it', waitingFor: 'permission' }), false, actions), host);
-    expect(host.querySelector('.session-note-text')!.textContent).toBe('Plan it waits on you.');
+    expect(host.querySelector('.session-note-text')!.textContent).toBe('Plan it is waiting for you.');
     act(() => host.querySelector<HTMLElement>('[data-action="subagent-back"]')!.click());
     expect([actions.session.mock.calls.length, actions.back.mock.calls.length]).toEqual([1, 0]);
 
@@ -244,7 +244,7 @@ describe("the session dropdown's subagents", () => {
 
     // A read that failed while the session waits still says it waits, and goes to that session beside Retry.
     render(renderSubagentNote(session({ title: 'Plan it', waitingFor: 'permission' }), false, actions, 'Claude Code has no transcript.'), host);
-    expect(host.querySelector('.session-note-text')!.textContent).toBe('Claude Code has no transcript. Plan it waits on you.');
+    expect(host.querySelector('.session-note-text')!.textContent).toBe('Claude Code has no transcript. Plan it is waiting for you.');
     expect(host.querySelector('[data-action="subagent-retry"]')).not.toBeNull();
     act(() => host.querySelector<HTMLElement>('[data-action="subagent-back"]')!.click());
     expect([actions.session.mock.calls.length, actions.back.mock.calls.length]).toEqual([2, 1]);

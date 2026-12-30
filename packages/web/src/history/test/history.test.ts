@@ -162,18 +162,18 @@ describe("the page's History", () => {
   });
 
   it("replaces the status pill with Waiting on you while the row waits on the operator, and never names another group's status in the head", () => {
-    expect(needsYou({ mark: { kind: 'permission', glyph: '', title: 'Approve a permission' } })).toBe('Waiting on you · permission prompt');
-    expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('Waiting on you · question');
+    expect(needsYou({ mark: { kind: 'permission', glyph: '', title: 'Approve a permission' } })).toBe('Waiting for you · permission prompt');
+    expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('Waiting for you · question');
     // Approve sends the work on a send mark; a review mark may have nothing to approve.
-    expect(needsYou({ mark: { kind: 'send', glyph: '', title: '' } })).toBe('Waiting on you · approval');
-    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('Waiting on you · review');
-    expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' }, questions: 2 })).toBe('Waiting on you · 2 questions');
+    expect(needsYou({ mark: { kind: 'send', glyph: '', title: '' } })).toBe('Waiting for you · approval');
+    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('Waiting for you · review');
+    expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' }, questions: 2 })).toBe('Waiting for you · 2 questions');
     expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' } })).toBeNull();
     expect(needsYou(null)).toBeNull();
 
-    let root = draw(open(), null, { needsYou: 'Waiting on you · permission prompt' });
+    let root = draw(open(), null, { needsYou: 'Waiting for you · permission prompt' });
 
-    expect(root.querySelector('.hist-meta .hist-pill')?.textContent).toBe('Waiting on you · permission prompt');
+    expect(root.querySelector('.hist-meta .hist-pill')?.textContent).toBe('Waiting for you · permission prompt');
     expect(root.querySelector('.hist-meta .hist-pill')?.className).toContain('tone-warning');
     // History opened for an older work item: the head takes that work item's status and playbook, not the newest's.
     const older = view({ status: 'Running', playbook: 'dev:build', sections: [{ ...view().sections[0]!, key: 'w2', workItemId: 2, title: 'dev:build', status: 'Running' }, { ...view().sections[0]!, key: 'w1', workItemId: 1, title: 'dev:plan', status: 'Done', tone: 'success' }] });

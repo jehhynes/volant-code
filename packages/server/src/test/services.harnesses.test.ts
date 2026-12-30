@@ -888,7 +888,7 @@ describe('rate limits', () => {
     await t.services.limits.run();
     expect(t.typed).toEqual([`${t.id}: Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.`]);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ attempts: 1, attemptedAt: RESET + CLI_MARGIN_MS, nextAt: RESET + CLI_MARGIN_MS + 5 * 60_000 });
-    expect(t.logs.filter((line) => line.includes('usage limit'))).toEqual([`session ${t.id} continued after its usage limit, attempt 1`]);
+    expect(t.logs.filter((line) => line.includes('usage limit'))).toEqual([`session ${t.id}: attempt 1 to continue after its usage limit`]);
 
     await t.services.limits.run();
     expect(t.typed).toHaveLength(1);

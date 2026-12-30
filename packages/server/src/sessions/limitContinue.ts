@@ -74,7 +74,7 @@ export class LimitContinue {
 
         const refused = this.ports.type(session.id, CONTINUE_TEXT, () => this.#stale(session.id, limit, true));
 
-        this.ports.log(`session ${session.id} continued after its usage limit, attempt ${limit.attempts + 1}${refused === null ? '' : `: ${refused}`}`);
+        this.ports.log(`session ${session.id}: attempt ${limit.attempts + 1} to continue after its usage limit${refused === null ? '' : ` failed: ${refused}`}`);
         this.ports.send({ type: 'limit-attempt', sessionId: session.id, error: refused });
       } finally {
         this.#continuing.delete(session.id);

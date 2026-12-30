@@ -362,7 +362,7 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     }
 
     if (!cli.exists(entry.bundle)) {
-      cli.err(`No server is installed in ${entry.bundle}; run <extension folder>/dist/server.js install first.\n`);
+      cli.err(`No server is installed in ${entry.bundle}. First run npx volant-code@latest, or npm run install-local in the repository.\n`);
       return 1;
     }
 

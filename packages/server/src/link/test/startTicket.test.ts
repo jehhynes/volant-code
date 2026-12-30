@@ -125,7 +125,7 @@ describe('start-ticket on an environment that does not manage the project', () =
       return reply;
     };
 
-    expect(await refused({ project: { name: 'Acme', managedBy: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('First name the managing environment') } });
+    expect(await refused({ project: { name: 'Acme', managedBy: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('First select the managing environment') } });
     expect(await refused({ project: { name: 'Acme', managedBy: { id: HERE, address: null } } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('manages Acme') } });
     expect(await refused({}, { kind: 'zoho' })).toMatchObject({ status: 409 });
     // A source of the name and kind in another project here is not the project's source.

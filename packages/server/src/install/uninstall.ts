@@ -175,6 +175,6 @@ export async function runUninstall(rest: readonly string[], deps: UninstallDeps)
     return 3;
   }
 
-  deps.out(`Uninstalled Volant Code. Your work items, settings and logs are still in ${folder}. To remove your data too, delete that folder.\n`);
+  deps.out(`Uninstalled Volant Code. Your work items, settings and logs are still in ${folder}. To remove them too, delete that folder. If you moved the config folder, your settings and themes are in that folder. It can contain other files, so delete only files that you know belong to Volant Code.\n`);
   return 0;
 }

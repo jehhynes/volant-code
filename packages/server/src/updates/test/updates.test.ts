@@ -119,7 +119,7 @@ describe('an update', () => {
     const { updates } = setup(async (_file, args) => (args.includes('install') ? { ...OK, code, stderr: 'Another install is running.\n' } : OK));
 
     await updates.check();
-    expect(await updates.install('1.3.0')).toBe('Could not install version 1.3.0: its installer failed: Another install is running.');
+    expect(await updates.install('1.3.0')).toBe('Could not install version 1.3.0: the installer of the update failed: Another install is running.');
     code = 0;
     expect(await updates.install('1.3.0')).toBeNull();
   });

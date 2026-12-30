@@ -122,7 +122,7 @@ describe("a list row's card", () => {
 
     expect([...host.querySelectorAll('.rc-note')].map((one) => one.textContent)).toEqual([
       'Mon, Dec 14, 9:00 AM\nNote 1\n\nMon, Dec 14, 10:00 AM\nNote 2',
-      '\u{eae2}Rework: 2 earlier work items for this ticket started a session with this playbook or a playbook in "Rework of"',
+      '\u{eae2}Rework: 2 earlier work items for this ticket had a session with this playbook or a playbook in "Rework of"',
     ]);
     // The environment it was last worked in is named only where the page knows it.
     expect(facts(host).slice(-3)).toEqual([['Environment', ' laptop'], ['Project', 'AS ACME Storefront'], ['Starts only on this environment', 'The ticket is snoozed']]);

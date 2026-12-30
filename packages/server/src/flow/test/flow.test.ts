@@ -211,8 +211,8 @@ describe('triage', () => {
 
     h.triaged(triage, 'triage:github');
 
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Triage chose an unknown playbook: triage:github.' });
-    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, playbook: null, error: 'Triage chose an unknown playbook: triage:github.', context: 'Context 1' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'The triage model chose an unknown playbook: triage:github.' });
+    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, playbook: null, error: 'The triage model chose an unknown playbook: triage:github.', context: 'Context 1' });
   });
 
   it('renders {{playbooks}} into the classifier instructions in place of the appended list', () => {

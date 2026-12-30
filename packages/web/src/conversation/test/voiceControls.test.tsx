@@ -59,7 +59,7 @@ describe('MicButton', () => {
 
   it('names the actors: you dictate and Volant Code takes dictation, and never a voice process or a send on a pause', () => {
     expect(t('conversation.mic.listening.tip')).toContain('Volant Code is taking dictation');
-    expect(t('conversation.mic.off.tip')).toContain('you send it');
+    expect(t('conversation.mic.off.tip')).toContain('you send the message');
 
     for (const state of ['off', 'starting', 'listening'] as const) {
       expect(renderMicButton(state)).not.toMatch(/voice process|pause|another voice/i);

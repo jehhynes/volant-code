@@ -193,7 +193,7 @@ export class Follow {
     // Someone installed another build meanwhile, such as one to test.
     if (installedBuild() !== installed) return OTHER_BUILD;
 
-    await this.#step('its installer', this.commands.run(process.execPath, [join(checkout, 'apps', 'server', 'dist', 'install', 'server.js'), 'install', `--home=${home}`], checkout, INSTALL_MS));
+    await this.#step('the installer of the new build', this.commands.run(process.execPath, [join(checkout, 'apps', 'server', 'dist', 'install', 'server.js'), 'install', `--home=${home}`], checkout, INSTALL_MS));
     this.#installed = { build: installedBuild() ?? '', commit: main, at: new Date() };
     this.ports.log.info(`installed main at ${main.slice(0, 9)}`);
     return null;

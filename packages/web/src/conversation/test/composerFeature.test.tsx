@@ -286,7 +286,7 @@ describe('the composer', () => {
     await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
     expect(pending).toHaveLength(0);
     // The restart waits for a message.
-    expect(look()).toEqual({ line: 'Your next message restarts this session with Accept edits permissions.Undo', held: true, tip: 'Send (Enter)', disabled: true });
+    expect(look()).toEqual({ line: 'When you send a message, Volant Code will restart this session with Accept edits permissions.Undo', held: true, tip: 'Send (Enter)', disabled: true });
     type('Push it.');
     expect(look().tip).toBe('Send and restart this session');
     act(() => send().click());
@@ -327,7 +327,7 @@ describe('the composer', () => {
     await click('[data-action="permission-menu"]');
     await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
     await click('[data-action="model-picker"]');
-    expect(line()).toBe('Your next message restarts this session with Accept edits permissions. The session\'s background work (1 shell) will end.Undo');
+    expect(line()).toBe('When you send a message, Volant Code will restart this session with Accept edits permissions. The session\'s background work (1 shell) will end.Undo');
     type('Push it.');
     act(() => send().click());
     await flush();
@@ -335,7 +335,7 @@ describe('the composer', () => {
     // No answer: the chip keeps the operation, and Send sends it again as it went, whatever the box holds now.
     pending[0]!.fail(503, 'The server did not answer.');
     await flush();
-    expect(line()).toBe('The server did not answer, so your last send may have gone through. "Send again" will repeat the same send, which takes effect only once.Undo');
+    expect(line()).toBe('The server did not answer. Volant Code may already have applied your request. To repeat the request, press "Send again". Volant Code will apply the request only once.Undo');
     expect(send().dataset['tip']).toBe('Send again');
     type('Something else.');
     act(() => send().click());
@@ -350,7 +350,7 @@ describe('the composer', () => {
     await flush();
     expect(box.value).toBe('Something else.\n\nPush it.');
     expect(error()).toBe('The session ended.');
-    expect([line(), send().dataset['tip']]).toEqual(['Your next message restarts this session with Accept edits permissions. The session\'s background work (1 shell) will end.Undo', 'Send and restart this session']);
+    expect([line(), send().dataset['tip']]).toEqual(['When you send a message, Volant Code will restart this session with Accept edits permissions. The session\'s background work (1 shell) will end.Undo', 'Send and restart this session']);
     act(() => send().click());
     await flush();
     expect(sends()[2]).toMatchObject({ text: 'Something else.\n\nPush it.', choice: { permissionMode: 'acceptEdits' }, endsBackgroundWork: true });
@@ -471,7 +471,7 @@ describe('the composer', () => {
     await words;
     // The words were never in the box: they come back to it with why, and Send sends the box with the change, then empties it.
     expect([box.value, error()]).toEqual(['Ship it.', 'Claude refused the mode.']);
-    expect(host.querySelector('.composer-ahead')?.textContent).toBe('Your next message switches this session to Accept edits permissions.Undo');
+    expect(host.querySelector('.composer-ahead')?.textContent).toBe('When you send a message, Volant Code will switch this session to Accept edits permissions.Undo');
     act(() => send().click());
     await flush();
     expect(sends()[1]).toMatchObject({ text: 'Ship it.', dictated: true, choice: { permissionMode: 'acceptEdits' } });
@@ -507,7 +507,7 @@ describe('the composer', () => {
     await click('[data-action="model-picker"]');
     await click('[data-action="permission-menu"]');
     await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
-    expect(host.querySelector('.composer-ahead')?.textContent).toBe('Your next message switches this session to Accept edits permissions.Undo');
+    expect(host.querySelector('.composer-ahead')?.textContent).toBe('When you send a message, Volant Code will switch this session to Accept edits permissions.Undo');
     expect(send().disabled).toBe(true);
     type('Go on.');
     expect(send().disabled).toBe(false);
@@ -537,13 +537,13 @@ describe('the composer', () => {
 
     await flush();
     await holdCodex();
-    expect([line(), host.querySelector('.mp-chip-field.mp-held .mp-closed-text')?.textContent, host.querySelector('.mp-chip-field .mp-bypass') !== null]).toEqual(['Sending continues in a new Codex session, with a summary of this one.Undo', 'GPT A', true]);
+    expect([line(), host.querySelector('.mp-chip-field.mp-held .mp-closed-text')?.textContent, host.querySelector('.mp-chip-field .mp-bypass') !== null]).toEqual(['When you confirm, Volant Code will start a new Codex session, which can read the messages and tool calls of this work item\'s earlier sessions.Undo', 'GPT A', true]);
     // The session's own harness drops the handoff, as what runs there is the choice again.
     await click('.mp-rail [data-harness="claude"]');
     expect([line(), host.querySelector('.mp-held')]).toEqual([null, null]);
     await click('.mp-rail [data-harness="codex"]');
     await click('[data-action="model-picker"]');
-    expect(line()).toBe('Sending continues in a new Codex session, with a summary of this one.Undo');
+    expect(line()).toBe('When you confirm, Volant Code will start a new Codex session, which can read the messages and tool calls of this work item\'s earlier sessions.Undo');
     expect([send().dataset['tip'], send().getAttribute('aria-label'), send().disabled]).toEqual(['Continue in a new Codex session', 'Continue in a new Codex session', false]);
     await click('[data-action="held-undo"]');
     expect([line(), host.querySelector('.mp-held')]).toEqual([null, null]);
@@ -641,7 +641,7 @@ describe('the composer', () => {
     expect(send().disabled).toBe(true);
     asked('handoff-preview')[1]!.answer(previewOf('r2'));
     await flush();
-    expect([line(), send().disabled, error()]).toEqual(['Sending continues in a new Codex session, with a summary of this one.Undo', false, 'The conversation changed since its preview.']);
+    expect([line(), send().disabled, error()]).toEqual(['When you confirm, Volant Code will start a new Codex session, which can read the messages and tool calls of this work item\'s earlier sessions.Undo', false, 'The conversation changed since its preview.']);
     type('Carry on, edited.');
     act(() => send().click());
     await flush();
@@ -1870,9 +1870,9 @@ describe('New session in this work item…', () => {
     // The shown session's harness, inherited.
     expect(draftPosts().at(-1)?.body).toMatchObject({ scopeGen: 3, harness: 'claude', text: 'Why did it fail?' });
     expect(draftPosts().at(-1)?.body).not.toHaveProperty('workItemId');
-    pending.shift()!.fail(409, 'A session of this work item is in a turn.');
+    pending.shift()!.fail(409, 'The turn of a session of this work item is still running.');
     await flush();
-    expect(error()).toBe('A session of this work item is in a turn.');
+    expect(error()).toBe('The turn of a session of this work item is still running.');
     expect(drafting()).toBe(true);
     expect(row()).toBeNull();
     expect(input.value).toBe('Why did it fail?');

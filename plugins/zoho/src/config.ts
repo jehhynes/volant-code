@@ -27,7 +27,7 @@ export interface ZohoConfig {
 export const ZOHO_FIELDS: readonly Field[] = [
   { key: 'orgId', label: 'Organization ID', type: 'text' },
   { key: 'agentId', label: 'Agent ID', type: 'text', help: 'Your Zoho agent ID.' },
-  { key: 'tokenCommand', label: 'Token command', type: 'text', help: 'Prints a Desk access token. Runs in Git Bash.' },
+  { key: 'tokenCommand', label: 'Token command', type: 'text', help: 'A command that prints a Desk access token. Volant Code runs the command in Bash, which is Git Bash on Windows.' },
   { key: 'scopeField', label: 'Scope field', type: 'text', help: 'The custom field whose value puts an Open ticket in scope.' },
   { key: 'scopeValue', label: 'Scope value', type: 'text', help: 'The value that puts a ticket in scope.' },
   { key: 'poolTeams', label: 'Pool teams', type: 'list', help: 'One per line. A ticket assigned to a member of one of these teams stays in the pool.' },
@@ -36,7 +36,7 @@ export const ZOHO_FIELDS: readonly Field[] = [
   { key: 'contextFields', label: 'Context fields', type: 'list', help: 'One per line. Custom fields that triage reads. Leave empty to use the scope field.', advanced: true },
   { key: 'historyFields', label: 'History fields', type: 'list', help: 'One per line. History fields whose changes triage reads.', default: ['Status', 'Case Owner', 'Team'], advanced: true },
   { key: 'apiBase', label: 'API base', type: 'text', default: 'https://desk.zoho.com/api/v1', advanced: true },
-  { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'The most pages of tickets that a source check reads. If the search finds more pages, the source check fails.', default: 20, advanced: true },
+  { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'The maximum number of pages of tickets that a source check reads. If the search finds more pages, the source check fails.', default: 20, advanced: true },
 ];
 
 const KEYS = new Set(ZOHO_FIELDS.map((field) => field.key));

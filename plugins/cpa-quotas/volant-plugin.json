@@ -2,7 +2,7 @@
   "id": "cpa-quotas",
   "name": "CLI Proxy API quotas",
   "version": "0.0.0",
-  "description": "Shows on the icon strip how much quota is left on each subscription of a local CLI Proxy API.",
+  "description": "Shows on the icon strip how much of each subscription's quota is used, from a local CLI Proxy API.",
   "icon": { "codicon": "pie-chart" },
   "server": "server.mjs",
   "page": "page.mjs",

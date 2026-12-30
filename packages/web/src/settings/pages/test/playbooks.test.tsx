@@ -175,7 +175,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Review', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Review', 'Worktree', 'Playbook', 'Approve publishes', 'Review before done', 'Approve in a new session', 'Model and harness', 'Permission mode', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Review', 'Worktree', 'Playbook', 'Show "Approve to send"', 'Review before done', 'Approve in a new session', 'Model and harness', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_review', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends', 'settings-field-reviewBeforeDone', 'settings-field-approveInNewSession']);
@@ -236,7 +236,7 @@ describe('Settings playbooks', () => {
     await settle();
 
     expect(control<HTMLInputElement>('approveInNewSession').checked).toBe(false);
-    expect(host.querySelector('[data-path="approveInNewSession"] .settings-help')?.textContent).toBe('"Approve" runs the review\'s prompt in a new session, which has no memory of the session that reported the review. When off, "Approve" sends the prompt to the session that reported the review, as your next message. Needs "Review".');
+    expect(host.querySelector('[data-path="approveInNewSession"] .settings-help')?.textContent).toBe('When you press "Approve", Volant Code sends the review\'s prompt to a new session, which does not have the earlier conversation. When off, Volant Code sends the prompt to the session that reported the review, as your next message. Needs "Review".');
     host.querySelector<HTMLInputElement>('#settings-field-approveInNewSession')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], approveInNewSession: true });
@@ -441,14 +441,14 @@ describe('Settings playbooks', () => {
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-table thead tr:first-child th')).toEqual(['', 'Start', 'Reports', '']);
-    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Review', 'Approve publishes', 'Review before done', 'Approve in a new session', 'Worktree', 'Playbook', 'Rate priority']);
+    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Review', 'Show "Approve to send"', 'Review before done', 'Approve in a new session', 'Worktree', 'Playbook', 'Rate priority']);
 
     const row = (name: string) => host.querySelector(`tbody[data-playbook="${name}"]`)!;
-    const box = (name: string, label: string) => row(name).querySelector<HTMLInputElement>(`input[aria-label$=": ${label}"]`);
+    const box = (name: string, label: string) => [...row(name).querySelectorAll<HTMLInputElement>('input')].find((input) => input.getAttribute('aria-label')?.endsWith(`: ${label}`)) ?? null;
 
     expect(box('dev:triage', 'Auto-start')).toBeNull();
     expect(box('dev:build', 'Rate priority')).toBeNull();
-    expect(box('dev:build', 'Approve publishes')!.checked).toBe(true);
+    expect(box('dev:build', 'Show "Approve to send"')!.checked).toBe(true);
     expect([box('dev:build', 'Review before done')!.checked, box('dev:build', 'Review before done')!.disabled]).toEqual([false, false]);
     box('dev:build', 'Review before done')!.click();
     await settle();
@@ -460,8 +460,8 @@ describe('Settings playbooks', () => {
 
     box('dev:build', 'Review')!.click();
     await settle();
-    expect(box('dev:build', 'Approve publishes')!.checked).toBe(false);
-    expect(box('dev:build', 'Approve publishes')!.disabled).toBe(true);
+    expect(box('dev:build', 'Show "Approve to send"')!.checked).toBe(false);
+    expect(box('dev:build', 'Show "Approve to send"')!.disabled).toBe(true);
     expect([box('dev:build', 'Review before done')!.checked, box('dev:build', 'Review before done')!.disabled]).toEqual([false, true]);
     expect([box('dev:build', 'Approve in a new session')!.checked, box('dev:build', 'Approve in a new session')!.disabled]).toEqual([false, true]);
     box('dev:build', 'Needs a worktree')!.click();

@@ -210,7 +210,7 @@ describe('the Changes bar in a real browser', () => {
       );
     }, room);
   const QUOTE = 'Quote the selected lines in the message';
-  const DIFF = "Show this file's diff in Changes";
+  const DIFF = "Show this file's diff in \"Changes\"";
   const WRAP = 'Do not wrap long lines';
 
   for (const touch of [false, true]) {

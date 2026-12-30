@@ -544,7 +544,7 @@ describe('History of recorded runs', () => {
     run.send({ type: 'item-session', workItemId: 1, prompt: 'One more thing', afterStop: true });
 
     expect((run.views()[0] as HistoryView).sections[0]!.entries.slice(-3).map((entry) => [entry.category, entry.text])).toEqual([
-      ['you', 'You asked for a new session in this work item, stopping the sessions in a turn first'],
+      ['you', 'You asked for a new session in this work item, and to stop the sessions whose turns were running'],
       ['session', expect.stringContaining('abc12345')],
       ['session', 'Task session starting in D:/git/app'],
     ]);

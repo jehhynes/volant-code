@@ -14,7 +14,7 @@
   "files.head.copyPath.label": "Copy path",
   "files.head.diff.label": "Diff",
   "files.head.diff.tip": "Show this file's diff",
-  "files.head.diffInChanges.tip": "Show this file's diff in Changes",
+  "files.head.diffInChanges.tip": "Show this file's diff in \"Changes\"",
   "files.head.file.label": "File",
   "files.head.preview.label": "Show the preview",
   "files.head.show.label": "Show",

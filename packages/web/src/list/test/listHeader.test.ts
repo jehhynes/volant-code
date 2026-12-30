@@ -460,7 +460,7 @@ describe('the list header', () => {
     // Work of the hidden source that waits on the operator puts the amber dot on the button, and none on the line.
     source.emit('list', { groups: [listGroup('blocked', [listRow(2, { source: 'desk', sourceKind: 'zoho', stripe: 'warning' })]), listGroup('progress', [listRow(1, { source: 'gh' })])] });
     await rendered();
-    expect(root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')).toBe('Filter: You have work to review or answer in a hidden source');
+    expect(root.querySelector('.search-toggle:has(.project-waiting)')?.getAttribute('aria-label')).toBe('Filter: A work item in a hidden source needs your attention');
     expect(root.querySelector('.filter-line .project-waiting')).toBeNull();
     await click('[data-action="filter-line-open"]');
     expect(root.querySelector('.source-filter-menu [data-value$=" desk"] .project-waiting')).not.toBeNull();
@@ -1150,7 +1150,7 @@ describe('the list header', () => {
 
   it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet", async () => {
     const { page, source } = start();
-    const confirm = { question: 'Restart open sessions on the installed build?', detail: 'This session is not idle, so the restart will interrupt its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
+    const confirm = { question: 'Restart open sessions on the installed build?', detail: 'Volant Code will interrupt the turn of this session: Issue <8> (gh 108).', action: 'Restart and resume' };
     const older = notice('holder-older:b1', { text: 'The terminal host that runs open sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
     const restart = async () => {
       await click('.notice-bell');

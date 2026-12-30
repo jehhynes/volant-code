@@ -77,7 +77,7 @@ export class HeldResume {
           return t('harness.tryAgain.error', { why });
         }
 
-        this.ports.log(`session ${sessionId}: ${why}, so the next roster read decides whether it runs`, 'warn');
+        this.ports.log(`session ${sessionId}: ${why}, so Volant Code will check whether it runs the next time it lists the sessions`, 'warn');
         this.ports.send({ type: 'resumed', sessionId, launchId: spawning.launchId, confirmed: false });
 
         return t('harness.mayStillStart.error', { why });
@@ -262,7 +262,7 @@ export class HeldResume {
     if (resumed.unconfirmed === undefined) {
       this.ports.log(`session ${sessionId} resumed in the terminal host`);
     } else {
-      this.ports.log(`session ${sessionId} resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: ${resumed.unconfirmed}`, 'warn');
+      this.ports.log(`session ${sessionId}: the terminal host did not confirm that the session resumed, so Volant Code will check whether it runs the next time it lists the sessions: ${resumed.unconfirmed}`, 'warn');
     }
 
     this.ports.guard(sessionId, null);

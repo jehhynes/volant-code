@@ -172,8 +172,8 @@ export class IntentGroups {
       if (before !== null && !before.has(workItemId) && groupChanges && folder !== null) {
         void bases(workItemId, folder)
           .then((read) => this.group(workItemId, folder, read, true))
-          .then((failed) => failed === null || this.deps.log(`grouping by intent on entry into Ready for review did not start: ${failed.error}`, 'warn'))
-          .catch((error: unknown) => this.deps.log(`grouping by intent on entry into Ready for review did not start: ${error instanceof Error ? error.message : String(error)}`, 'warn'));
+          .then((failed) => failed === null || this.deps.log(`could not group the changes by intent when the work item became "Ready for review": ${failed.error}`, 'warn'))
+          .catch((error: unknown) => this.deps.log(`could not group the changes by intent when the work item became "Ready for review": ${error instanceof Error ? error.message : String(error)}`, 'warn'));
       }
     }
   }

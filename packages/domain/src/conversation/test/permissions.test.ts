@@ -42,7 +42,7 @@ describe('answerRefusal', () => {
 describe('endNote', () => {
   it('says how each request ended, by whom where the evidence names them', () => {
     expect(endNote(request, { how: 'answered', kind: 'allow-once', from: 'Phone' })).toBe('You allowed Bash: `npm test` (from Phone).');
-    expect(endNote(request, { how: 'answered', kind: 'allow-always', from: 'Desktop' })).toBe('You always allowed Bash: `npm test` (from Desktop).');
+    expect(endNote(request, { how: 'answered', kind: 'allow-always', from: 'Desktop' })).toBe('You allowed Bash: `npm test` and later matching requests (from Desktop).');
     expect(endNote(request, { how: 'answered', kind: 'deny', from: 'Desktop' })).toBe('You denied Bash: `npm test` (from Desktop).');
     expect(endNote(request, { how: 'answered-elsewhere', where: 'the Console' })).toBe('Answered in the Console: Bash: `npm test`.');
     expect(endNote(request, { how: 'result' })).toBe('Bash: `npm test` returned a result, but Volant Code did not send an answer to the request.');

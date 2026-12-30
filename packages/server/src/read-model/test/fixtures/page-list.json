@@ -2059,7 +2059,7 @@
         "label": "Restart and resume",
         "confirm": {
           "question": "Restart open sessions on the installed build?",
-          "detail": "The restart will stop the open session and resume it on the installed build. This session is not idle, so the restart will interrupt its turn: Issue <15> (gh 115). 1 other open session will end and not resume.",
+          "detail": "Volant Code will stop the open session and try to resume it on the installed build. Volant Code will interrupt the turn of this session: Issue <15> (gh 115). 1 other open session will end and not resume.",
           "action": "Restart and resume"
         }
       }

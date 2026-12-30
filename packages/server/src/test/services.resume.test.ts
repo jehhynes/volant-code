@@ -587,7 +587,7 @@ describe('Code Mode sessions', () => {
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
-      expect(context.logs).toContain('session s1 resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.');
+      expect(context.logs).toContain('session s1: the terminal host did not confirm that the session resumed, so Volant Code will check whether it runs the next time it lists the sessions: The terminal host did not answer the request (spawn) within 20 seconds. The terminal host may still have done what was asked.');
       context.services.stop();
     });
 
@@ -688,7 +688,7 @@ describe('Code Mode sessions', () => {
       expect(await resumeOf(context, 's1')).toEqual('Volant Code could not confirm within 0.005 seconds that the session resumed. The session may still start. Try again in a moment.');
       // Recorded as uncertain: held again under the launch stored before the spawn, for the next roster read to decide.
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
-      expect(context.logs).toContain('session s1: Volant Code could not confirm within 0.005 seconds that the session resumed, so the next roster read decides whether it runs');
+      expect(context.logs).toContain('session s1: Volant Code could not confirm within 0.005 seconds that the session resumed, so Volant Code will check whether it runs the next time it lists the sessions');
       expect(context.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await vi.waitFor(() => expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' }));
       spawn.resolve();

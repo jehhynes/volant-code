@@ -44,7 +44,7 @@ describe("a message Volant Code holds for the operator's Allow, on the page", ()
     // A new view of the session, as the stream sends it after the session's message is held: no reload.
     source.emit('session', { session: session({ permissions: [harnessCard], serverRequests: [request] }) });
     await rendered();
-    expect(titles()).toEqual(['The session asks to use Bash', 'Let this work item message sessions on laptop?']);
+    expect(titles()).toEqual(['The session asks to use Bash', 'Let sessions of this work item message sessions on laptop?']);
 
     root.querySelector<HTMLButtonElement>('[data-key="permission-message-approval:7"] button[data-decision="deny"]')!.click();
     await rendered();

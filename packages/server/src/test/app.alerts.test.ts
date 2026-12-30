@@ -139,7 +139,7 @@ describe('createServerApp', () => {
     // The holder's build b is not the installed one, so a restart starts; it ends the holder, whose installed build is incomplete here.
     expect(await postToServer({ ...record, token: 'wrong' }, '/holder/restart', {}, 5000)).toMatchObject({ status: 401 });
     // A confirmation the view no longer asks is refused, so no session is interrupted unnamed.
-    expect(await postToServer(record, '/holder/restart', { detail: 'Restarting stops the open session.' }, 5000)).toMatchObject({ status: 409, error: 'The open sessions changed since you were asked. Press "Restart and resume" again to see the sessions.' });
+    expect(await postToServer(record, '/holder/restart', { detail: 'Restarting stops the open session.' }, 5000)).toMatchObject({ status: 409, error: 'The open sessions changed while this dialog was open. Read the updated list, then press "Restart and resume" only if you still want to restart them.' });
     expect(lock).toBe(true);
     expect(await postToServer(record, '/holder/restart', { detail: 'No open session is running.' }, 5000)).toEqual({ status: 200, error: null, body: { started: true } });
     expect(await postToServer(record, '/holder/restart', { detail: 'No open session is running.' }, 5000)).toMatchObject({ status: 409 });
@@ -189,7 +189,7 @@ describe('createServerApp', () => {
     expect(kills).toEqual(['orphan-1']);
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
     // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
-    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the open session.' })).toEqual({ status: 409, body: { error: 'The open sessions changed since you were asked. Press "Restart and resume" again to see the sessions.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the open session.' })).toEqual({ status: 409, body: { error: 'The open sessions changed while this dialog was open. Read the updated list, then press "Restart and resume" only if you still want to restart them.' } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No open session is running.' })).toEqual({ status: 200, body: { started: true } });

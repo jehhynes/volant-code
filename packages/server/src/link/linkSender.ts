@@ -664,7 +664,7 @@ export class LinkSender {
       return t('link.noPairing.error', { environment });
     }
 
-    this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} message sessions here`);
+    this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} message sessions on this environment`);
     this.deps.changed();
     return null;
   }
@@ -675,7 +675,7 @@ export class LinkSender {
       return t('link.noPairing.error', { environment });
     }
 
-    this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} start work items here`);
+    this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} start work items on this environment`);
     this.deps.changed();
     return null;
   }
