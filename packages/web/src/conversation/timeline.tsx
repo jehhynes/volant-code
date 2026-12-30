@@ -1,5 +1,6 @@
 // The Agent tab: the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
+import { EmptyPane } from '../shell/emptyState.js';
 import type { PlainKey } from '@volant/shared/language/texts';
 import { Component } from 'preact';
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
@@ -874,7 +875,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
   if (state.session === null) {
     // A not-started work item's Agent tab is the New session screen's stage over its start draft.
-    return state.start == null ? <p class="empty">{t('conversation.timeline.noSession.empty')}</p> : <LaunchStage title={state.start} />;
+    return state.start == null ? <EmptyPane><p class="empty">{t('conversation.timeline.noSession.empty')}</p></EmptyPane> : <LaunchStage title={state.start} />;
   }
 
   const entries = withFinalReplies(timeline(state.items, state.artifacts, shownSpans(state)), state.chapters ?? []);
@@ -1007,7 +1008,11 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       ) : null}
       {state.earlierFailed == null ? null : <p class="notice" role="alert">{state.earlierFailed}</p>}
       {rows.length === 0 && spinner === null ? (
-        state.session.gone === true ? null : <p class="empty">{t('conversation.timeline.noMessages.empty')}</p>
+        state.session.gone === true ? null : (
+          <EmptyPane>
+            <p class="empty">{t('conversation.timeline.noMessages.empty')}</p>
+          </EmptyPane>
+        )
       ) : (
         <ol class="timeline" aria-label={t('conversation.timeline.page.label')}>
           {rows}

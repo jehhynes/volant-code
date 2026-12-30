@@ -286,7 +286,7 @@ describe('the worktree browser', () => {
     await rendered();
     act(() => items()[2]!.click());
     await rendered();
-    await vi.waitFor(() => expect(view().querySelector('.diff-host > .empty')?.textContent).toBe('No file open.'));
+    await vi.waitFor(() => expect(view().querySelector('.diff-host .empty')?.textContent).toBe('No file open.'));
     expect(view().classList.contains('tree-open')).toBe(true);
     expect(label()!.textContent).toBe('spike-cache');
   });

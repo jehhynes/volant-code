@@ -2,6 +2,7 @@
 // its uncommitted files, and the chosen one's Changes and Files, read-only. On a wide page the list takes the work items list's column and the
 // worktree the conversation's place, the list in the drawer while the work items list is unpinned; on a phone the list is a view of its own, and
 // a worktree drills into its own view. Only this module writes its slice.
+import { EmptyPane } from '../shell/emptyState.js';
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { t } from '../language/pageTexts.js';
@@ -543,7 +544,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       ) : null;
 
     if (shown === null) {
-      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">{t('worktrees.noneOpen.empty')}</p>}</div>;
+      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <EmptyPane><p class="empty">{t('worktrees.noneOpen.empty')}</p></EmptyPane>}</div>;
 
       // A worktree asked for but not listed, as one a refresh no longer lists or a failed read of its address, hides the list too: the strip keeps Back.
       return view.selected === null || back === null ? (

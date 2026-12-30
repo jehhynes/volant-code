@@ -1,6 +1,6 @@
 // What the panel shows with no tab open: the logo, with a button for Changes and Files while the work item has them.
 import type { VNode } from 'preact';
-import { VolantMark } from '../shell/emptyState.js';
+import { EmptyPane } from '../shell/emptyState.js';
 import type { TabKind, TabView } from './tabs.js';
 
 /** The buttons' icons, by the tab each opens. */
@@ -11,8 +11,7 @@ function EmptyPanel({ tabs }: { tabs: readonly TabView[] }): VNode {
   const offered = tabs.filter((one) => one.id in ICONS);
 
   return (
-    <div class="empty-pane no-tab">
-      <VolantMark class="empty-mark" />
+    <EmptyPane class="no-tab">
       {offered.length === 0 ? null : (
         <div class="no-tab-buttons">
           {offered.map((one) => (
@@ -23,7 +22,7 @@ function EmptyPanel({ tabs }: { tabs: readonly TabView[] }): VNode {
           ))}
         </div>
       )}
-    </div>
+    </EmptyPane>
   );
 }
 

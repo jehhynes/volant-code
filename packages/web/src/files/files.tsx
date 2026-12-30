@@ -1,6 +1,7 @@
 // The Files tab: the worktree's files as an explorer, modeled on VS Code's, with its text search,
 // beside the file chosen, shown as it is on disk and read again while it shows, so a file the session changes shows its new version. It owns
 // the `files` slice; the tab's component draws it and its controls run the commands below.
+import { EmptyPane } from '../shell/emptyState.js';
 import type { VNode } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { t } from '../language/pageTexts.js';
@@ -289,7 +290,9 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
       drawn={reveal}
       host={() => (
         <div class="diff-host">
-          <p class="empty">{t('files.noneOpen.empty')}</p>
+          <EmptyPane>
+            <p class="empty">{t('files.noneOpen.empty')}</p>
+          </EmptyPane>
         </div>
       )}
     />

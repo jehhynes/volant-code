@@ -1,5 +1,7 @@
-/* The conversation pane with no work item open: its line and the next work item waiting on you, centered in the pane. */
+/* A large area with nothing in it: the logo over what it says or offers, centered. */
 .empty-pane { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-gap-section); min-height: 100%; padding: calc(var(--vc-space) * 6); text-align: center;
+  /* Under a notice, as a session's failure, it takes the room it needs, so the pane does not scroll. */
+  &:not(:first-child) { min-height: 0; }
   & > .empty { margin: 0; font-size: var(--vc-text-notice); }
 }
 .empty-pane-next { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: min(420px, 100%); }
