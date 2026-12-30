@@ -2,6 +2,7 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { ConversationPorts, DeliveryOutcome } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
@@ -584,6 +585,42 @@ describe('AgyConversationAdapter', () => {
         [`${CONVERSATION}:10`, 'ask_question'],
         [`${CONVERSATION}:14`, 'invoke_subagent: Reply with the single word: done'],
       ]);
+      rmSync(t.path);
+      expect(await t.subject.toolCalls(session())).toBeNull();
+    });
+
+    it('gives the calls of the steps it follows with those added since, in step order, and passes the added steps on at the next read', async () => {
+      const t = adapter();
+      const call = (index: number, command: string) => `${JSON.stringify({ step_index: index, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-15T02:08:00Z', content: `Step ${index}.`, tool_calls: [{ name: 'run_command', args: { CommandLine: command } }] })}\n`;
+      const added = async () => (await t.subject.toolCalls(session()))?.slice(3).map((one) => [one.after, one.label]);
+
+      await t.subject.poll([session()]);
+      t.replies.length = 0;
+      appendFileSync(t.path, call(23, 'npm test'));
+      expect(await added()).toEqual([[`${CONVERSATION}:23`, 'run_command: npm test']]);
+      expect(t.replies).toEqual([]);
+
+      // Written after a later step, as by a second writer.
+      appendFileSync(t.path, call(21, 'git status'));
+      expect(await added()).toEqual([[`${CONVERSATION}:21`, 'run_command: git status'], [`${CONVERSATION}:23`, 'run_command: npm test']]);
+
+      await t.subject.poll([session()]);
+      expect(t.replies.slice(-2).map((one) => one.text)).toEqual(['Step 21.', 'Step 23.']);
+    });
+
+    it('gives none of the calls it read before once the transcript is gone, and an error while it cannot be opened', async () => {
+      const t = adapter();
+
+      await t.subject.poll([session()]);
+
+      // As while another process holds the file: only a strict read tells.
+      const read = vi.spyOn(TranscriptFile.prototype, 'read').mockImplementation(async (_scope, { strict = false } = {}) => {
+        if (strict) throw new Error('EBUSY: resource busy or locked');
+      });
+
+      await expect(t.subject.toolCalls(session())).rejects.toThrow('EBUSY: resource busy or locked');
+      read.mockRestore();
+
       rmSync(t.path);
       expect(await t.subject.toolCalls(session())).toBeNull();
     });

@@ -282,7 +282,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
   /** The session's tool calls, read from its transcript; null once the transcript is gone. */
   async toolCalls(session: Session): Promise<RecordCall[] | null> {
-    const steps = this.#steps(session);
+    const steps = await this.#steps(session);
 
     return steps === null ? null : stepCalls(session.nativeSessionId!, steps);
   }
@@ -290,7 +290,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
   /** The session's messages and replies, read from its transcript; null once the transcript is gone. */
   async record(session: Session): Promise<RecordItem[] | null> {
     return (
-      this.#steps(session)?.flatMap((step): RecordItem[] => {
+      (await this.#steps(session))?.flatMap((step): RecordItem[] => {
         const item = stepItem(step);
         const own = { nativeId: stepId(session.nativeSessionId!, step.index), at: step.at };
 
@@ -305,11 +305,26 @@ export class AgyConversationAdapter implements ConversationAdapter {
     return path !== null && transcriptGone(path, brainFolder(this.deps.home));
   }
 
-  /** Every step of the session's transcript; null once the transcript is gone, and throws when it cannot be read now. */
-  #steps(session: Session): Step[] | null {
+  /**
+   * Every step of the session's transcript, by reading what was added when the adapter follows it; null once the transcript is gone, and throws
+   * when it cannot be read now, so steps read before never stand for the whole. The next `#read` passes on what this one added.
+   */
+  async #steps(session: Session): Promise<Step[] | null> {
     const path = this.#path(session);
 
     if (path === null || session.nativeSessionId === null) return null;
+
+    const kept = this.#reads.get(session.id);
+
+    if (kept !== undefined && kept.file.path === path && kept.conversation === session.nativeSessionId) {
+      try {
+        await kept.file.read(kept.cursor, { strict: true });
+        // A strict read passes over a missing file.
+        if (existsSync(path)) return kept.steps;
+      } catch (error) {
+        throw new Error(t('antigravity.transcript.unread.error', { why: (error as Error).message }));
+      }
+    }
 
     const read = readSteps(path);
 
