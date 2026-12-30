@@ -526,7 +526,7 @@ describe('the page in use', () => {
 
       if (width === 1920) {
         // The empty panel: the logo, with no button for what the work item has not.
-        expect(root.querySelector('#detail .no-tab-mark')).not.toBeNull();
+        expect(root.querySelector('#detail .empty-mark')).not.toBeNull();
         expect(root.querySelector('#detail .no-tab button')).toBeNull();
       } else {
         expect(root.querySelector('#head [data-tab="conversation"]')!.getAttribute('aria-selected')).toBe('true');

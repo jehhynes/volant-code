@@ -12,7 +12,7 @@ function EmptyPanel({ tabs }: { tabs: readonly TabView[] }): VNode {
 
   return (
     <div class="empty-pane no-tab">
-      <VolantMark class="no-tab-mark" />
+      <VolantMark class="empty-mark" />
       {offered.length === 0 ? null : (
         <div class="no-tab-buttons">
           {offered.map((one) => (

@@ -242,7 +242,7 @@ describe('a tab in a window of its own', () => {
     expect(selected()).toBe('Console');
     await menu('console', 'tab-close');
     expect(tabs()).toEqual([]);
-    expect(root.querySelector('#detail .no-tab-mark')).not.toBeNull();
+    expect(root.querySelector('#detail .empty-mark')).not.toBeNull();
     expect(root.querySelector('#detail .no-tab button')).toBeNull();
     opened.closed = true;
     await vi.waitFor(() => expect(selected()).toBe(mock.title));
@@ -287,7 +287,7 @@ describe('a tab in a window of its own', () => {
     const source = await start('/page/#w=1', without);
 
     await menu(`artifact:${plan.path}`, 'tab-close');
-    expect(root.querySelector('#detail .no-tab-mark')).not.toBeNull();
+    expect(root.querySelector('#detail .empty-mark')).not.toBeNull();
     source.emit('scope', { scope });
     await vi.waitFor(() => expect(selected()).toMatch(/^Changes/));
   });

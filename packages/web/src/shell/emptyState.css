@@ -4,8 +4,9 @@
 }
 .empty-pane-next { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: min(420px, 100%); }
 .empty-pane-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The panel with no tab open (emptyTab.tsx): the logo, large and faint, over equally wide buttons. */
-.no-tab-mark { width: 132px; height: 132px; margin-block: calc(var(--vc-space) * -6); fill: var(--vc-muted); opacity: 0.3; }
+/* The logo, large and faint, over what an empty pane says or offers. */
+.empty-mark { width: 132px; height: 132px; margin-block: calc(var(--vc-space) * -6); fill: var(--vc-muted); opacity: 0.3; }
+/* The panel with no tab open (emptyTab.tsx): equally wide buttons. */
 .no-tab-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--vc-gap-stack);
   & > .dialog-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--vc-gap-icon); }
 }

@@ -10,12 +10,13 @@ export const VolantMark = ({ class: classes }: { class: string }): VNode => (
 );
 
 /**
- * The conversation pane with no work item open: centered, saying so, and offering the first work item waiting on you in Blocked on you, as F8
+ * The conversation pane with no work item open: centered, the logo over a line that says so, and offering the first work item waiting on you in Blocked on you, as F8
  * would open it; while the page connects, that it connects.
  */
 export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null, open: (workItemId: number) => void): VNode {
   return (
     <div class="empty-pane">
+      <VolantMark class="empty-mark" />
       {connected ? <p class="empty">{t('app.noWorkItem.empty')}</p> : renderConnecting()}
       {connected && next !== null ? (
         <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={t('app.openItem.label', { title: next.title })} onClick={() => open(next.workItemId)}>
