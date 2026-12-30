@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { drawnKeysOf, drawnLinks, keyOf, tableRecords } from '../replyMatching.js';
-import { screenBlocks } from '../../terminal/screenReader.js';
+import { screenBlocks } from '../screenReader.js';
 
 describe('reply matching', () => {
 

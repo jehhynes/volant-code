@@ -4,7 +4,8 @@
  * "● text" with two-space continuation lines; a block counts as finished once something is drawn after it.
  */
 import { endsInOpenTag, isArtifactLine, isDetailsLine, isQuestionsLine, isStateLine, startsArtifactLine, parseReply, stripAside } from '@volant/shared/conversation/replyTags';
-import { drawnKeysOf, keyOf } from '../conversation/replyMatching.js';
+import { drawnKeysOf, keyOf } from './replyMatching.js';
+import type { ScreenRead } from './screen.js';
 
 /** The part of an xterm buffer cell the reader uses. */
 export interface Cell {
@@ -324,6 +325,9 @@ export function screenBlocks(lines: string[], isReplyBullet: (index: number) => 
   return blocks;
 }
 
+/** After a resize, the screen is read again only after this long, and then whatever it shows counts as read. */
+export const RESIZE_SETTLE_MS = 1_000;
+
 /** Publishes a screen copy, or a grown copy in place of the one it grew from (`replaces`), and returns its handle. */
 export type ScreenPush = (text: string, aside: boolean, replaces: number | undefined) => number;
 
@@ -346,6 +350,8 @@ export class ScreenReader {
   #tail: { key: string; id: number | null; at: number; frozen?: boolean } | null = null;
   /** When `unconfirmed` last saw Claude working. */
   #busyAt = 0;
+  #size: string | null = null;
+  #resizedAt: number | null = null;
 
   constructor(
     private readonly push: ScreenPush,
@@ -454,6 +460,32 @@ export class ScreenReader {
     } else {
       this.ids.delete(key);
     }
+  }
+
+  /** Reads a screen; after a resize, nothing for `RESIZE_SETTLE_MS`, and then the screen as already read. */
+  readScreen(screen: ScreenRead): void {
+    const size = `${screen.cols}x${screen.rows}`;
+    const now = this.now();
+
+    if (this.#size !== null && this.#size !== size) {
+      this.#resizedAt = now;
+    }
+
+    this.#size = size;
+
+    const bullet = (index: number): boolean => screen.bullets[index] === true;
+
+    if (this.#resizedAt !== null) {
+      if (now - this.#resizedAt < RESIZE_SETTLE_MS) {
+        return;
+      }
+
+      this.#resizedAt = null;
+      this.skip(screen.lines, bullet);
+      return;
+    }
+
+    this.read(screen.lines, bullet);
   }
 
   read(lines: string[], isReplyBullet: (index: number) => boolean): void {

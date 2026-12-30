@@ -8,9 +8,9 @@ import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { parseReply, stripAside } from '@volant/shared/conversation/replyTags';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
-import { ScreenHold } from './screenHold.js';
-import type { HoldOptions } from './screenHold.js';
-import { drawnKeysOf, keyOf } from './replyMatching.js';
+import { ScreenHold } from '../terminal/screenHold.js';
+import type { HoldOptions } from '../terminal/screenHold.js';
+import { drawnKeysOf, keyOf } from '../terminal/replyMatching.js';
 import { ScreenReader } from '../terminal/screenReader.js';
 import { pasteText } from '../terminal/input.js';
 import type { InputScreen } from '../terminal/input.js';
@@ -41,8 +41,6 @@ export interface SessionConversationDeps {
   platform?: string;
 }
 
-/** After a resize, the screen is read again only after this long, and then whatever it shows counts as read. */
-export const RESIZE_SETTLE_MS = 1_000;
 /** A typed message's transcript entry may carry a time a little before the server's record of its paste. */
 const TYPED_SLACK_MS = 2_000;
 /**
@@ -146,8 +144,6 @@ export class SessionConversation {
   #lastAssistantAt = 0;
   /** Whether the last main-thread line read was Claude Code's retry after an API error. */
   #retrying = false;
-  #screenSize: string | null = null;
-  #resizedAt: number | null = null;
   readonly #seen = new Set<string>();
   /** The transcript file the conversation reads, its cursor there, and the checkpoint past what it read. */
   #file: TranscriptFile | null = null;
@@ -399,36 +395,11 @@ export class SessionConversation {
     return checkpoint;
   }
 
-  /** Reads a screen the holder serialized; after a resize, nothing for `RESIZE_SETTLE_MS`, and then the screen as already read. */
+  /** Reads a screen the holder serialized. */
   readScreen(screen: ScreenRead): void {
-    const size = `${screen.cols}x${screen.rows}`;
-    const now = this.deps.now();
-
-    if (this.#screenSize !== null && this.#screenSize !== size) {
-      this.#resizedAt = now;
-    }
-
-    this.#screenSize = size;
-
-    const bullet = (index: number): boolean => screen.bullets[index] === true;
-
-    if (this.#resizedAt !== null) {
-      if (now - this.#resizedAt < RESIZE_SETTLE_MS) {
-        return;
-      }
-
-      this.#resizedAt = null;
-      this.#reader.skip(screen.lines, bullet);
-      return;
-    }
-
-    this.#reader.read(screen.lines, bullet);
+    this.#reader.readScreen(screen);
   }
 
-  /**
-   * Withdraws screen copies that got no transcript copy in time; `busy` says whether the session is in a turn. A typed message counted as sent
-   * that no transcript line has shown `TYPED_LATE_MS` after its paste, and no queue line either, is `unconfirmed`.
-   */
   /**
    * A note of Volant Code's own in the conversation, such as that a turn was interrupted. With `after`, the UUID of the transcript line it
    * follows, a note heard before the transcript reached that line moves after it once read, so it follows the replies written before it. The
@@ -507,6 +478,10 @@ export class SessionConversation {
   readonly #live = new Map<string, { blocks: string[]; command: string | null }>();
   readonly #shown = new Map<string, string>();
 
+  /**
+   * Withdraws screen copies that got no transcript copy in time; `busy` says whether the session is in a turn. A typed message counted as sent
+   * that no transcript line has shown `TYPED_LATE_MS` after its paste, and no queue line either, is `unconfirmed`.
+   */
   tick(busy: boolean): void {
     for (const handle of this.#reader.unconfirmed(this.#lastAssistantAt, busy)) {
       const id = this.#hold.withdraw(handle);

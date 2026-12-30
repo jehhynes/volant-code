@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CONFIRM_MS, ScreenReader, boxTable, isReplyCell, screenBlocks, unwrap } from '../screenReader.js';
+import { CONFIRM_MS, RESIZE_SETTLE_MS, ScreenReader, boxTable, isReplyCell, screenBlocks, unwrap } from '../screenReader.js';
 import type { Cell } from '../screenReader.js';
 import { parseReply } from '@volant/shared/conversation/replyTags';
 
@@ -156,6 +156,24 @@ describe('ScreenReader', () => {
     screen.sent.add('Alreadysent');
     screen.read(['● Already sent.', '', '> '], all);
     expect(pushed).toEqual([]);
+  });
+
+  it('publishes nothing a resize redraws, while the screen settles and on the first screen after, and then reads new replies', () => {
+    const now = { t: 0 };
+    const { screen, pushed } = reader(now);
+    const show = (cols: number, ...lines: string[]): void => screen.readScreen({ lines: [...lines, '', '> '], bullets: lines.map((line) => line.startsWith('● ')), cols, rows: 24 });
+
+    show(80, '● First reply.');
+    now.t = 100;
+    show(60, '● First reply.', '', '● Garbled while settling.');
+    now.t += RESIZE_SETTLE_MS - 1;
+    show(60, '● First reply.', '', '● Still garbled.');
+    expect(pushed.map((one) => one.text)).toEqual(['First reply.']);
+    now.t += 1;
+    show(60, '● Garbled once settled.');
+    expect(pushed.map((one) => one.text)).toEqual(['First reply.']);
+    show(60, '● Garbled once settled.', '', '● New reply.');
+    expect(pushed.map((one) => one.text)).toEqual(['First reply.', 'New reply.']);
   });
 
   it('withdraws a copy that gets no transcript copy once Claude is idle, and keeps it while Claude works', () => {
