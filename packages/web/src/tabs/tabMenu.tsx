@@ -15,12 +15,14 @@ const DRIFT_PX = 10;
 /** What a tab's menu and a middle click do in the strip that draws them. */
 export interface TabMenuActions {
   /** Closes the tabs, each with a close mark; where that closes the selected tab, `keep` is chosen, or without it a neighbor shows. */
-  close(tabs: readonly TabView[], keep: TabView | null): void;
+  close(ids: readonly string[], keep: TabView | null, focused?: boolean): void;
   /** What opens the tab in a window of its own; null for a tab that has none. */
   openWindow(tab: TabView): (() => void) | null;
   /** Opens a web address in a normal browser tab. */
   browse(url: string): void;
 }
+
+const ids = (tabs: readonly TabView[]): string[] => tabs.map((one) => one.id);
 
 /** The rows of `tab`'s menu, among the strip's `tabs`, those it shows first; a close row that would close nothing is disabled. */
 function Rows({ tab, tabs, actions, close }: { tab: TabView; tabs: readonly TabView[]; actions: TabMenuActions; close: () => void }) {
@@ -40,10 +42,10 @@ function Rows({ tab, tabs, actions, close }: { tab: TabView; tabs: readonly TabV
 
   return (
     <div ref={menu} class="menu glass" role="menu" tabIndex={-1} aria-label={t('tabs.menu.label', { name: tab.label })} onContextMenu={(event) => event.preventDefault()}>
-      {tab.closable ? <MenuRow action="tab-close" icon="close" label={t('common.close.label')} onClick={run(() => actions.close([tab], null))} /> : null}
-      <MenuRow action="tab-close-others" label={t('tabs.menu.closeOthers.label')} disabled={others.length === 0} onClick={run(() => actions.close(others, tab))} />
-      <MenuRow action="tab-close-right" label={t('tabs.menu.closeRight.label')} disabled={right.length === 0} onClick={run(() => actions.close(right, tab))} />
-      <MenuRow action="tab-close-all" label={t('tabs.menu.closeAll.label')} disabled={closable.length === 0} onClick={run(() => actions.close(closable, null))} />
+      {tab.closable ? <MenuRow action="tab-close" icon="close" label={t('common.close.label')} onClick={run(() => actions.close([tab.id], null))} /> : null}
+      <MenuRow action="tab-close-others" label={t('tabs.menu.closeOthers.label')} disabled={others.length === 0} onClick={run(() => actions.close(ids(others), tab))} />
+      <MenuRow action="tab-close-right" label={t('tabs.menu.closeRight.label')} disabled={right.length === 0} onClick={run(() => actions.close(ids(right), tab))} />
+      <MenuRow action="tab-close-all" label={t('tabs.menu.closeAll.label')} disabled={closable.length === 0} onClick={run(() => actions.close(ids(closable), null))} />
       {openWindow === null && web === undefined ? null : <div class="menu-separator" role="separator"></div>}
       {openWindow === null ? null : <MenuRow action="tab-window" icon="link-external" label={t('files.openWindow.label')} onClick={run(openWindow)} />}
       {web === undefined ? null : <MenuRow action="tab-browse" icon="globe" label={t('tabs.browser.open.label')} onClick={run(() => actions.browse(web))} />}
@@ -109,7 +111,7 @@ export function useTabMenu(tabs: readonly TabView[], actions: TabMenuActions, ro
         if (event.button === 1 || press.current?.opened === true) event.preventDefault();
       },
       onAuxClick: (event) => {
-        if (event.button === 1 && tab.closable) actions.close([tab], null);
+        if (event.button === 1 && tab.closable) actions.close([tab.id], null);
       },
       onPointerDown: (event) => {
         release();

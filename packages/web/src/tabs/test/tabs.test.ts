@@ -99,8 +99,8 @@ describe('stripTabs', () => {
     }
   });
 
-  it('gives History, links, artifacts, files and Console a close mark and none to Changes and Files', () => {
-    expect(inputTabs(full, 'narrow').filter(closable).map((tab) => tab.id)).toEqual(ORDER.filter((id) => id !== 'changes' && id !== 'files'));
+  it('gives every tab a close mark but Agent', () => {
+    expect(inputTabs(full, 'narrow').filter(closable).map((tab) => tab.id)).toEqual(ORDER);
   });
 });
 
@@ -167,13 +167,15 @@ describe('the strips drawn from stripTabs', () => {
 });
 
 describe('a closable tab\'s label', () => {
-  it('is short up to five characters, on a link, artifact or file tab alike', () => {
+  it('is short up to five characters, on every kind of tab alike', () => {
     const host = document.createElement('div');
     const named = (n: number, title: string): ArtifactView => ({ ...artifact(n), title });
     const state: Shown = { ...NOTHING, artifacts: [named(1, 'Plans'), named(2, 'Review')] };
 
     mount(host, drawSideSwitch('diff', state, true, { links, openArtifactPath: null, now: 0, files: { tabs: [read, loading], open: null }, changes: newChanges() }, true));
     expect([...host.querySelectorAll('.tab-open > .tab-label')].map((label) => [label.textContent, label.classList.contains('short')])).toEqual([
+      ['Changes', false],
+      ['Files', true],
       ['#1', true],
       ['#2', true],
       ['Review', false],
@@ -191,8 +193,8 @@ describe('fitTabs', () => {
   // Every tab 100 px, a closable one 120 px, More 60 px.
   const fit = (width: number, measured: Record<string, number> = {}): TabFit => ({ width, more: 60, plain: 100, closable: 120, measured });
   const all = ['conversation', ...ORDER];
-  // 3 plain tabs (Agent, Changes, Files) and 9 closable ones (History, two links, three artifacts, two files, Console).
-  const total = 3 * 100 + 9 * 120;
+  // One plain tab, Agent, and 11 closable ones (Changes, Files, History, two links, three artifacts, two files, Console).
+  const total = 100 + 11 * 120;
 
   it('shows every tab when unmeasured or when there is room for all', () => {
     expect(ids2(fitTabs(tabs, UNMEASURED))).toEqual([all, []]);
@@ -203,13 +205,13 @@ describe('fitTabs', () => {
   });
 
   it('keeps the selected tab, Conversation, Changes and History in a narrow strip, then the rest in strip order', () => {
-    // 60 for More, 120 for the selected artifact, 100 each for Agent and Changes, 120 for History, then Files at 100 and the first link at 120: 720.
-    const [shown, hidden] = ids2(fitTabs(tabs, fit(720)));
+    // 60 for More, 120 for the selected artifact, 100 for Agent, 120 each for Changes and History, then Files and the first link at 120: 760.
+    const [shown, hidden] = ids2(fitTabs(tabs, fit(760)));
 
     expect(shown).toEqual(['conversation', 'changes', 'files', 'history', `link:${links[0]!.url}`, 'artifact:chat/a2.md']);
     expect(hidden).toEqual(all.filter((id) => !shown.includes(id)));
     // One pixel short of the link: it and every tab after it go, even one that would fit.
-    expect(ids2(fitTabs(tabs, fit(719)))[0]).toEqual(['conversation', 'changes', 'files', 'history', 'artifact:chat/a2.md']);
+    expect(ids2(fitTabs(tabs, fit(759)))[0]).toEqual(['conversation', 'changes', 'files', 'history', 'artifact:chat/a2.md']);
   });
 
   it('drops History, then Changes, then Conversation when kept tabs do not fit, but never the selected tab', () => {
@@ -224,16 +226,16 @@ describe('fitTabs', () => {
   it('keeps Changes then History next when Conversation is selected', () => {
     const conversation = inputTabs({ ...full, shown: 'conversation' }, 'narrow');
 
-    expect(ids2(fitTabs(conversation, fit(260)))[0]).toEqual(['conversation', 'changes']);
-    expect(ids2(fitTabs(conversation, fit(379)))[0]).toEqual(['conversation', 'changes']);
-    expect(ids2(fitTabs(conversation, fit(380)))[0]).toEqual(['conversation', 'changes', 'history']);
+    expect(ids2(fitTabs(conversation, fit(280)))[0]).toEqual(['conversation', 'changes']);
+    expect(ids2(fitTabs(conversation, fit(399)))[0]).toEqual(['conversation', 'changes']);
+    expect(ids2(fitTabs(conversation, fit(400)))[0]).toEqual(['conversation', 'changes', 'history']);
   });
 
   it('uses a measured tab\'s own width over its kind\'s', () => {
     // The first link measured at 300 px no longer fits where it did at 120.
-    expect(ids2(fitTabs(tabs, fit(720, { [`link:${links[0]!.url}`]: 300 })))[0]).toEqual(['conversation', 'changes', 'files', 'history', 'artifact:chat/a2.md']);
-    // A narrow History measured at 60 px lets the first link in at 660.
-    expect(ids2(fitTabs(tabs, fit(660, { history: 60 })))[0]).toEqual(['conversation', 'changes', 'files', 'history', `link:${links[0]!.url}`, 'artifact:chat/a2.md']);
+    expect(ids2(fitTabs(tabs, fit(760, { [`link:${links[0]!.url}`]: 300 })))[0]).toEqual(['conversation', 'changes', 'files', 'history', 'artifact:chat/a2.md']);
+    // A narrow History measured at 60 px lets the first link in at 700.
+    expect(ids2(fitTabs(tabs, fit(700, { history: 60 })))[0]).toEqual(['conversation', 'changes', 'files', 'history', `link:${links[0]!.url}`, 'artifact:chat/a2.md']);
   });
 });
 
@@ -281,8 +283,8 @@ describe('a kind of tab the strip does not know', () => {
     // Its fit of -1 keeps it before Changes.
     expect([...host.querySelectorAll<HTMLElement>('nav > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['history', 'acme:one']);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu [data-acme]')].map((row) => row.dataset['acme'])).toEqual(['two']);
-    // A tab not measured takes its kind's room: the acme tab and the fixed tabs fit where a closable link does not.
-    expect(fitTabs(inputTabs(full, 'wide', kinds), { ...fit, width: 300, plain: 10, closable: 200 }).shown.map((tab) => tab.id)).toEqual(['changes', 'files', 'history', 'acme:one']);
+    // A tab not measured takes its kind's room: the acme tab fits where a closable one does not.
+    expect(fitTabs(inputTabs(full, 'wide', kinds), { ...fit, width: 300, plain: 10, closable: 200 }).shown.map((tab) => tab.id)).toEqual(['history', 'acme:one']);
     // Its first tab in More gives More the unread dot.
     mount(host, drawSideSwitch('history', state, true, { ...strip, fit: { ...fit, width: 200 } }, true));
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toMatch(/, 1 unread$/);

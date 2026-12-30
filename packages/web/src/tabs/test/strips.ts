@@ -56,7 +56,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
     conversationStrip,
     ...(inputs.changes ? [changesStrip(() => inputs.changesView ?? newChanges(), noop), filesStrip] : []),
     historyStrip({ open: () => inputs.history === true, available: () => inputs.history !== undefined, ask: noop }, noop),
-    linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, at: (url) => url, open: noop, close: noop }),
+    linksStrip({ closed: () => [], links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, at: (url) => url, open: noop, close: noop }),
     artifactsStrip({ fullPath: (artifact) => `/work/${artifact.path}`, artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
     fileStrip(() => inputs.files, { open: noop, close: noop }),
     consoleStrip({ available: () => inputs.console, closed: () => false, close: noop, reopen: noop }),

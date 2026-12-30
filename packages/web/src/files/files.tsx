@@ -18,7 +18,7 @@ import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
-import { fixedTab } from '../tabs/strip.js';
+import { closableTab } from '../tabs/strip.js';
 import { routeWith, whole } from '../shell/route.js';
 import { ownerOfKey } from './repoTarget.js';
 
@@ -298,7 +298,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
 
 /** Files, beside Changes. */
 export const filesStrip: StripKind = {
-  tabs: (context) => [fixedTab('files', t('files.tab.label'), 'files', context, FIT_REST)],
+  tabs: (context) => [closableTab('files', t('files.tab.label'), 'files', context, FIT_REST)],
 };
 
 /**
@@ -319,6 +319,7 @@ export function filesKind(files: FilesTab, follow: () => void, ports: PanePorts)
     pane: { Pane: () => <FilesPane key={ownerOfKey(files.repository.get().for) ?? ''} files={files} ports={ports} />, classes: () => ['diff-pane'] },
     // Opened through its slice's command, which reads its tree the first time.
     select: () => files.openFiles(),
+    showLast: () => files.openFiles(),
     open: (route) => {
       if (route.t !== 'files') return false;
 

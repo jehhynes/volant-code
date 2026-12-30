@@ -14,7 +14,12 @@ export const tabWindowSession = (): string | null => new URLSearchParams(locatio
 /** The address of a tab window that shows the route `hash` names (`routeHash`), of an earlier session of the work item where `sessionId` names one. */
 export const tabWindowUrl = (hash: string, sessionId: string | null): string => `${location.origin}${location.pathname}?${TAB_WINDOW}${sessionId === null ? '' : `=${encodeURIComponent(sessionId)}`}${hash}`;
 
-/** Opens an address in a window of its own, without an opener or referrer; a phone opens a browser tab. */
-export function openWindow(url: string): void {
-  window.open(url, '_blank', `popup,noopener,noreferrer,width=${Math.min(960, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
+/**
+ * Opens an address in a window of its own; a phone opens a browser tab. The page's own address answers its window, by which the page follows it
+ * (tabPlaces.ts), null where the browser opens none; a website gets no opener or referrer and answers null.
+ */
+export function openWindow(url: string): Window | null {
+  const own = new URL(url).origin === location.origin;
+
+  return window.open(url, '_blank', `popup,${own ? '' : 'noopener,noreferrer,'}width=${Math.min(960, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
 }

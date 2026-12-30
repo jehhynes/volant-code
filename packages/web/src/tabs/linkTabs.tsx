@@ -1,5 +1,6 @@
 // The embedded link tabs' kind: a tab per link while the page has them, else the Browser tab, and the
 // Browser pane the extension's frame shows in (iframeBrowser.ts).
+import type { VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
 import type { IframeBrowser } from './iframeBrowser.js';
 import type { FrameLink } from './linkTab.js';
@@ -45,6 +46,8 @@ function LinkTab({ link, selected, icons, input }: { link: FrameLink; selected: 
 /** What the link tabs read: the link tabs while the page has them, the link the Browser pane shows, and whether the Browser tab shows without them. */
 export interface LinksStripInput {
   links(): readonly FrameLink[] | undefined;
+  /** The links whose tabs are closed, which More opens again. */
+  closed(): readonly FrameLink[];
   link(): string | null | undefined;
   browser(): boolean;
   /** The source kinds' declared logos by kind (list.tsx `sourceIcons`). */
@@ -58,7 +61,10 @@ export interface LinksStripInput {
 
 /** The embedded link tabs while the page has them, each with a close mark; else the Browser tab while the strip shows it. */
 export function linksStrip(input: LinksStripInput): StripKind {
+  const linkRow = (link: FrameLink): VNode => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type={t('tabs.browser.link.label')} title={linkTip(link)} onClick={() => input.open(link.url)} />;
+
   return {
+    more: () => input.closed().map((link) => ({ unread: false, leads: true as const, tab: `link:${link.url}`, row: () => linkRow(link) })),
     tabs: (context) => {
       const links = input.links();
 
@@ -81,7 +87,7 @@ export function linksStrip(input: LinksStripInput): StripKind {
           web: input.at(link.url),
           choose: () => input.open(link.url),
           tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
-          row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type={t('tabs.browser.link.label')} title={linkTip(link)} onClick={() => input.open(link.url)} />,
+          row: () => linkRow(link),
         };
       });
     },
@@ -109,7 +115,8 @@ export function linksKind(input: LinksTabInput): TabKind {
   return {
     ...linksStrip(input),
     id: 'browser',
-    shows: () => input.browser(),
+    // Not once every link's tab is closed.
+    shows: () => input.browser() && (input.links()?.length !== 0 || input.closed().length === 0),
     pane: { Pane: input.Pane, classes: () => ['browser-pane'] },
     open: (route) => {
       if (route.t !== 'link') return false;

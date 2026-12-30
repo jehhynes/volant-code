@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { tabChoice } from '../tabChoice.js';
-import type { TabKind } from '../tabs.js';
+import type { TabKind, TabView } from '../tabs.js';
 
 /** A kind named `id` that shows while `shows` holds, with the opening rules `rules` gives it. */
 const kind = (id: string, rules: Partial<TabKind> & { showing?: () => boolean } = {}): TabKind => ({
@@ -18,11 +18,11 @@ const kind = (id: string, rules: Partial<TabKind> & { showing?: () => boolean } 
 const setup = (layout = { wide: true }, opens: { browser?: boolean; history?: boolean; console?: boolean } = {}) => {
   const chat = kind('conversation');
   const history = kind('history', { showing: () => opens.history !== false });
-  const changes = kind('changes', { openAsFallback: () => undefined });
+  const changes = kind('changes', { openAsFallback: () => undefined, tabs: () => [{ id: 'changes', selected: false } as TabView] });
   const browser = kind('browser', { everyLayout: true, opens: () => opens.browser === true, opensFolded: () => opens.browser === true });
   const console = kind('console', { showing: () => opens.console !== false, saved: { reopen: (t) => t === 'console' }, fallback: () => history });
   const kinds = [chat, changes, history, browser, console];
-  const choice = tabChoice({ home: chat, kinds, fallbacks: [history, changes] }, { wide: () => layout.wide }, new Store());
+  const choice = tabChoice({ home: chat, kinds, fallbacks: [history, changes, kind('empty')] }, { wide: () => layout.wide }, new Store());
 
   return { choice, chat, history, changes, browser, console, layout };
 };
@@ -127,7 +127,7 @@ describe('the choice of tabs', () => {
     const { choice, chat, changes } = setup();
     let lapsed = true;
     const plugin = kind('plugin', { everyLayout: true, lapsed: () => lapsed });
-    const withPlugin = tabChoice({ home: chat, kinds: [chat, changes, plugin], fallbacks: [changes] }, { wide: () => true }, new Store());
+    const withPlugin = tabChoice({ home: chat, kinds: [chat, changes, plugin], fallbacks: [changes, kind('empty')] }, { wide: () => true }, new Store());
 
     withPlugin.open(null);
     withPlugin.restore({ side: 'plugin', tab: 'plugin' });

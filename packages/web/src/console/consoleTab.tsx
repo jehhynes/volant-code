@@ -58,7 +58,8 @@ export function consoleKind(input: ConsoleTabInput): TabKind {
       return true;
     },
     route: () => ({ t: 'console' }),
-    // No `show`: a closed tab's neighbor is never the Console, which the operator opens.
+    // No `show`: a closed tab's neighbor is never the Console, which the operator opens, but as the last tab left it shows.
+    showLast: input.choose,
     close: input.hide,
     // Kept for the work item, and shown again while the session still has one and its tab is not closed.
     saved: { reopen: (t) => t === 'console' && input.available() && !input.closed() },

@@ -47,7 +47,7 @@ export interface RepositoryPorts {
   post: Post<Answer>;
   newOp(): string;
   /** Opens a tab of the shown work item in a window of its own (tabWindow.ts). */
-  openTabWindow(tab: Pick<Route, 't' | 'with'>): void;
+  openTabWindow(tab: Pick<Route, 't' | 'with'>): unknown;
   /** Loads the diff viewer's modules; resolves null when they cannot load. */
   loadDiff(): Promise<DiffModule | null>;
   /** Ends the tabs' listeners and their poll with the page. */
@@ -65,7 +65,7 @@ export interface RepositoryOwners {
   /** The work item shown, its folder and scope generation, and its session. */
   session: Pick<SessionSlice, 'scope' | 'session' | 'subscribe'>;
   /** Shows a kind's tab, as the operator's choice, and says which kind's pane the page shows. */
-  tabs: Pick<TabCommands, 'show' | 'showing' | 'asFallback'>;
+  tabs: Pick<TabCommands, 'take' | 'show' | 'showing' | 'asFallback'>;
   /** Quote puts lines at the end of the message being written. */
   composer: Pick<ComposerFeature, 'quote'>;
   /** Whether the browser, Server or Settings covers the work item's tabs. */
@@ -162,6 +162,19 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       return rows === null ? null : { rows, selected: list.selected(), machine: ports.machine?.() ?? null, choose: (path) => void list.choose(path) };
     },
   };
+  /**
+   * Shows Changes or Files where it is, when that is not this page's strip: a window the operator moved it to, or, from a tab window, which shows
+   * its one tab, a window of its own. False when it shows here.
+   */
+  const elsewhere = (id: 'changes' | 'files', route: Pick<Route, 't' | 'with'>): boolean => {
+    if (!inTabWindow()) return owners.tabs.take(id, route);
+
+    ports.openTabWindow(route);
+    return true;
+  };
+  const openDiskFile = (path: string, line: number | null): void => {
+    if (!elsewhere('files', { t: 'files', with: routeWith({ p: path, l: line }) })) files.openDiskFile(path, line);
+  };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
   const changes = changesSlice(store, {
@@ -171,8 +184,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       fallback = false;
       owners.tabs.show(changesTab);
     },
-    // A tab window shows its one tab, so the other opens in a window of its own.
-    openDiskFile: (path, line) => (inTabWindow() ? ports.openTabWindow({ t: 'files', with: routeWith({ p: path, l: line }) }) : files.openDiskFile(path, line)),
+    openDiskFile: (path, line) => openDiskFile(path, line),
     // The work item's server keeps the view's base for every device, which the other pages read again on its event.
     setBase: (base) => {
       const scope = session.scope();
@@ -219,10 +231,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     show: () => owners.tabs.show(filesTab),
     inView: () => document.visibilityState === 'visible' && owners.tabs.showing() === filesTab,
     openDiff: (path, range) => {
-      if (inTabWindow()) {
-        ports.openTabWindow({ t: 'changes', with: routeWith({ f: path, r: rangeStart(range) }) });
-        return;
-      }
+      if (elsewhere('changes', { t: 'changes', with: routeWith({ f: path, r: rangeStart(range) }) })) return;
 
       changes.setRange(range);
       changes.openChanges(path);
@@ -437,7 +446,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       followItem();
     },
     /** Shows a worktree file on disk in the Files tab, at its line, as a link in a Markdown file's preview does. */
-    openDiskFile: (path: string, line: number | null): void => (inTabWindow() ? ports.openTabWindow({ t: 'files', with: routeWith({ p: path, l: line }) }) : files.openDiskFile(path, line)),
+    openDiskFile,
     /**
      * Opens a folder a link named, by its real path, in the Files tab's explorer: a folder of the worktree only, which the explorer lists; any
      * other says so in the toast.

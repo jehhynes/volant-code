@@ -35,6 +35,7 @@ function setup(tabs: Array<{ plugin: string; tab: WorkItemTab; error?: string | 
       subscribe: drawn.subscribe,
     },
     item: () => state.item,
+    take: () => false,
     pick,
     choose,
     chosen: () => state.chosen,
@@ -74,7 +75,7 @@ describe('pluginTabs', () => {
     const { kind, pick } = setup([{ plugin: 'week', tab: tab('Week') }, { plugin: 'notes', tab: tab('Notes', { shows: (item, address) => item.ticket.kind === 'github' && address === HERE.address }) }, { plugin: 'jira', tab: tab('Jira', { shows: (item) => item.ticket.kind === 'jira' }) }]);
     const [week, notes] = kind.tabs(context());
 
-    expect(kind.tabs(context()).map(({ id, selected, closable }) => [id, selected, closable])).toEqual([['plugin:week', false, false], ['plugin:notes', false, false]]);
+    expect(kind.tabs(context()).map(({ id, selected, closable }) => [id, selected, closable])).toEqual([['plugin:week', false, true], ['plugin:notes', false, true]]);
 
     const root = document.createElement('div');
 

@@ -155,6 +155,9 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
 
     for (const one of set.open) if (frameUrl(one.url)) links = withLink(links, frameLink(linkKinds, one.url, one.name));
 
+    // A closed one keeps its row in More, by its address, as the set keeps no name for it.
+    for (const url of set.closed) if (frameUrl(url)) links = withLink(links, frameLink(linkKinds, url, ''));
+
     const closed = new Set(set.closed);
 
     for (const one of set.open) closed.delete(one.url);
@@ -177,6 +180,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     tabs: (): readonly FrameLink[] => openTabs(followed()),
     /** The link tab selected; empty for none. */
     selected: (): string => followed().selected,
+    /** The followed row's links whose tabs are closed. */
+    closedLinks: (): readonly FrameLink[] => followed().links.filter((link) => followed().closed.has(link.url)),
     /** Where link tab `url`'s frame is now; null before the extension's host says. */
     location: (url: string): FrameLocation | null => followed().locations.get(url) ?? null,
     /** The page zoom of the site at `url`. */

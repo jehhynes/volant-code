@@ -38,6 +38,8 @@ export interface TabStripOptions extends TabMenuActions {
   kinds: readonly StripKind[];
   /** What a fixed tab's press does (`PaneContext.pick`). */
   pick(id: string): void;
+  /** Which tabs are not in the strip (tabPlaces.ts), each a row of More; none when left out. */
+  out?(id: string): boolean;
 }
 
 /** The attribute that names a fixed tab: `data-side` in the column's strip, `data-tab` in the conversation's. */
@@ -63,42 +65,48 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
 }
 
 /**
- * A fixed tab with a close mark, as an artifact's, named by its kind's id: closing runs `closeTab` with whether the tab held the focus. It is
- * closed and listed in More by its kind (`StripKind.more`).
+ * A tab's button (`open`) with a close mark beside it in one cell, so each takes the keyboard on its own; `name` names the cell's class and the
+ * mark's action, and `close` runs with whether the cell held the focus.
  */
-export function closableTab(tab: string, label: string, icon: string, context: PaneContext, fit: number, closeTab: (focused: boolean) => void): TabView {
+export function withClose(open: VNode<{ class?: string }>, name: string, label: string, selected: boolean, close: (focused: boolean) => void): VNode {
+  return (
+    <span class={`tab ${name}-tab${selected ? ' selected' : ''}`} role="presentation">
+      {open}
+      <button
+        class="tab-close"
+        type="button"
+        data-action={`close-${name}`}
+        aria-label={t('common.closeItem.label', { name: label })}
+        data-tip={t('common.close.label')}
+        tabindex={selected ? 0 : -1}
+        onClick={(event) => close(event.currentTarget.parentElement?.contains(document.activeElement) === true)}
+      >
+        <span class="codicon codicon-close" aria-hidden="true"></span>
+      </button>
+    </span>
+  );
+}
+
+/** A fixed tab with a close mark, named by its kind's id: `closeTab`, else the strip's own close (`PaneContext.close`), closes it. */
+export function closableTab(tab: string, label: string, icon: string, context: PaneContext, fit: number, closeTab = (focused: boolean): void => context.close?.(tab, focused)): TabView {
   const attr = fixedAttr(context.layout);
-  const selected = context.shown === tab;
+  const fixed = fixedTab(tab, label, icon, context, fit);
+  const { selected } = fixed;
 
   return {
-    id: tab,
-    fit,
-    selected,
-    unread: false,
+    ...fixed,
     closable: true,
-    subject: '',
-    label,
-    choose: () => context.pick(tab),
-    tab: () => (
-      <span class={`tab ${tab}-tab${selected ? ' selected' : ''}`} role="presentation">
+    tab: () =>
+      withClose(
         <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={label}>
           <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
           <TabLabel label={label} />
-        </button>
-        <button
-          class="tab-close"
-          type="button"
-          data-action={`close-${tab}`}
-          aria-label={t('common.closeItem.label', { name: label })}
-          data-tip={t('common.close.label')}
-          tabindex={selected ? 0 : -1}
-          onClick={(event) => closeTab(event.currentTarget.closest(`.${tab}-tab`)?.contains(document.activeElement) === true)}
-        >
-          <span class="codicon codicon-close" aria-hidden="true"></span>
-        </button>
-      </span>
-    ),
-    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} onClick={() => context.pick(tab)} />,
+        </button>,
+        tab,
+        label,
+        selected,
+        closeTab,
+      ),
   };
 }
 
@@ -179,7 +187,8 @@ const fixedFit = (fit: TabFit): Readable<TabFit> => ({ get: () => fit, subscribe
 function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOptions }) {
   const given = strip.fit ?? UNMEASURED;
   const fit = useSlice('get' in given ? given : fixedFit(given));
-  const tabs = stripTabs(context, strip.kinds);
+  const everyTab = stripTabs(context, strip.kinds);
+  const tabs = everyTab.filter((tab) => strip.out?.(tab.id) !== true);
   // A new version or announcement moves an artifact's tab to the front (`byChange`); a browser without `moveBefore` drops the focus of a tab
   // moved, so it goes back to it.
   const focused = useRef<Element | null>(null);
@@ -194,11 +203,13 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
   });
   const all = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
   const rows = all.filter((one) => one.leads !== true);
-  const { shown: fitted, hidden } = fitTabs(tabs, fit, all.length > 0);
+  // A tab not in the strip that no kind's row stands for.
+  const out = everyTab.filter((tab) => !tabs.includes(tab) && !all.some((one) => one.tab === tab.id));
+  const { shown: fitted, hidden } = fitTabs(tabs, fit, all.length + out.length > 0);
   // Close to the right follows what the strip shows: the tabs in it, then those in More.
   const menu = useTabMenu([...fitted, ...hidden], strip, strip.row);
   const owned = new Set(all.flatMap((one) => (one.tab === undefined ? [] : [one.tab])));
-  const others: Listed[] = [...hidden.filter((tab) => !owned.has(tab.id)), ...all.filter((one) => one.leads === true)];
+  const others: Listed[] = [...hidden.filter((tab) => !owned.has(tab.id)), ...out, ...all.filter((one) => one.leads === true)];
 
   // Each drawn tab names its id (`data-id`), by which the page measures it (`fitting`).
   return (
@@ -212,7 +223,7 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
 
 /** A strip's tabs and More, drawn into its `nav`, with the tab of the kind `shown` names (`TabKind.id`) selected. */
 export function stripContent(layout: StripLayout, shown: string, strip: TabStripOptions): VNode {
-  return <StripTabs context={{ shown, layout, pick: strip.pick }} strip={strip} />;
+  return <StripTabs context={{ shown, layout, pick: strip.pick, close: (id, focused) => strip.close([id], null, focused) }} strip={strip} />;
 }
 
 /** Left and Right, Home and End move between a strip's tabs, as in a tab list; Enter or Space then chooses one. */

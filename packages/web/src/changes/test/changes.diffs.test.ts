@@ -342,7 +342,7 @@ describe('the Changes list', () => {
     expect([...root.querySelectorAll('.changes-tab .tab-label')].map((one) => one.textContent)).toEqual(['Changes']);
     expect(root.querySelector('.changes-tab .codicon + .unread-dot + .tab-label')).not.toBeNull();
     expect(root.querySelector('.changes-tab')!.getAttribute('aria-label')).toBe('Changes, 1 of 3 files viewed');
-    expect(root.querySelector('.changes-tab')!.classList.contains('selected')).toBe(true);
+    expect(root.querySelector('.diff-tab')!.classList.contains('selected')).toBe(true);
     expect(changesMounts).toHaveLength(1);
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'src/new.ts', 'logo.png']);
     expect(changesMounts[0]!.scrolls).toEqual(['src/new.ts']);
@@ -391,7 +391,7 @@ describe('the Changes list', () => {
     await flush();
     await flush();
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
-    expect(root.querySelector('.changes-tab')!.classList.contains('selected')).toBe(true);
+    expect(root.querySelector('.diff-tab')!.classList.contains('selected')).toBe(true);
     expect(changesMounts).toHaveLength(2);
     expect(listGets()).toHaveLength(reads);
   });

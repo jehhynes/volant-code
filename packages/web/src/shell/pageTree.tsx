@@ -50,7 +50,7 @@ import { renderMaximize, renderSideSwitch, renderTabs } from '../tabs/strip.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import { stripTabs } from '../tabs/tabs.js';
-import type { Route } from './route.js';
+import type { TabPlaces } from '../tabs/tabPlaces.js';
 import { inTabWindow } from './tabWindow.js';
 import type { FittingSlice, TabKind, TabView } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
@@ -122,7 +122,7 @@ export interface PageTreeOwners {
   readonly choice: Pick<TabChoice, 'home' | 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
-  readonly tabs: Pick<TabCommands, 'pickNamed' | 'closeTabs' | 'routeOf'>;
+  readonly tabs: Pick<TabCommands, 'pickNamed' | 'closeTabs' | 'routeOf' | 'toWindow' | 'out'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly stopping: SessionStop;
@@ -150,9 +150,9 @@ export interface PageTreeOwners {
   /** The plugins' page modules: an app's view, and the gauge on the icon strip, Server's load line and its picker's notes. */
   readonly plugins: PluginPages;
   /** The shown work item's subagents: the dropdown's lists and the subagent shown in its session's place. */
-  /** Opens an address, or a tab of the shown work item, in a window of its own (tabWindow.ts). */
-  openOwnWindow(url: string): void;
-  openTabWindow(tab: Pick<Route, 't' | 'with'>): void;
+  /** Opens an address in a window of its own (tabWindow.ts). */
+  openOwnWindow(url: string): unknown;
+  readonly places: Pick<TabPlaces, 'say'>;
   readonly subagents: Pick<Subagents, 'capable' | 'get' | 'shown' | 'readLists' | 'choose' | 'close' | 'back' | 'retry' | 'navigated'>;
 }
 
@@ -379,16 +379,15 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const siteWindow = (tab: TabView): (() => void) | null => {
     const { web } = tab;
 
-    return web === undefined ? null : () => owners.openOwnWindow(web);
+    return web === undefined ? null : () => void owners.openOwnWindow(web);
   };
   const tabWindow = (tab: TabView): (() => void) | null => {
-    const route = tabs.routeOf(tab.id);
-
-    return siteWindow(tab) ?? (route === null ? null : () => owners.openTabWindow(route));
+    return siteWindow(tab) ?? (tabs.routeOf(tab.id) === null ? null : () => tabs.toWindow(tab.id));
   };
-  /** Titles a tab window by its tab and work item. */
-  const WindowTitle = ({ title }: { title: string }): null => {
+  /** Titles a tab window by its tab and work item, and says which tab it is to the page that opened it. */
+  const WindowTitle = ({ title, id, at }: { title: string; id: string; at: string }): null => {
     useLayoutEffect(() => void (document.title = title), [title]);
+    useLayoutEffect(() => owners.places.say(id), [id, at]);
     return null;
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
@@ -489,7 +488,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       );
     }
 
-    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed, close: (closing: readonly TabView[], keep: TabView | null) => tabs.closeTabs(closing.map((one) => one.id), keep), browse: owners.links.external, openWindow: tabWindow };
+    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed, out: tabs.out, close: tabs.closeTabs, browse: owners.links.external, openWindow: tabWindow };
 
     // A session of the work item opening: the head names it at once, and the placeholder takes the conversation's place alone.
     const { earlier: _shown, ...current } = scope;
@@ -501,7 +500,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     const tab = inTabWindow() ? stripTabs({ shown: choice.side().id, layout: 'wide', pick: tabs.pickNamed }, kinds).find((one) => one.selected) : undefined;
 
     return [
-      tab === undefined ? null : h(WindowTitle, { title: `${tab.label} · ${scope.title}` }),
+      tab === undefined ? null : h(WindowTitle, { title: `${tab.label} · ${scope.title}`, id: tab.id, at: `${scope.workItemId ?? ''} ${scope.sessionId ?? ''}` }),
       ...tree(
         [headControls(barFrame(renderHeader({ ...headed, header: listed.shownHeader(), row: listed.row(), dot, subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(main.id, strip)],
         renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),

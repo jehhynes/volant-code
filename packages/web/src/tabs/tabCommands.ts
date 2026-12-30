@@ -17,6 +17,7 @@ import { listeners } from '../shell/listeners.js';
 import type { Store } from '../shell/store.js';
 import type { Pool } from './linksFeature.js';
 import { tabChoice } from './tabChoice.js';
+import type { TabPlaces, TabWindow } from './tabPlaces.js';
 import type { TabChoice, TabKindSet } from './tabChoice.js';
 import { stripTabs } from './tabs.js';
 import type { TabKind, TabView } from './tabs.js';
@@ -42,6 +43,12 @@ export interface TabPorts {
   readonly detailHead: HTMLElement;
   /** Focuses the element `find` gives once the page has drawn its pending change. */
   focusAfterDraw(find: () => HTMLElement | null): void;
+  /** Which tabs are not in the strip. */
+  readonly places: Pick<TabPlaces, 'out' | 'close' | 'move' | 'take' | 'onReturn'>;
+  /** Opens a tab of the shown work item in a window of its own; null where the browser gives none. */
+  openTabWindow(tab: Pick<Route, 't' | 'with'>): TabWindow | null;
+  /** The address's hash for a tab of the shown work item. */
+  hashOf(tab: Pick<Route, 't' | 'with'>): string;
 }
 
 /**
@@ -56,7 +63,7 @@ export interface TabOwners {
 }
 
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
-export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw }: TabPorts, { layout, session, selection, parts }: TabOwners) {
+export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw, places, openTabWindow, hashOf }: TabPorts, { layout, session, selection, parts }: TabOwners) {
   const slice = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
   /** What runs after each change of the tab choice (`subscribeChoice`), which owners built before the tab kinds subscribe to. */
   const choosing = listeners<[]>();
@@ -81,9 +88,14 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
   const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
   /** Gives a kind's tab the focus once drawn. */
   const focusTab = (kind: TabKind): void => focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
+  /** The work item's tabs: those in the strip shown, or with `every` those out of it too. */
+  const tabsNow = (every = false) =>
+    stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed, close: (id, focused) => closeTab(id, focused) }, kinds().kinds).filter((one) => every || !places.out(one.id));
+  /** The operator chooses a tab: true when it is in a window, which comes forward, showing `tab` when given (`TabPlaces.take`). */
+  const take = (id: string, tab?: Pick<Route, 't' | 'with'>): boolean => places.take(id, tab === undefined ? undefined : hashOf(tab));
   /** Shows a fixed tab as the operator's choice, and keeps it in the server; its tab takes the focus with `focus`. */
   const pick = (kind: TabKind, focus = false): void => {
-    choose(kind);
+    if (!choose(kind)) return;
     clearChoices();
     saveTab();
 
@@ -96,10 +108,16 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     if (kind?.select !== undefined) kind.select();
     else if (kind !== null) pick(kind);
   };
-  const choose = (kind: TabKind): void => {
+  /** Chooses a kind's tab; false when it is in a window, which comes forward in its place. A kind of several tabs takes its own first. */
+  const choose = (kind: TabKind): boolean => {
+    const tab = kind.tabs({ shown: kind.id, layout: 'wide', pick: pickNamed }).find((one) => one.selected && one.subject === '');
+
+    if (tab !== undefined && take(tab.id)) return false;
+
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
     parts().links.pool.end();
     choice().choose(kind);
+    return true;
   };
   /**
    * Keeps the operator's choice of Console or an artifact for the open work item in the server, for every device; History or Browser chosen keeps no
@@ -140,24 +158,38 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
    * of the operator's, so it posts no `page-tabs`; only an artifact's close is kept, for every device. The focus goes to the tab shown when a
    * closed tab showed or had the focus (`focused`).
    */
-  const closeTabs = (ids: readonly string[], keep: Pick<TabView, 'choose'> | null = null, focused = false): void => {
-    const closing = new Set(ids);
-    // A kind without `show` (the Console) is never a closed tab's neighbor.
-    const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable && (closing.has(one.id) || one.kind.show !== undefined));
-    const at = tabs.findIndex((one) => one.selected && closing.has(one.id));
+  const closeTabs = (ids: readonly string[], keep: Pick<TabView, 'choose'> | null = null, focused = false): void =>
+    leave(ids, keep, focused, (tab) => (tab.kind.close === undefined ? places.close(tab.id) : tab.kind.close(tab)));
+  /**
+   * With no neighbor to show: the conversation on a narrow page; on a wide one the column's fallback while its tab is in the strip, else another
+   * tab left in it, else the empty panel.
+   */
+  const showRest = (): void => {
+    const fallback = layout.wide() ? choice().sideFallback() : choice().home;
+    const last = fallback === choice().empty ? tabsNow().find((one) => one.kind.showLast !== undefined) : undefined;
+
+    if (last === undefined) choose(fallback);
+    else last.kind.showLast?.(last);
+  };
+  /** Takes tabs out of the strip by `out`, and shows another tab in place of the one shown, as `closeTabs` says. */
+  const leave = (ids: readonly string[], keep: Pick<TabView, 'choose'> | null, focused: boolean, out: (tab: TabView & { readonly kind: TabKind }) => void): void => {
+    const leaving = new Set(ids);
+    // A kind without `show`, as Changes, Files or the Console, is never the neighbor shown.
+    const tabs = tabsNow().filter((one) => one.closable && (leaving.has(one.id) || one.kind.show !== undefined));
+    const at = tabs.findIndex((one) => one.selected && leaving.has(one.id));
 
     for (const tab of tabs) {
-      if (closing.has(tab.id)) tab.kind.close?.(tab);
+      if (leaving.has(tab.id)) out(tab);
     }
 
     if (at !== -1) {
-      const stays = (one: TabView): boolean => !closing.has(one.id);
+      const stays = (one: TabView): boolean => !leaving.has(one.id);
       const next = tabs.slice(0, at).filter(stays).at(-1) ?? tabs.slice(at + 1).find(stays);
 
       if (keep !== null) {
         keep.choose();
       } else if (next === undefined) {
-        choose(layout.wide() ? choice().sideFallback() : choice().home);
+        showRest();
       } else {
         next.kind.show?.(next);
       }
@@ -171,15 +203,32 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
 
   /** The address's part of the tab of the strip shown that `id` names; null for the conversation's, which no tab window shows. */
   const routeOf = (id: string): Pick<Route, 't' | 'with'> | null => {
-    const tab = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).find((one) => one.id === id);
+    const tab = tabsNow().find((one) => one.id === id);
 
     return tab === undefined || tab.kind === choice().home ? null : (tab.kind.routeOf?.(tab) ?? tab.kind.route());
   };
 
+  /** Moves a tab to a window of its own, which stands in for it until it closes; with no window, the tab stays. */
+  const toWindow = (id: string): void => {
+    const route = routeOf(id);
+    const opened = route === null ? null : openTabWindow(route);
+
+    if (opened !== null && !inTabWindow()) leave([id], null, false, () => places.move(id, opened));
+  };
+
+  // A tab back from its window shows again only where the panel is empty.
+  places.onReturn((back) => {
+    if (registered === null || !layout.wide() || showing() !== choice().empty) return;
+
+    const tab = tabsNow().find((one) => back(one.id));
+
+    (tab?.kind.show ?? tab?.kind.showLast)?.(tab!);
+  });
+
   return {
     /** Builds the choice of the page's tab kinds, given in strip order, once they are built; the page reads the choice for its draw. */
     register(set: TabKindSet): TabChoice {
-      const built = tabChoice(set, layout, store);
+      const built = tabChoice(set, layout, store, places.out);
 
       registered = { choice: built, kinds: set.kinds };
       built.subscribe(() => choosing.run());
@@ -204,12 +253,12 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
 
     // ---- Commands ----
     /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
-    choose,
+    choose: (kind: TabKind): void => void choose(kind),
     /**
      * Shows a kind's tab. Asked for from a menu (`menu`), it is a tab the page chose (`clearChoices`) and its tab takes the focus once drawn.
      */
     show(kind: TabKind, menu = false): void {
-      choose(kind);
+      if (!choose(kind)) return;
 
       if (menu) {
         clearChoices();
@@ -249,12 +298,18 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     closeTab,
     closeTabs,
     routeOf,
+    take,
+    toWindow,
+    /** Whether a tab is not in the strip. */
+    out: places.out,
+    /** Every tab of the work item, in the strip or not. */
+    every: () => tabsNow(true),
     /**
      * Closes the selected tab of the strip shown when it has a close mark (`closeTab`), as Ctrl+W in the installed app; does nothing while the page
      * shows no work item's tabs or when the selected tab has no close mark.
      */
     closeShown(): void {
-      const tab = showing() === null ? undefined : stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).find((one) => one.selected && one.closable);
+      const tab = showing() === null ? undefined : tabsNow().find((one) => one.selected && one.closable);
 
       if (tab !== undefined) {
         closeTab(tab.id);

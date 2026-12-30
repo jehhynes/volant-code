@@ -2,6 +2,7 @@
 // every changed file's diff in one scrolling tab at the end of the tab strips, drawn by the diff viewer the page
 // loads on first use, which reads only the files near the view, under a bar with a Go to menu, named by the file count, to go to a file, a
 // range menu that picks what the list compares: every change since the base, the uncommitted changes, one commit, or two points.
+import { TabLabel } from '../tabs/strip.js';
 import { STATUS_KEYS } from '../files/repositoryTree.js';
 import type { PlainKey } from '@volant/shared/language/texts';
 import type { ComponentChildren, VNode } from 'preact';
@@ -83,10 +84,10 @@ export function changesTab(changes: ChangesView, shown: boolean, open: () => voi
   const title = [compared, counts, grouped].filter((line) => line !== null).join('\n');
 
   return (
-    <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} data-tip={title} aria-label={counts === null ? t('common.tab.changes.label') : t('changes.tab.name.label', { viewed: counts })}>
+    <button class="tab-open changes-tab" type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} data-tip={title} aria-label={counts === null ? t('common.tab.changes.label') : t('changes.tab.name.label', { viewed: counts })}>
       <span class="codicon codicon-diff-multiple" aria-hidden="true"></span>
       {changesUnviewed(changes) ? <span class="unread-dot" aria-hidden="true"></span> : null}
-      <span class="tab-label">{t('common.tab.changes.label')}</span>
+      <TabLabel label={t('common.tab.changes.label')} />
     </button>
   );
 }

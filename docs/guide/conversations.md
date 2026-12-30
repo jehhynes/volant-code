@@ -33,14 +33,16 @@ When an agent makes something for you to look at, such as a plan, a report or a 
 
 ## Tabs
 
-Right-click a tab, or press and hold the tab on a touch screen, for its menu:
+To open a tab's menu, right-click the tab, or press and hold the tab on a touch screen:
 
-- **Close**, **Close others**, **Close to the right** and **Close all** close tabs that have a close mark. Changes and Files stay open. An artifact's tab closes on all your devices, and **More** still lists the artifact.
-- **Open in new window** shows only that tab, in a window of its own that updates as the agent works. Put the window beside the page or on another screen. The window stays open when you close the tab on the page. For a link, the window shows the website. The button of the same name above an artifact or a file opens the same window.
+- **Close**, **Close others**, **Close to the right** and **Close all** close tabs. To open a closed tab again, select the tab in **More** at the end of the tabs. **More** does not list a closed file: open the file again from the conversation or from Files. When you close an artifact's tab, the tab closes on all your devices. Other tabs close only on the device you use.
+- **Open in new window** moves the tab to a window of its own. The window shows changes as the agent works, and you can put the window beside the page or on another screen. To bring the window to the front, select the tab in **More**. To put the tab back, close the window. The button of the same name above an artifact or a file also moves the tab. A link's tab stays on the page, and the window shows the website.
 - **Open in browser** opens a link's page in a normal browser tab.
-- **Copy path** or **Copy link** copies the file's full path or the link.
+- **Copy path** copies the file's full path, and **Copy link** copies the link.
 
-With a mouse, a middle click also closes a tab.
+With a mouse, a middle click on a tab also closes the tab.
+
+When no tab is open and the work item has a worktree, press **Changes** or **Files** in the panel to open that tab.
 
 ## History
 

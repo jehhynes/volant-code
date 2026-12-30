@@ -114,7 +114,7 @@ export interface Pool {
   /** The pool ticket's link tabs. */
   readonly strip: StripKind;
   /** Closes some of them, and chooses `keep` where that closed the one shown. */
-  closeTabs(tabs: readonly TabView[], keep: TabView | null): void;
+  closeTabs(ids: readonly string[], keep: TabView | null): void;
   /** The pool ticket's Browser pane. */
   readonly Pane: ComponentType<{ row: PageRow }>;
 }
@@ -341,6 +341,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     open: showTab,
     close: closeTab,
     links: () => (browserTab() ? iframe.tabs : undefined),
+    closed: () => (browserTab() ? tabs.closedLinks() : []),
     link: () => iframe.selected,
     browser: () => showBrowser(),
     icons: rowIcons,
@@ -487,10 +488,13 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     end: () => {
       if (owners.cover.pool() !== null) owners.cover.end();
     },
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, at: shownAt, open: showTab, close: closeTab }),
-    closeTabs: (closing, keep) => {
-      closing.forEach((tab) => iframe.close(tab.subject));
-      if (closing.some((tab) => tab.selected)) keep?.choose();
+    strip: linksStrip({ closed: () => tabs.closedLinks(), links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, at: shownAt, open: showTab, close: closeTab }),
+    closeTabs: (ids, keep) => {
+      const closing = iframe.tabs.filter((link) => ids.includes(`link:${link.url}`)).map((link) => link.url);
+      const shown = closing.includes(iframe.selected);
+
+      closing.forEach((url) => iframe.close(url));
+      if (shown) keep?.choose();
     },
     Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension, icons: poolIcons }),
   };

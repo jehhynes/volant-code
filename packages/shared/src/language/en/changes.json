@@ -110,7 +110,6 @@
   "changes.list.label": "Changed files",
   "changes.noMatch.empty": "Nothing matches.",
   "changes.noUpstream.error": "This branch has no upstream now.",
-  "changes.noWorktree.empty": "No worktree yet. Changes and files will show here once this work item has a worktree.",
   "changes.none.all.empty": "No changes since the merge base.",
   "changes.none.commit.empty": "This commit changes no files.",
   "changes.none.compare.empty": "No changes between these points.",

@@ -394,7 +394,7 @@ describe('the Changes file view', () => {
     expect(codes.at(-1)).toEqual({ path: 'D:/w/src/new.ts', side: 'disk', line: 7 });
 
     // Going back to Files and clicking Open in tab again reuses and focuses the existing tab.
-    root.querySelector<HTMLElement>('.tab[data-side="files"]')!.click();
+    root.querySelector<HTMLElement>('[data-side="files"]')!.click();
     await rendered();
     expect(root.querySelector('.local-tab.selected')).toBeNull();
 

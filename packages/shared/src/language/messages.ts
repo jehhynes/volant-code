@@ -421,7 +421,6 @@ export interface Messages {
   'changes.list.label': null;
   'changes.noMatch.empty': null;
   'changes.noUpstream.error': null;
-  'changes.noWorktree.empty': null;
   'changes.none.all.empty': null;
   'changes.none.commit.empty': null;
   'changes.none.compare.empty': null;

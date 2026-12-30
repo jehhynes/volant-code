@@ -11,7 +11,7 @@ export interface TabKindSet {
   readonly home: TabKind;
   /** Every kind, in the strips' order. */
   readonly kinds: readonly TabKind[];
-  /** The column's fallbacks, in order (`sideFallback`). */
+  /** The column's fallbacks, in order (`sideFallback`), the last the empty panel's, which has no tab. */
   readonly fallbacks: readonly TabKind[];
 }
 
@@ -38,6 +38,8 @@ export interface TabChoice {
   side(): TabKind;
   /** The column's tab where no other applies: the first of its fallbacks that shows, else the last. */
   sideFallback(): TabKind;
+  /** The last fallback, which has no tab: what the column shows with none. */
+  readonly empty: TabKind;
   /** The kind a name names (`TabKind.id`), as a kept tab set or a fixed tab gives it; null for none. */
   named(id: string): TabKind | null;
   /**
@@ -80,7 +82,7 @@ interface ChosenKinds {
  * The choice of the tabs of `set`'s kinds, which adds the `tabChoice` slice to the store; the layout says whether the column has its own place
  * beside the conversation.
  */
-export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<PageLayoutSlice, 'wide'>, store: Store): TabChoice & { subscribe: (listener: () => void) => () => void } {
+export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<PageLayoutSlice, 'wide'>, store: Store, out: (id: string) => boolean = () => false): TabChoice & { subscribe: (listener: () => void) => () => void } {
   const slice = store.own<'tabChoice', ChosenKinds>('tabChoice', { tab: home.id, side: fallbacks[0]!.id, by: 'rules' });
   /** The kinds chosen, as kinds. */
   const chosenKinds = (): { tab: TabKind; side: TabKind } => ({ tab: kinds.find((kind) => kind.id === slice.get().tab) ?? home, side: kinds.find((kind) => kind.id === slice.get().side) ?? fallbacks[0]! });
@@ -93,13 +95,24 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
     }
   };
   const wide = (): boolean => layout.wide();
-  const sideFallback = (): TabKind => fallbacks.find((kind) => kind.shows()) ?? fallbacks.at(-1)!;
+  /** Whether a kind has its pane's tab out of the strip: closed, or in a window. */
+  const away = (kind: TabKind): boolean => kind.tabs({ shown: kind.id, layout: 'wide', pick: () => {} }).some((tab) => tab.selected && out(tab.id));
+  /** Whether a kind's pane can show: it has something to show, and its tab is in the strip. */
+  const live = (kind: TabKind): boolean => kind.shows() && !away(kind);
+  // A kind opened as the fallback has nothing to show before, so its tab in the strip is enough.
+  const sideFallback = (): TabKind => fallbacks.find((kind) => live(kind) || (kind.openAsFallback !== undefined && !away(kind) && kind.tabs({ shown: kind.id, layout: 'wide', pick: () => {} }).length > 0)) ?? fallbacks.at(-1)!;
+  /** The fallback to keep as the column's choice: never the empty one, so a work item that gets its worktree later opens Changes. */
+  const keptFallback = (): TabKind => {
+    const found = sideFallback();
+
+    return found === fallbacks.at(-1) ? (fallbacks.find((kind) => kind.openAsFallback !== undefined) ?? found) : found;
+  };
   const folded = (): TabKind => kinds.find((kind) => kind.opensFolded?.() === true) ?? home;
   const main = (): TabKind => {
     const { tab } = chosenKinds();
     const fallback = tab.fallback?.();
 
-    return wide() ? home : tab.shows() ? tab : fallback?.shows() === true ? fallback : home;
+    return wide() ? home : live(tab) ? tab : fallback !== undefined && live(fallback) ? fallback : home;
   };
   const named = (id: string): TabKind | null => kinds.find((kind) => kind.id === id) ?? null;
 
@@ -116,18 +129,21 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
     side: () => {
       const { side } = chosenKinds();
 
-      return side.shows() ? side : sideFallback();
+      return live(side) ? side : sideFallback();
     },
     sideFallback,
+    empty: fallbacks.at(-1)!,
     named,
     open(saved) {
       // A kept artifact's kind shows it again (`reopen`).
       const kept = saved == null ? undefined : kinds.find((kind) => typeof kind.saved === 'object' && kind.saved.reopen(saved));
-      const first = kept === undefined ? kinds.find((kind) => kind.opens?.() === true) : undefined;
+      const first = kept === undefined ? kinds.find((kind) => kind.opens?.() === true && !away(kind)) : undefined;
 
-      put({ side: kept ?? first ?? sideFallback(), tab: wide() ? (kept ?? first ?? home) : first !== undefined ? folded() : home, by: 'rules' });
+      put({ side: kept ?? first ?? keptFallback(), tab: wide() ? (kept ?? first ?? home) : first !== undefined ? folded() : home, by: 'rules' });
     },
-    choose(next) {
+    choose(asked) {
+      // The empty panel is what shows while no tab is in the strip, never a choice, so a tab that comes to the strip can show.
+      const next = asked === fallbacks.at(-1) ? keptFallback() : asked;
       const { tab, side } = chosenKinds();
 
       if (next.everyLayout === true) {
@@ -137,7 +153,7 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
       } else {
         // A tab of the column chosen here is the column's choice too; the home kind leaves the column's choice, but a kind of both layouts gives
         // way to `sideFallback`.
-        put({ tab: next, side: next !== home ? next : side.everyLayout === true ? sideFallback() : side, by: 'operator' });
+        put({ tab: next, side: next !== home ? next : side.everyLayout === true ? keptFallback() : side, by: 'operator' });
       }
     },
     fold() {
@@ -173,7 +189,7 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
 
       const { tab, side } = chosenKinds();
 
-      put({ side: sideShowed && !side.shows() ? sideFallback() : side, tab: tabShowed && !tab.shows() ? home : tab });
+      put({ side: sideShowed && !side.shows() ? keptFallback() : side, tab: tabShowed && !tab.shows() ? home : tab });
     },
     subscribe: (listener) => slice.subscribe(() => listener()),
   };

@@ -3,6 +3,7 @@
 import { inTabWindow } from './tabWindow.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
+import type { TabPlaces } from '../tabs/tabPlaces.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { OpenedSlice, TabKind } from '../tabs/tabs.js';
 import type { TabSets } from '../tabs/tabSets.js';
@@ -20,6 +21,7 @@ export interface WorkItemTabsOwners {
   readonly selection: Pick<SelectionSlice, 'wanted'>;
   readonly layout: Pick<PageLayoutSlice, 'wide'>;
   readonly tabs: Pick<TabCommands, 'openTabs'>;
+  readonly places: Pick<TabPlaces, 'hold'>;
   /** The pool ticket shown in the work item's place, whose tabs are not the work item's. */
   readonly pool: { shown(): string | null };
   /** The opening the page draws; null with none. */
@@ -41,7 +43,7 @@ export interface WorkItemTabs {
 
 /** Puts back each work item's tabs as it opens (`opened`), from `kept` into `choice` and each of `kinds`. */
 export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>, choice: Pick<TabChoice, 'by' | 'fold'>, kinds: readonly TabKind[], owners: WorkItemTabsOwners): WorkItemTabs {
-  const { session, opened, routing, selection, layout, tabs } = owners;
+  const { session, opened, routing, selection, layout, tabs, places } = owners;
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no tab set is kept meanwhile. */
   let restoring = false;
   /** The work item whose own tabs show now, which they are kept for; null with none. */
@@ -67,7 +69,7 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
     restoring = true;
 
     try {
-      kept.restore(item);
+      places.hold(() => kept.restore(item));
     } finally {
       restoring = false;
     }
@@ -97,7 +99,7 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
 
       try {
         // Each kind in turn, until one opens the tab the route names.
-        kinds.some((kind) => kind.open(route));
+        places.hold(() => void kinds.some((kind) => kind.open(route)));
       } finally {
         restoring = false;
       }

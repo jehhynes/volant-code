@@ -13,7 +13,7 @@ import type { Answer, RequestDeps } from '../connection/request.js';
 import { artifactReader } from '../files/artifactReader.js';
 import { ARCHIVE_KEEP } from '../files/artifactState.js';
 import { fileKind } from '../files/fileTabs.js';
-import { LocalFiles } from '../files/localFiles.js';
+import { filePath, LocalFiles } from '../files/localFiles.js';
 import { linkTarget } from '../files/localLinks.js';
 import { FileViews } from '../files/fileView.js';
 import type { DiffModule } from '../diff/types.js';
@@ -56,7 +56,7 @@ export function validDocuments(set: Readonly<Record<string, unknown>>): boolean 
 export interface DocumentPorts {
   store: Store;
   /** Opens a tab of the shown work item in a window of its own. */
-  openTabWindow(tab: Pick<Route, 't' | 'with'>): void;
+  openTabWindow(tab: Pick<Route, 't' | 'with'>): unknown;
   /** The stream's events, once the page applied each. */
   moments: Pick<PageMoments, 'event'>;
   /** Posts a page command with the page key (call.ts): an artifact's close or reopen. */
@@ -86,7 +86,7 @@ export interface DocumentPorts {
 export interface DocumentOwners {
   connection: { key(): PageKey | null; subscribe(listener: () => void): () => void };
   session: { scope(): ScopeView | null; session(): SessionView | null; subscribe(listener: (next: { session: SessionView | null }, before: { session: SessionView | null }) => void): () => void };
-  tabs: Pick<TabCommands, 'routeOf' | 'shown' | 'showing' | 'saved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
+  tabs: Pick<TabCommands, 'toWindow' | 'take' | 'shown' | 'showing' | 'saved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
   repository: { openFolder(path: string): void };
   composer: { quote(lines: string): void };
 }
@@ -102,9 +102,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
       loadDiff: () => ports.loadDiff(),
       now: () => ports.now(),
       openWindow: (id) => {
-        const route = tabs.routeOf(id);
-
-        if (route !== null) ports.openTabWindow(route);
+        tabs.toWindow(id);
       },
     },
     composer,
@@ -130,6 +128,8 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
       return;
     }
 
+    if (choice && tabs.take(`artifact:${path}`)) return;
+
     // The tab choice first, so the tab left keeps its place; choosing the artifact draws the page.
     tabs.open(artifactsTab);
     artifacts.choose(path);
@@ -149,6 +149,11 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
   };
 
   const openFileTab = (path: string, line: number | null = null, choice = true): void => {
+    const had = files.view.tabs.find((one) => one.target === path || filePath(one) === path);
+
+    // In a window: it comes forward, at the line a link names.
+    if (choice && had !== undefined && tabs.take(`file:${filePath(had)}`, line === null ? undefined : { t: 'file', with: routeWith({ p: path, l: line }) })) return;
+
     files.open(path, line, choice);
   };
 
@@ -313,7 +318,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
   };
 
   // A link in a tab window opens another, as the window has no strip to come back by.
-  const openFile = (path: string, line: number | null): void => (inTabWindow() ? ports.openTabWindow({ t: 'file', with: routeWith({ p: path, l: line }) }) : openFileTab(path, line));
+  const openFile = (path: string, line: number | null): void => (inTabWindow() ? void ports.openTabWindow({ t: 'file', with: routeWith({ p: path, l: line }) }) : openFileTab(path, line));
 
   return {
     artifactsKind: artifactsTab,
@@ -330,7 +335,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
       }
     },
     /** Opens an artifact's tab, or selects the tab it has. */
-    openArtifact: (path: string): void => (inTabWindow() ? ports.openTabWindow({ t: `artifact:${path}` }) : openArtifactTab(path)),
+    openArtifact: (path: string): void => (inTabWindow() ? void ports.openTabWindow({ t: `artifact:${path}` }) : openArtifactTab(path)),
     /** The work item's artifacts, newest first, and their folder; null when it has none. */
     artifacts: artifacts.list,
     artifactsDir: artifacts.dir,

@@ -85,6 +85,9 @@ import { getAt, isObject } from '../settings/fields.js';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import { linksFeature } from '../tabs/linksFeature.js';
 import { closeTabShortcut } from '../tabs/closeTabShortcut.js';
+import { tabPlaces } from '../tabs/tabPlaces.js';
+import type { TabWindow } from '../tabs/tabPlaces.js';
+import { emptyKind } from '../tabs/emptyTab.js';
 import { tabCommands } from '../tabs/tabCommands.js';
 import { fitting, opened as openedSlice } from '../tabs/tabs.js';
 import type { TabKind } from '../tabs/tabs.js';
@@ -96,7 +99,7 @@ import { isPhone } from './layout.js';
 import { pageMoments } from './moments.js';
 import type { Opening } from './opening.js';
 import { pageLayout } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, routeHash, routing as routingSlice, scrollScope } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, itemPlace, LIST_HASH, routeHash, routing as routingSlice, scrollScope } from './route.js';
 import type { Route } from './route.js';
 import { inTabWindow, openWindow, tabWindowUrl } from './tabWindow.js';
 import { sashes } from './sashes.js';
@@ -141,7 +144,7 @@ export interface PageDeps {
   /** Opens a link in a new browser tab; `window.open` without an opener or referrer when left out. */
   openUrl?(url: string): void;
   /** Opens an address in a window of its own (tabWindow.ts `openWindow`) when left out. */
-  openWindow?(url: string): void;
+  openWindow?(url: string): TabWindow | null;
   /** Whether the page is this computer's, which may pair devices; read from the address's host name when left out. */
   local?: boolean;
   /** Whether the page runs as the installed app, whose links the server opens in the default browser; read from `display-mode` when left out. */
@@ -203,9 +206,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
   /** Opens an address in a window of its own, through `deps.openWindow` when given. */
-  const openOwnWindow = (url: string): void => (deps.openWindow ?? openWindow)(url);
+  const openOwnWindow = (url: string): TabWindow | null => (deps.openWindow ?? openWindow)(url);
   /** Opens a tab of the shown work item in a tab window. */
-  const openTabWindow = (tab: Pick<Route, 't' | 'with'>): void => openOwnWindow(tabWindowUrl(routeHash({ w: selection.wanted(), e: environments.routeId(selection.wantedEnvironment()), ...tab }), session.scope()?.earlier === true ? session.scope()!.sessionId : null));
+  /** The shown work item's place (`itemPlace`), null with none, by which its tabs' places are kept. */
+  const shownPlace = (): string | null => (session.scope()?.workItemId == null ? null : itemPlace(environments.routeId(selection.wantedEnvironment()), session.scope()!.workItemId!));
+  const hashOf = (tab: Pick<Route, 't' | 'with'>): string => routeHash({ w: selection.wanted(), e: environments.routeId(selection.wantedEnvironment()), ...tab });
+  const openTabWindow = (tab: Pick<Route, 't' | 'with'>): TabWindow | null => openOwnWindow(tabWindowUrl(hashOf(tab), session.scope()?.earlier === true ? session.scope()!.sessionId : null));
   // What a link in Markdown output opens (markdownLinks.tsx), wherever the page draws Markdown.
   const markdownLinks: MarkdownLinks = {
     openFile: (target) => documents.openFileLink(target),
@@ -401,9 +407,11 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     }),
   );
 
+  // Which of the work item's tabs are closed or in a window (tabPlaces.ts).
+  const places = tabPlaces({ store, storage: device, item: shownPlace, session: () => session.scope()?.sessionId ?? '', signal });
   // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
   const tabs = tabCommands(
-    { store, callRoute, head, detailHead, focusAfterDraw: focus.after },
+    { store, callRoute, head, detailHead, focusAfterDraw: focus.after, places, openTabWindow, hashOf },
     { layout: shownLayout, session, selection, parts: () => ({ links }) },
   );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
@@ -1064,19 +1072,21 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
       return row === null || workItem === null ? null : { address: row.environment ?? own.environment.address, workItem };
     },
+    take: (id) => tabs.take(id),
     pick: (kind) => tabs.pick(kind),
     choose: (kind) => tabs.choose(kind),
     chosen: () => Object.values(choice.kept()).includes(pluginTab.kind.id),
   });
-  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, pluginTab.kind, consoleKind];
+  const noTab = emptyKind(() => tabs.every());
+  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, pluginTab.kind, consoleKind, noTab];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
-  // (`TabKind.openAsFallback`), Changes.
-  const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
+  // (`TabKind.openAsFallback`), Changes, while its tab is in the strip, else the empty panel.
+  const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined), noTab] });
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
   const keptTabs = tabSets({ storage: device, choice, keyOf: shown.keyOf, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs, plugins: pluginTab.tabs, console: consoles.tabs } });
 
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
-  const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
+  const workTabs = workItemTabs(keptTabs, choice, tabKinds, { places, session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
 
   // The page shows New session in this work item…'s draft in its head, Agent tab and note; the conversation stays at its end as the live words change the box's height, and comes to its end for a send.
   signal.addEventListener(
@@ -1166,7 +1176,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     diagrams,
     markdownLinks,
     openOwnWindow,
-    openTabWindow,
+    places,
     dropFileIcons,
     dropWorkIcons,
     environments,

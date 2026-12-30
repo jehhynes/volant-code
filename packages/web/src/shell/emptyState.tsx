@@ -2,6 +2,13 @@ import type { VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
 import { WorkItemIcon } from './workItemIcon.js';
 
+/** The app's flat mark, in the color and size of its class. */
+export const VolantMark = ({ class: classes }: { class: string }): VNode => (
+  <svg class={classes} viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M32 51 C27 34 17 21 3 13 C15 15 25 21 32 33 C39 21 49 15 61 13 C47 21 37 34 32 51 Z" />
+  </svg>
+);
+
 /**
  * The conversation pane with no work item open: centered, saying so, and offering the first work item waiting on you in Blocked on you, as F8
  * would open it; while the page connects, that it connects.

@@ -79,7 +79,7 @@ describe('the tab strips', () => {
     expect(strips[0]!.querySelector('[data-tab="conversation"] .codicon')?.className).toBe('codicon codicon-vc-agent');
     expect(strips[0]!.querySelector('.codicon-robot')).toBeNull();
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Agent', 'Files', 'History', 'Browser', 'Console']);
-    expect(strips[0]!.querySelector('.changes-tab ~ .console-tab [data-tab="console"]')).not.toBeNull();
+    expect(strips[0]!.querySelector('.diff-tab ~ .console-tab [data-tab="console"]')).not.toBeNull();
     // History has a close mark, as an artifact's tab.
     expect(strips.map((strip) => strip.querySelector('.history-tab > [data-action="close-history"]')?.getAttribute('aria-label'))).toEqual(['Close History', 'Close History']);
   });

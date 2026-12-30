@@ -31,7 +31,7 @@ describe("a tab's menu", () => {
   const draw = (tabs: TabView[], fit?: TabFit): void => {
     const kinds: StripKind[] = [{ tabs: () => tabs }];
 
-    act(() => mount(root, renderSideSwitch('', { ...(fit === undefined ? {} : { fit }), row: 'item:1', kinds, pick: () => undefined, close: (closing, keep) => calls.push(['close', closing.map((one) => one.id), keep?.id ?? null]), browse: (url) => calls.push(['browse', url]), openWindow: (tab) => (tab.id === 'agent' ? null : () => calls.push(['window', tab.id])) })));
+    act(() => mount(root, renderSideSwitch('', { ...(fit === undefined ? {} : { fit }), row: 'item:1', kinds, pick: () => undefined, close: (closing, keep) => calls.push(['close', [...closing], keep?.id ?? null]), browse: (url) => calls.push(['browse', url]), openWindow: (tab) => (tab.id === 'agent' ? null : () => calls.push(['window', tab.id])) })));
   };
   const strip = [view('files', { closable: false }), view('plan', { copy: { what: 'path', text: '/work/plan.md' } }), view('pr', { web: 'https://x/1', copy: { what: 'link', text: 'https://x/1' } })];
   const tab = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!;

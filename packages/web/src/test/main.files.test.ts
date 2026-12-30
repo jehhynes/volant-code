@@ -449,7 +449,7 @@ describe('the page in use', () => {
     source.emit('artifact', { artifact: { path: '@1/reply.md' }, removed: true });
     await flush();
     // The column shows Changes in its place, never an empty Artifacts pane.
-    expect(root.querySelector('#detail .tab.selected')?.classList.contains('changes-tab')).toBe(true);
+    expect(root.querySelector('#detail .tab.selected')?.classList.contains('diff-tab')).toBe(true);
     expect(root.querySelector('#detail .artifact-tab')).toBeNull();
     await click('button.actions');
     await click('.actions-menu [data-action="row-report"]');
@@ -782,7 +782,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     expect(root.querySelector('#detail .artifact-tab[data-path="chat/p.html"]')).toBeNull();
     expect(shown()).toBe('artifact:chat/plan.md');
 
-    // Over a dialog, and on a tab with no close mark, it closes nothing, nor the window.
+    // Over a dialog it closes nothing, nor the window.
     const dialog = document.createElement('div');
 
     dialog.setAttribute('aria-modal', 'true');
@@ -790,9 +790,10 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     expect(await press()).toBe(true);
     expect(shown()).toBe('artifact:chat/plan.md');
     dialog.remove();
+    // Changes closes too.
     await click('#detail [data-action="diff-tab"]');
     expect(await press()).toBe(true);
-    expect(shown()).toBe('changes');
+    expect(root.querySelector('#detail [data-id="changes"]')).toBeNull();
 
     // A key a part stops, as the console typing, is its own, but the window still stays.
     await click('#detail .artifact-tab[data-path="chat/plan.md"] .tab-open');

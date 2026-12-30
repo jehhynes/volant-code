@@ -10,6 +10,9 @@ describe('a tab in a window of its own', () => {
   let windows: string[];
   let root: HTMLElement;
   let clock: number;
+  /** The window the page opened last, and whether the browser opens none. */
+  let opened: { closed: boolean; focus: () => void; location: { hash: string; href: string } };
+  let blocked: boolean;
   /** The refusal of each select; null while the server takes them. */
   let refused: { error: string } | null;
   let page: { close(): void };
@@ -20,6 +23,7 @@ describe('a tab in a window of its own', () => {
     posts = [];
     windows = [];
     clock = 10_000;
+    blocked = false;
     refused = null;
     root = document.createElement('div');
     document.body.replaceChildren(root);
@@ -46,7 +50,7 @@ describe('a tab in a window of its own', () => {
       EventSource: FakeSource as unknown as typeof EventSource,
       artifactsKept: NO_ARCHIVE,
       now: () => clock,
-      openWindow: (url) => windows.push(url),
+      openWindow: (url) => (windows.push(url), blocked ? null : (opened = { closed: false, focus: vi.fn<() => void>(), location: { hash: '', href: url } })),
     });
 
     const source = FakeSource.last!;
@@ -55,21 +59,26 @@ describe('a tab in a window of its own', () => {
     await rendered();
     return source;
   };
+  const tabs = () => [...root.querySelectorAll<HTMLElement>('.side-switch > [data-id]')].map((tab) => tab.dataset['id']);
+  const menu = async (id: string, action: string): Promise<void> => {
+    act(() => void root.querySelector(`.side-switch [data-id="${id}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
+    act(() => root.querySelector<HTMLElement>(`.tab-point-menu [data-action="${action}"]`)!.click());
+    await rendered();
+  };
   const selected = () => root.querySelector('.side-switch [aria-selected="true"]')!.getAttribute('aria-label');
 
   it('opens from the menu at the address of the tab, selected or not', async () => {
     await start('/page/#w=1');
 
-    for (const id of [`artifact:${plan.path}`, `artifact:${mock.path}`]) {
-      act(() => void root.querySelector(`.side-switch [data-id="${id}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
-      act(() => root.querySelector<HTMLElement>('[data-action="tab-window"]')!.click());
-    }
+    for (const id of [`artifact:${plan.path}`, `artifact:${mock.path}`]) await menu(id, 'tab-window');
 
     expect(windows.map((url) => { const at = new URL(url); return [at.pathname + at.search, new URLSearchParams(at.hash.slice(1)).get('w'), new URLSearchParams(at.hash.slice(1)).get('t')]; })).toEqual([
       ['/page/?tab-window', '1', `artifact:${plan.path}`],
       ['/page/?tab-window', '1', `artifact:${mock.path}`],
     ]);
     // The button over the artifact opens the same window.
+    opened.closed = true;
+    await vi.waitFor(() => expect(tabs()).toContain(`artifact:${mock.path}`));
     act(() => root.querySelector<HTMLElement>(`.side-switch [data-id="artifact:${mock.path}"] .tab-open`)!.click());
     await rendered();
     act(() => root.querySelector<HTMLElement>('.detail-body [data-action="viewer-window"]')!.click());
@@ -164,5 +173,138 @@ describe('a tab in a window of its own', () => {
       await rendered();
       expect(draft()).toBe('newer words here\n\nwords');
     }
+  });
+
+  it('stands in for its tab: the tab leaves the strip without closing, comes forward when chosen, and is back once the window closes', async () => {
+    const id = `artifact:${mock.path}`;
+    const row = () => act(() => {
+      root.querySelector<HTMLElement>('#detail [data-action="tab-menu"]')!.click();
+    });
+
+    await start('/page/#w=1');
+    act(() => root.querySelector<HTMLElement>(`.side-switch [data-id="${id}"] .tab-open`)!.click());
+    await rendered();
+    posts = [];
+    await menu(id, 'tab-window');
+    expect(tabs()).not.toContain(id);
+    expect(selected()).toBe(plan.title);
+    row();
+    act(() => root.querySelector<HTMLElement>(`#detail .tab-menu [data-path="${mock.path}"]`)!.click());
+    await rendered();
+    expect(opened.focus).toHaveBeenCalledTimes(1);
+    expect(windows).toHaveLength(1);
+    expect(selected()).toBe(plan.title);
+    opened.closed = true;
+    await vi.waitFor(() => expect(tabs()).toContain(id));
+    // Another tab shows, so the tab back does not take its place, and the server heard of none of it.
+    expect(selected()).toBe(plan.title);
+    expect(posts.filter(({ url }) => url.includes('page-tabs'))).toEqual([]);
+  });
+
+  it('keeps a tab whose window the browser did not open', async () => {
+    blocked = true;
+    await start('/page/#w=1');
+    await menu(`artifact:${mock.path}`, 'tab-window');
+    expect(windows).toHaveLength(1);
+    expect(tabs()).toContain(`artifact:${mock.path}`);
+  });
+
+  it('has a window back after a reload of the page, once the window says which tab it is, and takes no word from another origin', async () => {
+    const said = { tabWindow: { item: '/1', tab: `artifact:${mock.path}` } };
+    const source = { closed: false, focus: vi.fn(), opener: null as unknown, location: { hash: '', href: `${location.origin}/page/?tab-window#w=1` } };
+    const say = (origin: string) => window.dispatchEvent(Object.defineProperty(new MessageEvent('message', { data: said, origin }), 'source', { value: source }));
+
+    await start('/page/#w=1');
+    say('https://elsewhere.example');
+    await rendered();
+    expect(tabs()).toContain(`artifact:${mock.path}`);
+    // Nor from a window that another page opened.
+    say(location.origin);
+    await rendered();
+    expect(tabs()).toContain(`artifact:${mock.path}`);
+    source.opener = window;
+    say(location.origin);
+    await rendered();
+    expect(tabs()).not.toContain(`artifact:${mock.path}`);
+    // The window went to another page of this site, so it stands in for the tab no longer.
+    source.location.href = `${location.origin}/page/#w=2`;
+    await vi.waitFor(() => expect(tabs()).toContain(`artifact:${mock.path}`));
+  });
+
+  it('leaves the empty panel once the last tab is closed or in a window, and shows a tab that comes back to it', async () => {
+    await start('/page/#w=1', { scope: { ...scope, worktrees: [] } });
+    await menu(`artifact:${plan.path}`, 'tab-close');
+    act(() => root.querySelector<HTMLElement>(`.side-switch [data-id="artifact:${mock.path}"] .tab-open`)!.click());
+    await rendered();
+    await menu(`artifact:${mock.path}`, 'tab-window');
+    // The Console is the last tab left, so it shows.
+    expect(tabs()).toEqual(['console']);
+    expect(selected()).toBe('Console');
+    await menu('console', 'tab-close');
+    expect(tabs()).toEqual([]);
+    expect(root.querySelector('#detail .no-tab-mark')).not.toBeNull();
+    expect(root.querySelector('#detail .no-tab button')).toBeNull();
+    opened.closed = true;
+    await vi.waitFor(() => expect(selected()).toBe(mock.title));
+  });
+
+  it('closes Changes and Files for the work item on this device, opened again from the empty panel or More, and on another page of the device too', async () => {
+    const answered = async (address: string) => {
+      const source = await start(address, { artifacts: [], sessions: [] });
+
+      await vi.waitFor(() => expect(tabs()).toContain('files'));
+      return source;
+    };
+    const button = (id: string) => root.querySelector<HTMLElement>(`#detail .no-tab [data-action="open-${id}"]`);
+
+    await answered('/page/#w=1');
+    for (const id of ['changes', 'files']) await menu(id, 'tab-close');
+    expect(tabs()).not.toContain('changes');
+    if (tabs().includes('console')) await menu('console', 'tab-close');
+    expect(tabs()).toEqual([]);
+    expect([button('changes')!.textContent, button('files')!.textContent]).toEqual(['Changes', 'Files']);
+    act(() => button('files')!.click());
+    await rendered();
+    expect(tabs()).toEqual(['files']);
+    // Kept by a reload.
+    page.close();
+    await start('/page/#w=1', { artifacts: [], sessions: [] });
+    await vi.waitFor(() => expect(tabs()).toContain('files'));
+    expect(tabs()).not.toContain('changes');
+    act(() => root.querySelector<HTMLElement>('#detail [data-action="tab-menu"]')!.click());
+    act(() => root.querySelector<HTMLElement>('#detail .tab-menu [data-action="diff-tab"]')!.click());
+    await rendered();
+    expect(tabs()).toContain('changes');
+    // Another page of this device closed Files.
+    localStorage.setItem('volant.closedTabs', JSON.stringify({ '/1': ['files'] }));
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'volant.closedTabs' })));
+    await rendered();
+    expect(tabs()).not.toContain('files');
+  });
+
+  it('shows Changes once the work item has a worktree, though its last tab was closed before', async () => {
+    const without = { scope: { ...scope, worktrees: [] }, artifacts: [plan], sessions: [] };
+    const source = await start('/page/#w=1', without);
+
+    await menu(`artifact:${plan.path}`, 'tab-close');
+    expect(root.querySelector('#detail .no-tab-mark')).not.toBeNull();
+    source.emit('scope', { scope });
+    await vi.waitFor(() => expect(selected()).toMatch(/^Changes/));
+  });
+
+  it("leaves the panel as it is when another work item's window closes", async () => {
+    const source = await start('/page/#w=1', { scope: { ...scope, worktrees: [] }, artifacts: [plan], sessions: [] });
+
+    await menu(`artifact:${plan.path}`, 'tab-window');
+    source.emit('scope', { scope: { ...scope, workItemId: 2, worktrees: [] } });
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, workItemId: 2, worktrees: [] }, sessions: [], items: [], state: null, artifacts: [plan] });
+    await rendered();
+    // The page stops watching once it saw the window closed.
+    const stopped = vi.spyOn(globalThis, 'clearInterval');
+
+    opened.closed = true;
+    await vi.waitFor(() => expect(stopped).toHaveBeenCalled());
+    await rendered();
+    expect(root.querySelector('.side-switch [aria-selected="true"]')?.getAttribute('aria-label') ?? null).not.toBe(plan.title);
   });
 });

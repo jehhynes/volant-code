@@ -525,7 +525,9 @@ describe('the page in use', () => {
       expect(reads()).toBe(0);
 
       if (width === 1920) {
-        expect(root.querySelector('#detail .detail-body')!.textContent).toBe('No worktree yet. Changes and files will show here once this work item has a worktree.');
+        // The empty panel: the logo, with no button for what the work item has not.
+        expect(root.querySelector('#detail .no-tab-mark')).not.toBeNull();
+        expect(root.querySelector('#detail .no-tab button')).toBeNull();
       } else {
         expect(root.querySelector('#head [data-tab="conversation"]')!.getAttribute('aria-selected')).toBe('true');
       }
@@ -644,7 +646,7 @@ describe('the page in use', () => {
     it('lists every artifact in More, the older ones after those with tabs; picking one chooses it, closes the menu, and gives it a tab in place of Console', async () => {
       await fitted();
       expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md']);
-      expect(root.querySelector('#detail .side-switch > .changes-tab')).not.toBeNull();
+      expect(root.querySelector('#detail .side-switch > .diff-tab')).not.toBeNull();
       expect(root.querySelector('#detail .side-switch > [data-id="history"]')).not.toBeNull();
       expect(root.querySelector('#detail .tab-more-button')!.getAttribute('data-tip')).toBe('6 more tabs');
 
@@ -671,7 +673,7 @@ describe('the page in use', () => {
       answers['/v1/conversation/changes'] = { status: 404, body: { error: 'No changes here.' } };
       await click('#detail [data-action="tab-menu"]');
       await click('#detail .tab-menu [data-action="diff-tab"]');
-      expect(root.querySelector('#detail .changes-tab.selected')).not.toBeNull();
+      expect(root.querySelector('#detail .diff-tab.selected')).not.toBeNull();
       expect(root.querySelector('#detail .tab-menu')).toBeNull();
     });
 
@@ -988,7 +990,7 @@ describe('the page in use', () => {
         ? strip
         : this.matches('#detail .tabs > .tab-more')
           ? 2 * pad + 43
-          : this.matches('#detail .tabs > .changes-tab')
+          : this.matches('#detail .tabs > .diff-tab')
             ? 2 * pad + 111
             : this.matches('#detail .tabs > [data-id]')
               ? this.querySelector(':scope > .tab-close') === null ? 2 * pad + 67 : pad + 99
@@ -1002,21 +1004,21 @@ describe('the page in use', () => {
     const shown = () => [...root.querySelectorAll<HTMLElement>('#detail .tabs > [data-id]')].map((tab) => tab.dataset['id']);
     const redraw = () => click('#detail [data-side="files"]');
 
-    // 600 px at 14 px padding: Changes (139 px), Files (95 px) and two artifacts (113 px each) beside More (71 px); the rest, hidden, were
+    // 600 px at 14 px padding: Changes (139 px), Files (113 px) and two artifacts (113 px each) beside More (71 px); the rest, hidden, were
     // measured at 113 px.
     await redraw();
     expect(shown()).toEqual(['changes', 'files', 'artifact:chat/a7.md', 'artifact:chat/a6.md']);
-    // 385 px takes 9 px padding: Changes 129 px, Files 85 px and More 61 px leave 110 px, one artifact's room at 108 px. With a7 closed, a6
+    // 410 px takes 9 px padding: Changes 129 px, Files 108 px and More 61 px leave 112 px, one artifact's room at 108 px. With a7 closed, a6
     // fits at 108 px, which a measure kept from 14 px padding would hide.
-    strip = 385;
+    strip = 410;
     pad = 9;
     await redraw();
     expect(shown()).toEqual(['changes', 'files', 'artifact:chat/a7.md']);
     root.querySelector<HTMLElement>('#detail .artifact-tab[data-path="chat/a7.md"] .tab-close')!.click();
     await rendered();
     expect(shown()).toEqual(['changes', 'files', 'artifact:chat/a6.md']);
-    // Back to 14 px padding at 750 px: Changes, Files and More leave 445 px, room for three artifacts at 113 px, not for a fourth that
-    // measures kept from 9 px padding (Changes 129 px, Files 85 px, a6 108 px) would let in.
+    // Back to 14 px padding at 750 px: Changes, Files and More leave 427 px, room for three artifacts at 113 px, not for a fourth that
+    // measures kept from 9 px padding (Changes 129 px, Files 108 px, a6 108 px) would let in.
     strip = 750;
     pad = 14;
     await redraw();
@@ -1025,7 +1027,7 @@ describe('the page in use', () => {
   });
 
   it('counts a fixed tab\'s whole label when laid out', async () => {
-    window.innerWidth = 1920;
+    window.innerWidth = 800;
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
@@ -1035,32 +1037,32 @@ describe('the page in use', () => {
     await hello(source);
     source.emit('artifact', { artifact: { path: 'chat/a7.md', owner: 'chat', kind: 'note', title: 'Note 7', ext: 'md', type: 'markdown', updatedAt: 10_007 } });
     await rendered();
-    // Changes, the fixed tab chosen, drawn with its whole 90 px label (141 px), an artifact 113 px with its label at 44 px, and More 71 px in a 300 px strip:
-    // Changes leaves 88 px, too little for the artifact. Counting Changes' label cut to 44 px (95 px) would keep the artifact, which then passes the strip.
+    // Agent, the fixed tab, chosen, drawn with its whole 90 px label (141 px), an artifact 113 px with its label at 44 px, and More 71 px in a 300 px strip:
+    // Agent leaves 88 px, too little for another tab. Counting Agent's label cut to 44 px (95 px) would keep one, which then passes the strip.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const width = this.matches('#detail .tabs')
+      const width = this.matches('#head .tabs')
         ? 300
-        : this.matches('#detail .tabs > .tab-more')
+        : this.matches('#head .tabs > .tab-more')
           ? 71
-          : this.matches('#detail .tabs > .changes-tab')
+          : this.matches('#head .tabs > [data-id="conversation"]')
             ? 141
-            : this.matches('#detail .tabs > [data-id]')
+            : this.matches('#head .tabs > [data-id]')
                 ? 113
-                : this.matches('#detail .tabs > .tab > .tab-label')
+                : this.matches('#head .tabs > .tab > .tab-label')
                   ? 90
-                  : this.matches('#detail .tabs .tab-label')
+                  : this.matches('#head .tabs .tab-label')
                     ? 44
                     : 0;
 
       return { width } as DOMRect;
     });
 
-    const shown = () => [...root.querySelectorAll<HTMLElement>('#detail .tabs > [data-id]')].map((tab) => tab.dataset['id']);
+    const shown = () => [...root.querySelectorAll<HTMLElement>('#head .tabs > [data-id]')].map((tab) => tab.dataset['id']);
 
-    await click('#detail .changes-tab');
-    await click('#detail .changes-tab');
-    expect(shown()).toEqual(['changes']);
-    expect(root.querySelector('#detail .tab-more-button')).not.toBeNull();
+    await click('#head [data-tab="conversation"]');
+    await click('#head [data-tab="conversation"]');
+    expect(shown()).toEqual(['conversation']);
+    expect(root.querySelector('#head .tab-more-button')).not.toBeNull();
     page.close();
   });
 

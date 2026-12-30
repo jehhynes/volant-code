@@ -1099,7 +1099,7 @@ describe('the page in use', () => {
     await helloFor(source, 1);
     await flush();
     expect(fileTabs()).toEqual(['src/a.ts:3', 'src/b.ts']);
-    expect(root.querySelector('#detail .changes-tab')?.classList.contains('selected')).toBe(true);
+    expect(root.querySelector('#detail .diff-tab')?.classList.contains('selected')).toBe(true);
 
     // A closed tab stays closed.
     await click('#detail [data-action="local-close"]');

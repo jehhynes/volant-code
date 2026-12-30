@@ -9,6 +9,7 @@ import type { IntentsSlice } from './intents.js';
 import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
+import { withClose } from '../tabs/strip.js';
 import { MenuRow } from '../shell/menu.js';
 import { rangeStart } from '../files/repositoryModel.js';
 import { routeWith } from '../shell/route.js';
@@ -30,11 +31,11 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
           fit: 1,
           selected,
           unread,
-          closable: false,
+          closable: true,
           subject: '',
           label: t('common.tab.changes.label'),
           choose: open,
-          tab: () => changesTab(shown, selected, open),
+          tab: () => withClose(changesTab(shown, selected, open), 'diff', t('common.tab.changes.label'), selected, (focused) => context.close?.('changes', focused)),
           row: () => <MenuRow note="" action="diff-tab" onClick={open} icon="diff-multiple" label={t('common.tab.changes.label')} unread={unread} />,
         },
       ];
@@ -70,16 +71,6 @@ export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: (
         useLayoutEffect(() => {
           if (!open && worktree) openAsFallback();
         }, [open, worktree]);
-
-        if (!worktree) {
-          return (
-            <div class="diff-view">
-              <div class="diff-host">
-                <p class="empty">{t('changes.noWorktree.empty')}</p>
-              </div>
-            </div>
-          );
-        }
 
         return <ChangesPane key={ownerOfKey(changes.repository.get().for) ?? ''} changes={changes} ticks={ticks} ports={ports} intents={intents} />;
       },

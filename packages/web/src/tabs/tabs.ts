@@ -14,6 +14,8 @@ export interface PaneContext {
   readonly layout: StripLayout;
   /** What a fixed tab's press does: chooses the kind it names (`TabKind.id`), or opens it its own way (`TabKind.select`). */
   pick(id: string): void;
+  /** Closes a tab whose kind has no close of its own, with whether it held the focus. */
+  close?(id: string, focused: boolean): void;
 }
 
 /** A tab of a strip, as its kind gives it. */
@@ -94,6 +96,8 @@ export interface TabKind extends StripKind {
   openAsFallback?(): void;
   /** Shows one of its tabs, as no choice of the operator's: a closed tab's neighbor; only a kind whose tabs have close marks has one. */
   show?(tab: TabView): void;
+  /** Shows one of its tabs where no closed tab's neighbor and no fallback is in the strip, as Files; not beside `show`. */
+  showLast?(tab: TabView): void;
   /** Closes one of its tabs, by its close mark; only a kind whose tabs have close marks has one. */
   close?(tab: TabView): void;
   /** Opens the tab an address names, as no choice of the operator's; false for an address that names none of its tabs. */

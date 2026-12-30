@@ -6,7 +6,7 @@ import type { Store } from '../shell/store.js';
 import { useSlice } from '../shell/store.js';
 import { soon } from '../shell/soon.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
-import { TabButton } from '../tabs/strip.js';
+import { TabLabel, withClose } from '../tabs/strip.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { TabKind, TabView } from '../tabs/tabs.js';
 import { failureText, PluginBoundary } from './pluginPages.js';
@@ -34,6 +34,8 @@ export function tabItemOf(row: ListRow): WorkItemTabItem | null {
 
 /** What the plugins' tabs read and do. */
 export interface PluginTabsInput {
+  /** The operator chooses a tab (`TabPlaces.take`): true when its window was brought forward instead. */
+  take(id: string): boolean;
   pages: Pick<PluginPages, 'workItemTabs' | 'starting' | 'failed' | 'get' | 'subscribe'>;
   /** The shown work item as its tab sees it, and the address of its environment; null with none, as under a pool ticket. */
   item(): WorkItemTabProps | null;
@@ -123,6 +125,8 @@ export function pluginTabs(store: Store, input: PluginTabsInput): PluginTabs {
       applying().map(({ plugin, tab }): TabView => {
         const selected = context.shown === KIND && slice.get() === plugin;
         const press = (): void => {
+          if (input.take(`${PREFIX}${plugin}`)) return;
+
           slice.set(plugin);
           input.pick(kind);
         };
@@ -132,11 +136,21 @@ export function pluginTabs(store: Store, input: PluginTabsInput): PluginTabs {
           fit: FIT_REST,
           selected,
           unread: false,
-          closable: false,
+          closable: true,
           subject: plugin,
           label: tab.label,
           choose: press,
-          tab: () => TabButton({ selected, label: tab.label, icon: tab.icon, attrs: { 'data-plugin-tab': plugin }, onClick: press }),
+          tab: () =>
+            withClose(
+              <button class="tab-open" type="button" role="tab" data-plugin-tab={plugin} onClick={press} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={tab.label} aria-label={tab.label}>
+                <span class={`codicon codicon-${tab.icon}`} aria-hidden="true"></span>
+                <TabLabel label={tab.label} />
+              </button>,
+              'plugin',
+              tab.label,
+              selected,
+              (focused) => context.close?.(`${PREFIX}${plugin}`, focused),
+            ),
           row: () => <MenuRow note="" data={{ 'data-plugin-tab': plugin }} icon={tab.icon} label={tab.label} onClick={press} />,
         };
       }),
@@ -157,6 +171,10 @@ export function pluginTabs(store: Store, input: PluginTabsInput): PluginTabs {
     },
     route: () => ({ t: `${PREFIX}${slice.get() ?? ''}` }),
     routeOf: (tab) => ({ t: `${PREFIX}${tab.subject}` }),
+    showLast: (tab) => {
+      slice.set(tab.subject);
+      input.choose(kind);
+    },
     everyLayout: true,
     lapsed: () => lapsed,
     saved: {

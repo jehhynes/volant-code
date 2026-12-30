@@ -388,7 +388,7 @@ describe('the repository tree', () => {
     fixture.viewer!.onLine!('README.md', 'new', 3);
     await rendered();
     expect([asked().get('t'), asked().get('p'), asked().get('l')]).toEqual(['files', 'README.md', '3']);
-    expect(fixture.root.querySelector('[data-id="changes"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(fixture.root.querySelector('[data-id="changes"]')!.classList.contains('selected')).toBe(true);
     history.replaceState(null, '', `/${location.hash}`);
     await fixture.openFilesTab();
     fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
@@ -398,7 +398,7 @@ describe('the repository tree', () => {
     fixture.root.querySelector<HTMLElement>('.changes-bar [data-action="file-diff"]')!.click();
     await rendered();
     expect([asked().get('t'), asked().get('f'), asked().get('r')]).toEqual(['changes', 'README.md', 'HEAD']);
-    expect(fixture.root.querySelector('[data-id="files"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(fixture.root.querySelector('[data-id="files"]')!.classList.contains('selected')).toBe(true);
   });
 
   it('shows a file\'s diff in the uncommitted changes when the shown range lacks it', async () => {

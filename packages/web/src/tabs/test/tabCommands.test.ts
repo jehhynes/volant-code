@@ -31,6 +31,10 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
   let focusNext: (() => HTMLElement | null) | null = null;
   const head = document.createElement('div');
   const detailHead = document.createElement('div');
+  /** The tabs not in the strip, the window a move opens, and what runs once a tab is back. */
+  const outside = new Set<string>();
+  const opened = { closed: false, focus: () => undefined, location: { hash: '', href: 'about:blank' } };
+  let returned: (back: (id: string) => boolean) => void = () => undefined;
   const ports: TabPorts = {
     store: new Store(),
     callRoute: (route, input) => {
@@ -39,6 +43,9 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     },
     head,
     detailHead,
+    places: { out: (id) => outside.has(id), close: (id) => void outside.add(id), move: (id) => void outside.add(id), take: () => false, onReturn: (run) => void (returned = run) },
+    openTabWindow: () => opened,
+    hashOf: () => '',
     focusAfterDraw: (find) => {
       calls.push('focus after draw');
       focusNext = find;
@@ -63,7 +70,7 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
   // A feature's own choice that ends.
   tabs.subscribeClear(() => void calls.push('chosen'));
 
-  return { tabs, calls, draw, posted, head, detailHead, layout, covers };
+  return { tabs, calls, draw, posted, outside, back: (id: string) => (outside.delete(id), returned((one) => one === id)), head, detailHead, layout, covers };
 };
 const hello = (tabs?: { tab: string | null; closed: { path: string; updatedAt: number }[] }, shown: ScopeView | null = scope) => ({ type: 'hello' as const, key: 'k', groups: [], scope: shown, sessions: [session()], items: [], more: false, state: null, artifacts: [], ...(tabs === undefined ? {} : { tabs }) });
 

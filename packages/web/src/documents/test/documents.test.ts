@@ -73,7 +73,8 @@ describe('the documents (documents.ts)', () => {
     // The tab choice, as far as the documents use it: the server's tabs for the work item, and the tabs chosen, shown and closed.
     const tabs = {
       shown: () => now.shown,
-      routeOf: () => null,
+      toWindow: () => undefined,
+      take: () => false,
       showing: () => (now.listing ? null : now.shown),
       saved: saved.get,
       subscribeClear: (listener: () => void) => (clears.add(listener), () => void clears.delete(listener)),
