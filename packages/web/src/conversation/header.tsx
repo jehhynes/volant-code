@@ -585,6 +585,13 @@ function ListNote({ list }: { list: SubagentList | undefined }) {
   ) : null;
 }
 
+/** The errors that several sessions' lists failed with, as each does while the server is not reachable. */
+function sharedErrors(lists: SubagentMenu['lists']): ReadonlySet<string> {
+  const errors = [...lists.values()].flatMap((list) => (list.state === 'failed' ? [list.error] : []));
+
+  return new Set(errors.filter((error, index) => errors.indexOf(error) !== index));
+}
+
 /**
  * The dropdown's sessions, one level at a time. The top level is the work item's sessions, each child session under its parent, and each other
  * session's first subagents under it; a child session's or a subagent's level is a way back, its own row, then its subagents, so any depth takes
@@ -698,10 +705,24 @@ function SessionLevels({ selected, state, now, close, drafting }: { selected: En
 
   // Each session other than a child, with its child sessions under it, then its first subagents.
   const rows = nestedRows(selected.sessionId, sessions);
-  const out = [currentRow];
+  // An error of several sessions shows once, above them all; one session's own shows under its row.
+  const shared = sharedErrors(menu.lists);
+  const note = (sessionId: string) => {
+    const list = menu.lists.get(sessionId);
+
+    return <ListNote list={list?.state === 'failed' && shared.has(list.error) ? undefined : list} />;
+  };
+  const out = [
+    ...[...shared].map((error) => (
+      <li role="none" class="menu-message">
+        {error}
+      </li>
+    )),
+    currentRow,
+  ];
   let group: string | null = selected.sessionId;
   const closeGroup = (): void => {
-    if (group !== null) out.push(levelRows(group, group), <ListNote list={menu.lists.get(group)} />);
+    if (group !== null) out.push(levelRows(group, group), note(group));
   };
 
   for (const one of rows) {
@@ -712,7 +733,7 @@ function SessionLevels({ selected, state, now, close, drafting }: { selected: En
 
     out.push(sessionRow(one));
     // A child session's subagents show on its own level; a list that could not be read says so under its row.
-    if (one.parentId !== undefined) out.push(<ListNote list={menu.lists.get(one.sessionId)} />);
+    if (one.parentId !== undefined) out.push(note(one.sessionId));
   }
 
   closeGroup();

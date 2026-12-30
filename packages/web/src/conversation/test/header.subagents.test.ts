@@ -197,6 +197,20 @@ describe("the session dropdown's subagents", () => {
     expect([...t.host.querySelectorAll('.sub-failed')].map((one) => one.textContent)).toEqual(['No such subagent.', 'Codex has no rollout of thread t0.']);
   });
 
+  it('shows an error of several sessions once, above them, and one of a single session under its row', () => {
+    const failed = (error: string): SubagentList => ({ state: 'failed', error });
+    const items = (lists: [string, SubagentList][]) => {
+      const t = drawn({ lists: new Map(lists), shown: null });
+
+      t.open();
+      return [...t.host.querySelectorAll('.conversation-menu > li')].map((one) => (one.querySelector('.title-text') ?? one).textContent).filter((text) => text !== '');
+    };
+    const gone = failed('The server is not reachable. Try again.');
+
+    expect(items([['s1', gone], ['c1', gone], ['s0', gone]])).toEqual(['The server is not reachable. Try again.', 'Plan it', 'Reviewer', 'Earlier', 'New session in this work item…']);
+    expect(items([['s1', gone], ['c1', failed('No such subagent.')], ['s0', gone]])).toEqual(['The server is not reachable. Try again.', 'Plan it', 'Reviewer', 'No such subagent.', 'Earlier', 'New session in this work item…']);
+  });
+
   it('shows no subagent and reads none where the environment has none to show', () => {
     const t = drawn(null);
 
