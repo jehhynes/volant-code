@@ -158,7 +158,7 @@ export const status = (item: WorkItem, patch: StatusPatch, approval?: 'pending')
 export const block = (item: WorkItem, cause: string): SessionStep => status(item, { status: 'blocked', error: cause });
 export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'in-review', error: reviewError(item, cause) });
 
-/** A work item a session's end settles; `staysOpen`: a successful end without a report leaves it running, as a session work item (`isSession`), or, once Approve used its review, while its agent has work left (`workLeft`). */
+/** A work item a session's end settles; `staysOpen`: a successful end without a report leaves it running: while its agent's background tasks run, as a session work item (`isSession`), or while Approve's prompt is on its way (`settled`). */
 export type SettledItem = WorkItem & { staysOpen: boolean };
 
 /** A session observed in a state, with the records its turn's end or start decides. */
@@ -458,8 +458,9 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
 
   // A session that reported done ends as its process would, so a done report that waits for its second read still settles. So does
   // one that waited on a question card's answer, whose turn had ended with its work item still running, and a setup session whose turn
-  // had ended, as at a usage limit, so its end decides setup, and approved work whose background work would have woken the session.
-  if (session.outcome === 'done' || waitsOnCard(session) || (turnEnded && (session.kind === 'setup' || usedReview(approval)))) {
+  // had ended, as at a usage limit, so its end decides setup, and approved work or an idle session's running work item, whose background work
+  // would have woken the session.
+  if (session.outcome === 'done' || waitsOnCard(session) || (turnEnded && (session.kind === 'setup' || usedReview(approval) || (session.state === 'idle' && item?.status === 'running' && !waitsOnLimit(session))))) {
     return [...steps, { type: 'ended', session: { ...session, state: 'ended' } }];
   }
 

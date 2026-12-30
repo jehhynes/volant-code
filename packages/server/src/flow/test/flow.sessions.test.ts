@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { failedAtTriage } from '../../../../domain/src/list/group.js';
+import type { Session, WorkItem } from '../../../../domain/src/model.js';
+import { failedAtTriage, groupOf } from '../../../../domain/src/list/group.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../../transitions/startsStore.js';
 import { Rig, T0, issue, playbooks, settings } from './flowRig.js';
@@ -22,6 +23,8 @@ describe('sessions', () => {
     expect(h.store.sessions.session(start.sessionId)?.stateDetail).toBeNull();
     expect(h.item(start.workItemId).warning).toBe(matching ? null : 'Keep this warning');
   });
+
+  const needsYou = (item: WorkItem, sessions: Session[]) => groupOf({ ...item, sessions, triage: null }) === 'blocked';
 
   function running(h: Rig, key = '1', playbook = 'dev:question'): { item: number; session: string } {
     const [triage] = h.poll(...[...h.store.work.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
@@ -266,6 +269,52 @@ describe('sessions', () => {
     c.act({ type: 'roster', sessions: [] });
     expect(c.item(d.item)).toMatchObject({ status: 'blocked', error: null });
     expect(c.store.sessions.session(d.session)).toMatchObject({ state: 'ended', endedAt: T0 });
+  });
+
+  it('keeps the work item running between turns while background tasks run, until a turn ends with none or the process dies', () => {
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
+    const { item, session } = running(h, '1', 'dev:finish');
+    const turn = (background: boolean) => {
+      h.background[background ? 'add' : 'delete'](session);
+      h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+      h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    };
+
+    turn(true);
+    expect(h.item(item)).toMatchObject({ status: 'running', error: null });
+    expect(needsYou(h.item(item), h.store.sessions.sessionsFor(item))).toBe(false);
+
+    // The task's end wakes the agent, which stops without a report.
+    turn(false);
+    expect(h.item(item)).toMatchObject({ status: 'blocked', error: null });
+
+    // Its harness may still list the tasks of a process that died.
+    turn(true);
+    h.act({ type: 'session-ended', sessionId: session, cause: 'The process exited.' });
+    expect(h.item(item)).toMatchObject({ status: 'blocked' });
+  });
+
+  it('settles the work item at the idle release when its background tasks stopped without waking the agent', () => {
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
+    const { item, session } = running(h, '1', 'dev:finish');
+
+    h.background.add(session);
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    h.background.delete(session);
+    h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
+    expect(h.item(item)).toMatchObject({ status: 'blocked' });
+  });
+
+  it('waits on a question card while background tasks run', () => {
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
+    const { item, session } = running(h, '1', 'dev:finish');
+
+    h.background.add(session);
+    h.questionCards.add(session);
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(needsYou(h.item(item), h.store.sessions.sessionsFor(item))).toBe(true);
   });
 
   it('takes liveness from the roster: markers never revive an ended session, the roster does', () => {

@@ -40,13 +40,19 @@ describe('a held session whose process is gone', () => {
     ]);
   });
 
-  it('leaves a starting session to its start’s failure and keeps a finished turn’s work item', () => {
+  it('leaves a starting session to its start’s failure and settles a finished turn’s work item only while it runs', () => {
     const event = { type: 'session-ended', sessionId: 's1', cause: CAUSE } as const;
 
     expect(sessionEnded({ session: session({ state: 'starting' }), item: item(), approval: null }, event, NOW)).toEqual([]);
-    expect(sessionEnded({ session: session({ state: 'idle' }), item: item(), approval: null }, event, NOW)).toEqual([
-      { type: 'session', sessionId: 's1', patch: { state: 'ended', stateAt: NOW, stateDetail: null, endedAt: NOW, released: true, releasing: false, question: null } },
-    ]);
+
+    const end = { type: 'session', sessionId: 's1', patch: { state: 'ended', stateAt: NOW, stateDetail: null, endedAt: NOW, released: true, releasing: false, question: null } };
+    const rateLimit = { ...USAGE, since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: NOW + 61 * MINUTE };
+
+    // Idle on a running work item, as while background work ran: nothing would wake it now.
+    expect(sessionEnded({ session: session({ state: 'idle' }), item: item(), approval: null }, event, NOW)).toEqual([end, { type: 'ended', session: session({ state: 'ended' }) }]);
+    expect(sessionEnded({ session: session({ state: 'idle', rateLimit }), item: item(), approval: null }, event, NOW)).toEqual([end]);
+    expect(sessionEnded({ session: session({ state: 'idle' }), item: item({ status: 'blocked' }), approval: null }, event, NOW)).toEqual([end]);
+    expect(sessionEnded({ session: session({ state: 'idle' }), item: item({ status: 'in-review' }), approval: null }, event, NOW)).toEqual([end]);
   });
 });
 

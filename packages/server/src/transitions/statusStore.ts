@@ -81,19 +81,18 @@ export interface SettledStore {
 /** The work item with whether a successful end without a report leaves it open, which settles as `SettledItem` says. */
 export function settled(store: SettledStore, context: SettleContext, item: WorkItem): SettledItem {
   const approval = store.work.approval(item.id);
+  const session = store.sessions.sessionsFor(item.id).at(-1);
+  // An ended session's harness may still list its tasks, which wake no agent.
+  const works = session !== undefined && session.state !== 'ended' && context.backgroundWork(session);
 
-  return { ...item, staysOpen: usedReview(approval) ? workLeft(store, context, item, approval!) : isSession(item, store.work.ticket(item.ticketId)!) };
+  return { ...item, staysOpen: works || (usedReview(approval) ? promptOnItsWay(store, session, approval!) : isSession(item, store.work.ticket(item.ticketId)!)) };
 }
 
-/**
- * Whether approved work goes on after its session's turn: background tasks still run, which an ended session's harness may still list, or the turn began before Approve and has not taken its prompt, which
- * is then on its way.
- */
-function workLeft(store: SettledStore, context: SettleContext, item: WorkItem, approval: Approval): boolean {
-  const session = store.sessions.sessionsFor(item.id).at(-1);
+/** Whether Approve's prompt is still on its way to the session: the session's turn began before Approve and has not taken the prompt. */
+function promptOnItsWay(store: SettledStore, session: Session | undefined, approval: Approval): boolean {
   const prompt = approval.sending === null ? null : store.conversations.message(approval.sending);
 
-  return session !== undefined && ((session.state !== 'ended' && context.backgroundWork(session)) || (prompt !== null && prompt.provisional && (session.turnAt ?? 0) <= prompt.at));
+  return session !== undefined && prompt !== null && prompt.provisional && (session.turnAt ?? 0) <= prompt.at;
 }
 
 /**

@@ -7,7 +7,7 @@ The list shows the work items that match your filters, grouped by what they need
 | Group | What it means for you |
 |---|---|
 | Ready for review | The agent asked for a review, or stopped without saying how the work ended. The work item stays here while the agent works on your reply. Look at the work, then approve it, reply or mark it done. |
-| Blocked on you | An agent asks a question, needs a permission, failed, or stopped after you approved without saying that the work is done. The agent does not continue until you act. |
+| Blocked on you | An agent asks a question, needs a permission, failed, or stopped without the **Review** or **Done** report that its [playbook](playbooks.md) offers. The agent does not continue until you act. |
 | In progress | An agent is working, or is waiting for something that the agent started, such as a CI run. A conversation that you started also stays here between turns, until you mark it done. |
 | Not started | The work has not started. You must press **Start**, triage is not finished or failed, or a limit is reached. The row shows the reason. If triage failed, press **Retry**. |
 | Snoozed | You snoozed the ticket. |
