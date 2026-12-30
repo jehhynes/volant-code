@@ -12,8 +12,8 @@ import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { TerminalTools } from '../terminal/tools.js';
 import { recordCalls } from '../transcript/tools.js';
 import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
-import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
-import type { InputSteps, InterruptIo } from '../terminal/input.js';
+import { interruptTurn, joinMessages, readInputScreen, SessionInput, stepsText, terminalText } from '../terminal/input.js';
+import type { InputScreen, InputSteps, InterruptIo } from '../terminal/input.js';
 import { typeCommands } from '../terminal/command.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
@@ -89,6 +89,8 @@ export interface ClaudeConversationDeps {
   undelivered?(messageId: string, error: string): void;
   /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
   delivery: ConversationPorts['delivery'];
+  /** The screen, read at `at`, showed that Claude Code rewound the session's prompt into its input box, which ended the turn. */
+  rewound?(sessionId: string, at: number): void;
   /** What the page shows of a session from the adapter changed: its native requests or its activity. */
   viewChanged?(calls?: string): void;
   /** Structured legs: their streams and what writes to them. */
@@ -451,7 +453,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       }
     }), inTurn: false });
     reader.more = this.#readBatch(reader, session);
-    return turn.inTurn || reader.more;
+    return (turn.inTurn && !reader.conversation.rewoundLast) || reader.more;
   }
   /**
    * Reads the transcript until it is read up to the end of the current turn, so the turn end's read sees its last reply: lines already written
@@ -667,6 +669,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       reader.lastBusy = now;
     }
 
+    const { prompt } = reader.conversation;
+    let input: InputScreen | null = null;
+
     // The screen first, so a reply drawn just before its transcript line was written is held for it, not published from the screen after it.
     // A structured leg has no screen.
     if (now - reader.lastBusy < SCREEN_AFTER_MS && !isStructured(session)) {
@@ -674,7 +679,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
       if (screen !== null && screen.rev !== reader.rev) {
         const read = await readSnapshot(screen, this.#ansiTheme);
-
+        if (prompt !== null) input = await readInputScreen(screen);
         if (this.#closed || this.#readers.get(session.id) !== reader) return;
         reader.rev = screen.rev;
         reader.conversation.readScreen(read);
@@ -685,6 +690,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
     await this.#readAll(reader, session);
     if (this.#closed || this.#readers.get(session.id) !== reader) return;
+    // After the transcript, which may hold the prompt's reply by now. Dated before the screen was read, so a prompt sent since has a newer marker
+    // and its turn stays.
+    if (input !== null && reader.conversation.rewound(input, prompt)) this.deps.rewound?.(session.id, now);
     reader.conversation.tick(busy);
     if (!isStructured(session) && session.launchId != null && this.deps.terminalTools?.read(session.id, session.launchId) === true) this.deps.viewChanged?.(session.id);
   }

@@ -197,7 +197,9 @@ export function claudeHarness(deps: {
   const tools = new TerminalTools(holder.volantFolder);
   // The end of each running session's transcript, read again only once it grew.
   const interrupts = new Map<string, { size: string; at: number | null }>();
-  const interrupted = (session: Session): number | null => {
+  // When the screen last showed each session's prompt rewound, which ends its turn as an interruption does but leaves no transcript line.
+  const rewinds = new Map<string, number>();
+  const interruption = (session: Session): number | null => {
     const file = session.nativeSessionId === null ? null : transcripts.file(session.cwd, session.nativeSessionId);
 
     if (file === null) return null;
@@ -211,6 +213,11 @@ export function claudeHarness(deps: {
 
     interrupts.set(session.id, { size, at });
     return at;
+  };
+  const interrupted = (session: Session): number | null => {
+    const at = Math.max(interruption(session) ?? -Infinity, rewinds.get(session.id) ?? -Infinity);
+
+    return at === -Infinity ? null : at;
   };
   const codeMode = new CodeModeRunner({ ...holder, nodePath, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, interruptedAt: interrupted, log: hooksLog });
   const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
@@ -250,7 +257,7 @@ export function claudeHarness(deps: {
     oneShot: (input) => oneShot({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
-      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions, terminalTools: tools }, changed);
+      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions, terminalTools: tools, rewound: (sessionId, at) => (rewinds.set(sessionId, at), signals.read()) }, changed);
     },
     switchMode: (action, settle, operation) => switches.switchMode(action, settle, operation),
     start: (action) => runner.start(action),

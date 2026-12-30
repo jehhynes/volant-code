@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import type { ClaudeConversationDeps } from '../adapter.js';
@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** An adapter reading transcripts in batches of `batchBytes`, with a screen read the test may hold. */
-function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = async () => null): ClaudeConversationAdapter {
+function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = async () => null, extra: Partial<ClaudeConversationDeps> = {}): ClaudeConversationAdapter {
   let id = 0;
 
   return new ClaudeConversationAdapter(
@@ -59,6 +59,7 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
       log: (line) => logs.push(line),
       sessionLog: (session) => sessionLogs[sessionLogs.push(new RecordingLog(conversations, session.id, session.workItemId)) - 1]!,
       delivery: settling(conversations),
+      ...extra,
     },
     () => {},
   );
@@ -178,4 +179,74 @@ it("reads the model and effort an older build's session runs on from its transcr
   update({ launched: 'claude-opus-5-5', effort: 'medium' });
   expect(reading.models.running(session())).toBeNull();
   reading.close();
+});
+
+describe('a prompt the screen shows rewound into the input box', () => {
+  const rule = '─'.repeat(30);
+  const prompt = (uuid: string, text: string, ms: number): string => JSON.stringify({ ...JSON.parse(user(uuid, text, ms)), parentUuid: null }) + '\n';
+
+  /** A session in the turn of "Fix it.", whose screen a poll has shown running; `polls` reads `box` at `at`, with what `during` does as it is read. */
+  async function running() {
+    let clock = 1_000;
+    let shown = { box: '', status: 'esc to interrupt', rev: 1, during: () => {} };
+    const rewound: Array<{ at: number; pending: boolean }> = [];
+    const reading: ClaudeConversationAdapter = adapter(
+      64 * 1024,
+      async () => {
+        clock += 50;
+        shown.during();
+        return { data: [rule, `❯ ${shown.box}`, rule, `  ${shown.status}`].join('\r\n'), cols: 60, rows: 6, rev: shown.rev, keyAt: null };
+      },
+      { now: () => clock, rewound: (_sessionId, at) => rewound.push({ at, pending: reading.pending(session()) }) },
+    );
+
+    writeFileSync(join(folder, 'native-1.jsonl'), prompt('u1', 'Fix it.', 0));
+    await reading.poll([session()]);
+    shown = { ...shown, rev: 2 };
+    await reading.poll([session()]);
+
+    return {
+      reading,
+      rewound,
+      poll: async (box: string, at: number, during = () => {}, status = 'auto mode on') => {
+        shown = { box, status, rev: shown.rev + 1, during };
+        clock = at;
+        await reading.poll([session()]);
+      },
+    };
+  }
+
+  it('ends its turn, dated before that screen was read, with nothing left to read, and a new prompt starts one again', async () => {
+    const { reading, rewound, poll } = await running();
+
+    expect(rewound).toEqual([]);
+    expect(reading.pending(session())).toBe(true);
+    await poll('Fix it.', 5_000);
+    // A turn end that still had lines to wait for would be applied late, to the next turn.
+    expect(rewound).toEqual([{ at: 5_000, pending: false }]);
+    expect(conversations.items('s1')).toMatchObject([{ text: 'Fix it.', withdrawn: true }]);
+    appendFileSync(join(folder, 'native-1.jsonl'), prompt('u2', 'Fix it now.', 10));
+    expect(reading.pending(session())).toBe(true);
+    reading.close();
+  });
+
+  it('takes no turn an older screen showed for a newer prompt, whose box still holds it just after Enter', async () => {
+    const { reading, rewound, poll } = await running();
+
+    // The screen still shows the first prompt's turn; by the time the transcript is read, that turn ended and the next prompt was sent.
+    await poll('', 5_000, () => appendFileSync(join(folder, 'native-1.jsonl'), reply('a1', 'u1', 'Fixed.', 5) + prompt('u2', 'And test it.', 10)), 'esc to interrupt');
+    await poll('And test it.', 6_000);
+    expect(rewound).toEqual([]);
+    expect(conversations.items('s1').map((item) => item.withdrawn)).toEqual([false, false, false]);
+    reading.close();
+  });
+
+  it('is no rewind when Claude answered it by the time the screen was read, as when the operator recalls it with Up', async () => {
+    const { reading, rewound, poll } = await running();
+
+    await poll('Fix it.', 5_000, () => appendFileSync(join(folder, 'native-1.jsonl'), reply('a1', 'u1', 'Fixed.', 5)));
+    expect(rewound).toEqual([]);
+    expect(conversations.items('s1')).toMatchObject([{ text: 'Fix it.', withdrawn: false }, { opening: 'Fixed.' }]);
+    reading.close();
+  });
 });

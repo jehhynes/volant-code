@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationChange } from '@volant/domain/contract/conversation';
+import type { InputScreen } from '../../terminal/input.js';
 import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, typedTogether } from '../conversation.js';
 import type { SessionConversationDeps } from '../conversation.js';
 import { TranscriptFile } from '../../transcript/file.js';
@@ -873,6 +874,68 @@ it('confirms messages typed as one by their shared line, each in order with its 
     conversation.readTranscript(fileOf(path));
     expect(store.message('m-typed')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.takenBack.error'), provisional: false });
     expect(store.message('m-other')).toMatchObject({ delivery: 'unconfirmed', error: t('claude.takenBack.error') });
+  });
+
+  describe('a prompt Claude Code rewound into its input box', () => {
+    const prompt = (uuid: string, at: number, text: string, parent: string | null): string => JSON.stringify({ parentUuid: parent, isSidechain: false, type: 'user', uuid, timestamp: iso(at), origin: { kind: 'human' }, message: { role: 'user', content: text } });
+    const shows = (draft: string, turn = false): InputScreen => ({ menu: false, draft, box: 'box', turn, queued: false, subagent: false, title: null, aboveRule: '' });
+    const page = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const, pastedAt: T0 };
+
+    it('takes it back once its turn showed and the box holds it again: a terminal message leaves, one from the page is not counted as sent', () => {
+      const { store, conversation, path, append, items } = setup();
+
+      append(prompt('u1', T0, 'Fix the\nbuild', null));
+      conversation.readTranscript(fileOf(path));
+      // Claude Code writes the line before it redraws, so the box still holds the prompt just after Enter, however long the screen lags.
+      expect(conversation.rewound(shows('Fix the\nbuild'), conversation.prompt)).toBe(false);
+      expect(conversation.rewound(shows('', true), conversation.prompt)).toBe(false);
+      expect(conversation.rewound(shows('Fix the build now'), conversation.prompt)).toBe(false);
+      expect(conversation.rewound(shows('Fix the build'), conversation.prompt)).toBe(true);
+      expect(items()).toMatchObject([{ text: 'Fix the\nbuild', withdrawn: true }]);
+
+      store.addMessage({ ...page, id: 'm-1', at: T0, text: 'One', opId: 'op1' });
+      store.addMessage({ ...page, id: 'm-2', at: T0, text: 'Two', opId: 'op2' });
+      append(prompt('u2', T0 + 100, 'One\n\nTwo', null));
+      conversation.readTranscript(fileOf(path));
+      expect(store.message('m-1')).toMatchObject({ delivery: 'sent' });
+      conversation.rewound(shows('', true), conversation.prompt);
+      expect(conversation.rewound(shows('One\n\nTwo'), conversation.prompt)).toBe(true);
+      for (const id of ['m-1', 'm-2']) expect(store.message(id)).toMatchObject({ delivery: 'unconfirmed', error: t('claude.takenBack.error') });
+    });
+
+    it('takes nothing back once Claude answered, or for another launch', () => {
+      let launch = 'launch-1';
+      const store = new MemoryConversations();
+      const { path, append } = setup();
+      const { conversation } = reader(store, 's1', 7, { now: () => T0, newId: () => 'n', onChange: () => {}, log: () => {}, launch: () => launch });
+
+      append(prompt('u1', T0, 'Fix it', null));
+      conversation.readTranscript(fileOf(path));
+      conversation.rewound(shows('', true), conversation.prompt);
+      launch = 'launch-2';
+      expect(conversation.rewound(shows('Fix it'), conversation.prompt)).toBe(false);
+      launch = 'launch-1';
+      append(assistant('a1', T0 + 1, 'Fixed.'));
+      conversation.readTranscript(fileOf(path));
+      expect(conversation.rewound(shows('Fix it'), conversation.prompt)).toBe(false);
+    });
+
+    it('takes it back when the next prompt has the same parent, as when the operator edited and sent it at once, and no answered or unstated one', () => {
+      const { conversation, path, append, items } = setup();
+
+      append(prompt('u1', T0, 'Fix the biuld', null), prompt('u2', T0 + 100, 'Fix the build', null));
+      conversation.readTranscript(fileOf(path));
+      expect(items()).toMatchObject([{ text: 'Fix the biuld', withdrawn: true }, { text: 'Fix the build', withdrawn: false }]);
+
+      // Answered, then rewound past with /rewind: Claude got it.
+      append(assistant('a2', T0 + 200, 'Done.'), prompt('u3', T0 + 300, 'Other', null));
+      // Its parent is not stated, so nothing says the one before it was rewound.
+      append(JSON.stringify({ type: 'user', uuid: 'u4', timestamp: iso(T0 + 400), message: { role: 'user', content: 'More' } }));
+      // Two that each follow the one before.
+      append(prompt('u5', T0 + 500, 'Last', 'u4'), prompt('u6', T0 + 600, 'And this', 'u5'));
+      conversation.readTranscript(fileOf(path));
+      expect(items().filter((item) => item.type === 'message' && !item.withdrawn).map((item) => (item as { text: string }).text)).toEqual(['Fix the build', 'Other', 'More', 'Last', 'And this']);
+    });
   });
 
   it('never shows the stopped-agents notice an earlier run queued and exited with, and answers the next run\'s message with its reply', () => {
