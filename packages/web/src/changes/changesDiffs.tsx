@@ -2,6 +2,7 @@
 // diff viewer the page loads on first use. This component alone holds the viewer: it mounts it on its own host, gives it the rows, collapses,
 // layout and diffs the `changes` slice (changesSlice.ts) holds, draws each file's header controls into it, goes to files and changes by key,
 // and disposes it when the view leaves the page or the list's range changes.
+import { EmptyPane } from '../shell/emptyState.js';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { t } from '../language/pageTexts.js';
@@ -455,5 +456,9 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
   const reading = viewer.current === null && repository.error === null && list === null;
   const showReading = useReadDelay(reading);
 
-  return <div class="diff-host" ref={host}>{note === null || (reading && !showReading) ? null : <p class="empty">{note}</p>}</div>;
+  // The viewer draws into the host once there are changes, so the empty pane is the host's alone until then.
+  const none = viewer.current === null && repository.error === null && list?.rows.length === 0;
+  const said = <p class="empty">{note}</p>;
+
+  return <div class="diff-host" ref={host}>{note === null || (reading && !showReading) ? null : none ? <EmptyPane>{said}</EmptyPane> : said}</div>;
 }

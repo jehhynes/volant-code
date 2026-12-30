@@ -26,7 +26,7 @@ function EmptyPanel({ tabs }: { tabs: readonly TabView[] }): VNode {
   );
 }
 
-/** The empty panel's kind, which has no tab: the column's fallback where no other applies. `tabs` gives the work item's tabs, closed or not. */
+/** The empty panel's kind, which has no tab: the column's fallback where no other applies. `tabs` gives the tabs it may offer, closed or not. */
 export function emptyKind(tabs: () => readonly TabView[]): TabKind {
   return { id: 'empty', tabs: () => [], shows: () => true, pane: { Pane: () => <EmptyPanel tabs={tabs()} /> }, open: () => false, route: () => ({ t: null }) };
 }

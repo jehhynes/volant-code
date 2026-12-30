@@ -116,7 +116,7 @@ export interface PageTreeOwners {
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf' | 'sourcesOf'>;
   readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
-  readonly session: Pick<SessionSlice, 'scope' | 'session'>;
+  readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items'>;
   readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): boolean; openSession(workItemId: number, sessionId: string | null): void };
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'listing' | 'workItemOpen' | 'maximized' | 'maximize'>;
   readonly choice: Pick<TabChoice, 'home' | 'main' | 'side' | 'showHome'>;
@@ -538,13 +538,15 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * it, takes the bottom bar's place (`work-item-open`). While questions are open, the conversation leaves room for their chip (`questions-open`).
    */
   const RootClasses = (): null => {
-    const { view, pending, switching, side } = shownNow();
+    const { view, scope, pending, switching, covering, side } = shownNow();
     const listing = view === 'settings' ? header.settings.drill() === 'nav' : view === 'task-manager' ? header.held.get().drill === 'nav' : view === 'worktrees' ? header.worktrees.get().selected === null : !layout.workItemOpen() && view === null;
     const classes: ReadonlyArray<[string, boolean]> = [
       ['listing', listing],
       ['settings-open', view === 'settings'],
       ['server-open', view === 'task-manager'],
       ['wide', side],
+      // The conversation shows the logo, for want of a session or of messages, so the column beside it shows none (emptyState.css).
+      ['empty-conversation', side && !layout.maximized() && !covering && pending === null && scope !== null && (session.session() === null ? composer.start.summary() === null : session.items().length === 0 && session.session()?.gone !== true)],
       ['item-opening', pending !== null || switching !== null],
       ['worktrees-open', view === 'worktrees'],
       ['app-open', appOf(view) !== null],

@@ -1077,7 +1077,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     choose: (kind) => tabs.choose(kind),
     chosen: () => Object.values(choice.kept()).includes(pluginTab.kind.id),
   });
-  const noTab = emptyKind(() => tabs.every());
+  // With no session there is nothing to offer (operator decision 2026-12-29).
+  const noTab = emptyKind(() => (session.session() === null ? [] : tabs.every()));
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, pluginTab.kind, consoleKind, noTab];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes, while its tab is in the strip, else the empty panel.

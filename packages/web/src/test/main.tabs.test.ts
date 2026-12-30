@@ -525,8 +525,10 @@ describe('the page in use', () => {
       expect(reads()).toBe(0);
 
       if (width === 1920) {
-        // The empty panel: the logo, with no button for what the work item has not.
-        expect(root.querySelector('#detail .empty-mark')).not.toBeNull();
+        // The empty panel, blank: the conversation, with no session, shows the logo.
+        expect(root.querySelector('#panel .empty-mark')).not.toBeNull();
+        expect(root.querySelector('#detail .no-tab')).not.toBeNull();
+        expect(root.classList.contains('empty-conversation')).toBe(true);
         expect(root.querySelector('#detail .no-tab button')).toBeNull();
       } else {
         expect(root.querySelector('#head [data-tab="conversation"]')!.getAttribute('aria-selected')).toBe('true');

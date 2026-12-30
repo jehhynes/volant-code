@@ -66,6 +66,8 @@
 .hist-prompt { margin: calc(var(--vc-space) * 2) 0 0 var(--hist-group-indent); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 6 / 14), transparent); }
 .hist-prompt-label { font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; letter-spacing: 0.04em; color: var(--vc-muted); }
 .hist-prompt-text { margin-top: calc(var(--vc-space) * 0.5); font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Nothing recorded at all: the logo under the head, in about the middle of what is left. */
+.history-view .empty-pane { min-height: 320px; }
 .hist-empty { margin: 0; padding: calc(var(--vc-space) * 3) 0 calc(var(--vc-space) * 3) var(--hist-group-indent); color: var(--vc-muted); }
 ol.hist-timeline { list-style: none; margin: 0; padding: var(--vc-space) 0 calc(var(--vc-space) * 2.5);
   & > :last-child::before { bottom: auto; height: 14px; }

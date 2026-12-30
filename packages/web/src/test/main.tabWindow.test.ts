@@ -250,7 +250,7 @@ describe('a tab in a window of its own', () => {
 
   it('closes Changes and Files for the work item on this device, opened again from the empty panel or More, and on another page of the device too', async () => {
     const answered = async (address: string) => {
-      const source = await start(address, { artifacts: [], sessions: [] });
+      const source = await start(address, { artifacts: [] });
 
       await vi.waitFor(() => expect(tabs()).toContain('files'));
       return source;
@@ -268,7 +268,7 @@ describe('a tab in a window of its own', () => {
     expect(tabs()).toEqual(['files']);
     // Kept by a reload.
     page.close();
-    await start('/page/#w=1', { artifacts: [], sessions: [] });
+    await start('/page/#w=1', { artifacts: [] });
     await vi.waitFor(() => expect(tabs()).toContain('files'));
     expect(tabs()).not.toContain('changes');
     act(() => root.querySelector<HTMLElement>('#detail [data-action="tab-menu"]')!.click());
@@ -287,7 +287,7 @@ describe('a tab in a window of its own', () => {
     const source = await start('/page/#w=1', without);
 
     await menu(`artifact:${plan.path}`, 'tab-close');
-    expect(root.querySelector('#detail .empty-mark')).not.toBeNull();
+    expect(root.querySelector('#detail .no-tab')).not.toBeNull();
     source.emit('scope', { scope });
     await vi.waitFor(() => expect(selected()).toMatch(/^Changes/));
   });
@@ -306,5 +306,22 @@ describe('a tab in a window of its own', () => {
     await vi.waitFor(() => expect(stopped).toHaveBeenCalled());
     await rendered();
     expect(root.querySelector('.side-switch [aria-selected="true"]')?.getAttribute('aria-label') ?? null).not.toBe(plan.title);
+  });
+
+  it('shows one logo at a time: beside a conversation with no session or no messages the column has none, and with no session no buttons', async () => {
+    const drawn = () => [root.querySelectorAll('#panel .empty-mark').length, root.classList.contains('empty-conversation'), root.querySelectorAll('#detail .no-tab button').length];
+
+    localStorage.setItem('volant.closedTabs', JSON.stringify({ '/1': ['changes', 'files'] }));
+
+    for (const [patch, expected] of [
+      [{ sessions: [], scope: { ...scope, workItem: null }, items: [] }, [1, true, 0]],
+      [{ sessions: [session({ conversation: 'none' } as never)], items: [] }, [1, true, 2]],
+    ] as const) {
+      await start('/page/#w=1', { artifacts: [], ...patch });
+      await vi.waitFor(() => expect(root.querySelector('#detail .no-tab')).not.toBeNull());
+      if (root.querySelector('.side-switch [data-id="console"]') !== null) await menu('console', 'tab-close');
+      await vi.waitFor(() => expect(drawn()).toEqual(expected));
+      page.close();
+    }
   });
 });

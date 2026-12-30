@@ -8,6 +8,8 @@
 .empty-pane-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The logo, large and faint, over what an empty pane says or offers. */
 .empty-mark { width: 132px; height: 132px; margin-block: calc(var(--vc-space) * -6); fill: var(--vc-muted); opacity: 0.3; }
+/* One logo at a time: the conversation's (pageTree.tsx), not the column's beside it (operator decision 2026-12-29). */
+#root.empty-conversation > .detail .empty-mark { display: none; }
 /* The panel with no tab open (emptyTab.tsx): equally wide buttons. */
 .no-tab-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--vc-gap-stack);
   & > .dialog-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--vc-gap-icon); }

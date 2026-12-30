@@ -1,5 +1,6 @@
 // The web page's History tab: the ticket's head, the session's state pinned at the head of one timeline, and the
 // ticket's activity with every state a session wrote, from the views the server builds, drawn by the page's own code.
+import { EmptyPane } from '../shell/emptyState.js';
 import { inTabWindow } from '../shell/tabWindow.js';
 import type { VNode } from 'preact';
 import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -724,7 +725,9 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
         <>
           {pinned === null ? null : <ol class="hist-timeline hist-pinned">{pinned}</ol>}
           {open === null ? (
-            <p class="hist-empty">{t('history.noTicket.empty')}</p>
+            <EmptyPane>
+              <p class="empty">{t('history.noTicket.empty')}</p>
+            </EmptyPane>
           ) : open.error === null ? (
             <p class="hist-empty">{t('common.loading.status')}</p>
           ) : null}
@@ -748,7 +751,13 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
                   {group.open ? <Items items={group.items} ui={ui} pinned={pinnedId} local={local} /> : null}
                 </ol>
               ) : null}
-              {group.open && group.shown === 0 ? <GroupEmpty total={group.total} /> : null}
+              {!group.open || group.shown > 0 ? null : group.total === 0 && groups.length === 1 ? (
+                <EmptyPane>
+                  <p class="empty">{t('history.nothingRecorded.empty')}</p>
+                </EmptyPane>
+              ) : (
+                <GroupEmpty total={group.total} />
+              )}
             </section>
           ))}
         </>

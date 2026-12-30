@@ -155,7 +155,7 @@ describe("the page's History", () => {
     root = draw(null, null);
     expect(root.querySelector('.history-view')?.getAttribute('aria-label')).toBe('gh 77 History');
     expect(root.querySelector('.hist-now.empty')?.textContent).toBe('No state yet.');
-    expect(root.querySelector('.hist-empty')?.textContent).toBe('No History: this work item has no ticket.');
+    expect(root.querySelector('.empty-pane')?.textContent).toBe('No History: this work item has no ticket.');
     root = draw(open(), null, { workItemId: null });
     expect(root.querySelector('.hist-now')).toBeNull();
     expect(root.querySelector('h1')?.textContent).toBe('Inbox <badge>');
@@ -859,7 +859,7 @@ describe("the page's History tab in use", () => {
     await openItem(source, 3);
     await openTab();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Item 3');
-    expect(root.querySelector('.history-view .hist-empty')?.textContent).toBe('No History: this work item has no ticket.');
+    expect(root.querySelector('.history-view .empty-pane')?.textContent).toBe('No History: this work item has no ticket.');
     expect(root.querySelector('.history-view .hist-toolbar')).toBeNull();
 
     // A pool ticket's menu has no History, since it has no work item whose tab would show it.
