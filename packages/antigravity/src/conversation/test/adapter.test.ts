@@ -347,9 +347,14 @@ describe('AgyConversationAdapter', () => {
     rmSync(again.path);
     expect(await again.subject.record(session())).toBeNull();
     expect(again.subject.gone(session())).toBe(true);
-    // A file that is there and cannot be read says nothing of what it holds.
-    mkdirSync(again.path);
-    await expect(again.subject.record(session())).rejects.toThrow('Could not read');
+
+    // A file that is there and cannot be read says nothing of what it holds. The folder stands for one only in a whole read: Windows opens a
+    // folder as an empty file, which a reader that follows the transcript takes for a replaced one.
+    const unread = adapter();
+
+    rmSync(unread.path);
+    mkdirSync(unread.path);
+    await expect(unread.subject.record(session())).rejects.toThrow('Could not read');
   });
 
   it('types a message, counts it sent by its USER_INPUT step, and ties that step to the message', async () => {
