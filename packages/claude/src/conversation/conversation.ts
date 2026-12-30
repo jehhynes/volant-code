@@ -12,8 +12,9 @@ import { ScreenHold } from './screenHold.js';
 import type { HoldOptions } from './screenHold.js';
 import { drawnKeysOf, keyOf } from './replyMatching.js';
 import { ScreenReader } from '../terminal/screenReader.js';
-import { holdsPrompt, pasteText } from '../terminal/input.js';
+import { pasteText } from '../terminal/input.js';
 import type { InputScreen } from '../terminal/input.js';
+import { RewindWatch } from '../terminal/rewind.js';
 import type { ScreenRead } from '../terminal/screen.js';
 import { imageLines, imagePasted, parseLine } from '../transcript/transcript.js';
 import type { TranscriptEntry } from '../transcript/transcript.js';
@@ -53,18 +54,6 @@ export const TYPED_LATE_MS = 120_000;
 /** Whether a transcript entry written at `at` can be this typed message's. */
 function confirms(at: number, message: ConversationMessage): boolean {
   return message.pastedAt !== null && at >= message.pastedAt - TYPED_SLACK_MS && (message.delivery === 'sent' || message.delivery === 'unconfirmed' || at <= message.pastedAt + TYPED_LATE_MS);
-}
-
-/** The operator's prompt the transcript ends with: nothing on the main thread, such as a reply, follows its line yet. */
-interface OpenPrompt {
-  /** The line's `parentUuid`, null for a conversation's first. */
-  parent: string | null;
-  text: string;
-  /** The messages the line stands for: several typed as one share it. */
-  messages: string[];
-  launch: string | null;
-  /** Whether the screen showed a turn since the line was read. */
-  ran: boolean;
 }
 
 /**
@@ -168,10 +157,8 @@ export class SessionConversation {
   #lastMessage: string | null;
   /** The message the transcript says the reply published next answers; null to answer `#lastMessage`. */
   #answers: string | null = null;
-  /** The prompt the transcript ends with, which Claude Code can still rewind (`rewound`); null once anything answers it. */
-  #open: OpenPrompt | null = null;
-  /** Whether the transcript still ends with a prompt the screen showed rewound, whose turn is over though no line says so. */
-  #rewound = false;
+  /** Prompts Claude Code rewound into a terminal session's input box. */
+  readonly #rewinds = new RewindWatch((ids) => this.#takeBack(ids));
   /** The messages the transcript line imported last stands for. */
   #received: string[] = [];
   /** The transcript line of the reply published next; null when it has none. */
@@ -327,8 +314,7 @@ export class SessionConversation {
       }
 
       if (line.json?.['isSidechain'] !== true && (line.json?.['type'] === 'assistant' || (line.json?.['type'] === 'user' && entry?.kind !== 'message'))) {
-        this.#open = null;
-        this.#rewound = false;
+        this.#rewinds.clear();
       }
 
       if (parsed.note?.retry === true || (line.json?.['isSidechain'] !== true && (line.json?.['type'] === 'user' || line.json?.['type'] === 'assistant'))) {
@@ -388,8 +374,7 @@ export class SessionConversation {
       this.deps.log(`session ${this.sessionId} transcript moved to ${path}${copied ? ', after copied history' : ''}`);
     }
 
-    this.#open = null;
-    this.#rewound = false;
+    this.#rewinds.clear();
     // Chains do not cross transcripts, and a note waiting for a line of an earlier one stays where it is.
     this.#parents.clear();
 
@@ -805,55 +790,25 @@ export class SessionConversation {
     }
   }
 
-  /**
-   * Keeps an operator's prompt line as the one the transcript ends with. When the prompt before it had the same parent and nothing answered it,
-   * Claude Code had rewound that one into its input box, where the operator changed or replaced it (M213). A line that does not state its parent
-   * says nothing, nor does one read under another launch.
-   */
+  /** An operator's prompt line was read. A structured leg has no input box to rewind a prompt into. */
   #prompted(text: string, parent: unknown): void {
-    const before = this.#open;
-    const launch = this.deps.launch?.() ?? null;
-
-    this.#open = null;
-    this.#rewound = false;
-
-    if (this.deps.structured?.() === true || (parent !== null && typeof parent !== 'string')) return;
-    if (before !== null && before.parent === parent && before.launch === launch) this.#takeBack(before.messages);
-    this.#open = { parent, text, messages: this.#received, launch, ran: false };
+    if (this.deps.structured?.() === true) this.#rewinds.clear();
+    else this.#rewinds.prompted(text, parent, this.#received, this.deps.launch?.() ?? null);
   }
 
-  /** The prompt the transcript read so far ends with, which nothing has answered, for `rewound`; null when it ends otherwise. */
+  /** The prompt the transcript read so far ends with, for `rewound` (`RewindWatch.prompt`). */
   get prompt(): object | null {
-    return this.#open;
+    return this.#rewinds.prompt;
   }
 
-  /** Whether the transcript ends with a prompt the screen showed rewound, so no turn runs though the last line is the prompt's. */
+  /** Whether the transcript ends with a prompt the screen showed rewound, so no turn runs (`RewindWatch.rewoundLast`). */
   get rewoundLast(): boolean {
-    return this.#rewound;
+    return this.#rewinds.rewoundLast;
   }
 
-  /**
-   * Whether the screen shows that Claude Code rewound the prompt the transcript ends with into its input box, as Esc before the reply's first token
-   * does without a transcript line or a hook (M213); its messages are then taken back. The screen must have shown the prompt's turn first: Claude
-   * Code writes the line before it redraws, so a screen just after Enter still holds the prompt. `prompt` is the one the transcript ended with
-   * before the screen was read: one answered since, or a newer one, is not what the screen shows.
-   */
+  /** Whether the screen shows `prompt` rewound into the input box, whose messages are then taken back (`RewindWatch.rewound`). */
   rewound(screen: InputScreen, prompt: object | null): boolean {
-    const open = this.#open;
-
-    if (open === null || open !== prompt || open.launch !== (this.deps.launch?.() ?? null)) return false;
-
-    if (screen.turn) {
-      open.ran = true;
-      return false;
-    }
-
-    if (!open.ran || screen.menu || screen.subagent || !holdsPrompt(screen.draft, open.text)) return false;
-
-    this.#open = null;
-    this.#rewound = true;
-    this.#takeBack(open.messages);
-    return true;
+    return this.#rewinds.rewound(screen, prompt, this.deps.launch?.() ?? null);
   }
 
   /** Messages Claude Code put back into its input box, which Claude never got: one typed in a terminal leaves the conversation, one from the view is no longer counted as sent. */

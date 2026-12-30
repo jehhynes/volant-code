@@ -890,6 +890,8 @@ it('confirms messages typed as one by their shared line, each in order with its 
       expect(conversation.rewound(shows('Fix the\nbuild'), conversation.prompt)).toBe(false);
       expect(conversation.rewound(shows('', true), conversation.prompt)).toBe(false);
       expect(conversation.rewound(shows('Fix the build now'), conversation.prompt)).toBe(false);
+      expect(conversation.rewound({ ...shows('Fix the build'), menu: true }, conversation.prompt)).toBe(false);
+      expect(conversation.rewound({ ...shows('Fix the build'), subagent: true }, conversation.prompt)).toBe(false);
       expect(conversation.rewound(shows('Fix the build'), conversation.prompt)).toBe(true);
       expect(items()).toMatchObject([{ text: 'Fix the\nbuild', withdrawn: true }]);
 
@@ -935,6 +937,26 @@ it('confirms messages typed as one by their shared line, each in order with its 
       append(prompt('u5', T0 + 500, 'Last', 'u4'), prompt('u6', T0 + 600, 'And this', 'u5'));
       conversation.readTranscript(fileOf(path));
       expect(items().filter((item) => item.type === 'message' && !item.withdrawn).map((item) => (item as { text: string }).text)).toEqual(['Fix the build', 'Other', 'More', 'Last', 'And this']);
+    });
+
+    it.each(['another launch', 'a structured session'])('takes nothing back when the next prompt with the same parent is read under %s', (under) => {
+      let moved = false;
+      const { store, path, append, items } = setup();
+      const { conversation } = reader(store, 's1', 7, {
+        now: () => T0,
+        newId: () => String(items().length),
+        onChange: () => {},
+        log: () => {},
+        launch: () => (moved && under === 'another launch' ? 'launch-2' : 'launch-1'),
+        structured: () => moved && under === 'a structured session',
+      });
+
+      append(prompt('u1', T0, 'Fix the biuld', null));
+      conversation.readTranscript(fileOf(path));
+      moved = true;
+      append(prompt('u2', T0 + 100, 'Fix the build', null));
+      conversation.readTranscript(fileOf(path));
+      expect(items()).toMatchObject([{ text: 'Fix the biuld', withdrawn: false }, { text: 'Fix the build', withdrawn: false }]);
     });
   });
 
