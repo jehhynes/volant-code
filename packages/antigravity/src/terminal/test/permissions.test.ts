@@ -5,8 +5,8 @@ import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/p
 import type { Session } from '@volant/domain/model';
 import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import { AgyPermissions, LEFT_MS, NOT_NOW, PERMISSION_READ_MS } from '../permissions.js';
-import { emptyHooks, withEvent } from '../events.js';
-import type { HookEvent } from '../events.js';
+import { emptyHooks, withEvent } from '../../sessions/events.js';
+import type { HookEvent } from '../../sessions/events.js';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 /** A screen recorded from a held `agy` 1.5.31 at 120 by 40, scrubbed, as the holder's snapshot would replay it. */

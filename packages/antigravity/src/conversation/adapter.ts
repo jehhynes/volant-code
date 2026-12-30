@@ -20,7 +20,7 @@ import { runningLabel } from '@volant/domain/conversation/tools';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
-import { variantOf, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
+import { variantOf, ANTIGRAVITY_ID, splitVariant } from '../models.js';
 import { agyOf } from '../view.js';
 import { agyMode, sharedMode } from '../settings.js';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
@@ -28,21 +28,21 @@ import { auditShape } from '@volant/core/shapes';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import type { InterruptIo } from '@volant/core/terminal/escape';
 import { AgyInput, interruptAgy, pasteText } from '../terminal/input.js';
-import { runsVariant, switchVariant } from '../terminal/switch.js';
+import { TerminalModel } from '../terminal/model.js';
+import { switchVariant } from '../terminal/switch.js';
 import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
-import { AgyPermissions } from '../sessions/permissions.js';
+import { AgyPermissions } from '../terminal/permissions.js';
 import { readSteps, STEP_IGNORED, STEP_READ, stepCalls, stepId, stepItem, userText } from '../transcript/steps.js';
 import type { Step, TranscriptSigns } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
-import type { HookEvent } from '../sessions/events.js';
 
 /** The transcript of a conversation in `agy`'s data folder, where its hooks' `transcriptPath` points (AG11). */
 export function transcriptPath(home: string, conversation: string): string {
   return join(home, '.gemini', 'antigravity-cli', 'brain', conversation, '.system_generated', 'logs', 'transcript_full.jsonl');
 }
 
-/** Text with its spacing taken out, as a pasted message's step keeps its words but may wrap them. */
 const structured = (session: Session) => agyOf(session, ANTIGRAVITY_ID)?.structured === true;
+/** Text with its spacing taken out, as a pasted message's step keeps its words but may wrap them. */
 const flat = (text: string) => text.replace(/\s+/g, '');
 
 /** What the adapter gets beside the server's conversation ports. */
@@ -80,6 +80,13 @@ interface Read {
   noted: Set<keyof TranscriptSigns>;
 }
 
+/** A message sent, whose transcript step confirms it by its words. */
+interface Typed {
+  id: string;
+  text: string;
+  at: number;
+}
+
 /** The keys of the notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */
 const NOTES: Record<keyof TranscriptSigns, PlainKey> = {
   unrecognized: 'antigravity.transcript.unrecognized.note',
@@ -95,13 +102,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
   readonly #inputs = new Map<string, AgyInput>();
   readonly #sinks = new Map<string, ConversationSink>();
   /** Each session's typed message waiting for its step, so the step confirms it by its ID. */
-  readonly #typed = new Map<string, { id: string; text: string; at: number }[]>();
-  /** The model and effort each session's launch last reported in its hooks, and so already sent to `modelSwitched`. */
-  readonly #running = new Map<string, { launch: string; model: string; effort: string | null }>();
-  /** The last hook event of each session typed onto another model, whose model report the switch made stale. */
-  readonly #switchedAt = new Map<string, HookEvent | null>();
-  /** The last report of each session sent to `modelSwitched`, so one is sent once. */
-  readonly #sent = new Map<string, string>();
+  readonly #typed = new Map<string, Typed[]>();
   /** Each session's running calls as last shown, so a change tells the page. */
   readonly #shown = new Map<string, string | null>();
 
@@ -117,9 +118,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
         const variant = this.deps.observer.acp(session.launchId)?.variant;
         return variant ? { ...splitVariant(variant), speed: null } : null;
       }
-      const found = this.#running.get(session.id);
-
-      return found === undefined || found.launch !== session.launchId ? null : { model: found.model, effort: found.effort, speed: null };
+      return this.#model.running(session);
     },
     switch: async (session, to, guard) => {
       const current = this.models.running(session);
@@ -132,10 +131,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
         const why = await switchVariant(variant, this.#keys(session, guard));
 
         if (why !== null) throw new Error(why);
-        // What runs until a hook event after the switch names a model; the last one before it names the old one.
-        this.#running.set(session.id, { launch: session.launchId!, model, effort });
-        this.#switchedAt.set(session.id, this.deps.observer.hooks(session.launchId!).last);
-        this.#sent.delete(session.id);
+        this.#model.switched(session, model, effort);
         this.ports.modelSwitched(session.id, session.launchId ?? null, to, variant);
         return;
       }
@@ -197,6 +193,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   readonly #permissions: AgyPermissions;
+  readonly #model: TerminalModel;
 
   readonly permissions: PermissionRequests = {
     open: (session) => (structured(session) ? (this.deps.observer.acp(session.launchId)?.cards() ?? []) : this.#permissions.cards(session)),
@@ -238,6 +235,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
     private readonly deps: AgyConversationDeps,
   ) {
     this.deps.observer.requestsChanged = () => this.ports.viewChanged();
+    this.#model = new TerminalModel(this.ports, this.deps);
     this.#permissions = new AgyPermissions({
       screen: (sessionId) => this.ports.screen(sessionId, 0),
       write: (sessionId, data, rev) => this.ports.input.write(sessionId, data, rev),
@@ -263,38 +261,8 @@ export class AgyConversationAdapter implements ConversationAdapter {
         this.ports.viewChanged(session.id);
       }
 
-      const hooks = structured(session) || session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId);
-
-      if (this.#switchedAt.has(session.id)) {
-        if (hooks === null || hooks.last === this.#switchedAt.get(session.id) || hooks.last?.model == null) continue;
-        this.#switchedAt.delete(session.id);
-      }
-
-      if (hooks?.model == null) continue;
-      if (await this.#outdated(session, hooks.model)) this.#switchedAt.set(session.id, hooks.last);
-      else this.#reported(session, hooks.model);
+      if (!structured(session)) await this.#model.read(session);
     }
-  }
-
-  /**
-   * Whether the hooks' model differs from the record while the status line shows the record's variant: a switch typed since the hook event, as
-   * by a server that stopped before the next one, which a model hook from before would otherwise undo.
-   */
-  async #outdated(session: Session, name: string): Promise<boolean> {
-    const fresh = this.ports.store.sessions.session(session.id) ?? session;
-    const mapped = this.#mapped(name);
-
-    if (!fresh.launched || (fresh.launched === mapped.model && (fresh.effort ?? null) === mapped.effort)) return false;
-
-    const snapshot = await this.ports.screen(session.id, 0).catch(() => null);
-
-    return snapshot !== null && runsVariant((await screenLines(snapshot)).drawn, variantOf(fresh.launched, fresh.effort ?? null));
-  }
-
-  #mapped(name: string): { model: string; effort: string | null } {
-    const list = this.deps.models();
-
-    return (list === null ? null : reverse(name, list.models)) ?? splitVariant(name);
   }
 
   /** The tool calls the session runs now: a structured session's from ACP, a terminal one's from its hooks. */
@@ -421,29 +389,6 @@ export class AgyConversationAdapter implements ConversationAdapter {
     }
   }
 
-  /**
-   * The model the launch's hooks say the session runs, against the session's record read now: a difference, such as a `/model` made in the
-   * Console or a restart whose old process kept running, goes to `modelSwitched` once, so a resume starts on what runs; a name no listed
-   * variant gives is kept as it is. A restart under way, or a launch the session no longer runs under, reports nothing.
-   */
-  #reported(polled: Session, name: string): void {
-    const session = this.ports.store.sessions.session(polled.id) ?? polled;
-    const launch = polled.launchId!;
-
-    if (session.launchId !== launch || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined) return;
-
-    const mapped = this.#mapped(name);
-    // Sent once per pair of what runs and what the record says, so a record changed since, as by a restart that failed, is set right again.
-    const key = `${launch}:${mapped.model}:${mapped.effort ?? ''}:${session.launched ?? ''}:${session.effort ?? ''}`;
-
-    this.#running.set(session.id, { launch, ...mapped });
-
-    if ((session.launched === mapped.model && (session.effort ?? null) === mapped.effort) || this.#sent.get(session.id) === key) return;
-
-    this.#sent.set(session.id, key);
-    this.ports.modelSwitched(session.id, session.launchId ?? null, { model: { requested: { id: mapped.model }, id: mapped.model }, effort: mapped.effort }, name);
-  }
-
   /** Whether the session's transcript has a message with these words written at or after `since`. */
   #confirmed(session: Session, text: string, since: number): boolean {
     const fresh = this.ports.store.sessions.session(session.id) ?? session;
@@ -479,31 +424,36 @@ export class AgyConversationAdapter implements ConversationAdapter {
   send(session: Session, message: ConversationMessage, full: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
     const typed = this.#typed.get(session.id) ?? [];
     this.#typed.set(session.id, typed);
-    if (structured(session)) {
-      let outcome: DeliveryOutcome = { delivery: 'sent' };
-      let writing = false;
-      void this.#reserved(guard, async () => {
-        const hold = guard.blocked?.();
-        if (hold) {
-          outcome = { delivery: 'held', hold };
-          return;
-        }
-        const pipe = this.#pipe(session);
-        if (pipe.questions().length || pipe.cards().length || (guard.fromSession && pipe.marker()?.observed?.state === 'running')) {
-          outcome = { delivery: 'held', hold: { on: 'session', reason: t('antigravity.busy.status') } };
-          return;
-        }
-        const at = this.ports.now();
-        guard.pasting?.(at);
-        typed.push({ id: message.id, text: full, at });
-        writing = true;
-        await pipe.prompt(full);
-      }).then(
-        () => done(outcome),
-        (error: Error) => done({ delivery: writing ? 'uncertain' : 'not-sent', error: error.message }),
-      );
-      return;
-    }
+    if (structured(session)) this.#sendStructured(session, message, full, typed, done, guard);
+    else this.#sendTyped(session, message, full, typed, done, guard);
+  }
+
+  #sendStructured(session: Session, message: ConversationMessage, full: string, typed: Typed[], done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+    let outcome: DeliveryOutcome = { delivery: 'sent' };
+    let writing = false;
+    void this.#reserved(guard, async () => {
+      const hold = guard.blocked?.();
+      if (hold) {
+        outcome = { delivery: 'held', hold };
+        return;
+      }
+      const pipe = this.#pipe(session);
+      if (pipe.questions().length || pipe.cards().length || (guard.fromSession && pipe.marker()?.observed?.state === 'running')) {
+        outcome = { delivery: 'held', hold: { on: 'session', reason: t('antigravity.busy.status') } };
+        return;
+      }
+      const at = this.ports.now();
+      guard.pasting?.(at);
+      typed.push({ id: message.id, text: full, at });
+      writing = true;
+      await pipe.prompt(full);
+    }).then(
+      () => done(outcome),
+      (error: Error) => done({ delivery: writing ? 'uncertain' : 'not-sent', error: error.message }),
+    );
+  }
+
+  #sendTyped(session: Session, message: ConversationMessage, full: string, typed: Typed[], done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
     const text = this.#typedText(message, full);
 
     if (text !== full) {
@@ -590,7 +540,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   close(): void {
-    this.#sent.clear();
+    this.#model.close();
     this.#shown.clear();
     this.#reads.clear();
     this.#inputs.clear();

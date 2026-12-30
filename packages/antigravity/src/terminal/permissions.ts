@@ -6,10 +6,10 @@ import type { Session } from '@volant/domain/model';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import { writeSteps } from '@volant/domain/harnesses/sessionWrites';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
-import { readPrompt } from '../terminal/prompt.js';
-import type { AgyPrompt } from '../terminal/prompt.js';
-import { readScreen } from '../terminal/screen.js';
-import type { HookEvent, LaunchHooks } from './events.js';
+import { readPrompt } from './prompt.js';
+import type { AgyPrompt } from './prompt.js';
+import { readScreen } from './screen.js';
+import type { HookEvent, LaunchHooks } from '../sessions/events.js';
 
 /** How long a prompt must be gone from the screen, over two reads, before its request ends. */
 export const LEFT_MS = 1_000;

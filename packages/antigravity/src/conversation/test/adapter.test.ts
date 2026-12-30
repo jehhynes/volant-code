@@ -171,6 +171,20 @@ describe('AgyConversationAdapter', () => {
     await expect(t.subject.models.switch!(session(), { effort: 'high' }, { check: () => null, reserve: async () => ({ refused: 'The session ended.' }) })).rejects.toThrow('The session ended.');
   });
 
+  it('reports no model for a session that began to restart while its screen was read', async () => {
+    const neon = session({ launched: 'gemini-4-neon', effort: 'medium' });
+    const t = adapter(neon, { ...emptyHooks(), model: 'gemini-4-hydrogen-low' });
+    const { ports } = t.subject as unknown as { ports: { screen: unknown; store: { sessions: { session: () => Session } } } };
+
+    ports.screen = async () => {
+      ports.store.sessions.session = () => ({ ...neon, harnessRecord: agyRecord({ from: 'L1', next: 'L2' }) });
+      return null;
+    };
+    await t.subject.poll([neon]);
+    expect(t.subject.models.running(neon)).toBeNull();
+    expect(t.switched).not.toHaveBeenCalled();
+  });
+
   it('keeps a terminal switch typed in place over the model hooks reported before it, until a hook event after it names one', async () => {
     const neon = session({ launched: 'gemini-4-hydrogen', effort: 'medium' });
     const before = { e: 'Stop', at: 1, cid: CONVERSATION, root: CONVERSATION, model: 'gemini-4-hydrogen-medium' } as HookEvent;
