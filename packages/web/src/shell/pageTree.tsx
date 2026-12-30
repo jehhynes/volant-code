@@ -113,7 +113,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf' | 'sourcesOf'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf' | 'sourcesOf'>;
   readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items'>;
@@ -474,7 +474,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     // A tab window says in its one pane that no work item shows, or why it did not open.
     if (inTabWindow() && (pending === null ? scope === null : pending.error !== null)) {
-      return [panesTree(null, pending === null ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected(), null, () => undefined) } : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) })];
+      return [panesTree(null, pending === null ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected()) } : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) })];
     }
 
     if (scope === null || pending !== null) {
@@ -482,7 +482,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
         pending === null ? null : renderOpeningTabs(true),
         pending === null
-          ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), (workItemId) => void selecting.select(workItemId, null, false, listed.firstBlocked()?.environment ?? null)) }
+          ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected()) }
           : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) },
         side && pending !== null ? { id: 'opening-side', classes: [], content: renderOpeningSide(pending) } : null,
       );

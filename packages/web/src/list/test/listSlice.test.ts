@@ -135,7 +135,6 @@ describe('the list slice', () => {
       expect(list.row()?.environment).toBeUndefined();
       shownEnvironment = LAPTOP.address;
       expect(list.row()?.environmentId).toBe('env-b');
-      expect(list.firstBlocked()).toEqual({ workItemId: 1, title: 'Item 1', environment: LAPTOP.address });
 
       laptop.on = false;
       changed();

@@ -525,12 +525,6 @@ export function listSlice(
     readOlder: (read: () => readonly ListRow[]): void => {
       older = read;
     },
-    /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */
-    firstBlocked: (): { workItemId: number; title: string; environment: string | null } | null => {
-      const blocked = slice.get().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);
-
-      return blocked === undefined ? null : { workItemId: blocked.workItemId!, title: blocked.title, environment: blocked.environment ?? null };
-    },
     /** A work item's title as its row shows it, in the shown environment, or "Work item" while the list lacks it. */
     titleOf: (workItemId: number): string => [...rows(), ...older()].find((one) => one.workItemId === workItemId && inShown(one))?.title ?? t('list.workItem.label'),
     /** Whether the selected work item is in Ready for review. */

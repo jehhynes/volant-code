@@ -1,6 +1,5 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
-import { WorkItemIcon } from './workItemIcon.js';
 
 /** The app's flat mark, in the color and size of its class. */
 export const VolantMark = ({ class: classes }: { class: string }): VNode => (
@@ -17,22 +16,9 @@ export const EmptyPane = ({ class: extra = '', children }: { class?: string; chi
   </div>
 );
 
-/**
- * The conversation pane with no work item open: centered, the logo over a line that says so, and offering the first work item waiting on you in Blocked on you, as F8
- * would open it; while the page connects, that it connects.
- */
-export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null, open: (workItemId: number) => void): VNode {
-  return (
-    <EmptyPane>
-      {connected ? <p class="empty">{t('app.noWorkItem.empty')}</p> : renderConnecting()}
-      {connected && next !== null ? (
-        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={t('app.openItem.label', { title: next.title })} onClick={() => open(next.workItemId)}>
-          <WorkItemIcon />
-          <span class="empty-pane-label">{t('app.openItem.label', { title: next.title })}</span>
-        </button>
-      ) : null}
-    </EmptyPane>
-  );
+/** The conversation pane with no work item open: centered, the logo over a line that says so; while the page connects, that it connects. */
+export function renderNoWorkItem(connected: boolean): VNode {
+  return <EmptyPane>{connected ? <p class="empty">{t('app.noWorkItem.empty')}</p> : renderConnecting()}</EmptyPane>;
 }
 
 /** In an empty pane or list while the page connects: that it connects, with a spinner. */

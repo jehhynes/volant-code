@@ -4,8 +4,6 @@
   &:not(:first-child) { min-height: 0; }
   & > .empty { margin: 0; font-size: var(--vc-text-notice); }
 }
-.empty-pane-next { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: min(420px, 100%); }
-.empty-pane-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The logo, large and faint, over what an empty pane says or offers. */
 .empty-mark { width: 132px; height: 132px; margin-block: calc(var(--vc-space) * -6); fill: var(--vc-muted); opacity: 0.15; }
 /* One logo at a time: the conversation's (pageTree.tsx), not the column's beside it (operator decision 2026-12-29). */
