@@ -121,7 +121,8 @@ export const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
  * session uses the subscription sign-in. A terminal leg (`terminal`) passes `viewMode: "focus"`, which starts it in Focus view, whose screen
  * the screen copy reads, and adds the CLI's "Focus mode" prompt section, which the panel's Focus view section qualifies; and `tui: "default"`,
  * which keeps the classic renderer, whose finished output scrolls into the scrollback the screen copy reads, over a user setting of
- * `fullscreen`. A structured leg passes neither: it has no screen, and the Focus mode section would tell it that only its final message is seen,
+ * `fullscreen`; and `disableAgentView`, since ← on an empty input box, or `/background`, would move the conversation to a session of another ID in a
+ * background process outside the held one, which Volant Code cannot follow (claude-code-terminal.md M213). A structured leg passes none of them: it has no screen, and the Focus mode section would tell it that only its final message is seen,
  * while the page shows every message. A held session without Code Mode
  * keeps the operator's API settings, gateway and credentials included. Code Mode's variable goes in the env block too: `claude -p` turns Code
  * Mode on only from there, and a Code Mode session resumed without it leaves Code Mode for good (research M, Claude Code 2.1.345), so every leg
@@ -129,7 +130,7 @@ export const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
  * `artifacts`, a session's artifact folder, lets it write there and read every work item's beside it without a prompt (`artifactRules`).
  */
 export function codeModeSettings(codeMode = true, terminal = true, hooks: ToolHooks | null = null, artifacts: string | null = null): string {
-  const view = { ...(artifacts === null ? {} : { permissions: { allow: artifactRules(artifacts) } }), ...(terminal ? { viewMode: 'focus', tui: 'default' } : {}), ...(hooks === null ? {} : { hooks }) };
+  const view = { ...(artifacts === null ? {} : { permissions: { allow: artifactRules(artifacts) } }), ...(terminal ? { viewMode: 'focus', tui: 'default', disableAgentView: true } : {}), ...(hooks === null ? {} : { hooks }) };
 
   return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '', [CODE_MODE_VARIABLE]: '1' }, ...view } : view);
 }

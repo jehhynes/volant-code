@@ -57,6 +57,14 @@ describe('typeCommands', () => {
     expect(lane).toMatchObject({ taken: 1, released: 1 });
   });
 
+  it("types nothing in a subagent's view, where the command would go to the subagent", async () => {
+    const terminal = commandTerminal({ screen: idleWith('\u001b[2mMessage @general-purpose…\u001b[22m') });
+    const { io: ports } = io(terminal);
+    const { took, why } = await typeCommands([MODEL], ports, terminal.transcript);
+
+    expect([took, why, terminal.written]).toEqual([0, t('claude.switchSubagent.error'), []]);
+  });
+
   it('takes /effort max, which Claude Code applies for this session only', async () => {
     const max: CommandStep = { command: '/effort max', took: (reply) => reply.startsWith('Set effort level to max (') };
     const terminal = commandTerminal({ replies: { '/effort max': 'Set effort level to max (this session only): Maximum capability with deepest reasoning.' } });

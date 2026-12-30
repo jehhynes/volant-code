@@ -12,6 +12,9 @@ const sentInTranscript = (lines: string[], text: string, since: number): boolean
 import type { InputOutcome, InputSteps, SubmitScreen } from '../input.js';
 
 const RULE = '─'.repeat(30);
+/** Claude Code 2.1.356's screens at 120×40, as the holder serializes them where color matters, paths scrubbed (M213). */
+const VIEWS = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'screens', 'views.json'), 'utf8')) as Record<string, string>;
+const view = (name: string) => ({ data: VIEWS[name]!, cols: 120, rows: 40 });
 const T0 = Date.parse('2026-11-19T12:00:00Z');
 
 /** A screen as Claude Code's classic renderer draws its input box: the dim placeholder while empty, and a menu in its place when one is open. */
@@ -66,9 +69,9 @@ describe('readInputScreen', () => {
     expect(await readInputScreen({ data: [RULE, '❯ one', '  two', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: 'one\ntwo' });
     // Without TERM, Claude Code 2.1.330 draws the prompt as ">" (server.log 2026-11-22: no input box on any held session's screen); a quoted line
     // that is not under a rule is not the box.
-    expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}`, turn: false, queued: false });
+    expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}`, turn: false, queued: false, subagent: false, title: null, aboveRule: '' });
     expect(await readInputScreen({ data: ['> quoted', '', RULE, '> \u001b[2mTry "fix the build"\u001b[22m', RULE].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: '', box: `${RULE}\n>\n${RULE}` });
-    expect(await readInputScreen({ data: ['> quoted', 'more'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: '', box: '', turn: false, queued: false });
+    expect(await readInputScreen({ data: ['> quoted', 'more'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: '', box: '', turn: false, queued: false, subagent: false, title: null, aboveRule: '' });
     // Its menu cursor is ">" too; a quoted numbered list is no menu.
     expect((await readInputScreen({ data: [' Do you want to proceed?', ' > 1. Yes', '   2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
     expect((await readInputScreen({ data: [' Do you want to proceed?', '   1. Yes', ' > 2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
@@ -103,8 +106,23 @@ describe('readInputScreen', () => {
     expect(await readInputScreen({ data: shown('hello there'), cols: 40, rows: 8 })).toMatchObject({ draft: 'hello there' });
   });
 
+  it("tells a subagent's input box, and a screen that covers the box, from the conversation's", async () => {
+    expect(await readInputScreen(view('subagentView'))).toMatchObject({ menu: false, draft: '', subagent: true });
+    // A subagent's row only selected in the list: what is typed goes to the main conversation.
+    const selected = await readInputScreen(view('subagentSelected'));
+
+    expect(selected).toMatchObject({ menu: false, draft: '', subagent: false });
+    expect(selected.box).not.toBe('');
+
+    for (const name of ['agentsView', 'transcriptView', 'resumePicker', 'help']) {
+      expect(await readInputScreen(view(name)), name).toMatchObject({ menu: false, box: '', subagent: false });
+    }
+    // The operator's own draft with the placeholder's words is a draft.
+    expect(await readInputScreen({ data: drawn('Message @general-purpose…'), cols: 40, rows: 6 })).toMatchObject({ draft: 'Message @general-purpose…', subagent: false });
+  });
+
   it('blocks on a menu, a draft and a key typed in a terminal within 1.5 seconds', () => {
-    const clear = { menu: false, draft: '', box: '', turn: false, queued: false };
+    const clear = { menu: false, draft: '', box: '', turn: false, queued: false, subagent: false, title: null, aboveRule: '' };
 
     expect(blockedBy(clear, null, T0)).toBeNull();
     expect(blockedBy(clear, T0 - 1_499, T0)).toBe('a key was typed in a terminal');
@@ -499,6 +517,50 @@ describe('SessionInput', () => {
     expect(steps!.missed).toBe('a menu is open');
   });
 
+  it('presses no Enter on a menu or another screen that opens after the paste, which would take the Enter, and does not send the message', async () => {
+    // Enter in the /resume picker would open the conversation under its cursor.
+    for (const name of ['usageLimit', 'resumePicker', 'help', 'transcriptView', 'subagentView']) {
+      const session = new FakeSession();
+      const { deps } = session.deps({ snapshot: async () => ({ ...(session.writes.length > 0 ? view(name) : { data: drawn(''), cols: 40, rows: 8 }), rev: session.rev, keyAt: null }) });
+      const outcomes: InputOutcome[] = [];
+
+      await new SessionInput('s1', deps).send('Fix the build', (outcome) => outcomes.push(outcome));
+      expect(session.writes, name).toEqual(['\u001b[200~Fix the build\u001b[201~']);
+      expect(outcomes, name).toEqual([{ delivery: 'not-sent', error: t('claude.notEntered.error') }]);
+    }
+  });
+
+  it('presses no Enter once a key was typed in a terminal after the paste, and leaves what the operator types there', async () => {
+    const session = new FakeSession();
+    // The operator opened a subagent's view and types there, so its placeholder no longer tells the view.
+    const { deps } = session.deps({ snapshot: async () => ({ data: drawn(session.writes.length > 0 ? 'half a thought' : ''), cols: 40, rows: 8, rev: session.rev, keyAt: session.writes.length > 0 ? session.clock : null }) });
+    const outcomes: InputOutcome[] = [];
+
+    await new SessionInput('s1', deps).send('Fix the build', (outcome) => outcomes.push(outcome));
+    expect(session.writes).toEqual(['\u001b[200~Fix the build\u001b[201~']);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: t('claude.notEntered.error') }]);
+  });
+
+  it('presses Enter on a message too tall for a small console, whose input box has its top off the screen, and on no other screen without a box', async () => {
+    // The paragraph pasted for the recording, at 45×20.
+    const message = Array.from({ length: 110 }, (_, word) => `word${word}`).join(' ').slice(0, 700);
+    const send = async (text: string, after: { data: string; cols: number; rows: number }) => {
+      const session = new FakeSession();
+      const { deps } = session.deps({ snapshot: async () => ({ ...(session.box === '' ? { data: drawn(''), cols: 40, rows: 8 } : after), rev: session.rev, keyAt: null }) });
+      const outcomes: InputOutcome[] = [];
+
+      await new SessionInput('s1', deps).send(text, (outcome) => outcomes.push(outcome));
+      return outcomes;
+    };
+    const tall = { ...view('tallMessage'), cols: 45, rows: 20 };
+
+    expect(await send(message, tall)).toEqual([{ delivery: 'sent' }]);
+    // Another text there, a screen with no title to go by, and a blank one.
+    expect(await send('Fix the build', tall)).toEqual([{ delivery: 'not-sent', error: t('claude.notEntered.error') }]);
+    expect(await send(message, { data: ['❯ /new-view', '', RULE, '  ⌕ search'].join('\r\n'), cols: 40, rows: 8 })).toEqual([{ delivery: 'not-sent', error: t('claude.notEntered.error') }]);
+    expect(await send(message, { data: '\r\n', cols: 40, rows: 8 })).toEqual([{ delivery: 'not-sent', error: t('claude.notEntered.error') }]);
+  });
+
   it('counts the screen reads and the transcript of a message settled from the input box, and a guard met under the reservation', async () => {
     const late = new FakeSession();
     let snapshots = 0;
@@ -575,7 +637,7 @@ describe('SessionInput', () => {
       expect(state.blankAtWrite).toEqual([false, false]);
       expect(logs).toContain("session s1: your message waits: Claude Code has not shown its input box yet");
 
-      // A blank screen read later, as while Claude Code redraws, does not hold a message for the same launch.
+      // A blank screen read later, as while Claude Code redraws, holds no message for the same launch, which goes once the box shows again.
       state.drawn = false;
       state.blankReads = 0;
       deps.sleep = async (ms) => {
@@ -586,8 +648,8 @@ describe('SessionInput', () => {
 
       await input.send('Second', (outcome) => outcomes.push(outcome), { steps: (one) => steps.push(one) });
       expect(outcomes.at(-1)).toEqual({ delivery: 'sent' });
-      expect(steps[0]!.waited).toBeNull();
-      expect(state.blankAtWrite[2]).toBe(true);
+      expect(steps[0]!.waited).toBe(t('claude.wait.covered.status'));
+      expect(state.blankAtWrite).toEqual([false, false, false, false]);
     });
 
     it('waits again for a new launch, as after a resume', async () => {
@@ -854,8 +916,8 @@ describe('SessionInput', () => {
 
     session.menu = true;
     await input.send('Hello', (outcome) => outcomes.push(outcome));
-    expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: 'a menu is open in the terminal' } }]);
-    expect(logs).toEqual(['session s1: your message waits: a menu is open in the terminal']);
+    expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: 'the terminal shows "Do you want to proceed?"' } }]);
+    expect(logs).toEqual(['session s1: your message waits: the terminal shows "Do you want to proceed?"']);
     expect(session.writes).toEqual([]);
     expect(reservations.taken).toBe(0);
 
@@ -878,6 +940,37 @@ describe('SessionInput', () => {
     drafted.box = '';
     await draftInput.send('Hello', (outcome) => draftOutcomes.push(outcome));
     expect(draftOutcomes.at(-1)).toEqual({ delivery: 'sent' });
+  });
+
+  it("hands a message back held in a subagent's view, on a menu or while another screen covers the input box, naming what it shows, and types it once the box is back", async () => {
+    for (const [name, reason] of [
+      ['subagentView', t('claude.wait.subagent.status')],
+      ['agentsView', t('claude.wait.covered.status')],
+      ['resumePicker', 'the terminal shows "Resume session"'],
+      ['transcriptView', 'the terminal shows "Showing detailed transcript"'],
+      ['help', 'the terminal shows "Help"'],
+      ['model', 'the terminal shows "Select model"'],
+      ['config', 'the terminal shows "Settings"'],
+      ['usageLimit', 'the usage-limit menu is open in the terminal'],
+      ['planDialog', 'Claude asks you to approve a plan in the terminal'],
+    ] as const) {
+      const session = new FakeSession();
+      let over = false;
+      const { deps } = session.deps({ snapshot: async () => ({ ...(over ? view(name) : { data: drawn(session.box), cols: 40, rows: 8 }), rev: session.rev, keyAt: null }) });
+      const outcomes: InputOutcome[] = [];
+      const input = new SessionInput('s1', deps);
+
+      await input.send('One', (outcome) => outcomes.push(outcome));
+      over = true;
+      session.writes.length = 0;
+      await input.send('Two', (outcome) => outcomes.push(outcome));
+      expect(outcomes.at(-1), name).toEqual({ delivery: 'held', hold: { on: 'session', reason } });
+      expect(session.writes).toEqual([]);
+
+      over = false;
+      await input.send('Two', (outcome) => outcomes.push(outcome));
+      expect(outcomes.at(-1), name).toEqual({ delivery: 'sent' });
+    }
   });
 
   it('hands a message back held when `blocked` names a hold under the reservation, releasing it with nothing typed, and once when it throws', async () => {
@@ -907,7 +1000,7 @@ describe('SessionInput', () => {
     session.menu = false;
     session.box = 'typed by hand';
     await input.send('Hello', () => {});
-    expect(logs).toEqual(['session s1: your message waits: a menu is open in the terminal', "session s1: your message waits: the terminal's input box holds a draft"]);
+    expect(logs).toEqual(['session s1: your message waits: the terminal shows "Do you want to proceed?"', "session s1: your message waits: the terminal's input box holds a draft"]);
   });
 
   it('types nothing when the reservation is refused, and releases a reservation whose screen changed meanwhile', async () => {

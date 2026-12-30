@@ -103,13 +103,15 @@ export async function typeCommands(steps: readonly CommandStep[], io: InterruptI
   const busy = (screen: Screen): string | null =>
     screen.input.menu
       ? t('claude.switchPrompt.error')
-      : screen.input.turn
-        ? t('claude.switchWorking.error')
-        : screen.input.box === ''
-          ? t('claude.noBoxYet.error')
-          : typed(screen)
-            ? t('session.prompt.keyTyped.error')
-            : null;
+      : screen.input.subagent
+        ? t('claude.switchSubagent.error')
+        : screen.input.turn
+          ? t('claude.switchWorking.error')
+          : screen.input.box === ''
+            ? t('claude.noBoxYet.error')
+            : typed(screen)
+              ? t('session.prompt.keyTyped.error')
+              : null;
   const blocked = (screen: Screen): string | null => busy(screen) ?? (screen.input.draft !== '' ? t('harness.switchDraft.error') : null);
   /** Whether the input box shows idle holding `command` alone. */
   const holds = (screen: Screen, command: string): boolean => busy(screen) === null && screen.input.draft === command;

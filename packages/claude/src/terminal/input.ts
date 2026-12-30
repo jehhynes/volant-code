@@ -45,6 +45,8 @@ export const RESOLVE_WAIT_MS = 30_000;
  * spawned before it draws anything, and a paste written before its input box shows can be lost. As long as a session's start may take.
  */
 export const INPUT_BOX_WAIT_MS = 60_000;
+/** How long the input box may be missing from a launch's screen, as while Claude Code redraws, before a message is held. */
+export const MISSING_BOX_MS = 1_000;
 /** A first message to a launch whose input box never showed. */
 export const inputBoxMissing = (): string => t('claude.inputBoxMissing.error', { seconds: INPUT_BOX_WAIT_MS / 1000 });
 /** How much of the transcript's end the confirmation reads: the message was written moments ago. */
@@ -140,6 +142,33 @@ export const screenState = {
 
     return at === null ? '' : [PROMPT.exec(lines[at.prompt]!)![1]!, ...lines.slice(at.prompt + 1, at.end)].map((line) => line.trim()).join('\n').trim();
   },
+  /**
+   * The title of the menu or other screen drawn in place of the input box: the first text under the last rule, up to a gap or a "·", such as
+   * "Resume session"; null when no words follow a rule, as in a start prompt.
+   */
+  title: (text: string): string | null => {
+    const lines = text.split('\n');
+    const rule = lines.map((line) => /^─{10,}/.test(line)).lastIndexOf(true);
+    const title = rule === -1 ? undefined : lines.slice(rule + 1).find((line) => line.trim() !== '')?.trim().split(/ {2,}| · /)[0];
+
+    return title !== undefined && /^\p{L}/u.test(title) ? title : null;
+  },
+  /**
+   * The text above the last rule, without its spacing and a first "❯": with an input box whose top rule is off the screen, only the end of what the
+   * box holds.
+   */
+  aboveRule: (text: string): string => {
+    const lines = text.split('\n');
+
+    return flat(lines.slice(0, Math.max(0, lines.map((line) => /^─{10,}/.test(line)).lastIndexOf(true))).join('')).replace(/^[❯>]/, '');
+  },
+  /** The input box is a subagent's: its placeholder says "Message @general-purpose…". Read as drawn, since the placeholder is dim. */
+  subagent: (text: string): boolean => {
+    const lines = text.split('\n');
+    const at = boxAt(lines);
+
+    return at !== null && /^Message @\S+…$/.test(PROMPT.exec(lines[at.prompt]!)![1]!.trim());
+  },
   /** The input box shows Claude Code's hint for messages typed during a turn and waiting in its queue. */
   queued: (text: string): boolean => /Press up to edit queued messages/i.test(screenState.box(text)),
   /** The input box as drawn, rules included, or '' with none: what an Enter changes. */
@@ -162,9 +191,46 @@ export const screenState = {
   },
 };
 
+/** Why a screen shows no input box: the launch has not drawn it yet, or another screen covers it. */
+type MissingBox = 'starting' | 'covered';
+
+/** What typing waits on while the input box is missing, or null while it shows. */
+function boxWait(missing: MissingBox | null): string | null {
+  return missing === null ? null : missing === 'starting' ? t('claude.noInputBox.status') : t('claude.wait.covered.status');
+}
+
+/** Why a message waits on the menu or screen with this title; null for one without a title. Two titles do not say what they are of (Claude Code 2.1.356). */
+function titled(title: string | null): string | null {
+  switch (title) {
+    case null:
+      return null;
+    case 'What do you want to do?':
+      return t('claude.wait.usageLimit.status');
+    case 'Would you like to proceed?':
+      return t('claude.wait.plan.status');
+    default:
+      return t('claude.wait.titled.status', { title });
+  }
+}
+
+/** What on the screen holds a message until the operator acts or, for another session's (`betweenTurns`), the turn ends; null when nothing does. */
+function heldBy(screen: InputScreen, covered: boolean, betweenTurns: boolean): string | null {
+  if (screen.menu) return titled(screen.title) ?? t('claude.wait.menuOpen.status');
+  if (screen.subagent) return t('claude.wait.subagent.status');
+  if (covered) return titled(screen.title) ?? t('claude.wait.covered.status');
+  if (screen.draft !== '') return t('harness.wait.draft.status');
+  // Typed in a turn, another session's message would wait in Claude Code's queue, where it holds Stop and every later message.
+  return betweenTurns && screen.turn ? t('claude.inTurn.status') : null;
+}
+
 /** Text with the input box's wrapping and spacing taken out. */
 function flat(text: string): string {
   return text.replace(/\s+/g, '');
+}
+
+/** Whether the input box holds exactly `text`, a prompt as the transcript has it, with the box's wrapping ignored. */
+export function holdsPrompt(draft: string, text: string): boolean {
+  return draft !== '' && flat(typedText(draft)) === flat(text);
 }
 
 /** The placeholder Claude Code shows in the input box for a long paste: "[Pasted text #1]" or "[Pasted text #1 +29 lines]". */
@@ -180,6 +246,19 @@ export function isMessage(draft: string, pasted: string): boolean {
 /** Whether the input box holds the typed message, alone or with other text. */
 export function boxHolds(draft: string, pasted: string): boolean {
   return isMessage(draft, pasted) || PASTED_PLACEHOLDER.test(draft) || (flat(pasted) !== '' && flat(draft).includes(flat(pasted)));
+}
+
+/**
+ * Whether an Enter would go to the typed message's input box: one shows that is no subagent's, or the message is too tall for a small console,
+ * and all the screen shows above the last rule is the message's end. Any other screen without a box, such as `/resume`'s picker, would take the
+ * Enter itself.
+ */
+export function takesEnter(screen: InputScreen, pasted: string): boolean {
+  if (screen.menu || screen.subagent) {
+    return false;
+  }
+
+  return screen.box !== '' || (screen.aboveRule !== '' && flat(pasted).endsWith(screen.aboveRule));
 }
 
 /** Whether what the input box holds is the start of the typed message, as Ctrl+U leaves it, deleting from the end. */
@@ -296,6 +375,12 @@ export interface InputScreen {
   turn: boolean;
   /** Messages typed during the turn wait in Claude Code's queue. */
   queued: boolean;
+  /** The input box is a subagent's, not the conversation's. */
+  subagent: boolean;
+  /** The title of what is drawn in place of the input box, for the operator; null when it shows none. */
+  title: string | null;
+  /** The text above the last rule while no input box shows (`screenState.aboveRule`); '' while one does. */
+  aboveRule: string;
 }
 
 /** Replays a snapshot and reads what typing sees of its visible rows. */
@@ -308,7 +393,9 @@ export function inputScreen({ drawn, undimmed }: { drawn: readonly string[]; und
   const shown = undimmed.join('\n');
   const plain = drawn.join('\n');
 
-  return { menu: screenState.menu(plain), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(plain), queued: screenState.queued(plain) };
+  const box = screenState.box(shown);
+
+  return { menu: screenState.menu(plain), draft: screenState.draft(shown), box, title: box === '' ? screenState.title(plain) : null, aboveRule: box === '' ? screenState.aboveRule(plain) : '', turn: screenState.turn(plain), queued: screenState.queued(plain), subagent: screenState.subagent(plain) && screenState.draft(shown) === '' };
 }
 
 /** The screen as a paste and its Enter see it. */
@@ -317,6 +404,8 @@ export interface SubmitScreen {
   unsent: boolean;
   box: string;
   rev: number;
+  /** An Enter would go elsewhere: to a menu, a subagent's view or a screen over the input box, or with text the operator types in the terminal. */
+  covered?: boolean;
 }
 
 export interface SubmitIo {
@@ -345,7 +434,7 @@ export interface SubmitOptions {
  * Pastes the text and presses Enter, retrying Enter while the text still waits in the box. The transcript
  * (`sent`) settles it first. The screen answers for an Enter only once Claude has visibly reacted to it: a revision after the Enter and a changed
  * input box, because Claude can stall for seconds between taking a message and drawing it, and a retry on a stale screen would send a blind
- * Enter that a menu opened meanwhile would take. A paste that shows only after the Enter is its echo, not a reaction.
+ * Enter that a menu opened meanwhile would take. No Enter goes to a screen last read `covered`, as it would answer the menu. A paste that shows only after the Enter is its echo, not a reaction.
  */
 export async function pasteAndSubmit(text: string, io: SubmitIo, options: SubmitOptions = {}): Promise<{ enterAt: number; enterAttempts: number; submitted: boolean }> {
   const { settleMs = PASTE_SETTLE_MS, echoMs = 1_000, checkMs = 400, quietMs = 10_000, attempts: max = 4, sentMs = SENT_POLL_MS } = options;
@@ -365,7 +454,7 @@ export async function pasteAndSubmit(text: string, io: SubmitIo, options: Submit
   let quietUntil = 0;
   const pending = (): boolean => !io.sent() && screen.unsent;
 
-  for (;;) {
+  while (screen.covered !== true) {
     let before = screen.box;
     let shown = screen.unsent;
     const rev = await io.write('\r');
@@ -500,6 +589,10 @@ export function draftExcerpt(draft: string): string {
 export function blockedBy(screen: InputScreen, keyAt: number | null, now: number): string | null {
   if (screen.menu) {
     return t('claude.wait.menu.status');
+  }
+
+  if (screen.subagent) {
+    return t('claude.wait.subagent.status');
   }
 
   if (screen.draft !== '') {
@@ -842,10 +935,10 @@ export class SessionInput {
   }
 
   /**
-   * Why typing for the session's current launch waits on its input box: until a screen read begun and ended in that launch shows it, as a resumed process
-   * draws it only once it reads its input; null once one has.
+   * Why the screen shows no input box to type into: `starting` until a screen read begun and ended in the session's current launch shows it, as a
+   * resumed process draws it only once it reads its input; `covered` once one did and this screen does not; null while it shows.
    */
-  #awaitsBox(screen: InputScreen, readIn: string | null): string | null {
+  #missingBox(screen: InputScreen, readIn: string | null): MissingBox | null {
     const launch = this.deps.launch?.() ?? null;
 
     // A read that began under another launch may show that launch's box, so it counts for no launch.
@@ -853,18 +946,19 @@ export class SessionInput {
       this.#boxShown = { launch };
     }
 
-    return this.#boxShown?.launch === launch ? null : t('claude.noInputBox.status');
+    return this.#boxShown?.launch !== launch ? 'starting' : screen.box === '' ? 'covered' : null;
   }
 
   /**
    * Waits until typing would disturb nothing, then holds the reservation; a refusal or an ended session means nothing was typed. The first
-   * message to a launch also waits for its input box, for at most `INPUT_BOX_WAIT_MS` while no menu shows. What waits on the operator, a menu or
-   * the operator's draft in the input box, or what `holds` names under the reservation, such as an open permission request, does not wait here:
+   * message to a launch also waits for its input box, for at most `INPUT_BOX_WAIT_MS` while no menu shows. What waits on the operator, a menu, a
+   * subagent's view, another screen over the input box for `MISSING_BOX_MS` or the operator's draft in the box, or what `holds` names under the reservation, such as an open permission request, does not wait here:
    * the messages go back to the server's queue as held, with why (design §7).
    */
   async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps, holds?: () => MessageHold | null, betweenTurns = false): Promise<Reservation | { held: MessageHold }> {
     let logged: string | null = null;
-    let boxSince = this.deps.now();
+    // When the input box last showed, or the wait began.
+    let shownAt = this.deps.now();
 
     for (;;) {
       const why = check();
@@ -876,11 +970,15 @@ export class SessionInput {
       const readIn = this.deps.launch?.() ?? null;
       const { screen, keyAt } = await this.#screen(steps);
       const now = this.deps.now();
-      const box = this.#awaitsBox(screen, readIn);
-      const blocked = blockedBy(screen, keyAt, now) ?? box;
+      const missing = this.#missingBox(screen, readIn);
+      const blocked = blockedBy(screen, keyAt, now) ?? boxWait(missing);
 
-      // Another session's message typed in a turn would wait in Claude Code's queue, where it holds Stop and every later message.
-      const operator = screen.menu ? t('claude.wait.menuOpen.status') : screen.draft !== '' ? t('harness.wait.draft.status') : betweenTurns && screen.turn ? t('claude.inTurn.status') : null;
+      if (screen.box !== '') {
+        shownAt = now;
+      }
+
+      const covered = missing === 'covered' && now - shownAt >= MISSING_BOX_MS;
+      const operator = heldBy(screen, covered, betweenTurns);
 
       if (operator !== null) {
         // Once per reason, as the server's queue tries again each second. Never the draft's text: it is the operator's, and the log is readable
@@ -895,7 +993,7 @@ export class SessionInput {
 
       this.#holdLogged = null;
 
-      if (box !== null && now - boxSince >= INPUT_BOX_WAIT_MS) {
+      if (missing === 'starting' && now - shownAt >= INPUT_BOX_WAIT_MS) {
         this.deps.log(`session ${this.sessionId}: a message was not typed: Claude Code did not show its input box within ${INPUT_BOX_WAIT_MS / 1000} seconds`, 'warn');
         return { refused: inputBoxMissing() };
       }
@@ -915,7 +1013,7 @@ export class SessionInput {
           const againIn = this.deps.launch?.() ?? null;
           const again = await this.#screen(steps);
 
-          still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now()) ?? this.#awaitsBox(again.screen, againIn);
+          still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now()) ?? boxWait(this.#missingBox(again.screen, againIn));
           // A turn that started since the first read holds another session's message too.
           hold = still === null ? (betweenTurns && again.screen.turn ? { on: 'session', reason: t('claude.inTurn.status') } : (holds?.() ?? null)) : null;
         } catch (error) {
@@ -1044,16 +1142,18 @@ export class SessionInput {
             }
           },
           read: async () => {
-            const { screen, rev } = await this.#screen(steps);
+            const { screen, rev, keyAt } = await this.#screen(steps);
+            // The operator types in the terminal, whose text the Enter would send with the message or to a subagent.
+            const typed = keyAt !== null && keyAt >= since;
             const unsent = !screen.menu && screen.draft !== '';
 
-            shown = screen.menu ? 'a menu is open' : screen.box === '' ? 'no input box on the screen' : 'the input box is empty';
+            shown = typed ? 'a key was typed in a terminal' : screen.menu ? 'a menu is open' : screen.subagent ? 'the terminal shows a subagent' : screen.box === '' ? 'no input box on the screen' : 'the input box is empty';
 
             if (unsent && steps.enterAt === null) {
               steps.echoAt ??= this.deps.now();
             }
 
-            return { unsent, box: screen.box, rev };
+            return { unsent, box: screen.box, rev, covered: typed || !takesEnter(screen, pasted) };
           },
           sent,
           now: this.deps.now,
@@ -1061,6 +1161,12 @@ export class SessionInput {
         },
         this.deps.submit,
       );
+
+      if (!entered) {
+        steps.missed ??= shown;
+        this.deps.log(`session ${this.sessionId}: a pasted message was not sent: ${shown}`, 'warn');
+        return await this.#settle(pasted, since, check, t('claude.notEntered.error'), steps, watch, false);
+      }
 
       // The transcript usually saves the message within a second of its Enter, so it is read often for that second and then less often.
       for (const start = this.deps.now(), until = start + CONFIRM_SENT_MS; !sent() && this.deps.now() < until; ) {

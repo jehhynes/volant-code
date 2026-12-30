@@ -38,7 +38,7 @@ const fixture = (name: string): { head: string; text: string } => JSON.parse(rea
 const ON = fixture('on');
 const OFF = fixture('telemetry-off');
 const TRUST = fixture('trust');
-const SETTINGS = '{"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_API_KEY":"","ANTHROPIC_AUTH_TOKEN":"","ANTHROPIC_CUSTOM_HEADERS":"","CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"},"viewMode":"focus","tui":"default"}';
+const SETTINGS = '{"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_API_KEY":"","ANTHROPIC_AUTH_TOKEN":"","ANTHROPIC_CUSTOM_HEADERS":"","CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"},"viewMode":"focus","tui":"default","disableAgentView":true}';
 const NATIVE = '11111111-2222-3333-4444-555555555555';
 const LAUNCH = 'launch-1';
 const ARTIFACTS = join('D:/w12', '.wip', 'artifacts', 'w12');
@@ -100,7 +100,7 @@ describe('Code Mode command', () => {
     const env = codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', NO_COLOR: '1', CLAUDE_CODE_EFFORT_LEVEL: 'high' }, LAUNCH, 'claude', ARTIFACTS, false);
 
     expect(env).toEqual({ PATH: 'C:/bin', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: ARTIFACTS });
-    expect(codeModeSettings(false)).toBe('{"viewMode":"focus","tui":"default"}');
+    expect(codeModeSettings(false)).toBe('{"viewMode":"focus","tui":"default","disableAgentView":true}');
   });
 
   it('sets no CLAUDE_ARTIFACTS_DIR while no artifact folder is set', () => {
@@ -220,7 +220,7 @@ describe('Code Mode command', () => {
   });
 
   it("resumes a session that ran without Code Mode without Code Mode's settings, still without AskUserQuestion", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', `{${READS('w12')}"viewMode":"focus","tui":"default"}`]);
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', `{${READS('w12')}"viewMode":"focus","tui":"default","disableAgentView":true}`]);
   });
 
   it('starts and resumes with the effort the session launched with, and none for the model default', () => {

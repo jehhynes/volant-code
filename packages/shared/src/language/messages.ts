@@ -645,6 +645,7 @@ export interface Messages {
   'claude.noReason.error': null;
   'claude.noTranscript.error': { session: string | number };
   'claude.notCleared.error': null;
+  'claude.notEntered.error': null;
   'claude.notFollowed.error': null;
   'claude.notFollowedIdle.error': null;
   'claude.notFollowedSend.error': null;
@@ -711,6 +712,7 @@ export interface Messages {
   'claude.switchNotRecorded.error': { setting: string | number; what: string | number };
   'claude.switchPrompt.error': null;
   'claude.switchQuestion.error': null;
+  'claude.switchSubagent.error': null;
   'claude.switchTook.error': { settings: string | number; why: string | number };
   'claude.switchWorking.error': null;
   'claude.switching.note': null;
@@ -720,9 +722,14 @@ export interface Messages {
   'claude.triage.unfinished.error': { kind: string | number; task: string | number; why: string | number };
   'claude.unconfirmed.error': null;
   'claude.unreadable.error': null;
+  'claude.wait.covered.status': null;
   'claude.wait.draft.status': null;
   'claude.wait.menu.status': null;
   'claude.wait.menuOpen.status': null;
+  'claude.wait.plan.status': null;
+  'claude.wait.subagent.status': null;
+  'claude.wait.titled.status': { title: string | number };
+  'claude.wait.usageLimit.status': null;
   'claude.waits.error': null;
   'claude.warns.note': { text: string | number };
   'claude.withdrawn.note': null;
