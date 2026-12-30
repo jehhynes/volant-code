@@ -39,7 +39,7 @@ Come back to a bug after a week and you don't have to hunt for anything. Everyth
 - **Every session:** the plan, the build, the review, next week's follow-up. Claude Code, Codex and Antigravity can all work on the same item.
 - **Everything they made:** plans, mockups, reports and screenshots, each in its own tab.
 - **Every change:** the diffs and files, even across several worktrees.
-- **Every link:** the issue, the pull request and the rest. With the optional [browser extension](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-browser-extension.md#embedded-browser-tabs), those pages open as tabs inside the work item.
+- **Every link:** the issue, the pull request and the rest. Open Volant through the optional [browser extension](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-browser-extension.md#embedded-browser-tabs), with **Embedded browser tabs** turned on, and those pages open as tabs inside the work item.
 
 ## You decide how the work is done
 
@@ -73,7 +73,7 @@ When the work is done, read the changes next to the conversation, quote a line t
 
 Your phone, tablet and computer all get the same Volant. There is no lite mobile version.
 
-**Nothing to install.** Scan a code to open Volant on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set up private access once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/devices.md).
+**No Volant app to install.** Connect your phone to your own private [Tailscale](https://tailscale.com/) network and scan a code to open Volant. [Set up private access once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/devices.md).
 
 **All your computers at once.** Run agents on your laptop, desktop and server, and [work across them as one](https://github.com/jehhynes/volant-code/blob/main/docs/guide/several-computers.md).
 

@@ -1,8 +1,8 @@
 # Writing a plugin
 
-A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app, a gauge, a page in Server or a tab in each work item, or turns speech into words for Volant's mics.
+A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app, a gauge, a page in **Server** or a tab in each work item, or turns speech into words for Volant's mics.
 
-Its server code runs inside the Volant server, and its page module inside the page, each with your account's access, and nothing restricts either.
+The plugin's server code runs inside the Volant server, with your account's access to the computer. The plugin's page module runs inside the page, with your sign-in. Nothing restricts either of them.
 
 The contract can change with any version of Volant. Rebuild your plugin against the version of Volant that will run the plugin. A plugin that does not match the version does not load, and the plugin's card shows "Update the plugin."
 
@@ -96,8 +96,8 @@ export default function start(host) {
 ```
 
 - `App({ environment, projects, phone })`: the app's view, for the environment its picker chose. The view is drawn again after **Reload** and when the picker changes.
-- `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above Server's sessions, inside Sessions' frame, which names its environment (a line laid out by `@container sessions`, compact under 700 px) and `note(address)` in Server's environment picker. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
-- `server`: `{ label, Page }`, an entry named `label` in Server's navigation, which draws `Page({ address })` for the chosen environment. The page has no padding of its own. The entry shows only where the page's own environment runs the plugin.
+- `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above the sessions of the **Server** page, inside Sessions' frame, which names its environment (a line laid out by `@container sessions`, compact under 700 px) and `note(address)` in the environment picker of the **Server** page. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
+- `server`: `{ label, Page }`, an entry named `label` in the navigation of the **Server** page, which draws `Page({ address })` for the chosen environment. The page has no padding of its own. The entry shows only where the page's own environment runs the plugin.
 - `workItem`: `{ label, icon, Tab, shows? }`, a tab in each work item, after its artifact and file tabs. See [A work item tab](#a-work-item-tab).
 - `dictation`: turns speech into words for the page's mics. See [A dictation provider](#a-dictation-provider).
 - `stop()`: ends what `start` began, before a new build starts and when the plugin is turned off.
@@ -111,9 +111,9 @@ export default function start(host) {
 | `call(route, input, address?)` | Calls a route of the server module. |
 | `on(handler(environment, data))` | Receives the plugin's events from every environment the page reaches. |
 | `hello(handler(environment, { key, host }))` | Calls the handler when the page's stream to an environment connects. |
-| `environments()`, `choices()` | Every environment the page is connected to, and those Server's picker offers: every environment the page has, connected or not. The projects checked in the list's filter limit neither. |
+| `environments()`, `choices()` | Every environment the page is connected to, and those the picker of the **Server** page offers: every environment the page has, connected or not. The projects checked in the list's filter limit neither. |
 | `connected(address)`, `state(address)` | Whether an environment is connected, and the plugin's state on that environment: `on`, `off`, `problem`, `absent` or `older`. |
-| `openServer(address)`, `openWorkItem(address, id)` | Go to Server or to a work item. |
+| `openServer(address)`, `openWorkItem(address, id)` | Go to the **Server** page or to a work item. |
 | `projects()`, `phone()` | The checked projects, and whether this is the phone layout. |
 
 The page gives the module the events received during loading after the module starts, the latest from each environment.
@@ -185,7 +185,7 @@ The zip must meet the rules in [archive.mjs](../../packages/server/src/plugins/a
 - `server` is a `.mjs` file, or a `.js` file under a `package.json` with `"type": "module"`;
 - `page` is a `.mjs` file in the zip.
 
-Users can now install it with [Add from GitHub…](installing-plugins.md#add-a-plugin-that-is-not-listed), also from a private repository that their `gh` can read. While you develop, **Set release pin…** on the plugin's card pins a release for your other computers, and your computer keeps running the folder.
+Users can now install the plugin with [Add from GitHub…](installing-plugins.md#add-a-plugin-that-is-not-listed), also from a private repository that their `gh` can read. While you develop, **Set release pin…** on the plugin's card pins a release for your other computers, and your computer keeps running the folder.
 
 ## Listing
 

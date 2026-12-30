@@ -8,7 +8,7 @@ Dictation stops when another tab or a maximized panel covers the conversation. T
 
 Under **Dictation** in Settings › Display, select one of these:
 
-- **Browser dictation**, the default, uses the browser's own speech recognition. Allow the microphone when the browser asks. Browser dictation works in Chrome, Edge and Safari, and the browser may send the audio to the company that makes the browser. Firefox has no speech recognition, so Volant shows no mic in Firefox.
+- **Browser dictation**, the default, uses the browser's own speech recognition. Allow the microphone when the browser asks. Browser dictation works in Chrome, Edge and Safari, and the browser may send the audio to the company that makes the browser. Firefox has no speech recognition, so with **Browser dictation** selected, Volant shows no mic in Firefox.
 - **[Speech server](../../plugins/speech-server/README.md)** recognizes speech on a computer of your own.
 - **[Gemini dictation](../../plugins/gemini-dictation/README.md)** uses Google's live transcription with your own API key.
 

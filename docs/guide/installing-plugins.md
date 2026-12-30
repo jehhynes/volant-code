@@ -18,7 +18,7 @@ These plugins come with Volant and are updated with it.
 | [Gemini dictation](../../plugins/gemini-dictation/README.md) | Dictates through Google's Gemini, with your own API key. | Off |
 | Zoho Desk | Brings in tickets from Zoho Desk. See [Sources](sources.md#add-a-zoho-desk-source). | Off |
 | Follow main | Keeps several computers that build Volant from source on the same version. See [Build from source](build-from-source.md#keep-several-computers-on-main). | Off |
-| CLI Proxy API quotas | Shows how much quota is left on a CLI Proxy API on your computer. | Off |
+| CLI Proxy API quotas | Shows how much of each subscription's quota is used, from a CLI Proxy API on your computer. | Off |
 
 Turn a plugin on or off with the switch on the plugin's card in Settings › Plugins. The switch applies only to the computer whose page you have open. To set up a plugin that has settings, such as Gemini dictation, press the plugin's name.
 
@@ -30,10 +30,10 @@ If no plugin reads your ticket service, one of your agents can write a plugin fo
 
 1. In Settings › Plugins, open the **⋯** menu and select **Build a plugin…**.
 2. Name the service, select the agent and press **Start**. The agent builds the plugin in `~/volant-plugins` on this computer.
-3. When the agent asks, approve adding the plugin. Then enter the service's key on the plugin's page in Settings, never in the conversation.
+3. When the agent asks to add the plugin, first check what the plugin does. A plugin runs with your account's access. Then approve. Then enter the service's key on the plugin's page in Settings, never in the conversation.
 4. Check that the tickets the agent finds are yours, then turn the source on with its icon above the list.
 
-The plugin only reads tickets, and stays on your computer unless you ask to publish it.
+Ask the agent to keep the plugin read-only toward your ticket service. The agent publishes the plugin only if you ask.
 
 ## Install a listed plugin
 
@@ -62,7 +62,7 @@ For a plugin in a folder on this computer, such as a plugin you are writing:
 
 ## Update a plugin
 
-Volant never updates a plugin automatically. When a plugin has a newer release, the plugin's card shows **Update to v1.2.0…**.
+Volant updates the included plugins together with itself. It never updates a plugin from GitHub automatically. When such a plugin has a newer release, the plugin's card shows **Update to v1.2.0…**.
 
 1. Press **Update to v1.2.0…**, and check the changes the same way as for an install.
 2. To update your paired computers too, check **Also update my other environments**. This option updates each paired computer that runs a release of the plugin from the same repository. The page shows the result for each computer.
@@ -81,4 +81,5 @@ The plugin's card in Settings › Plugins shows the problem.
 
 - **"Update the plugin.":** the plugin does not work with this version of Volant.
 - **The plugin's files changed on disk:** the plugin stays off. Select **Reinstall…** in the card's ⋯ menu.
-- **"Not installed here":** your settings name the plugin, but the plugin is not installed on this computer. Press **Install here**.
+- **"Not installed on this computer":** your settings name a release that is not installed. Press **Install on this computer**.
+- **The plugin runs from a development folder:** if your settings also name a release, you can run the release instead. Press **Use release** on the card, or select **Use release** in the card's ⋯ menu.

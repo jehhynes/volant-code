@@ -7,7 +7,7 @@ This page is for work on Volant itself. To use Volant, install it on [Windows](i
 - Node.js 26 or newer, with npm
 - Git
 - The CLI of each agent you use, signed in: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex](https://developers.openai.com/codex/cli/) or [Antigravity](https://antigravity.google/docs/cli)
-- Optional: the [GitHub CLI](https://cli.github.com/), for the GitHub source, and [VS Code](https://code.visualstudio.com/), for Open in VS Code
+- Optional: the [GitHub CLI](https://cli.github.com/), for the GitHub source, and [VS Code](https://code.visualstudio.com/), for **Open in VS Code**
 
 On Windows:
 
@@ -76,7 +76,7 @@ A push that changes only documentation installs nothing. A build that installs a
 
 ## When the build fails
 
-- **`npm run install-local` ends with exit code 3:** `node-pty` is missing, so there is no terminal host. It comes prebuilt for Windows and macOS. Where npm has to build it, install Python and a C++ toolchain: the Visual Studio C++ build tools on Windows, `build-essential` on Linux, or `xcode-select --install` on macOS. Then run `npm ci` and `npm run install-local` again.
+- **`npm run install-local` ends with exit code 3:** read the error that the command prints. If it names `node-pty`, that module is missing, so there is no terminal host. It comes prebuilt for Windows and macOS. Where npm has to build it, install Python and a C++ toolchain: the Visual Studio C++ build tools on Windows, `build-essential` on Linux, or `xcode-select --install` on macOS. Then run `npm ci` and `npm run install-local` again.
 - **npm blocks an install script:** read its warning and approve that package. Do not turn off script checks everywhere.
 - **A native library is missing on Linux:** run `ldd` on the `.node` or `.so` file that fails, and install the package for each `not found` line.
 - **A source's command does not start on Windows:** these run in Git Bash, so check that Git for Windows is installed.
@@ -93,7 +93,7 @@ npm run build
 npm run lint --workspace @volant/firefox
 ```
 
-- **Chrome and Edge:** load `extensions/chrome/dist` with **Load unpacked** in `chrome://extensions`, and reload it there after each build.
+- **Chrome and Edge:** load `extensions/chrome/dist` with **Load unpacked** in `chrome://extensions`, and press its reload button after each build.
 - **Firefox:** load `extensions/firefox/dist/manifest.json` temporarily in `about:debugging`. A permanent install needs a signed build.
 
 To sign and release the Firefox build:

@@ -6,10 +6,10 @@ Volant, or Volant for short, is one place to run and follow all the work your co
 
 Come back to a bug after a week, and everything about it is still together.
 
-- **Every session:** the plan, the build, the review, next week's follow-up. Claude Code, Codex and Antigravity can all work on the same item. Watch a running session work, open a terminal session's console, or send a message at any time; a message to an ended session resumes it.
+- **Every session:** the plan, the build, the review, next week's follow-up. Claude Code, Codex and Antigravity can all work on the same item. Watch a running session work, open a terminal session's console, or send a message. You can pick up most ended sessions where they left off: reply, and the session resumes.
 - **Everything they made:** plans, mockups, reports and screenshots, each in its own tab.
 - **Every change:** the diffs and files, even across several worktrees.
-- **Every link:** the issue, the pull request and the rest. When you open Volant through the optional [browser extension](install-browser-extension.md#embedded-browser-tabs) with Embedded browser tabs turned on, those pages open as tabs inside the work item.
+- **Every link:** the issue, the pull request and the rest. When you open Volant through the optional [browser extension](install-browser-extension.md#embedded-browser-tabs) with **Embedded browser tabs** turned on, those pages open as tabs inside the work item.
 
 The list groups work items by state, with the work that needs your answer or review first. See [The work list](work-list.md).
 

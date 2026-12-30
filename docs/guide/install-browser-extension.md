@@ -17,7 +17,7 @@ Install the extension in the browser you use for Volant. Volant must be open and
 Volant calls each computer it runs on an environment. One copy of the extension works on the page of the environment you download the copy from, and on the page of each environment [paired](several-computers.md#pair-two-computers) with that environment. If you use several environments, pair the environments before you download the extension.
 
 1. In Settings › Embedded browser, turn on **Embedded browser tabs** and press **Save**.
-2. Under Get the browser extension, press **Download**, then extract the zip. Keep the folder: the browser runs the extension from the folder.
+2. Under **Get the browser extension**, press **Download**, then extract the zip. Keep the folder: the browser runs the extension from the folder.
 3. Open `chrome://extensions`, or `edge://extensions` in Edge, and turn on **Developer mode**.
 4. Press **Load unpacked** and select the extracted `volant-extension` folder.
 
@@ -59,7 +59,7 @@ Make the shortcut in the browser profile that has the extension and is signed in
 
 ### On Windows
 
-1. Under Download app shortcut, select Windows, then your browser and its **Profile directory**. The profile directory is the last folder of Profile Path on `chrome://version` or `edge://version`, such as `Default`.
+1. Under **Download app shortcut**, select **Windows**, then your browser and its **Profile directory**. The profile directory is the last folder of **Profile Path** on `chrome://version` or `edge://version`, such as `Default`.
 2. Press **Download shortcut**, extract the zip and move `Volant Code.lnk` to your desktop.
 3. Right-click the shortcut, select **Properties**, select **Unblock** and press **OK**, so that the shortcut shows its icon.
 4. Pin the shortcut to the taskbar.
@@ -70,7 +70,7 @@ If Windows cannot find the browser, select where the browser is installed under 
 
 This works with Google Chrome on GNOME on Wayland.
 
-1. Under Download app shortcut, select Linux and enter the **Profile directory**, as on Windows.
+1. Under **Download app shortcut**, select **Linux** and enter the **Profile directory**, as on Windows.
 2. Press **Download shortcut**, extract the zip and move `volant.desktop` to `~/.local/share/applications`.
 3. Open Volant from your apps, then right-click its icon and pin it.
 

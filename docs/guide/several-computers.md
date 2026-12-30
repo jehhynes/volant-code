@@ -16,26 +16,26 @@ From now on, open Volant at a computer's Tailscale address, such as `https://des
 You need to be at both computers.
 
 1. On `desktop`, in Settings › This environment › Devices, press **Pair an environment…**. The page shows an address and a code. The code works for a few minutes.
-2. On `laptop`, open the same page, type that address and code, and press **Pair**.
+2. On `laptop`, in Settings › This environment › Devices, press **Pair an environment…**. Type the address and code from `desktop`, and press **Pair**.
 
 This pairs the computers in both directions. **End pairing** ends the pairing on both computers.
 
 If you use the [browser extension](install-browser-extension.md), download the extension again after you pair two computers or end a pairing. A downloaded copy works only on the pages of the computers that were paired at the download.
 
-Two switches let sessions on one computer send messages to sessions on the other, or start work there. Leave both switches off unless you want sessions on the other computer to message sessions on this computer, or to start work on this computer.
+Two switches let sessions on one computer send messages to sessions on the other computer, or start work on the other computer. Leave both switches off unless you want sessions on the other computer to message sessions on this computer, or to start work on this computer.
 
 ## See every computer on your phone
 
 Choose one computer whose page you open on your phone, here `desktop`. Then set up the other computers to accept `desktop`'s devices:
 
 1. Pair `desktop` and `laptop`, as above.
-2. On `laptop`, in Settings › This environment › Devices, turn on **Auto pairing** under Remote access and press **Save**.
+2. On `laptop`, in Settings › This environment › Devices, turn on **Auto pairing** under **Remote access** and press **Save**.
 3. [Pair your phone](devices.md#pair-a-device) with `desktop`, and open `desktop`'s address on the phone. The phone signs in to `laptop` automatically.
 
 With **Auto pairing** on, `laptop` accepts the devices of every computer that `laptop` is paired with.
 
 - To stop a device from using both computers, turn the device off in `desktop`'s **Devices** list. The device is also turned off on `laptop` within about an hour. If you also paired the device with `laptop` directly, turn the device off in `laptop`'s **Devices** list too.
-- Without Auto pairing, add each computer on each device: open **More actions** (⋯) above the list, select **Your environments…**, press **Add an environment…**, enter the computer's address and a code from **Pair a device…** on that computer, and press **Add**.
+- Without **Auto pairing**, add each computer on each device: open **More actions** (⋯) above the list, select **Your environments…**, press **Add an environment…**, enter the computer's address and a code from **Pair a device…** on that computer, and press **Add**.
 
 ## Run one project on several computers
 
@@ -61,7 +61,7 @@ If another project on `laptop` already uses the name of a source, playbook, sche
 4. If the confirmation says that the page cannot reach a computer, make sure Volant is stopped on that computer. A computer that still runs Volant could keep managing the project.
 5. Press **Change**. Volant tries to update every computer that runs the project and that the page can reach. If an update fails, the confirmation names the computer.
 6. On the new managing computer, make sure the project's sources are turned on.
-7. On the new managing computer, check the **Not started** list for work items whose tickets the old managing computer is already working on. Volant turns **Auto-start** off on the new managing computer, so that no work item starts automatically while you check. After checking, turn the project's **Auto-start** on if you want work to start automatically.
+7. On the new managing computer, check the **Not started** list for work items whose tickets the old managing computer is already working on. Volant turns **Auto-start** off on the new managing computer, so that Volant starts no work item automatically while you check. After checking, turn the project's **Auto-start** on if you want work to start automatically.
 
 If a computer was off during the change, that computer keeps the old setting. When the computer is back on, the bell shows a notice if the computers have different managing computers set. Open the project's **General** page and press **Set on every environment**, then **Change**.
 
@@ -73,7 +73,7 @@ Open **More actions** (⋯) above the list and select **Your environments…**. 
 
 **Start** starts the work on the computer that last worked on the ticket. If that computer cannot work on the ticket now, **Start** uses the managing computer. The **Environment** choice shows which computer that is. In the row's menu, **Start** names the computer if it is not the one whose row you see, as in **Start in laptop**.
 
-To choose the computer yourself, use the **Environment** choice in the message box before you start. The choice shows for tickets and for new sessions. A work item starts the same way on every computer: with the playbook that triage chose and any files you attach. The playbook fills in the prompt and the model, and you can change both. The computer needs a playbook with the same name. If a computer cannot start work on the ticket, the **Environment** choice shows the reason.
+To choose the computer yourself, use the **Environment** choice in the message box before you start. The choice shows for tickets and for new sessions. Volant starts a work item the same way on every computer: with the playbook that the triage model chose and any files you attach. The playbook fills in the prompt and the model, and you can change both. The computer needs a playbook with the same name. If a computer cannot start work on the ticket, the **Environment** choice shows the reason.
 
 A work item stays on the computer where the work started. The managing computer runs the work that Volant starts automatically. When a ticket is assigned to you again after another computer worked on the ticket, Volant does not start the new work item automatically. Press **Start** to start the work.
 
@@ -92,8 +92,9 @@ A line above the list shows which computer is not shown. Press **Why?** for the 
 | Not reachable | Check that the computer is on and runs Volant. |
 | Not signed in | In **Your environments…**, press **Sign in…** and enter a new code from that computer's **Pair a device…**. |
 | Turned off | On that computer, turn this device on in Settings › Devices. |
-| Newer version or Older version | Update the computer that the notice names. |
+| Newer version | Update Volant on the computer whose page you have open. |
+| Older version | Update Volant on the other computer. |
 
-The agents on the missing computer keep working.
+If the missing computer is on, its agents keep working.
 
 If a computer shows "Not paired with desktop", that computer runs a project that `desktop` manages. To pair the two computers, press **Pair…**.

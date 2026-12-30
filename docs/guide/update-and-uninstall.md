@@ -42,6 +42,8 @@ If you moved the config folder, `settings.json` and `themes/` are in that folder
 npx volant-code@latest uninstall
 ```
 
-This command stops Volant and removes it, with its autostart and what it added to your agents' settings. Your work items, settings, plugins and logs stay in `~/.volant`. To remove your data too, delete that folder, and your config folder if you moved it.
+This command stops Volant and removes it, with its autostart and what it added to your agents' settings. Your work items, settings, plugins and logs stay in `~/.volant`. To remove your data too, delete that folder.
+
+If you moved the config folder, your settings and themes are in that folder. The config folder can contain other files, so delete only files that you know belong to Volant. Settings › Advanced shows where the folder is, so look before you uninstall.
 
 The command does not uninstall Volant while sessions are open. First stop the sessions, or add `--yes` to end the sessions. Some sessions, such as Codex sessions, prevent the uninstall even with `--yes` while they work or wait for an answer. Stop those sessions in Volant.

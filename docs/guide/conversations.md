@@ -9,7 +9,7 @@ Open a work item to see its conversation with the agent: Claude Code, Codex or A
 - To speak instead, use the mic. See [Dictation](dictation.md).
 - To interrupt the agent, empty the box and press **Stop**. While the agent works, **Stop** shows in place of **Send**. The session stays open, so you can tell the agent what to do instead.
 
-If a session has ended, a message resumes the session with the earlier conversation.
+If a session has ended but the message box still takes a message, Volant resumes the session when you send the message, with the earlier conversation.
 
 To read further back, select **Show earlier messages** at the top. Volant Code keeps the newest messages of each session and reads older ones from the agent's own record, so a very long conversation can take a few seconds.
 

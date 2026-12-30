@@ -10,7 +10,7 @@ Dictate with Google's [Gemini live transcription](https://aistudio.google.com/do
 2. In Volant, open Settings › Plugins, turn on **Gemini dictation** and press the name of the plugin.
 3. Enter the key and press **Save** beside the key.
 4. Under **Names and terms**, list words that Gemini gets wrong, one on each line, such as product names and people. Leave out everyday words. Press **Save**.
-5. In Settings › Display, select **Gemini dictation** under Dictation, and press **Save**.
+5. In Settings › Display, select **Gemini dictation** under **Dictation**, and press **Save**.
 
 ## Notes
 

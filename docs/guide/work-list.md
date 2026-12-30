@@ -1,15 +1,15 @@
 # The work list
 
-The list shows every work item, grouped by what it needs from you. Look at the top first: the work that needs you is there.
+The list shows the work items that match your filters, grouped by what they need from you. Look at the top first: the work that needs you is there.
 
 ## What the groups mean
 
 | Group | What it means for you |
 |---|---|
-| Ready for review | The agent asked for a review, or stopped without saying how the work ended. Look at the work, then approve it, reply or mark it done. |
+| Ready for review | The agent asked for a review, or stopped without saying how the work ended. The work item stays here while the agent works on your reply. Look at the work, then approve it, reply or mark it done. |
 | Blocked on you | An agent asks a question, needs a permission, failed, or stopped after you approved without saying that the work is done. The agent does not continue until you act. |
-| In progress | An agent is working, or is waiting for something that the agent started, such as a CI run. |
-| Not started | The work has not started. You must press **Start**, triage is not finished, or the session limit is reached. The row shows the reason. |
+| In progress | An agent is working, or is waiting for something that the agent started, such as a CI run. A conversation that you started also stays here between turns, until you mark it done. |
+| Not started | The work has not started. You must press **Start**, triage is not finished or failed, or a limit is reached. The row shows the reason. If triage failed, press **Retry**. |
 | Snoozed | You snoozed the ticket. |
 | Done | The work is finished. |
 
@@ -25,7 +25,7 @@ Press the filter button above the list. The panel has these filters:
 
 Each choice applies at once. On a phone, press **Show … work items** to close the filters.
 
-While a filter applies, a line above the list shows the filter, such as **"refund" · Last month · Acme › GitHub · Home lab**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the filter button means that you have work to review or answer in a hidden project or source.
+While a filter applies, a line above the list shows the filter, such as **"refund" · Last month · Acme › GitHub · Home lab**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the filter button means that a work item in a hidden project or source needs your attention.
 
 Your sources, projects and time range stay on this device until you change them. The search text stays when you close the filters. The search text clears when you reload the page, press a group's icon on the icon strip, or press F8 to go to work that the search hides.
 
@@ -33,7 +33,7 @@ Your sources, projects and time range stay on this device until you change them.
 
 Open a row's menu, or the menu in the work item's header:
 
-- **Snooze…** snoozes the work item's ticket until a time you set. Until that time, Volant hides the ticket's work items, does not start them and sends no alerts about them. To end the snooze early, select **Unsnooze**.
+- **Snooze…** snoozes the work item's ticket until a time you set. Until that time, Volant shows the ticket under **Snoozed**, does not start work on it and sends no alerts about it. To end the snooze early, select **Unsnooze**.
 - **Pin…** keeps the work item at the top of the list and on the icon strip. You can pin five work items.
 - **Customize…** gives the work item a name, an icon and a color of your own.
 - **Add comment…** adds a note for yourself.

@@ -45,7 +45,7 @@ Your phone, tablet and computer all get the same Volant. There is no lite mobile
 
 ![Volant Code on a phone: a question card](../images/phone-light.png)
 
-- **Nothing to install:** scan a code to open Volant on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set up private access once](../guide/devices.md).
+- **No Volant app to install:** connect your phone to your own private [Tailscale](https://tailscale.com/) network and scan a code to open Volant. [Set up private access once](../guide/devices.md).
 - **All your computers at once:** run agents on your laptop, desktop and server, and work across them as one.
 - **By voice:** dictate your replies instead of typing them.
 
@@ -56,7 +56,7 @@ Bring your VS Code theme. Then write a plugin, or have one of your agents write 
 
 - **Your own sources:** bring in work from your issue tracker, help desk or inbox. If Volant cannot read yours yet, [an agent builds the plugin](../guide/installing-plugins.md#have-an-agent-build-a-plugin).
 - **Your own views:** build a dashboard, a report or a whole tool inside Volant.
-- **Your own steps:** your [playbooks](../guide/playbooks.md) decide what agents do, and how much they do alone.
+- **Your own steps:** you decide in your [playbooks](../guide/playbooks.md) what agents do, and how much they do alone.
 
 [Write a plugin](../guide/plugins.md), or share it through the [plugin index](https://github.com/jehhynes/volant-plugin-index).
 

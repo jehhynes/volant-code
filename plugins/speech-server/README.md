@@ -6,7 +6,7 @@ Dictate with speech recognition that runs on a computer of your own, so your spe
 
 On the computer that recognizes speech:
 
-1. Download the build for its system from sherpa-onnx's [releases](https://github.com/k2-fsa/sherpa-onnx/releases), such as `sherpa-onnx-v2.0.4-win-x64-shared-MD-Release-no-tts.tar.bz2`, and unpack the build.
+1. Download the build for that computer's operating system from sherpa-onnx's [releases](https://github.com/k2-fsa/sherpa-onnx/releases), such as `sherpa-onnx-v2.0.4-win-x64-shared-MD-Release-no-tts.tar.bz2`, and unpack the build.
 2. Download and unpack a streaming model, such as NVIDIA's English Nemotron for the CPU, [sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25.tar.bz2) (464 MB).
 3. Start the speech server, with `<model>` the model's folder:
 
@@ -22,7 +22,7 @@ To start the speech server with the computer, on Windows put a shortcut to the c
 
 1. In Settings › Plugins, turn on **Speech server** and press the name of the plugin.
 2. Set the **Address**. If the speech server runs on the same computer as Volant, the address is `ws://127.0.0.1:6006`. Press **Save**.
-3. In Settings › Display, select **Speech server** under Dictation, and press **Save**.
+3. In Settings › Display, select **Speech server** under **Dictation**, and press **Save**.
 
 Dictation also works on your phone, with no setup on the phone.
 

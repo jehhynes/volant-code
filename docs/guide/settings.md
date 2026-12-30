@@ -58,7 +58,7 @@ Each agent has a card:
 - The **status** shows whether the agent is ready. If not, the card shows the command that installs the agent, updates the agent or signs you in. After you run the command, press **Refresh**.
 - **On** makes the agent available for new work. If you do not use the agent, turn **On** off.
 - **Default model** is the model and effort that the agent's sessions use.
-- **Permission mode** is [how often the agent asks you](questions-and-permissions.md#decide-how-often-an-agent-asks). Claude Code and Codex start in Auto, and Antigravity in Accept edits.
+- **Permission mode** is [how often the agent asks you](questions-and-permissions.md#decide-how-often-an-agent-asks). Claude Code and Codex start in **Auto**, and Antigravity in **Accept edits**.
 - **Mode**, for Claude Code and Antigravity: a terminal session has a live [Console](conversations.md#console); a structured session does not.
 - **Models** sets which models you are offered. **Show older generations** lists the older ones.
 
@@ -68,7 +68,7 @@ To be offered the highest effort levels, turn on **Show extreme effort levels** 
 
 | Field | settings.json key | What it does |
 |---|---|---|
-| Session concurrency | `sessions.concurrency` | How many sessions Volant runs at the same time, from 1 to 10. The default is 2. The limit does not apply to the next step after you approve. |
+| Session concurrency | `sessions.concurrency` | The number of session slots, from 1 to 10. Volant starts queued work only when a slot is free. The default is 2. The limit does not apply to the next step after you approve. |
 | Auto-start | `sessions.autoStart` | Whether Volant can [start work automatically](starting-work.md#start-work-automatically) on this computer. On by default. |
 | Artifact folder | `sessions.artifactsFolder` | Where agents put the plans and reports they make, such as `.wip/artifacts`. |
 
@@ -84,7 +84,7 @@ To be offered the highest effort levels, turn on **Show extreme effort levels** 
 
 ## Appearance
 
-- **Color scheme** is Light, Dark or System, which follows each device.
+- **Color scheme** is **Light**, **Dark** or **System**. **System** follows each device.
 - **Light theme** and **Dark theme** apply on every device.
 - **Import VS Code theme…** adds a theme from VS Code on this computer, or from a theme's `.json` file.
 - **Background image** shows a picture behind the page. You can set one picture for the light scheme and one for the dark scheme, each of up to 10 MB. **Dim** and **Blur** keep the text readable.

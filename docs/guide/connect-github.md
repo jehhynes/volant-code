@@ -15,7 +15,7 @@ You need:
 First add your project and repository, as in [Getting started](getting-started.md).
 
 1. Add a playbook for each kind of work, such as `dev:fix-bug`. The **Description** tells triage when to choose the playbook, and the **Prompt** is what the session is told.
-2. Add a triage playbook: under **Advanced**, set **Kind** to Triage. Fill in the **Description**, and the **Classifier instructions**, which describe how to choose among your playbooks.
+2. Add a triage playbook: under **Advanced**, select **Triage** under **Kind**. Fill in the **Description**, and the **Classifier instructions**, which describe how to choose among your playbooks.
 3. Add a GitHub source with your repository, login and project board, and select the triage playbook for the source.
 4. Press **Save**, then turn the source on with its icon above the list. A new source is off until you turn the source on.
 

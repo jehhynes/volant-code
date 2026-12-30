@@ -46,7 +46,7 @@ Each code works once, for a few minutes. To get another code, press **New code**
 
 ## Turn off or remove a device
 
-The Devices page lists each device, with the address it signs in from and when it was last used.
+The **Devices** page lists each device, with the address it signs in from and when it was last used.
 
 - To stop a device for now, turn off its switch.
 - To remove a lost or old device, press **Sign out**. To use the device again, pair it again.
@@ -54,7 +54,7 @@ The Devices page lists each device, with the address it signs in from and when i
 
 ## If a device is refused
 
-Under Advanced on the same page:
+Under **Advanced** on the same page:
 
 - **Allowed logins** allows devices that use another Tailscale account.
 - **Allowed hosts** adds other addresses where you open Volant.

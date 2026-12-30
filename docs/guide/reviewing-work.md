@@ -4,7 +4,7 @@ Work that is ready for you to review is in **Ready for review**. Read what the a
 
 ## Look at the changes
 
-The **Changes** tab shows every file the work changed. **Go to** jumps to a file.
+The **Changes** tab lists the changed files. **Go to** jumps to a file.
 
 - **Comment on code:** select the lines and press the quote icon in the file's header. Volant adds the lines to your message, with the file name and line numbers.
 - **Keep track:** select **Viewed** on a file to collapse the file. Every device shows which files you viewed.
@@ -27,7 +27,7 @@ Volant does not run `git fetch`, so **Outgoing** shows the state at your last fe
 
 A model can sort a large change into its purposes, such as "Add the load sampler", so that you review one purpose at a time.
 
-1. In **View options**, select **Intent** under Group by.
+1. In **View options**, select **Intent** under **Group by**.
 2. Press **Group**.
 
 Each group has a summary, and a mark if the model rates the group a medium or high risk. Changes that the model could not group, and changes made after the grouping, show first, under **Not grouped**. Press **Regroup** to sort the changes again.
