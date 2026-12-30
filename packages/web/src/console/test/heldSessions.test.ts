@@ -220,7 +220,7 @@ describe('Sessions across environments', () => {
     const mark = host.querySelector(`${child} .hs-item-icon`)!;
 
     expect([mark.className, mark.getAttribute('role'), mark.getAttribute('aria-label')]).toEqual(['codicon codicon-child-session child-mark hs-item-icon', 'img', 'Child of session s1']);
-    expect(host.querySelector(`.hs-row[data-environment="${LAPTOP.address}"][data-session="s1"] .hs-item-icon`)!.className).toBe('codicon codicon-briefcase hs-item-icon');
+    expect(host.querySelector(`.hs-row[data-environment="${LAPTOP.address}"][data-session="s1"] .hs-item-icon`)).toBeNull();
     stopRow(child);
     draw();
     const asked = host.querySelector('.hs-stop-item > .hs-item-icon')!;
@@ -501,8 +501,8 @@ describe('heldSessions (Server)', () => {
     expect([...root.querySelectorAll('.hs-row')].map((row) => row.getAttribute('data-session'))).toEqual(['orphan', 'owned', 'exited']);
     expect([...root.querySelectorAll('.hs-row')[0]!.querySelectorAll('[role="cell"]')].slice(0, 8).map((cell) => cell.textContent)).toEqual(['No work item', 'live', '128 MBMemory', '2h 5mIdle', '0Terminals', 'D:/scratch/<folder>', 'orphan', '-']);
     expect(root.querySelector('.hs-row[data-session="owned"] [data-action="task-manager-open-item"]')?.textContent).toBe('gh 8 · Fix login');
-    // A row's work item link leads with the work item's briefcase; its name stays the work item's.
-    expect(root.querySelector('.hs-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')?.className).toBe('codicon codicon-briefcase hs-item-icon');
+    // The column names the work item, so its link has no icon.
+    expect(root.querySelector('.hs-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')).toBeNull();
     expect(root.querySelector('.hs-row[data-session="owned"] .hs-item')?.getAttribute('data-tip')).toBe('gh 8 · Fix login');
     // Stop is in each row's More actions, after the folder and IDs, each with Copy; an exited session's is disabled.
     expect(root.querySelector('.hs-row [data-action="list-held-stop"]')).toBeNull();

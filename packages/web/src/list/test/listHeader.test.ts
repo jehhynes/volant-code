@@ -1005,7 +1005,7 @@ describe('the list header', () => {
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }] });
     await rendered();
     // An older environment sends no icon.
-    expect(root.querySelector('.toast-icon')?.className).toBe('codicon codicon-briefcase toast-icon');
+    expect(root.querySelector('.toast-icon')?.className).toBe('codicon codicon-bell toast-icon');
     await click('[data-action="toast-action"]');
     expect(root.querySelector('.toast')).toBeNull();
     expect(location.hash).toBe('#w=1');

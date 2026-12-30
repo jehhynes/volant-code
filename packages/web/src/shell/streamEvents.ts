@@ -29,7 +29,6 @@ import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
 import type { SetupDialog } from '../setup/setupDialog.js';
 import { soon } from './soon.js';
-import { WORK_ITEM_ICON } from './workItemIcon.js';
 import { itemRowKey } from '../list/listState.js';
 import { itemPlace, workHash } from './route.js';
 
@@ -115,7 +114,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
     if (alerts.inApp && last !== undefined) {
-      toast.show(needsText(last.message), 'default', { action: { label: t('common.open.label'), run: () => open(last.workItemId) }, icon: last.icon ?? WORK_ITEM_ICON, iconTone: last.tone ?? 'muted' });
+      toast.show(needsText(last.message), 'default', { action: { label: t('common.open.label'), run: () => open(last.workItemId) }, icon: last.icon ?? 'bell', iconTone: last.tone ?? 'muted' });
     }
 
     if (notify) {

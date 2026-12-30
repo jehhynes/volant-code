@@ -574,8 +574,7 @@ describe("the page's History tab in use", () => {
     expect(warn.mock.calls).toEqual(Array(2).fill(['Volant Code: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
     warn.mockRestore();
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
-    // Try again opens the work item again, so it shows the work item's briefcase.
-    expect(root.querySelector('.opening-failed [data-action="open-retry"] .codicon')?.className).toBe('codicon codicon-briefcase');
+    expect(root.querySelector('.opening-failed [data-action="open-retry"] .codicon')?.className).toBe('codicon codicon-refresh');
     root.querySelector<HTMLElement>('.opening-failed [data-action="open-retry"]')!.click();
     await rendered();
     await hello(source, 2);

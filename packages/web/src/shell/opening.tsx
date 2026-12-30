@@ -5,7 +5,6 @@ import { t } from '../language/pageTexts.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import { HeaderActionsContext } from '../conversation/header.js';
-import { WorkItemIcon } from './workItemIcon.js';
 
 /** The work item being opened, and why it could not be, or null while it opens. */
 export interface Opening {
@@ -53,7 +52,7 @@ export function renderOpening(opening: Opening, actions: OpeningActions): VNode 
         <div class="opening-actions">
           {retries ? (
             <button type="button" class="conn-primary" data-action="open-retry" onClick={actions.retry}>
-              <WorkItemIcon />
+              <span class="codicon codicon-refresh" aria-hidden="true"></span>
               {t('common.tryAgain.label')}
             </button>
           ) : null}

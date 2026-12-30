@@ -21,7 +21,6 @@ import { copyText } from '../shell/clipboard.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
-import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { ChildSessionMark } from '../shell/childSessionMark.js';
 import { showWorking } from '../shell/working.js';
 
@@ -478,10 +477,10 @@ const STATE_KEYS: Readonly<Record<string, PlainKey>> = { live: 'console.sessions
 
 const stateWords = (state: string): string => (Object.hasOwn(STATE_KEYS, state) ? t(STATE_KEYS[state]!) : state);
 
-/** A row's work item: its link, led by the briefcase, or a child session's mark in its place, or "No work item". */
+/** A row's work item: its link, led by a child session's mark for a child session, or "No work item". */
 const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
   const child = row.parent === undefined ? null : t('console.sessions.childOf.label', { session: row.parent.name });
-  const icon = child === null ? <WorkItemIcon class="hs-item-icon" /> : <ChildSessionMark class="hs-item-icon" label={child} />;
+  const icon = child === null ? null : <ChildSessionMark class="hs-item-icon" label={child} />;
 
   return (
     <div role="cell" class="hs-cell hs-item" data-tip={child === null ? row.item : `${row.item} · ${child}`}>
@@ -492,7 +491,7 @@ const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
         </button>
       ) : (
         <span class="hs-item-none">
-          {child === null ? null : icon}
+          {icon}
           <span class="hs-item-text">{row.item}</span>
         </span>
       )}
@@ -818,7 +817,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
               >
                 <div class="hs-stop-what">
                   <span class={`hs-stop-item${stopping.workItemId == null ? ' none' : ''}`}>
-                    {stopping.workItemId == null ? null : stopping.parent === undefined ? <WorkItemIcon class="hs-item-icon" /> : <ChildSessionMark class="hs-item-icon" />}
+                    {stopping.workItemId == null || stopping.parent === undefined ? null : <ChildSessionMark class="hs-item-icon" />}
                     <span>{stopping.item}</span>
                   </span>
                   <span class="hs-stop-where">
