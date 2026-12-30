@@ -1,5 +1,5 @@
 import { t } from '@volant/shared/language/serverTexts';
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PlainKey } from '@volant/shared/language/texts';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
@@ -27,6 +27,8 @@ import { agyMode, sharedMode } from '../settings.js';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
 import { auditShape } from '@volant/core/shapes';
 import { transcriptGone } from '@volant/core/transcript/gone';
+import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
+import type { TranscriptCursor } from '@volant/core/transcript/jsonlFile';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import type { InterruptIo } from '@volant/core/terminal/escape';
 import { AgyInput, interruptAgy, pasteText } from '../terminal/input.js';
@@ -34,8 +36,8 @@ import { TerminalModel } from '../terminal/model.js';
 import { switchVariant } from '../terminal/switch.js';
 import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
 import { AgyPermissions } from '../terminal/permissions.js';
-import { readSteps, STEP_IGNORED, STEP_READ, stepCalls, stepId, stepItem, userText } from '../transcript/steps.js';
-import type { Step, TranscriptSigns } from '../transcript/steps.js';
+import { addStep, readSteps, STEP_IGNORED, STEP_READ, stepCalls, stepId, stepItem, userText } from '../transcript/steps.js';
+import type { Step, TranscriptSigns, TranscriptSteps } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
 
 /** The folder that holds every conversation's own. */
@@ -76,12 +78,13 @@ export function modelLabel(models: HarnessModels | null, model: string | null | 
   return models?.models.find((one) => one.id === model)?.label ?? null;
 }
 
-/** One session's transcript as last read: its steps, the steps already passed to the sink, and what was noted of it. */
-interface Read {
-  path: string;
-  stamp: string;
-  steps: Step[];
-  signs: TranscriptSigns;
+/** One session's transcript as read so far, and what was passed on of it. */
+interface Read extends TranscriptSteps {
+  conversation: string;
+  file: TranscriptFile;
+  cursor: TranscriptCursor;
+  /** How many of the steps, from the first, the sink has; 0 passes them all again. */
+  published: number;
   noted: Set<keyof TranscriptSigns>;
 }
 
@@ -344,45 +347,57 @@ export class AgyConversationAdapter implements ConversationAdapter {
     return hooked ?? (session.nativeSessionId === null ? null : transcriptPath(this.deps.home, session.nativeSessionId));
   }
 
-  /** Reads the session's transcript when it changed, and passes its new steps to the sink; a missing file is nothing yet. */
+  /**
+   * Reads what was added to the session's transcript, and passes its new steps to the sink; all of them again after a step written again or
+   * late, so each reply follows its message. A missing file is nothing yet.
+   */
   #read(session: Session): Read | null {
     const path = this.#path(session);
+    const last = this.#reads.get(session.id) ?? null;
 
     if (path === null || session.nativeSessionId === null) return null;
 
-    let stamp: string;
+    let read = last;
 
-    try {
-      const stat = statSync(path);
-
-      stamp = `${stat.size}:${stat.mtimeMs}`;
-    } catch {
-      return this.#reads.get(session.id) ?? null;
+    if (read === null || read.file.path !== path || read.conversation !== session.nativeSessionId) {
+      if (!existsSync(path)) return last;
+      read = this.#open(session.nativeSessionId, path, last?.noted ?? new Set());
+      this.#reads.set(session.id, read);
     }
 
-    const last = this.#reads.get(session.id);
+    while (read.file.readBatch(read.cursor));
+    this.#publish(session, read);
 
-    if (last !== undefined && last.path === path && last.stamp === stamp) return last;
+    return read;
+  }
 
-    const read = readSteps(path);
+  #open(conversation: string, path: string, noted: Read['noted']): Read {
+    const file = new TranscriptFile(path);
+    const read: Read = {
+      conversation,
+      file,
+      cursor: file.cursor({ at: 0 }, (lines, restarted) => {
+        if (restarted) Object.assign(read, { steps: [], signs: { unrecognized: 0, split: false }, published: 0 });
+        for (const line of lines) if (!addStep(read, line.json)) read.published = 0;
+      }),
+      steps: [],
+      signs: { unrecognized: 0, split: false },
+      published: 0,
+      noted,
+    };
 
-    if ('error' in read) return last ?? null;
-
-    const current: Read = { path, stamp, steps: read.steps, signs: read.signs, noted: last?.noted ?? new Set() };
-
-    this.#reads.set(session.id, current);
-    this.#publish(session, current);
-
-    return current;
+    return read;
   }
 
   #publish(session: Session, read: Read): void {
     const sink = this.#sink(session);
     const conversation = session.nativeSessionId!;
     const typed = this.#typed.get(session.id) ?? [];
-    const pruned = this.ports.store.conversations.prunedEntries(session.id, read.steps.map((step) => stepId(conversation, step.index)));
+    // Retention deletes the oldest entries, so only a read from the first step meets them.
+    const pruned = read.published > 0 ? 0 : this.ports.store.conversations.prunedEntries(session.id, read.steps.map((step) => stepId(conversation, step.index)));
 
-    for (const [nth, step] of read.steps.entries()) {
+    for (let nth = read.published; nth < read.steps.length; nth++) {
+      const step = read.steps[nth]!;
       const item = stepItem(step);
 
       auditShape(this.ports.log, ANTIGRAVITY_ID, step.type, STEP_READ, STEP_IGNORED);
@@ -390,11 +405,13 @@ export class AgyConversationAdapter implements ConversationAdapter {
       if (nth < pruned && item?.kind !== 'message') continue;
       if (item?.kind === 'message') {
         const match = typed.findIndex((one) => flat(one.text) === flat(item.text) && step.at >= Math.floor(one.at / 1000) * 1000);
-        const clientId = match === -1 ? null : typed.splice(match, 1)[0]!.id;
+        const clientId = typed[match]?.id ?? null;
 
         // Retention deleted it, so it is not new; one the server sent is still confirmed by its step.
         if (nth < pruned && clientId === null) continue;
         sink.message(stepId(conversation, step.index), item.text, step.at, clientId);
+        // Matched until the sink took it, so a step read again after a failed write still confirms it.
+        if (match !== -1) typed.splice(match, 1);
       } else if (item?.kind === 'reply') {
         sink.reply(stepId(conversation, step.index), item.text, step.at, item.aside);
         // Each note is written once, however often the transcript is read.
@@ -413,6 +430,9 @@ export class AgyConversationAdapter implements ConversationAdapter {
         sink.note(t(typed?.kind === 'message' && /^\/compact\b/.test(typed.text) ? 'antigravity.compactedAsked.note' : 'antigravity.compacted.note'), null, `${session.id}-${stepId(conversation, step.index)}`);
       }
     }
+
+    // Set once the sink took them all, so steps it failed on are passed again.
+    read.published = read.steps.length;
 
     for (const sign of ['unrecognized', 'split'] as const) {
       if (read.signs[sign] !== false && read.signs[sign] !== 0 && !read.noted.has(sign)) {

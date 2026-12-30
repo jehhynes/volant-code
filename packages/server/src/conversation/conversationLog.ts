@@ -89,7 +89,9 @@ export class ConversationLog implements ConversationSink, SessionLog {
     if (existing !== null && existing.blocks[0]?.text === text) return;
     // A reply read again answers the message it did: the one before it may be deleted by retention and so not read again.
     const answers = (existing === null ? null : this.deps.store.reply(existing.replyId)?.answers) ?? this.#lastMessage;
-    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers, transcriptUuid: nativeId, move: false, ...(aside ? { aside: true as const } : {}) });
+    // A new reply is stored with its native ID, and with its text only once all of it is published, so an entry read again after a failed write is
+    // neither added twice nor left without its state.
+    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers, transcriptUuid: nativeId, move: false, ...(existing === null ? { apiMessage: { id: nativeId, blocks: [] } } : {}), ...(aside ? { aside: true as const } : {}) });
     this.deps.store.setApiMessage(id, nativeId, [{ uuid: nativeId, text }]);
   }
 

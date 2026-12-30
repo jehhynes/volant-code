@@ -49,6 +49,6 @@
     "vitest": "^5.1.2"
   },
   "volant": {
-    "testDependencies": ["@volant/plugin-zoho"]
+    "testDependencies": ["@volant/antigravity", "@volant/plugin-zoho"]
   }
 }

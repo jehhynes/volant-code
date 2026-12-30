@@ -186,8 +186,39 @@ export interface TranscriptSigns {
   split: boolean;
 }
 
+/** A transcript's steps in index order, with what the read found besides. */
+export interface TranscriptSteps {
+  steps: Step[];
+  signs: TranscriptSigns;
+}
+
+/**
+ * Adds a transcript line's step in its place by index, over an earlier copy of the step; counts a line that is not one. Returns whether the
+ * steps before it are unchanged: false for a step written again or after a later one.
+ */
+export function addStep({ steps, signs }: TranscriptSteps, json: Record<string, unknown> | null): boolean {
+  const step = parseStep(json);
+
+  if (step === null) {
+    signs.unrecognized++;
+    return true;
+  }
+
+  let at = steps.length;
+
+  while (at > 0 && steps[at - 1]!.index >= step.index) at--;
+
+  const known = steps[at]?.index === step.index ? steps[at] : undefined;
+
+  // A step written again as its status moves keeps its type; another type at the same index is a second writer's.
+  if (known !== undefined && known.type !== step.type) signs.split = true;
+  steps.splice(at, known === undefined ? 0 : 1, step);
+
+  return known === undefined && at === steps.length - 1;
+}
+
 /** Every step of a transcript file, with what the read found; an unreadable file is an error. */
-export function readSteps(transcriptPath: string): { steps: Step[]; signs: TranscriptSigns } | { error: string } {
+export function readSteps(transcriptPath: string): TranscriptSteps | { error: string } {
   let text: string;
 
   try {
@@ -196,9 +227,7 @@ export function readSteps(transcriptPath: string): { steps: Step[]; signs: Trans
     return { error: t('antigravity.transcript.unread.error', { why: (error as Error).message }) };
   }
 
-  const steps = new Map<number, Step>();
-  const signs: TranscriptSigns = { unrecognized: 0, split: false };
-
+  const read: TranscriptSteps = { steps: [], signs: { unrecognized: 0, split: false } };
   const lines = text.split('\n');
 
   for (const [at, line] of lines.entries()) {
@@ -209,25 +238,14 @@ export function readSteps(transcriptPath: string): { steps: Step[]; signs: Trans
     try {
       json = JSON.parse(line) as Record<string, unknown>;
     } catch {
-      // Counted below.
+      // Counted by `addStep`.
     }
 
     // A last line without its line end is still being written.
     if (json === null && at === lines.length - 1) continue;
 
-    const step = parseStep(json);
-
-    if (step === null) {
-      signs.unrecognized++;
-      continue;
-    }
-
-    const known = steps.get(step.index);
-
-    // A step written again as its status moves keeps its type; another type at the same index is a second writer's.
-    if (known !== undefined && known.type !== step.type) signs.split = true;
-    steps.set(step.index, step);
+    addStep(read, json);
   }
 
-  return { steps: [...steps.values()].sort((a, b) => a.index - b.index), signs };
+  return read;
 }

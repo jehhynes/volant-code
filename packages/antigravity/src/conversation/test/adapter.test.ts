@@ -481,6 +481,100 @@ describe('AgyConversationAdapter', () => {
     expect(await t.subject.prompts.read(waiting)).toBeNull();
   });
 
+  describe('reading what was added', () => {
+    const line = (index: number, content: string, patch: Record<string, unknown> = {}) =>
+      `${JSON.stringify({ step_index: index, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-15T02:08:00Z', content, ...patch })}\n`;
+    const asked = (index: number, content: string) => line(index, `<USER_REQUEST>\n${content}\n</USER_REQUEST>`, { source: 'USER_EXPLICIT', type: 'USER_INPUT' });
+    /** The adapter after a poll, with what the sink then heard forgotten. */
+    const polled = async () => {
+      const t = adapter();
+
+      await t.subject.poll([session()]);
+      for (const heard of [t.messages, t.replies, t.notes]) heard.length = 0;
+      return t;
+    };
+
+    it('passes on only the steps added since the last read, before readNow returns', async () => {
+      const t = await polled();
+
+      appendFileSync(t.path, asked(21, 'And now?') + line(22, 'Now this.'));
+      t.subject.readNow(session());
+
+      expect(t.messages).toEqual([{ nativeId: `${CONVERSATION}:21`, text: 'And now?', clientId: null }]);
+      expect(t.replies).toEqual([{ nativeId: `${CONVERSATION}:22`, text: 'Now this.', aside: false }]);
+      expect(t.notes).toEqual([]);
+    });
+
+    it('waits for the end of a line still being written', async () => {
+      const t = await polled();
+      const whole = line(21, 'Written in two parts.');
+
+      appendFileSync(t.path, whole.slice(0, 40));
+      await t.subject.poll([session()]);
+      expect([t.replies, t.notes]).toEqual([[], []]);
+
+      appendFileSync(t.path, whole.slice(40));
+      await t.subject.poll([session()]);
+      expect(t.replies.map((one) => one.text)).toEqual(['Written in two parts.']);
+      expect(t.notes).toEqual([]);
+    });
+
+    it('starts again when the transcript is replaced by a shorter one', async () => {
+      const t = await polled();
+
+      writeFileSync(t.path, asked(0, 'Start over') + line(1, 'Started over.'));
+      await t.subject.poll([session()]);
+
+      expect(t.messages.map((one) => one.text)).toEqual(['Start over']);
+      expect(t.replies.map((one) => one.text)).toEqual(['Started over.']);
+      expect((await t.subject.record(session()))?.map((one) => one.text)).toEqual(['Start over', 'Started over.']);
+    });
+
+    it('notes once a compaction, a line it cannot read and a step index of a second writer that come after the first read', async () => {
+      const t = await polled();
+
+      appendFileSync(t.path, line(21, '', { source: 'SYSTEM', type: 'CHECKPOINT' }) + line(22, 'After it.') + '{"kind":"new"}\n' + line(22, 'Other', { type: 'GENERIC' }));
+      await t.subject.poll([session()]);
+      appendFileSync(t.path, line(23, 'Later.'));
+      await t.subject.poll([session()]);
+
+      expect(t.notes.filter((note) => note.includes(`${CONVERSATION}:21`))).not.toEqual([]);
+      expect(t.notes.filter((note) => note.startsWith('Some steps of this Antigravity transcript could not be read'))).toHaveLength(1);
+      expect(t.notes.filter((note) => note.startsWith('Another Antigravity'))).toHaveLength(1);
+    });
+
+    it('passes on again the steps a failed store write left out', async () => {
+      const t = adapter();
+      const ports = (t.subject as unknown as { ports: { sink: () => { reply: (...args: unknown[]) => unknown } } }).ports;
+      const sink = ports.sink();
+      const reply = sink.reply;
+
+      ports.sink = () => sink;
+      await t.subject.poll([session()]);
+      sink.reply = () => {
+        throw new Error('database is locked');
+      };
+      appendFileSync(t.path, line(21, 'Kept.'));
+      expect(() => t.subject.readNow(session())).toThrow('database is locked');
+      sink.reply = reply;
+      t.replies.length = 0;
+      t.subject.readNow(session());
+      expect(t.replies.map((one) => one.text)).toEqual(['Kept.']);
+    });
+
+    it('confirms a message by its step written after an earlier read', async () => {
+      const t = await polled();
+
+      appendFileSync(t.path, asked(21, 'Reply with banana'));
+
+      const settled = vi.fn();
+
+      t.subject.resolve({ id: 'm9', sessionId: 's1', text: 'Reply with banana', at: Date.parse('2026-12-15T02:07:00Z') } as ConversationMessage, 'Reply with banana', settled, { check: () => null } as never);
+      expect(settled).toHaveBeenCalledWith({ delivery: 'sent' });
+      expect(t.messages).toEqual([{ nativeId: `${CONVERSATION}:21`, text: 'Reply with banana', clientId: 'm9' }]);
+    });
+  });
+
   describe('tool calls', () => {
     it('reads the conversation’s calls from its transcript, each after the entry before it, and none once the transcript is gone', async () => {
       const t = adapter();
