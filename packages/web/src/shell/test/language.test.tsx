@@ -1,7 +1,7 @@
 import type { VNode } from 'preact';
 import { expect, it } from 'vitest';
 import type { ConnectionView } from '../../connection/connectionView.js';
-import { ConnectionDot, dotView, renderBanner, renderScreen } from '../../connection/connectionView.js';
+import { renderBanner, renderEnvironmentBanner, renderScreen } from '../../connection/connectionView.js';
 import { Confirm } from '../../dialogs/confirm.js';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import { renderDialog } from '../../dialogs/dialog.js';
@@ -21,7 +21,6 @@ import { Shell } from '../shell.js';
 
 const nothing = () => {};
 const view = (of: Partial<ConnectionView>): ConnectionView => ({ state: 'offline', since: 0, lastLiveAt: null, nextAt: 5_000, update: null, outdated: null, local: null, ...of });
-const dots = () => (['live', 'signedOut', 'offline'] as const).flatMap((state) => [0, 90_000].map((now) => <ConnectionDot dot={dotView(view({ state, deviceOff: now === 0 }), now)} />));
 const screens = () => [view({}), view({ nextAt: null }), view({ state: 'signedOut' }), view({ state: 'signedOut', deviceOff: true })].flatMap((one) => [true, false].map((local) => renderScreen(one, local, 0, nothing, nothing)));
 const harness = (status: string) => ({ id: status, status, reason: null, program: { name: 'Data', install: { url: 'https://example.com', command: 'data' }, update: 'data' } });
 const start = (states: unknown[] | null) => ({ read: states === null ? null : { list: { harnesses: [], statuses: {} }, states }, failed: null, checking: false, choice: {} });
@@ -31,7 +30,7 @@ const stuck = start([harness('not-found'), harness('outdated'), harness('error')
 
 it.each<[string, () => Array<VNode | null>]>([
   ['the frame', () => [<Shell side={{ min: 1, max: 2 }} chat={{ min: 1, max: 2 }} />, <UnreadDot />, <HarnessMark harness="data" mark={undefined} />]],
-  ['the connection', () => [...dots(), ...screens(), renderBanner(view({ lastLiveAt: 1 }), 0, nothing), renderBanner(view({ lastLiveAt: 1, nextAt: null }), 0, nothing)]],
+  ['the connection', () => [...screens(), renderEnvironmentBanner('7', view({}), 0, nothing), renderBanner(view({ lastLiveAt: 1 }), 0, nothing), renderBanner(view({ lastLiveAt: 1, nextAt: null }), 0, nothing)]],
   ['a work item that opens, or none', () => [renderOpening({ workItemId: 1, title: '', error: null }, { retry: nothing, back: nothing }), renderOpening({ workItemId: 1, title: '', error: '' }, { retry: nothing, back: nothing }), renderOpeningTabs(false), renderOpeningSide({ workItemId: 1, title: '', error: null }), renderNoWorkItem(true), renderNoWorkItem(false)]],
   ['the dialogs', () => [<Confirm title="" titleId="a" go="" onGo={nothing} onKeep={nothing} />, <CopyValue value="data" label="7" />, <PairCode code="data" />, <IconGrid icons={[]} value={null} label="" choose={nothing} search={{ placeholder: '', find: () => ({ shown: [], count: 2 }) }} />, ...(['text', 'line'] as const).map((kind) => renderDialog(form(kind) as never, false, {} as never))]],
   ['the invitation', () => [<InviteCard view="install" safari act={{} as never} />, <InviteCard view="ios" safari act={{} as never} />, <InviteCard view="ios" safari={false} act={{} as never} />, <InviteCard view="menu" safari={false} act={{} as never} />]],

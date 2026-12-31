@@ -37,7 +37,7 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
     },
     state: () => current().link.state(),
     view: () => current().link.view(),
-    dot: () => current().link.dot(),
+    offline: () => current().link.offline(),
     connected: () => current().link.connected(),
     key: () => current().link.key(),
     id: () => current().link.id(),

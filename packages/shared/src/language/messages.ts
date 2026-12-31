@@ -180,10 +180,9 @@ export interface Messages {
   'app.connection.connecting.status': null;
   'app.connection.deviceSignedOut.note': null;
   'app.connection.deviceTurnedOff.note': null;
+  'app.connection.environmentOffline.status': { environment: string | number };
   'app.connection.nextTry.status': { seconds: string | number };
-  'app.connection.offline.status': null;
   'app.connection.pairAgain.label': null;
-  'app.connection.reconnecting.status': null;
   'app.connection.signedOut.status': null;
   'app.connection.stale.status': { time: string | number };
   'app.connection.startServer.label': null;

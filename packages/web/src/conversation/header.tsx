@@ -10,8 +10,6 @@ import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
 import { t, timeAgo as ago, timeAt } from '../language/pageTexts.js';
 import { LINK_LABEL_MAX, ListShownContext, rowKey, titleTooltip } from '../list/listState.js';
 import type { ListRow } from '../list/listState.js';
-import { ConnectionDot } from '../connection/connectionView.js';
-import type { DotView } from '../connection/connectionView.js';
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
@@ -87,12 +85,8 @@ export interface RowMenuState {
 /** The four `RowMenuState`, one object each, so a list row drawn again only for a changed prop is not drawn again for an equal one. */
 const STATES: readonly RowMenuState[] = [false, true].flatMap((acting) => [false, true].map((offline) => ({ acting, offline })));
 
-/** The page's `RowMenuState`: whether a row's control runs, and the connection's dot. */
-export const rowMenuState = (acting: boolean, connection: DotView | null | undefined): RowMenuState => {
-  const offline = connection != null && connection.tone !== 'live';
-
-  return STATES.find((one) => one.acting === acting && one.offline === offline)!;
-};
+/** The page's `RowMenuState`: whether a row's control runs, and whether the connection is offline. */
+export const rowMenuState = (acting: boolean, offline: boolean): RowMenuState => STATES.find((one) => one.acting === acting && one.offline === offline)!;
 
 /** Whether a row's actions wait. */
 const waiting = (menu: RowMenuState): boolean => menu.acting || menu.offline;
@@ -193,9 +187,9 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
  * ellipsis; nothing when the row offers none. The
  * menu closes when `closeOn` changes, as when another work item shows.
  */
-function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | null; closeOn: string }) {
+function Actions({ row, offline, closeOn }: { row: PageRow | null; offline: boolean; closeOn: string }) {
   const rowActions = RowMenuActionsContext.use();
-  const menuState = rowMenuState(useContext(ListShownContext).acting, dot);
+  const menuState = rowMenuState(useContext(ListShownContext).acting, offline);
 
   if (row === null || !hasRowMenu(row, false)) {
     return null;
@@ -236,7 +230,7 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
 
 /**
  * What the header draws: the selected work item's scope and the session shown, the server's harness descriptors (the list header's) for the
- * sessions' marks, the selected work item's row in the list, which carries its actions, null while the list lacks it, and the connection's dot,
+ * sessions' marks, the selected work item's row in the list, which carries its actions, null while the list lacks it, and whether its connection is offline,
  * none before the page first connected.
  */
 export interface HeaderShown {
@@ -244,7 +238,7 @@ export interface HeaderShown {
   readonly session: SessionView | null;
   readonly header?: PageHeader | null;
   readonly row?: PageRow | null;
-  readonly dot?: DotView | null;
+  readonly offline?: boolean;
   /** The work item's subagents as the dropdown shows them; absent where the environment has none to show. */
   readonly subagents?: SubagentMenu | null;
 }
@@ -826,18 +820,17 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
       >
         {pickerMenu}
       </Menu>
-      <Actions row={state.row ?? null} dot={state.dot ?? null} closeOn={shown} />
-      <ConnectionDot dot={state.dot} />
+      <Actions row={state.row ?? null} offline={state.offline ?? false} closeOn={shown} />
     </header>
   );
 }
 
 /** A pool ticket's head, over its start draft: Back on a phone, its title in the dropdown's place, as it has no conversation, and its row's actions. */
-export function renderPoolHead(row: PageRow, dot: DotView | null): VNode {
-  return <PoolHead row={row} dot={dot} />;
+export function renderPoolHead(row: PageRow, offline: boolean): VNode {
+  return <PoolHead row={row} offline={offline} />;
 }
 
-function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
+function PoolHead({ row, offline }: { row: PageRow; offline: boolean }) {
   return (
     <header class="header pool-head">
       <BackToList />
@@ -845,8 +838,7 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
       <button type="button" class="picker opening-title" data-tip={titleTooltip(row)} tabindex={-1} disabled>
         <span class="title">{row.title}</span>
       </button>
-      <Actions row={row} dot={dot} closeOn={rowKey(row)} />
-      <ConnectionDot dot={dot} />
+      <Actions row={row} offline={offline} closeOn={rowKey(row)} />
     </header>
   );
 }
@@ -863,7 +855,7 @@ function BackToList() {
 }
 
 /** The head of the list header's New session draft in the conversation's place: its name in the dropdown's place, and Back on a phone. */
-export function renderNewSessionHead(dot: DotView | null): VNode {
+export function renderNewSessionHead(): VNode {
   return (
     <header class="header new-session-head">
       <BackToList />
@@ -872,7 +864,6 @@ export function renderNewSessionHead(dot: DotView | null): VNode {
         <span class="codicon codicon-add" aria-hidden="true"></span>
         <span class="title">{t('common.newSession.label')}</span>
       </button>
-      <ConnectionDot dot={dot} />
     </header>
   );
 }

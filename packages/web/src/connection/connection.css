@@ -1,11 +1,4 @@
-/* The connection: the dot in the heads, the offline banner over the list and the
-   conversation, the dimmed content it explains, and the screen in the page's place. */
-.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 calc(var(--vc-space) * 2) 0 var(--vc-space); border-radius: 50%; align-self: center;
-  &.live { background: var(--vc-success); }
-  &.waiting { background: var(--vc-warning); }
-  &.off { background: var(--vc-muted); }
-}
-.header > .conn-dot { margin-left: calc(var(--vc-space) * 0.5); }
+/* The connection: the offline banner over the list, the conversation and the side panel, the dimmed content it explains, and the screen in the page's place. */
 .conn-banner-host:empty { display: none; }
 .conn-banner { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-warning); background: color-mix(in srgb, var(--vc-warning) var(--vc-tint), var(--vc-content)); border-bottom: 1px solid var(--vc-border, transparent);
   & button { min-height: var(--vc-target, auto); }
@@ -18,7 +11,10 @@
 @media (hover: hover) { .conn-banner button:hover, .conn-primary:hover { background: var(--vc-button-hover); } }
 /* Outside the phone's layout the conversation's banner says it for both, since the list and the conversation show side by side. */
 :where(html:not(.phone)) .side > .conn-banner-host { display: none; }
-#root.stale #list, #root.stale #panel, #root.stale .detail-body { opacity: 0.6; }
+/* The side panel's banner shows only where the conversation's is hidden or covered, which then takes no focus: maximized, or a tab window. */
+#root:not(.tab-window, .wide.maximized) > .detail > .conn-banner-host { display: none; }
+:where(html:not(.phone)) #root.wide.maximized > .main > .conn-banner-host { display: none; }
+#root.stale #list, #root:is(.stale, .work-item-stale) :is(#panel, .detail-body) { opacity: 0.6; }
 .conn-screen { position: fixed; inset: 0; z-index: var(--vc-z-settings); display: grid; place-items: center; padding: var(--vc-top) calc(var(--vc-space) * 6) env(safe-area-inset-bottom); background: var(--vc-content); color: var(--vc-foreground); text-align: center;
   & h2 { margin: calc(var(--vc-space) * 3.5) 0 calc(var(--vc-space) * 1.5); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
   & p { margin: 0 0 calc(var(--vc-space) * 3.5); color: var(--vc-muted); }

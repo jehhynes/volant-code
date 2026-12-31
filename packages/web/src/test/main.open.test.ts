@@ -377,29 +377,31 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    await hello(source);
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions: [{ id: 'retry', label: 'Retry', icon: 'refresh', group: 'main', form: null }] })])] });
+
+    /** The header's main control: whether it is off, and its tooltip. */
+    const control = () => [root.querySelector<HTMLButtonElement>('.header .row-main')!.disabled, root.querySelector<HTMLElement>('.header .row-main')!.dataset['tip']];
 
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
-    expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Connected');
     source.emit('error', {});
     await rendered();
     await vi.advanceTimersByTimeAsync(GRACE_MS - 100);
     await rendered();
     expect(root.querySelector('.conn-banner')).toBeNull();
+    expect(control()).toEqual([false, 'Retry']);
     expect(root.classList.contains('stale')).toBe(false);
     expect(input.disabled).toBe(false);
-    expect(root.querySelector('.header .conn-dot')?.className).toBe('conn-dot live');
     // The page asked the server and opened a new stream, which brings no hello.
     expect(FakeSource.last).not.toBe(source);
     expect(posts.some((post) => post.url === '/page/ping')).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
     await rendered();
-    expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(2).fill('Offline. Showing the page as it was at ' + timeAt(10_000, Date.now()) + '. Trying now…Retry'));
+    expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(3).fill('Offline. Showing the page as it was at ' + timeAt(10_000, Date.now()) + '. Trying now…Retry'));
     expect(root.classList.contains('stale')).toBe(true);
     expect(input.disabled).toBe(true);
+    expect(control()).toEqual([true, 'Not available while offline.']);
     expect(input.placeholder).toBe('Messages cannot be sent while offline.');
-    expect(root.querySelector('.header .conn-dot')?.className).toBe('conn-dot waiting');
 
     // Retry tries at once, and is busy while an attempt runs: that new stream still opening, which a press replaces.
     const retry = () => root.querySelector<HTMLElement>('.conn-banner [data-action="conn-retry"]')!;
@@ -575,7 +577,6 @@ describe('the page in use', () => {
     await rendered();
     expect(root.querySelector('.conn-screen h2')?.textContent).toBe('Signed out');
     expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. On this computer, run node ~/.volant/server.js web and open the link that the command prints.');
-    expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Signed out');
 
     const pings = posts.filter((post) => post.url === '/page/ping').length;
 
@@ -639,7 +640,6 @@ describe('the page in use', () => {
     await rendered();
     expect(FakeSource.last).not.toBe(source);
     await hello(FakeSource.last!, { key: 'pk2' });
-    expect(root.querySelector('.conn-dot.live')).not.toBeNull();
     expect(root.querySelector('#toast .toast-primary')?.textContent).toContain('Update ready');
     await act(() => click('[data-action="icon-strip-settings"]'));
     await vi.advanceTimersByTimeAsync(0);

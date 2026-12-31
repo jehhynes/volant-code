@@ -433,7 +433,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3. With `showProjectBadges` off, no row
  * shows its project's tile.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], showProjectBadges = true): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, false), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], showProjectBadges = true): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">{t('list.none.empty')}</p>;
   }

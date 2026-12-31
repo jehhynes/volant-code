@@ -1,11 +1,8 @@
-// What the page shows of its connection: a dot in the heads, a banner once offline, and a screen in the page's place when it never connected
-// or is signed out. Nothing changes during the grace period.
+// What the page shows of its connections: a banner once its own environment or the shown work item's is offline, and a screen in the page's
+// place when it never connected or is signed out. Nothing changes during the grace period.
 import type { VNode } from 'preact';
 import { t, timeAt } from '../language/pageTexts.js';
 import type { ConnectionState, Outdated } from './connection.js';
-
-/** How long offline before the dot turns from amber to gray. */
-export const GRAY_MS = 60_000;
 
 /** The connection as the page draws it. */
 export interface ConnectionView {
@@ -23,33 +20,10 @@ export interface ConnectionView {
   readonly deviceOff?: boolean;
 }
 
-/** The dot's color and words: none before the page first connected. */
-export interface DotView {
-  tone: 'live' | 'waiting' | 'off';
-  label: string;
-}
-
 const clock = (at: number): string => timeAt(at, Date.now());
 
-export function dotView(view: ConnectionView, now: number): DotView | null {
-  if (view.state === 'connecting') {
-    return null;
-  }
-
-  if (view.state === 'live' || view.state === 'reconnecting') {
-    return { tone: 'live', label: t('app.connection.connected.status') };
-  }
-
-  if (view.state === 'signedOut') {
-    return { tone: 'off', label: t(view.deviceOff === true ? 'app.connection.turnedOff.status' : 'app.connection.signedOut.status') };
-  }
-
-  return now - view.since < GRAY_MS ? { tone: 'waiting', label: t('app.connection.reconnecting.status') } : { tone: 'off', label: t('app.connection.offline.status') };
-}
-
-export function ConnectionDot({ dot }: { dot: DotView | null | undefined }): VNode | null {
-  return dot == null ? null : <span class={`conn-dot ${dot.tone}`} role="img" data-tip={dot.label} aria-label={dot.label}></span>;
-}
+/** Whether the page lost the environment or cannot use it, so commands cannot go; false before the page first connected and in the grace period. */
+export const isOffline = ({ state }: Pick<ConnectionView, 'state'>): boolean => !['connecting', 'live', 'reconnecting'].includes(state);
 
 /** When the next attempt runs, in words. */
 function retryText(view: ConnectionView, now: number): string {
@@ -65,10 +39,19 @@ export function renderBanner(view: ConnectionView, now: number, retry: () => voi
     return null;
   }
 
+  return <Banner text={t('app.connection.stale.status', { time: clock(view.lastLiveAt) })} view={view} now={now} retry={retry} />;
+}
+
+/** Over the shown work item while its environment, another than the page's own, is offline; also when this page never reached the environment. */
+export function renderEnvironmentBanner(environment: string, view: ConnectionView, now: number, retry: () => void): VNode | null {
+  return view.state === 'offline' ? <Banner text={t('app.connection.environmentOffline.status', { environment })} view={view} now={now} retry={retry} /> : null;
+}
+
+function Banner({ text, view, now, retry }: { text: string; view: ConnectionView; now: number; retry: () => void }): VNode {
   return (
     <div class="conn-banner">
       <span class="conn-banner-text">
-        <span role="status">{t('app.connection.stale.status', { time: clock(view.lastLiveAt) })}</span> <span class="conn-next">{retryText(view, now)}</span>
+        <span role="status">{text}</span> <span class="conn-next">{retryText(view, now)}</span>
       </span>
       <button type="button" class="conn-retry" data-action="conn-retry" aria-busy={view.nextAt === null ? 'true' : undefined} onClick={retry}>
         {t('common.retry.label')}

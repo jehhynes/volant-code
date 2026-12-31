@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
-import { GRACE_MS } from '../connection/connection.js';
+import { FIRST_GRACE_MS, GRACE_MS } from '../connection/connection.js';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { extensionHost, FakeSource, listGroup, listRow, message, questionsOf, reply, scope, serverAnswer, session } from './pageFixtures.js';
@@ -1544,6 +1544,60 @@ describe('a page that reaches two environments', () => {
 
     expect(urls.indexOf(`${LAPTOP}/v1/conversation/page-projects`)).toBeLessThan(urls.indexOf(`${LAPTOP}/v1/conversation/select`));
     expect(root.textContent).not.toContain('did not open');
+    page.close();
+  });
+
+  /** The banner over the conversation, null with none, and whether the work item is dimmed. */
+  const banner = () => [root.querySelector('.main > .conn-banner-host [role="status"]')?.textContent ?? null, root.classList.contains('work-item-stale')];
+
+  it("says that another environment is offline only while its work item shows, not over Settings or this computer's work item", async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop);
+    await click('#list .row[data-row="item:env-b/1"]');
+    await shows(laptop, 'Laptop work');
+    vi.useFakeTimers();
+    act(() => laptop.emit('error', {}));
+    await vi.advanceTimersByTimeAsync(GRACE_MS - 100);
+    await rendered();
+    expect(banner()).toEqual([null, false]);
+    await vi.advanceTimersByTimeAsync(100);
+    await rendered();
+    expect(banner()).toEqual(['laptop is offline.', true]);
+    // The list and the page's own environment are not offline.
+    expect([root.querySelector('.side .conn-banner'), root.classList.contains('stale')]).toEqual([null, false]);
+
+    await click('.icon-strip [data-action="icon-strip-settings"]');
+    expect(banner()).toEqual([null, false]);
+    await click('.icon-strip [data-action="icon-strip-settings"]');
+    expect(banner()).toEqual(['laptop is offline.', true]);
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'Desktop work' })])], header: header('acme'), scope: null }));
+    await rendered();
+    await click('#list .row[data-row="item:1"]');
+    expect(banner()).toEqual([null, false]);
+    page.close();
+  });
+
+  it("offers Retry on a reload while the open work item's environment is offline, which tries that environment, until it connects", async () => {
+    vi.useFakeTimers();
+    history.replaceState(null, '', '#w=1&e=env-b');
+    const { page, own } = await start();
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [], header: header('acme'), scope: null }));
+    await vi.advanceTimersByTimeAsync(FIRST_GRACE_MS);
+    await rendered();
+    expect(banner()).toEqual(['laptop is offline.', true]);
+
+    const pings = posted('/page/ping').length;
+
+    await click('.main .conn-banner [data-action="conn-retry"]');
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    expect(posted('/page/ping').slice(pings)).toEqual([`${LAPTOP}/page/ping`]);
+    act(() => Streams.all.at(-1)!.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: header('acme'), scope: null }));
+    await rendered();
+    expect(banner()).toEqual([null, false]);
     page.close();
   });
 

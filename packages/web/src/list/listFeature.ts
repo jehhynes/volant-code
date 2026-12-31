@@ -11,7 +11,7 @@ import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import { dotView } from '../connection/connectionView.js';
+import { isOffline } from '../connection/connectionView.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import { RowMenuActionsContext, rowMenuState } from '../conversation/header.js';
 import type { RowMenuActions } from '../conversation/header.js';
@@ -602,7 +602,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     // A search shows only the rows that match, in every group, open.
     const shown = search.filtered(listed.get().groups);
     const { collapsed, bands } = groups.get();
-    const menuState = rowMenuState(rowAction.acting(), dotView(connection.view(), now()));
+    const menuState = rowMenuState(rowAction.acting(), isOffline(connection.view()));
 
     if (listFocus !== null && listed.rowByKey(listFocus) === null) listFocus = null;
     useLayoutEffect(() => {

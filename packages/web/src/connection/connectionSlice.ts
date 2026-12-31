@@ -3,8 +3,8 @@
 // commands can go now, and whether the page is on the environment's computer. Only this module writes it, after each change a connection reports.
 import { Connection } from './connection.js';
 import type { ConnectionDeps, ConnectionState } from './connection.js';
-import { dotView } from './connectionView.js';
-import type { ConnectionView, DotView } from './connectionView.js';
+import { isOffline } from './connectionView.js';
+import type { ConnectionView } from './connectionView.js';
 import type { Environment, PageKey } from './environment.js';
 import { environmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
@@ -100,8 +100,8 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       state: (): ConnectionState => own().view.state,
       /** The connection as the page draws it. */
       view: (): ConnectionView => own().view,
-      /** The connection's dot beside the list's title and in the conversation's head; none before the page first connected. */
-      dot: (): DotView | null => dotView(own().view, deps.now()),
+      /** Whether commands to the environment cannot go, once past the grace period (`isOffline`). */
+      offline: (): boolean => isOffline(own().view),
       connected: (): boolean => own().connected,
       /** The page key the environment gave, with the environment, so whatever is built from it reaches that environment. */
       key: (): PageKey | null => own().key,

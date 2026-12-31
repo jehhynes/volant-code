@@ -2,8 +2,6 @@
 // why it could not be opened in its place. The work item shown before never shows under another one's title.
 import type { VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
-import { ConnectionDot } from '../connection/connectionView.js';
-import type { DotView } from '../connection/connectionView.js';
 import { HeaderActionsContext } from '../conversation/header.js';
 import { inTabWindow } from './tabWindow.js';
 
@@ -14,11 +12,11 @@ export interface Opening {
   error: string | null;
 }
 
-export function renderOpeningHead(opening: Opening, dot: DotView | null | undefined): VNode {
-  return <OpeningHead opening={opening} dot={dot} />;
+export function renderOpeningHead(opening: Opening): VNode {
+  return <OpeningHead opening={opening} />;
 }
 
-function OpeningHead({ opening, dot }: { opening: Opening; dot: DotView | null | undefined }) {
+function OpeningHead({ opening }: { opening: Opening }) {
   const actions = HeaderActionsContext.use();
 
   return (
@@ -30,7 +28,6 @@ function OpeningHead({ opening, dot }: { opening: Opening; dot: DotView | null |
       <button type="button" class="picker opening-title" data-tip={opening.title} tabindex={-1} disabled>
         <span class="title">{opening.title}</span>
       </button>
-      <ConnectionDot dot={dot} />
     </header>
   );
 }

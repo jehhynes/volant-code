@@ -3,7 +3,6 @@
 import type { ComponentChild, VNode } from 'preact';
 import { t } from '../language/pageTexts.js';
 import { mount, unmount } from './island.js';
-import { inTabWindow } from './tabWindow.js';
 
 /** A view's top bar alone in its box, so its sticky position has no room to move (shell.css). */
 export function barFrame(bar: VNode): ComponentChild {
@@ -41,7 +40,8 @@ export interface Frame {
   /** The History and Artifacts column's strip and pane. */
   readonly detailHead: HTMLElement;
   readonly detailBody: HTMLElement;
-  /** The list's banner and the conversation's, which say the page is offline. */
+  /** The list's banner, which says the page is offline, and the conversation's and the column's, which also say that the work item's environment is. */
+  readonly listBanner: HTMLElement;
   readonly banners: readonly HTMLElement[];
   readonly listDialog: HTMLElement;
   readonly dialog: HTMLElement;
@@ -91,8 +91,8 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label={t('app.frame.conversationWidth.label')} aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} data-tip={t('app.frame.resize.tip')}></div>
       <aside id="detail" class="detail" aria-label={t('app.frame.sidePanel.label')}>
         <div class="detail-head"></div>
-        {/* A tab window hides the other two (shell.css). */}
-        {inTabWindow() ? <div class="conn-banner-host"></div> : null}
+        {/* Shows in a tab window and while the column is maximized, which hide or cover the other two (connection.css). */}
+        <div class="conn-banner-host"></div>
         <div class="detail-body scroll"></div>
       </aside>
       <nav class="bottom-bar" aria-label={t('app.frame.navigation.label')}></nav>
@@ -144,7 +144,8 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     chatSash: host('.chat-sash'),
     detailHead: detail.querySelector<HTMLElement>('.detail-head')!,
     detailBody: detail.querySelector<HTMLElement>('.detail-body')!,
-    banners: [...root.querySelectorAll<HTMLElement>('.conn-banner-host')],
+    listBanner: sideColumn.querySelector<HTMLElement>('.conn-banner-host')!,
+    banners: [main, detail].map((column) => column.querySelector<HTMLElement>('.conn-banner-host')!),
     listDialog: host('#list-dialog'),
     dialog: host('#dialog'),
     sheetDialog: host('#sheet-dialog'),

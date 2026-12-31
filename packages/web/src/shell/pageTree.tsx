@@ -98,7 +98,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   /** The commands of a project's managing environment, on its sources and auto-start. */
   postOf(project: string): Post;
   /** The connection of the environment whose header the list shows first. */
-  headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;
+  headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view'>;
   /** The environment Server, the worktree browser and New session show, and its switcher's choices. */
   readonly dialogEnvironment: DialogEnvironment;
   /** Checks or unchecks a project, leaving a work item of a project no longer checked. */
@@ -113,7 +113,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 /** The owners whose selectors the tree draws and whose commands its controls and its effects call. */
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
-  readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'id'>;
+  readonly link: Pick<ConnectionSlice, 'offline' | 'connected' | 'local' | 'id'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf' | 'sourcesOf'>;
   readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
@@ -399,7 +399,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
     const { view, scope, pool: poolRow, pending, switching, covering, side } = shownNow();
-    const dot = link.dot();
     /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
     const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
       ...listHeaderTree(),
@@ -466,7 +465,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       const stage = { id: `pool-start:${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: t('common.workItem.notStarted.status') }) };
 
       return tree(
-        [headControls(barFrame(renderPoolHead(ticket, dot))), side || website === null ? null : renderTabs(pool.covers() ? 'browser' : choice.home.id, { ...strip, kinds: [choice.home, pool.strip] })],
+        [headControls(barFrame(renderPoolHead(ticket, link.offline()))), side || website === null ? null : renderTabs(pool.covers() ? 'browser' : choice.home.id, { ...strip, kinds: [choice.home, pool.strip] })],
         renderSideSwitch('browser', strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
         website !== null && pool.covers() ? website : stage,
         side ? website : null,
@@ -475,7 +474,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     if (covering) {
       // Its head and a line of what it is for; the note and the composer below are its draft's.
-      return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new-session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null);
+      return tree(headControls(barFrame(renderNewSessionHead())), null, { id: 'new-session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null);
     }
 
     // A tab window says in its one pane that no work item shows, or why it did not open.
@@ -489,7 +488,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       const column = carried === null || !side ? null : poolColumn(carried);
 
       return tree(
-        pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
+        pending === null ? null : [headControls(barFrame(renderOpeningHead(pending))), side ? null : renderOpeningTabs(false)],
         column !== null ? renderSideSwitch('browser', column.strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))) : pending === null ? null : renderOpeningTabs(true),
         pending === null
           ? { id: 'no-work-item', classes: [], content: renderNoWorkItem(link.connected()) }
@@ -512,7 +511,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       tab === undefined ? null : h(WindowTitle, { title: `${tab.label} · ${scope.title}`, id: tab.id, at: `${scope.workItemId ?? ''} ${scope.sessionId ?? ''}` }),
       ...tree(
-        [headControls(barFrame(renderHeader({ ...headed, header: listed.shownHeader(), row: listed.row(), dot, subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(main.id, strip)],
+        [headControls(barFrame(renderHeader({ ...headed, header: listed.shownHeader(), row: listed.row(), offline: link.offline(), subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(main.id, strip)],
         renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
         switching !== null && main.id === 'conversation' ? { id: 'opening', classes: [], content: renderOpening({ workItemId: switching.workItemId, title: scope.title, error: null }, owners.openingActions) } : kindShown(main, scope.workItemId),
         side ? kindShown(choice.side(), scope.workItemId) : null,
@@ -604,7 +603,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
-    const { view } = shownNow();
+    const { view, covering } = shownNow();
 
     return [
       h(RootClasses, null),
@@ -624,7 +623,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       h(list.Fit, null),
       h(owners.links.Place, null),
       h(PlaceMenus, { root }),
-      h(connection.Screen, null),
+      h(connection.Screen, { workItem: view === null && !covering }),
       h(browsing.Route, null),
       h(layers.Sync, null),
     ];

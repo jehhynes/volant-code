@@ -4,21 +4,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from '../../shell/island.js';
 import { toast } from '../../shell/toast.js';
 import { connectionScreen } from '../connectionScreen.js';
+import { otherEnvironment } from '../environment.js';
 import type { ConnectionView } from '../connectionView.js';
 
-/** The connection screen over a view and a clock the test sets, its hosts in the document. */
-const rig = (view: ConnectionView, local = true) => {
+/** The connection screen over a view, the shown work item's environment's view and a clock the test sets, its hosts in the document. */
+const rig = (view: ConnectionView, local = true, laptop: ConnectionView = { ...view, state: 'live' }) => {
   const root = document.body.appendChild(document.createElement('div'));
   const host = (): HTMLElement => root.appendChild(document.createElement('div'));
-  const hosts = { banners: [host(), host()], connection: host() };
-  const clock = { now: 0, view };
+  const hosts = { listBanner: host(), banners: [host(), host()], connection: host() };
+  const clock = { now: 0, view, laptop, workItem: true };
   const reload = vi.fn();
+  const retryLaptop = vi.fn();
   const cards = toast(host());
-  const screen = connectionScreen(root, hosts, { view: () => clock.view, local: () => local, reload, retryNow: () => undefined }, cards, () => clock.now);
+  const screen = connectionScreen(root, hosts, { view: () => clock.view, local: () => local, reload, retryNow: () => undefined }, { environment: otherEnvironment('https://laptop.example.ts.net'), view: () => clock.laptop, retryNow: retryLaptop }, cards, () => clock.now);
   const tree = document.createElement('div');
 
-  mount(tree, h(screen.Screen, null));
-  return { root, hosts, clock, reload, cards, redraw: () => mount(tree, h(screen.Screen, null)), end: () => (unmount(tree), cards.close()) };
+  const draw = () => mount(tree, h(screen.Screen, { workItem: clock.workItem }));
+
+  draw();
+  return { root, hosts, clock, reload, retryLaptop, cards, redraw: draw, end: () => (unmount(tree), cards.close()) };
 };
 
 describe('the connection screen (connectionScreen.ts)', () => {
@@ -41,15 +45,15 @@ describe('the connection screen (connectionScreen.ts)', () => {
     never.end();
 
     const was = rig({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: null, outdated: null, local: null });
-    const next = () => was.hosts.banners.map((one) => one.querySelector('.conn-next')?.textContent);
+    const next = () => [was.hosts.listBanner, ...was.hosts.banners].map((one) => one.querySelector('.conn-next')?.textContent);
 
-    expect(next()).toEqual(['Trying again in 3 s.', 'Trying again in 3 s.']);
+    expect(next()).toEqual(Array(3).fill('Trying again in 3 s.'));
     // A screen reader hears that the page is offline, not each second.
     expect(was.hosts.banners[0]!.querySelector('[role="status"]')!.textContent).not.toContain('Trying');
     expect(was.root.classList.contains('stale')).toBe(true);
     was.clock.now = 1_000;
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(next()).toEqual(['Trying again in 2 s.', 'Trying again in 2 s.']);
+    expect(next()).toEqual(Array(3).fill('Trying again in 2 s.'));
 
     // Live again: no banner, no class, and no count goes on.
     was.clock.view = { state: 'live', since: 1_000, lastLiveAt: 1_000, nextAt: null, update: null, outdated: null, local: null };
@@ -58,6 +62,40 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(was.root.classList.contains('stale')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     was.end();
+  });
+
+  it("says over the work item that its environment is offline, counts down and retries that environment, until another view shows, the page's own is offline or it is live", async () => {
+    vi.useFakeTimers();
+    const own: ConnectionView = { state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local: null };
+    // Never reached by this page, as after a reload.
+    const page = rig(own, true, { ...own, state: 'offline', lastLiveAt: null, nextAt: 5_000 });
+    const texts = () => [page.hosts.listBanner, ...page.hosts.banners].map((one) => one.querySelector('.conn-banner-text')?.textContent ?? null);
+    const dimmed = () => ['stale', 'work-item-stale'].filter((name) => page.root.classList.contains(name));
+
+    expect(texts()).toEqual([null, 'laptop is offline. Trying again in 5 s.', 'laptop is offline. Trying again in 5 s.']);
+    expect(dimmed()).toEqual(['work-item-stale']);
+    expect(page.hosts.connection.childElementCount).toBe(0);
+    page.clock.now = 1_000;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(texts()[1]).toBe('laptop is offline. Trying again in 4 s.');
+    page.hosts.banners[0]!.querySelector('button')!.click();
+    expect(page.retryLaptop).toHaveBeenCalledOnce();
+
+    page.clock.workItem = false;
+    page.redraw();
+    expect([texts(), dimmed(), vi.getTimerCount()]).toEqual([[null, null, null], [], 0]);
+
+    page.clock.workItem = true;
+    page.clock.view = { ...own, state: 'offline', nextAt: 5_000 };
+    page.redraw();
+    expect(texts().every((text) => text?.startsWith('Offline. Showing the page as it was'))).toBe(true);
+    expect(dimmed()).toEqual(['stale']);
+
+    page.clock.view = own;
+    page.clock.laptop = own;
+    page.redraw();
+    expect([texts(), dimmed()]).toEqual([[null, null, null], []]);
+    page.end();
   });
 
   it('keeps Retry and Try now busy while an attempt runs, then shows the countdown again', () => {

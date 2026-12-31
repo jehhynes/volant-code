@@ -13,7 +13,6 @@ import type { HeldSessions } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import { ConnectionDot } from '../connection/connectionView.js';
 import type { Settings } from '../settings/settings.js';
 import type { Toast } from '../shell/toast.js';
 import type { RestartHolder } from './holderRestart.js';
@@ -277,8 +276,8 @@ export interface ListHeaderProps {
   filterSheet?: { host: HTMLElement; sync(): void } | undefined;
   /** The servers' latest list headers and lists; the search takes a key of a listed row at once. */
   list: Pick<ListSlice, 'get' | 'notices' | 'checked' | 'autoStart' | 'nameOf' | 'sourcesOf'>;
-  /** The connection's dot beside the title, and whether the page is this computer's, which offers Restart and resume. */
-  connection: Pick<ConnectionSlice, 'dot' | 'local'>;
+  /** Whether the page is this computer's, which offers Restart and resume. */
+  connection: Pick<ConnectionSlice, 'local'>;
   now: number;
   /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
   pinned?: boolean | undefined;
@@ -458,7 +457,6 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
           <span class="list-title">
             <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
             <span class="list-title-text">{t('common.product.label')}</span>
-            <ConnectionDot dot={connection.dot()} />
           </span>
           {/* Folded, stand-ins out of sight keep the icons' width measured; their menus close as the buttons go. */}
           {sources.length === 0 ? null : (
