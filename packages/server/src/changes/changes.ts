@@ -867,8 +867,6 @@ export interface PageChangesDeps {
   viewedChanged?(workItemId: number, from: string, payload: { worktree: string; path: string; hash: string; viewed: boolean; range: string }): void;
   /** The ignored folders Explore shows for a scope (`explorerFolders`), whose files the file view reads too; without it, none. */
   folders?(scope: TabsTarget): Promise<string[]>;
-  /** A work item's stored grouping by intent of the range read, for the Changes tab's dot (`IntentGroups.summary`). */
-  grouped?(workItemId: number, folder: string, read: WorktreeChanges): { intents: number; high: number } | undefined;
 }
 
 /** The server's `file` answer: a file read whole, on disk or at the base, for the page's file view. */
@@ -1228,8 +1226,7 @@ export class PageChanges {
 
     const ticks = scope.workItemId === null || scope.tickKey === null ? null : (this.deps.viewed?.list(scope.workItemId, scope.tickKey, read.tickRange) ?? new Map<string, string>());
     const rows = ticks === null ? read.view.rows : read.view.rows.map((row) => ({ ...row, viewed: row.hash !== 'unreadable' && ticks.get(row.path) === row.hash }));
-    const grouped = scope.workItemId === null ? undefined : this.deps.grouped?.(scope.workItemId, scope.folder, read);
-    const body = { scopeGen: scope.scopeGen, ...read.view, rows, ...(grouped === undefined ? {} : { grouped }) };
+    const body = { scopeGen: scope.scopeGen, ...read.view, rows };
 
     return { status: 200, body, etag: etagOf(body) };
   }

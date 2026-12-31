@@ -79,9 +79,7 @@ export function changesTab(changes: ChangesView, shown: boolean, open: () => voi
   // A list cut short holds only the first rows, so its counts say so; the rows left out are not known viewed or not.
   const files = list === null ? '' : t(kind === 'uncommitted' ? 'changes.filesUncommitted.label' : 'changes.files.label', { count: list.total });
   const counts = list === null ? null : list.rows.length < list.total ? t('changes.viewedFirst.status', { viewed, shown: list.rows.length, files }) : t('changes.viewed.status', { viewed, files });
-  const intents = t('changes.intents.label', { count: list?.grouped?.intents ?? 0 });
-  const grouped = list?.grouped === undefined ? null : list.grouped.high > 0 ? t('changes.tab.groupedHigh.tip', { intents, high: list.grouped.high }) : t('changes.tab.grouped.tip', { intents });
-  const title = [compared, counts, grouped].filter((line) => line !== null).join('\n');
+  const title = [compared, counts].filter((line) => line !== null).join('\n');
 
   return (
     <button class="tab-open changes-tab" type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} data-tip={title} aria-label={counts === null ? t('common.tab.changes.label') : t('changes.tab.name.label', { viewed: counts })}>
@@ -132,9 +130,6 @@ export interface ChangesBarHandlers {
   compareFromHead(): void;
   /** The view's base chosen in the range menu, by its full ref or as typed; null for the repository's. */
   setBase(base: string | null): void;
-  /** Group by Files or Intent, and Group or Regroup; absent where changes are not grouped: another range than All changes, or the browser. */
-  groupBy?(choice: 'files' | 'intent'): void;
-  group?(): void;
 }
 
 export const ChangesBarHandlersContext = handlersContext<ChangesBarHandlers>("The Changes tab's bar");
@@ -353,7 +348,7 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
     <div class="glass changes-menu range-menu" role="menu" aria-label={t('changes.range.menu.label')}>
       {/* A commit or two points, which no row names, in full above the rows: the bar's button cuts a commit's subject. */}
       {kind === 'commit' || kind === 'compare' ? <p class="changes-goto-head range-head">{rangeTitle(changes.range, list?.commits ?? [], list?.base ?? null, stack)}</p> : null}
-      {option('range-all', ALL_CHANGES, RANGE_ICONS.all, t('changes.range.all.label'), sinceBase, kind === 'all')}
+      {option('range-all', ALL_CHANGES, RANGE_ICONS.all, t('changes.range.all.label'), sinceBase, kind === 'all' && tree.intents !== true)}
       {outgoing === null ? null : option('range-outgoing', OUTGOING, RANGE_ICONS.outgoing, t('changes.range.outgoing.label'), outgoing, kind === 'outgoing')}
       {option('range-uncommitted', UNCOMMITTED, RANGE_ICONS.uncommitted, t('changes.range.uncommitted.label'), uncommitted === null ? '' : t('changes.files.label', { count: uncommitted.total }), kind === 'uncommitted')}
       <div class="menu-separator" role="separator"></div>
@@ -388,8 +383,8 @@ export interface BarTree {
   layout: 'auto' | 'split' | 'stacked';
   /** Commits show their committer dates rather than their author dates. */
   useCommitterDate?: boolean;
-  /** This device's Group by, and All changes' grouping: stored (`ready`) or on its way; absent where changes are not grouped. */
-  intents?: { groupBy: 'files' | 'intent'; ready: boolean; running: boolean };
+  /** The diffs show All changes' intents. */
+  intents?: boolean;
 }
 
 /** The Compare picker under the bar: every other commit and base of the branch, filtered as typed; choosing one shows the changes between them. */
@@ -456,22 +451,6 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
   );
 }
 
-/** View options' Group by: Files or Intent, and while Intent, Group or Regroup, which a stored grouping marks Ready. */
-function GroupBy({ intents, close }: { intents: NonNullable<BarTree['intents']>; close: () => void }): VNode {
-  const handlers = ChangesBarHandlersContext.use();
-  const radio = (action: string, checked: boolean, label: string, onClick: () => void, note?: string) => <MenuRow check="radio" checked={checked} action={action} label={label} note={note} onClick={onClick} />;
-  const intent = intents.groupBy === 'intent';
-
-  return (
-    <>
-      <div class="menu-heading">{t('changes.group.menuHead')}</div>
-      {radio('changes-group-files', !intent, t('changes.group.files.label'), () => handlers.groupBy?.('files'))}
-      {radio('changes-group-intent', intent, t('changes.group.intent.label'), () => handlers.groupBy?.('intent'), intents.running ? t('changes.group.running.status') : intents.ready ? t('changes.group.ready.status') : undefined)}
-      {intent ? <MenuRow action="changes-group" icon="sparkle" disabled={intents.running} label={t(intents.ready ? 'changes.group.again.label' : 'changes.group.group.label')} title={t(intents.ready ? 'changes.group.again.tip' : 'changes.group.group.tip')} onClick={() => (close(), handlers.group?.())} /> : null}
-    </>
-  );
-}
-
 /**
  * View options, at the bar's end: Hide viewed files, Wrap long lines, Collapse all and Expand all, the layout, then Ignore whitespace, Ignore
  * blank lines, Mark moved code and which date commits show, and Refresh last, as the list reads itself again when the worktree's files change.
@@ -486,7 +465,7 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
   const check = (action: string, onClick: () => void, label: string, on: boolean, disabled?: boolean, title?: string) => <MenuRow check="box" checked={on} action={action} disabled={disabled} title={title} label={label} onClick={onClick} />;
   const act = (action: string, icon: string, onClick: () => void, label: string, disabled?: boolean) => <MenuRow action={action} icon={icon} disabled={disabled} label={label} onClick={onClick} />;
   // An intent's parts are patches of its changes alone: they hide, collapse and compare nothing.
-  const parted = tree.intents?.groupBy === 'intent' && tree.intents.ready;
+  const parted = tree.intents === true;
   const layout = (value: 'auto' | 'split' | 'stacked', label: string) => <MenuRow check="radio" checked={tree.layout === value} action="changes-layout" data={{ 'data-layout': value }} label={label} onClick={() => handlers.layout(value)} />;
 
   return (
@@ -498,7 +477,6 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
         {act('changes-collapse-all', 'collapse-all', () => handlers.collapseAll(true), t('changes.options.collapseAll.label'), empty || parted)}
         {act('changes-expand-all', 'expand-all', () => handlers.collapseAll(false), t('changes.options.expandAll.label'), empty || parted)}
       </div>
-      {tree.intents === undefined ? null : <GroupBy intents={tree.intents} close={close} />}
       <div class="menu-heading">{t('changes.options.layout.menuHead')}</div>
       {layout('auto', t('changes.options.auto.label'))}
       {layout('split', t('changes.options.split.label'))}
@@ -524,8 +502,8 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   const empty = list === null || list.rows.length === 0;
   const commits = list?.commits ?? [];
   const base = list?.base ?? null;
-  const title = rangeTitle(changes.range, commits, base, tree.stack ?? null);
-  const label = rangeLabel(changes.range, commits, base);
+  const title = tree.intents === true ? t('changes.tree.intents.tip') : rangeTitle(changes.range, commits, base, tree.stack ?? null);
+  const label = tree.intents === true ? { sha: null, text: t('changes.tree.intents.label') } : rangeLabel(changes.range, commits, base);
   const chip = tree.chip;
   const handlers = ChangesBarHandlersContext.use();
   const goTo = useRef<HTMLButtonElement>(null);
@@ -568,7 +546,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       action="changes-range"
       title={title}
       face={[
-        <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>,
+        <span class={`codicon codicon-${tree.intents === true ? 'list-tree' : RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>,
         label.sha === null ? null : <span class="changes-range-sha">{label.sha}</span>,
         label.sha === null ? null : ' ',
         <span class="bar-dropdown-label changes-range-label">{label.text}</span>,

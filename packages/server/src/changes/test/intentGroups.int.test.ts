@@ -72,9 +72,6 @@ describe('IntentGroups', gitTimeout, () => {
 
     expect(asked[0]!.message).toContain('Work item: "Color links"');
     expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ grouping: { model: 'Sonnet 5.5', notGrouped: 0, intents: [{ id: 1, title: 'Edit the lines', blocks: 3 }] } });
-    expect(service.summary(1, repo.root, { view: { from: 'base', to: 'worktree' } } as never)).toEqual({ intents: 1, high: 0 });
-    // Only All changes is grouped: another range's list names no grouping.
-    expect(service.summary(1, repo.root, { view: { from: 'HEAD', to: 'worktree' } } as never)).toBeUndefined();
 
     // A commit keeps the blocks; another edit is a new block.
     repo.git('commit', '-qam', 'edit a and b');
@@ -82,7 +79,7 @@ describe('IntentGroups', gitTimeout, () => {
 
     const after = (await service.view(1, repo.root, NO_BASES)).body;
 
-    expect(after).toMatchObject({ blocks: 4, grouping: { notGrouped: 1, intents: [{ id: 0, title: 'Not grouped', blocks: 1, parts: [{ path: 'b.md' }] }, { id: 1, blocks: 3 }] } });
+    expect(after).toMatchObject({ blocks: 4, grouping: { notGrouped: 1, intents: [{ id: 0, title: 'Not in an intent', blocks: 1, parts: [{ path: 'b.md' }] }, { id: 1, blocks: 3 }] } });
     expect(asked).toHaveLength(1);
   });
 
@@ -135,7 +132,7 @@ describe('IntentGroups', gitTimeout, () => {
 
     shape = 'broken';
     await service.group(1, repo.root, NO_BASES);
-    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null, error: "Could not group the changes: the answer of Sonnet 5.5 does not have the expected form.", grouping: { intents: [{ id: 1 }] } }));
+    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null, error: "The answer of Sonnet 5.5 does not have the expected form.", grouping: { intents: [{ id: 1 }] } }));
   });
 
   it('starts nothing once closed, and ends the grouping running', async () => {

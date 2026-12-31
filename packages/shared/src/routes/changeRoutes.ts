@@ -80,8 +80,6 @@ export interface ChangesList {
   readonly stages: Record<ChangeStage, number>;
   readonly shown: number;
   readonly total: number;
-  /** The range's stored grouping by intent, as the Changes tab's dot names it; left out with none. */
-  readonly grouped?: { readonly intents: number; readonly high: number };
 }
 
 /** The `diff` answer: git's patch from the base to disk and both whole sides, null where the file has none or the server left it out. */
@@ -263,7 +261,6 @@ export const CHANGES: Route<Range & Worktree, ChangesList, 'GET'> = {
     stages: viewOf<ChangesList['stages']>({ committed: numberSchema, staged: numberSchema, working: numberSchema, untracked: numberSchema }),
     shown: numberSchema,
     total: numberSchema,
-    grouped: absentOr(viewOf<NonNullable<ChangesList['grouped']>>({ intents: numberSchema, high: numberSchema })),
   }),
   access: page,
   timeoutMs: READ_MS,

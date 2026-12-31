@@ -254,7 +254,7 @@ export const VIEWED: StreamEvent<'viewed', Viewed> = {
   payload: objectOf<Viewed>({ workItemId: numberSchema, worktree: stringSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, range: absentOr(stringSchema) }),
 };
 
-/** A grouping by intent of one of a work item's worktrees started, ended or failed: its pages read the grouping and their lists again. */
+/** A grouping by intent of one of a work item's worktrees started, ended or failed: its pages read the grouping again. */
 export const INTENTS: StreamEvent<'intents', { workItemId: number; worktree: string }> = { name: 'intents', payload: objectOf<{ workItemId: number; worktree: string }>({ workItemId: numberSchema, worktree: stringSchema }) };
 
 /** Another page picked one of a work item's worktrees, or cleared its pick (null), or showed one, which clears its new-changes dot. */

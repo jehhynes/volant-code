@@ -448,7 +448,7 @@
   & + .tree-search { margin-top: calc(var(--vc-space) * 2); }
 }
 :where(html.phone) .tree-scrim { display: block; position: absolute; grid-area: 2 / -2; inset: 0; z-index: calc(var(--vc-z-changes-tree) - 1); background: var(--vc-backdrop); }
-/* Grouped by intent (intents.tsx): the outline's head with its action, and a Medium or High badge in the warning or error color, in the outline
+/* Intents (intents.tsx): the head of INTENTS with its action, and a Medium or High badge in the warning or error color, in the tree
    and in each intent's heading in the diffs. */
 .intent-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-icon) calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5) var(--vc-space) calc(var(--vc-space) * 6); color: var(--vc-muted); font-size: var(--vc-text-secondary);
   & .error { color: var(--vc-failed); }

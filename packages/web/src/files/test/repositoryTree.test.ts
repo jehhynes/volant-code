@@ -48,7 +48,7 @@ describe('the repository tree', () => {
     box.value = 'hnsw';
     box.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
-    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'COMMITS', '202-ui', '201-exact-scan', 'drop HNSW rebuild job', '200-match-table', 'main']);
+    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'INTENTS', 'COMMITS', '202-ui', '201-exact-scan', 'drop HNSW rebuild job', '200-match-table', 'main']);
 
     // Text search is the Files tab's, with its own box.
     act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());

@@ -83,7 +83,7 @@ async function blocksOf(read: WorktreeChanges, git: Git): Promise<{ files: Block
 
 /**
  * Each worktree's grouping by intent of All changes, the one range grouped (operator decision 2026-12-15): read with the blocks it has now, and
- * grouped one call at a time for the environment, on Group, Regroup or a playbook's trigger; a failure is kept to show, never retried.
+ * grouped one call at a time for the environment, on Find intents, Find again or a playbook's trigger; a failure is kept to show, never retried.
  */
 export class IntentGroups {
   readonly #queue: Job[] = [];
@@ -125,15 +125,6 @@ export class IntentGroups {
     return { status: 200, body: { blocks, grouping, running: job === null ? null : { since: job.since ?? this.deps.now(), model: job.model }, error: this.#failed.get(key) ?? null } };
   }
 
-  /** The Changes tab's tooltip for a range read: All changes' stored grouping's checked intents and how many are High; undefined with none or for another range. */
-  summary(workItemId: number, folder: string, read: Pick<WorktreeChanges, 'view'>): { intents: number; high: number } | undefined {
-    if (read.view.from !== ALL_CHANGES.from || read.view.to !== ALL_CHANGES.to) return undefined;
-    const stored = this.deps.store.grouping(workItemId, pathKeyOn()(folder), `${read.view.from} ${read.view.to}`);
-    const intents = stored === null ? null : placeAnswer(stored.answer, stored.classes).intents;
-
-    return intents === null ? undefined : { intents: intents.length, high: intents.filter((one) => one.risk === 'high').length };
-  }
-
   /** Groups All changes after the calls before it; nothing while it is queued or running. `unlessGrouped` skips it while its grouping places every block. */
   async group(workItemId: number, folder: string, bases: Bases, unlessGrouped = false): Promise<{ error: string } | null> {
     if (this.#closed) {
@@ -172,8 +163,8 @@ export class IntentGroups {
       if (before !== null && !before.has(workItemId) && groupChanges && folder !== null) {
         void bases(workItemId, folder)
           .then((read) => this.group(workItemId, folder, read, true))
-          .then((failed) => failed === null || this.deps.log(`could not group the changes by intent when the work item became "Ready for review": ${failed.error}`, 'warn'))
-          .catch((error: unknown) => this.deps.log(`could not group the changes by intent when the work item became "Ready for review": ${error instanceof Error ? error.message : String(error)}`, 'warn'));
+          .then((failed) => failed === null || this.deps.log(`could not find the intents of the changes when the work item became "Ready for review": ${failed.error}`, 'warn'))
+          .catch((error: unknown) => this.deps.log(`could not find the intents of the changes when the work item became "Ready for review": ${error instanceof Error ? error.message : String(error)}`, 'warn'));
       }
     }
   }
@@ -213,7 +204,7 @@ export class IntentGroups {
       const failed = await this.#run(job);
 
       failed === null ? this.#failed.delete(job.key) : this.#failed.set(job.key, job.abort.signal.aborted ? t('changes.group.canceled.error') : failed);
-      failed === null || job.abort.signal.aborted || this.deps.log(`grouping by intent failed: ${failed}`, 'warn');
+      failed === null || job.abort.signal.aborted || this.deps.log(`could not find intents: ${failed}`, 'warn');
     } catch (error) {
       this.#failed.set(job.key, error instanceof Error ? error.message : String(error));
     } finally {

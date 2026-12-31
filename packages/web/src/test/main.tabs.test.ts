@@ -36,7 +36,7 @@ describe('the page in use', () => {
 
   const start = (loadDiagrams: () => Promise<boolean> = async () => false, loadDiff?: () => Promise<DiffModule | null>) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
-      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+      if (!url.startsWith('/v1/conversation/intents?')) posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
       const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;

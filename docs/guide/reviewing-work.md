@@ -23,16 +23,19 @@ If the base branch is wrong, select **Change base for this view…** in the same
 
 Volant does not run `git fetch`, so **Outgoing** shows the state at your last fetch or push.
 
-## Group a large change by purpose
+## Review a large change by intent
 
-A model can sort a large change into its purposes, such as "Add the load sampler", so that you review one purpose at a time.
+A model can sort a large change into its intents, such as "Add the load sampler", so that you review one purpose at a time. The intents cover all changes since the base, whichever changes the tab shows.
 
-1. In **View options**, select **Intent** under **Group by**.
-2. Press **Group**.
+1. Open the sidebar of the **Changes** tab. If the sidebar is closed, press the button with the worktree's name above the changes.
+2. Under **Intents**, press **Find intents**.
+3. Select an intent, or a file under the intent, to show the intents in the tab.
 
-Each group has a summary, and a mark if the model rates the group a medium or high risk. Changes that the model could not group, and changes made after the grouping, show first, under **Not grouped**. Press **Regroup** to sort the changes again.
+Each intent has a summary, and a mark if the model rates the intent a medium or high risk. To return to the files, press **Intents** above the changes and select **All changes**.
 
-To have the groups ready when the agent asks for a review, turn on **Group changes when ready for review** in the [playbook](playbooks.md).
+Changes that the model left out, and changes made after the intents were found, are under **Not in an intent**. Press **Find again** to sort all changes again.
+
+To have the intents ready when the agent asks for a review, turn on **Find intents when ready for review** in the [playbook](playbooks.md).
 
 ## Approve the work, or ask for more
 

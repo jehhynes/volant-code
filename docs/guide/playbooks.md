@@ -59,7 +59,7 @@ These fields change how a review works. All but the last need **Review**, and th
 | Review before done | `reviewBeforeDone` | The agent cannot close the work item before the agent has asked for a review. |
 | Show "Approve to send" | `approvalSends` | Marks each review that has a proposed step as **Approve to send**. Turn this on for a playbook whose agents propose to publish the work, such as with a push or a posted reply. The mark does not change what **Approve** does, so check the proposed step before you approve. |
 | Approve in a new session | `approveInNewSession` | When you press **Approve**, Volant sends the next step to a new session, which does not have the earlier conversation. When off, Volant sends the step to the session that asked for the review. |
-| Group changes when ready for review | `groupChanges` | Sorts the changes [by purpose](reviewing-work.md#group-a-large-change-by-purpose) before you look. |
+| Find intents when ready for review | `groupChanges` | Sorts the changes [by intent](reviewing-work.md#review-a-large-change-by-intent) before you look. |
 
 ## Advanced fields
 

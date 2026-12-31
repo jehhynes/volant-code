@@ -1,10 +1,10 @@
-// The Changes tab grouped by intent: the slice that reads All changes' grouping and runs Group, Regroup and Cancel, this device's Group by, the
-// outline that takes CHANGES' place in the tree, and every intent's diffs in one scrolling view, each heading and file part drawn by the diff viewer.
-import type { VNode } from 'preact';
+// The Changes tab's intents: the slice that reads All changes' intents and runs Find intents, Find again and Cancel, INTENTS in the tree, and
+// every intent's diffs in one scrolling view, each heading and file part drawn by the diff viewer.
+import type { ComponentChildren, VNode } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { GROUP_INTENTS, INTENTS } from '@volant/shared/routes/changeRoutes';
 import type { Intent, IntentsView } from '@volant/shared/routes/changeRoutes';
-import { t, timeAgo } from '../language/pageTexts.js';
+import { t } from '../language/pageTexts.js';
 import { call, read } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { PageKey } from '../connection/environment.js';
@@ -14,20 +14,17 @@ import type { TreeState } from '../files/repositoryModel.js';
 import type { RepositorySlice } from '../files/repository.js';
 import { TreeHandlersContext, TreeRow } from '../files/repositoryTree.js';
 import type { Shown } from '../files/repositoryPane.js';
-import { device } from '../shell/deviceStorage.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import type { Store } from '../shell/store.js';
 import { useSlice } from '../shell/store.js';
 import { showWorking } from '../shell/working.js';
 import type { DiffModule, IntentsMount } from '../diff/types.js';
 
-const GROUP_KEY = 'volant.changesGroupBy';
-
 interface IntentsState {
-  /** This device's choice: the diffs by file or by intent. */
-  readonly groupBy: 'files' | 'intent';
   readonly view: IntentsView | null;
   readonly error: string | null;
+  /** What `error` says failed, which Retry does again. */
+  readonly failed: 'read' | 'group' | 'cancel';
   /** The intent's heading, or its part of a file, the diffs bring to the top once drawn. */
   readonly jump: { readonly intent: number; readonly path?: string } | null;
   /** The work item and worktree `view` was read for. */
@@ -43,7 +40,7 @@ export interface IntentsDeps {
 
 /** Adds the intents slice to the store and gives its selectors and commands. */
 export function intentsSlice(store: Store, deps: IntentsDeps) {
-  const slice = store.own<'intents', IntentsState>('intents', { groupBy: device.read(GROUP_KEY) === 'intent' ? 'intent' : 'files', view: null, error: null, jump: null, for: null });
+  const slice = store.own<'intents', IntentsState>('intents', { view: null, error: null, failed: 'read', jump: null, for: null });
   const update = (change: Partial<IntentsState>): void => slice.set({ ...slice.get(), ...change });
   /** The worktree the tab shows, whose All changes a read and a command name, whatever range the list shows; null before it is known. */
   const where = (): { key: PageKey; input: { wt: string }; owner: string } | null => {
@@ -55,16 +52,18 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
   /** Each read and command, so an answer for another work item or worktree, or one a reset dropped, is dropped too. */
   let reads = 0;
   /** Takes an answer when it is the latest asked and still for the worktree shown. */
-  const take = (reading: number, owner: string, answered: { value: IntentsView } | { failed: { body: Record<string, unknown> } }, fallback: string): void => {
+  const take = (reading: number, owner: string, answered: { value: IntentsView } | { failed: { body: Record<string, unknown> } }, failed: IntentsState['failed'], fallback: string): void => {
     if (reading !== reads || where()?.owner !== owner) return;
-    'value' in answered ? update({ view: answered.value, error: null, for: owner }) : update({ error: String(answered.failed.body['error'] ?? fallback) });
+    'value' in answered ? update({ view: answered.value, error: null, for: owner }) : update({ error: String(answered.failed.body['error'] ?? fallback), failed });
   };
 
-  /** Reads All changes' grouping, while the diffs are grouped by intent. */
+  /** How many views show the intents: INTENTS in the tree, and the diffs. */
+  let views = 0;
+  /** Reads the intents while INTENTS or the diffs show them: each read has the server diff all changes and send every patch. */
   const readNow = async (): Promise<void> => {
     const at = where();
 
-    if (at === null || slice.get().groupBy !== 'intent') return;
+    if (at === null || views === 0) return;
     const reading = ++reads;
 
     // Another work item or worktree shows nothing of the one before while it is read.
@@ -72,7 +71,7 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
 
     const answered = await read(deps.requests, INTENTS, at.key, at.input);
 
-    'unchanged' in answered || take(reading, at.owner, answered, t('changes.intent.unread.error'));
+    'unchanged' in answered || take(reading, at.owner, answered, 'read', t('changes.intent.unread.error'));
   };
   const act = async (what: 'group' | 'cancel'): Promise<void> => {
     const at = where();
@@ -80,7 +79,7 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
     if (at === null) return;
     const reading = ++reads;
 
-    take(reading, at.owner, await call(deps.post, GROUP_INTENTS, { ...at.input, act: what }), t('changes.intent.groupFailed.error'));
+    take(reading, at.owner, await call(deps.post, GROUP_INTENTS, { ...at.input, act: what }), what, t('changes.intent.groupFailed.error'));
   };
 
   return {
@@ -89,17 +88,23 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
     read: readNow,
     group: () => act('group'),
     cancel: () => act('cancel'),
-    /** Another worktree or work item: the grouping read for the one before goes. */
+    retry: (): Promise<void> => {
+      const { failed } = slice.get();
+
+      return failed === 'read' ? readNow() : act(failed);
+    },
+    /** Another worktree, work item or base: the grouping read for the one before goes. */
     reset: (): void => {
       reads++;
       update({ view: null, error: null, jump: null, for: null });
     },
     /** The intent that holds a file, for Go to, or undefined. */
     holding: (path: string): number | undefined => slice.get().view?.grouping?.intents.find((one) => one.parts.some((part) => part.path === path))?.id,
-    groupBy(groupBy: 'files' | 'intent'): void {
-      device.write(GROUP_KEY, groupBy);
-      update({ groupBy });
-      void readNow();
+    /** INTENTS or the diffs show the intents, read when no other view did, until the function returned is called. */
+    seen(): () => void {
+      if (views++ === 0) void readNow();
+
+      return () => void views--;
     },
     /** Brings an intent's heading, or its part of a file when given, to the top of the diffs. */
     show(intent: number, path?: string): void {
@@ -111,16 +116,12 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
 
 export type IntentsSlice = ReturnType<typeof intentsSlice>;
 
-/** The model's name as the texts say it, or `Volant Code` for a range of one change, which needed no call. */
-const byModel = (model: string): string => (model === '' ? t('common.product.label') : model);
-
 /** Seconds as `m:ss`. */
 const clock = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
-/** The outline's head: the grouping's state with its action, Group, Regroup, Cancel or Retry, and the elapsed time while it runs. */
-function OutlineHead({ intents }: { intents: IntentsSlice }): VNode {
-  const state = useSlice(intents);
-  const view = state.view;
+/** What INTENTS says above its intents, with its action: Find intents, the time while it runs, why it failed, or the changes in no intent. */
+function OutlineHead({ intents }: { intents: IntentsSlice }): VNode | null {
+  const { view, error } = useSlice(intents);
   const [, tick] = useReducer((count: number) => count + 1, 0);
   const running = view?.running ?? null;
 
@@ -132,38 +133,24 @@ function OutlineHead({ intents }: { intents: IntentsSlice }): VNode {
   }, [running]);
 
   const button = (label: string, action: string, act: () => Promise<void>, title?: string) => (
-    // Cancel takes Group's place, so a double click's second click does nothing there.
+    // Cancel takes Find intents' place, so a double click's second click does nothing there.
     <button key={action} type="button" class="intent-act" data-action={action} data-tip={title} onClick={(event) => event.detail < 2 && showWorking(event.currentTarget, act)}>
       {label}
     </button>
   );
-  const grouping = view?.grouping ?? null;
-  const high = grouping?.intents.filter((one) => one.risk === 'high').length ?? 0;
-  const medium = grouping?.intents.filter((one) => one.risk === 'medium').length ?? 0;
-  const facts = grouping === null ? [] : [t('changes.intent.grouped.status', { time: timeAgo(grouping.at, Date.now()), model: byModel(grouping.model) }), ...(grouping.notGrouped === 0 && grouping.intents.every((one) => one.risk === 'low') ? [t('changes.intent.allLow.status')] : []), ...(high > 0 ? [t('changes.intent.highCount.status', { intents: high })] : []), ...(medium > 0 ? [t('changes.intent.mediumCount.status', { intents: medium })] : []), ...(grouping.notGrouped > 0 ? [t('changes.intent.leftOut.status', { changes: grouping.notGrouped })] : [])];
-
-  return (
+  const head = (...parts: ComponentChildren[]) => (
     <div class="intent-head" role="status">
-      {running !== null ? (
-        <>
-          <span>
-            {t('changes.intent.running.status', { count: view?.blocks ?? 0, model: running.model || t('changes.intent.triageModel.label'), time: clock(Date.now() - running.since) })}
-          </span>
-          {button(t('common.cancel.label'), 'intents-cancel', intents.cancel)}
-        </>
-      ) : view === null ? (
-        state.error !== null ? <span>{state.error}</span> : <DelayedRead tag="span">{t('changes.intent.reading.status')}</DelayedRead>
-      ) : (
-        <>
-          {state.error === null ? null : <span class="error">{state.error}</span>}
-          {view.error === null ? null : <span class="error">{t('changes.intent.failed.error', { why: view.error })}</span>}
-          {grouping === null && view.error === null ? <span>{t('changes.intent.notYet.empty', { count: view.blocks })}</span> : null}
-          {facts.length === 0 ? null : <span data-tip={t('changes.intent.facts.tip')}>{facts.join(' · ')}</span>}
-          {view.error !== null ? button(t('common.retry.label'), 'intents-group', intents.group) : grouping === null ? button(t('changes.group.group.label'), 'intents-group', intents.group) : button(t('changes.group.again.label'), 'intents-group', intents.group, t('changes.group.again.tip'))}
-        </>
-      )}
+      {parts}
     </div>
   );
+
+  if (error !== null) return head(<span class="error">{error}</span>, button(t('common.retry.label'), 'intents-retry', intents.retry));
+  if (view === null) return head(<DelayedRead tag="span">{t('changes.intent.reading.status')}</DelayedRead>);
+  if (running !== null) return head(<span>{t('changes.intent.running.status', { time: clock(Date.now() - running.since) })}</span>, button(t('common.cancel.label'), 'intents-cancel', intents.cancel));
+  if (view.error !== null) return head(<span class="error">{t('changes.intent.failed.error', { why: view.error })}</span>, button(t('common.retry.label'), 'intents-group', intents.group));
+  if (view.grouping === null) return head(button(t('changes.intent.find.label'), 'intents-group', intents.group, t('changes.intent.find.tip')));
+  if (view.grouping.notGrouped === 0) return null;
+  return head(<span>{t('changes.intent.notCovered.status', { count: view.grouping.notGrouped })}</span>, button(t('changes.intent.findAgain.label'), 'intents-group', intents.group, t('changes.intent.findAgain.tip')));
 }
 
 /** A Medium or High intent's badge; Low and Not rated have none. */
@@ -175,11 +162,16 @@ function Risk({ intent }: { intent: Intent }): VNode | null {
   ) : null;
 }
 
-/** The outline in CHANGES' place: its head, then each intent with its file parts, a file in several intents marked which part it is. */
-export function IntentOutline({ intents, state, close }: { intents: IntentsSlice; state: TreeState; close: () => void }): VNode {
+/**
+ * INTENTS' rows: its head, then each intent with its file parts, a file in several intents marked which part it is. `visible` is whether the tree
+ * shows, as a closed flyout is drawn too; `open` shows an intent, or its part of a file, in the diffs.
+ */
+export function IntentOutline({ intents, state, visible, open: show }: { intents: IntentsSlice; state: TreeState; visible: boolean; open: (intent: number, path?: string) => void }): VNode {
   const now = useSlice(intents);
   const handlers = TreeHandlersContext.use();
   const shown = now.view?.grouping?.intents ?? [];
+
+  useEffect(() => (visible ? intents.seen() : undefined), [intents, visible]);
 
   return (
     <div class="tree-section intent-outline" role="group" aria-label={t('changes.tree.intents.label')}>
@@ -190,12 +182,12 @@ export function IntentOutline({ intents, state, close }: { intents: IntentsSlice
 
         return (
           <>
-            <TreeRow depth={1} action="intent-show" open={open} onToggle={() => handlers.toggle(key)} label={intent.title} title={intent.summary || intent.title} sub={String(intent.blocks)} className={`intent-row${intent.id === 0 ? ' not-grouped' : ''}`} onClick={() => (close(), intents.show(intent.id))}>
+            <TreeRow depth={1} action="intent-show" open={open} onToggle={() => handlers.toggle(key)} label={intent.title} title={intent.summary || intent.title} sub={String(intent.blocks)} className={`intent-row${intent.id === 0 ? ' not-grouped' : ''}`} onClick={() => show(intent.id)}>
               <Risk intent={intent} />
             </TreeRow>
             {open
               ? intent.parts.map((part) => (
-                  <TreeRow depth={2} action="intent-part" data={{ path: part.path }} label={baseName(part.path)} sub={part.of > 1 ? t('changes.intent.part.label', { part: part.at, parts: part.of }) : dirName(part.path)} title={part.path} className="file" onClick={() => (close(), intents.show(intent.id, part.path))} />
+                  <TreeRow depth={2} action="intent-part" data={{ path: part.path }} label={baseName(part.path)} sub={part.of > 1 ? t('changes.intent.part.label', { part: part.at, parts: part.of }) : dirName(part.path)} title={part.path} className="file" onClick={() => show(intent.id, part.path)} />
                 ))
               : null}
           </>

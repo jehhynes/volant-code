@@ -807,7 +807,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     log,
   });
-  // A work item entering Ready for review on a playbook with Group changes when ready for review groups the range its Changes tab shows first.
+  // A work item entering Ready for review on a playbook with Find intents when ready for review groups the range its Changes tab shows first.
   // Its newest worktree whose folder is there, as the tabs show, else its session's folder.
   const groupOnReady = (snapshot: Snapshot): void =>
     intentGroups.reviewed(
@@ -817,7 +817,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const pageChanges = new PageChanges({
     git,
     folders: (scope) => explorerFolders(explorer, scope),
-    grouped: (workItemId, folder, read) => intentGroups.summary(workItemId, folder, read),
     viewed: { list: (workItemId, worktree, range) => store.pageState.viewedFiles(workItemId, worktree, range), set: (workItemId, worktree, range, path, hash) => store.pageState.setViewedFile(workItemId, worktree, path, hash, now(), range) },
     viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => pageEvents.notify(key, VIEWED, { workItemId, ...payload })),
   });

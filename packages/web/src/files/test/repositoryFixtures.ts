@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { patchLines } from '../../changes/changes.js';
 import { quoteText } from '../fileView.js';
 import { treePinned, folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
-import type { ChangesList, StackData, StackLink } from '@volant/shared/routes/changeRoutes';
+import type { ChangesList, IntentsView, StackData, StackLink } from '@volant/shared/routes/changeRoutes';
 import { linkInfo } from '../../changes/changesTree.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
@@ -130,6 +130,9 @@ export function repositoryFixtures() {
   let pages: Array<{ close(): void }>;
   let viewer: Parameters<DiffModule['mountChanges']>[2] | null = null;
   let stackGates: Array<Promise<void> | undefined> = [];
+  /** The intents route's answer, and the intents and parts the diffs scrolled to. */
+  let intentsAnswer: IntentsView;
+  let scrolledIntents: unknown[][];
   const layouts: string[] = [];
   const collapses: Array<[string, boolean]> = [];
   // An immediate, not a timer turn, which takes about 15 ms on Windows and many times that on a busy machine.
@@ -143,8 +146,9 @@ export function repositoryFixtures() {
       host.textContent = 'file';
       return { set: () => {}, update: () => {}, dispose: () => {} };
     },
-    mountIntents: () => {
-      throw new Error('No parts here.');
+    mountIntents: (host, intents) => {
+      host.textContent = intents.map((one) => one.title).join('\n');
+      return { scrollTo: (...to) => void scrolledIntents.push(to), set: () => {}, dispose: () => {} };
     },
     mountChanges: (host, rows, options) => {
       viewer = options;
@@ -171,6 +175,8 @@ export function repositoryFixtures() {
     folderGates = new Map();
     fileGate = null;
     posts = [];
+    intentsAnswer = { blocks: 1, grouping: null, running: null, error: null };
+    scrolledIntents = [];
     stackAnswers = [];
     changesAnswers = [];
     treeGates = [];
@@ -291,6 +297,10 @@ export function repositoryFixtures() {
         return json({ path: sent['path'], base: sent['base'] });
       }
 
+      if (url.startsWith('/v1/conversation/intents?')) {
+        return json(intentsAnswer);
+      }
+
       if (url === '/v1/conversation/viewed') {
         const { wt: _wt, ...sent } = JSON.parse(String(init?.body)) as Record<string, unknown>;
 
@@ -390,6 +400,8 @@ export function repositoryFixtures() {
     get pages() { return pages; }, set pages(value: typeof pages) { pages = value; },
     get viewer() { return viewer; }, set viewer(value: typeof viewer) { viewer = value; },
     get stackGates() { return stackGates; }, set stackGates(value: typeof stackGates) { stackGates = value; },
+    set intentsAnswer(value: IntentsView) { intentsAnswer = value; },
+    get scrolledIntents() { return scrolledIntents; },
     get layouts() { return layouts; },
     get collapses() { return collapses; },
     get flush() { return flush; },

@@ -193,7 +193,7 @@ describe('intentsOf', () => {
     const [ungrouped, read, color] = intents;
 
     expect(notGrouped).toBe(1);
-    expect(ungrouped).toMatchObject({ id: 0, title: 'Not grouped', blocks: 1, parts: [{ path: 'package-lock.json', at: 1, of: 1 }] });
+    expect(ungrouped).toMatchObject({ id: 0, title: 'Not in an intent', blocks: 1, parts: [{ path: 'package-lock.json', at: 1, of: 1 }] });
     expect(read).toEqual({
       id: 1,
       title: 'Read states',

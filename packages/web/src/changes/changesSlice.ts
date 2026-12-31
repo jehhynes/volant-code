@@ -46,6 +46,8 @@ interface ChangesTabView extends TabView {
   readonly largeSeen: ReadonlySet<string>;
   /** Whether the next mount collapses the viewed files: only when the tab opens, so a file the operator expanded stays so across remounts. */
   readonly collapseViewed: boolean;
+  /** Whether the diffs show All changes' intents, once found, until another range, base or file is chosen. */
+  readonly intents: boolean;
   /** The file the diffs bring to the top once the viewer shows the rows, as from a row picked; null for none. */
   readonly jump: string | null;
   /** The file last ticked viewed here: a new value brings the next shown file's header to the top while the ticked file's header is there. */
@@ -54,7 +56,7 @@ interface ChangesTabView extends TabView {
   readonly remoteTicks: ReadonlySet<string>;
 }
 
-const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, ignoreBlank: false, markMoves: storedMoves(), formattingSeen: new Map(), compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false, jump: null, tickedTop: null, remoteTicks: new Set() });
+const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, ignoreBlank: false, markMoves: storedMoves(), formattingSeen: new Map(), compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false, intents: false, jump: null, tickedTop: null, remoteTicks: new Set() });
 
 export interface ChangesDeps extends TabDeps {
   /** Shows the Changes tab, in the side column on a wide screen and in the conversation's strip on a narrower one. */
@@ -172,6 +174,8 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
    * which files are collapsed stays, and so does the tree, since another range changes only the list the diffs show.
    */
   const setRange = (range: ChangeRange): void => {
+    update({ intents: false });
+
     if (sameRange(range, repository.get().range)) {
       return;
     }
@@ -202,7 +206,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
         update({ hideViewed: false });
       }
 
-      update({ jump: path });
+      update({ jump: path, intents: false });
     }
 
     if (opening) {
@@ -270,7 +274,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
      */
     worktreeMoved(fresh = false): void {
       diffs.clear();
-      update({ selection: null, file: null, jump: null, tickedTop: null, viewedCollapsed: new Set(), remoteTicks: new Set(), tree: fresh ? newChoices() : { ...slice.get().tree, search: null, searchError: null }, ...(fresh ? { compare: null, focusPath: null } : {}) });
+      update({ selection: null, file: null, jump: null, tickedTop: null, viewedCollapsed: new Set(), remoteTicks: new Set(), intents: false, tree: fresh ? newChoices() : { ...slice.get().tree, search: null, searchError: null }, ...(fresh ? { compare: null, focusPath: null } : {}) });
     },
 
     /**
@@ -431,7 +435,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     /** The view's base chosen in the range menu. */
     setBase(base: string | null): void {
       diffs.clear();
-      update({ selection: null, file: null, jump: null, tickedTop: null });
+      update({ selection: null, file: null, intents: false, jump: null, tickedTop: null });
       deps.setBase(base);
     },
 
@@ -443,6 +447,14 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
       setRange(chosen);
       openChanges(null);
+    },
+
+    /** An intent chosen in the tree: the diffs show the intents, which cover All changes. */
+    openIntents(pinned: boolean): void {
+      closeFlyout(pinned);
+      setRange(ALL_CHANGES);
+      openChanges(null);
+      update({ focusPath: null, intents: true });
     },
 
     /** A file of a commit, or an uncommitted file, in the tree: shows its diff in that range. */

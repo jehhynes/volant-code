@@ -77,6 +77,7 @@ describe('the Changes tree', () => {
       ['CHANGES', '2'],
       ['pool.ts', 'src/match'],
       ['README.md', ''],
+      ['INTENTS', ''],
       ['COMMITS', ''],
       ['202-ui', "lacks 1 of this branch's commits · #202"],
       ['201-exact-scan', 'this branch · 2 commits'],
@@ -456,7 +457,7 @@ describe('the Changes tree', () => {
     // With no base, the tree says nothing of it: no branch name, no default branch, the commits straight under COMMITS.
     expect(fixture.tree().textContent).not.toContain('No stacked base');
     expect(fixture.tree().querySelectorAll('.tree-item.branch')).toHaveLength(0);
-    expect(fixture.rows().slice(3).map(([label]) => label)).toEqual(['COMMITS', 'query the match pool by exact distance', 'drop HNSW rebuild job']);
+    expect(fixture.rows().slice(4).map(([label]) => label)).toEqual(['COMMITS', 'query the match pool by exact distance', 'drop HNSW rebuild job']);
     expect(Number(fixture.row('drop HNSW rebuild job').style.getPropertyValue('--depth'))).toBe(1);
 
     fixture.stackAnswers.push({ ...STACK, incomplete: true, notice: { text: 'Acme evidence is unavailable.', title: 'Sign in to Acme.', at: null } });
@@ -614,7 +615,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Files', 'Intent', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Ignore blank lines', 'Mark moved code', 'Show commit dates as committed', 'Refresh']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Ignore blank lines', 'Mark moved code', 'Show commit dates as committed', 'Refresh']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
@@ -898,6 +899,9 @@ describe('the Changes tree', () => {
     Object.defineProperty(host, 'clientWidth', { configurable: true, value: 880 });
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
+    // A choice of this device draws the pane again, as a resize does where ResizeObserver exists.
+    fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click();
+    await rendered();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-pinned')).toBe(true);
     expect(fixture.layouts.at(-1)).toBe('stacked');
   });
@@ -965,12 +969,12 @@ describe('the Changes tree', () => {
     box.value = '0042_match';
     box.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
-    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'COMMITS', '202-ui', '201-exact-scan', '200-match-table', 'add match table', 'main']);
+    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'INTENTS', 'COMMITS', '202-ui', '201-exact-scan', '200-match-table', 'add match table', 'main']);
 
     box.value = 'pool.ts';
     box.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
-    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'pool.ts', 'COMMITS', '202-ui', '201-exact-scan', 'query the match pool by exact distance', '200-match-table', 'main']);
+    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'pool.ts', 'INTENTS', 'COMMITS', '202-ui', '201-exact-scan', 'query the match pool by exact distance', '200-match-table', 'main']);
   });
 
   it('highlights the selected uncommitted file in the Changes tree and moves the highlight when another is chosen', async () => {
@@ -1075,7 +1079,7 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    expect(fixture.rows().slice(4)).toEqual([
+    expect(fixture.rows().slice(5)).toEqual([
       ['Outgoing', ''],
       ['query the match pool by exact distance', '3 h ago'],
       ['Pushed', ''],
@@ -1099,7 +1103,7 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    expect(fixture.rows().slice(4)).toEqual([
+    expect(fixture.rows().slice(5)).toEqual([
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
       ['origin/201-exact-scan', 'up to date · never fetched in this repository'],
@@ -1113,7 +1117,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
 
     const heading = (label: string) => fixture.row(label).querySelector<HTMLElement>('.tree-row')!;
-    const labels = () => fixture.rows().slice(4).map(([label]) => label);
+    const labels = () => fixture.rows().slice(5).map(([label]) => label);
 
     expect([heading('Outgoing').getAttribute('aria-expanded'), heading('Pushed').getAttribute('aria-expanded')]).toEqual(['true', 'true']);
     act(() => heading('Pushed').click());
@@ -1144,7 +1148,7 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    expect(fixture.rows().slice(4)).toEqual([
+    expect(fixture.rows().slice(5)).toEqual([
       ['Outgoing', 'no upstream'],
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
@@ -1160,7 +1164,7 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    expect(fixture.rows().slice(4).map(([label]) => label)).toEqual(['query the match pool by exact distance', 'drop HNSW rebuild job']);
+    expect(fixture.rows().slice(5).map(([label]) => label)).toEqual(['query the match pool by exact distance', 'drop HNSW rebuild job']);
     expect(fixture.tree().textContent).toContain('origin/201-exact-scan is gone');
   });
 
@@ -1169,7 +1173,7 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    expect(fixture.rows().slice(4)).toEqual([
+    expect(fixture.rows().slice(5)).toEqual([
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
       ['origin/201-exact-scan', 'ahead 1 · never fetched in this repository'],
@@ -1312,5 +1316,155 @@ describe('the Changes tree', () => {
     await rendered();
     expect(rows()).toEqual(shown);
     expect(fixture.root.textContent).toContain('No such base.');
+  });
+});
+
+describe('INTENTS in the Changes tree', () => {
+  const fixture = repositoryFixtures();
+  const part = { path: 'src/match/pool.ts', patch: null, additions: 1, deletions: 0, at: 1, of: 1 };
+  const found = { blocks: 2, grouping: { at: 1, model: 'Sonnet 5.5', notGrouped: 0, intents: [{ id: 1, title: 'Match exactly', summary: '', risk: 'low' as const, blocks: 2, parts: [part] }] }, running: null, error: null };
+  const reads = () => fixture.gets.filter((url) => url.startsWith('/v1/conversation/intents?')).length;
+  const range = () => fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!;
+  const shown = () => [range().textContent, fixture.root.querySelector('.intent-parts') !== null];
+  const click = async (element: HTMLElement) => {
+    element.click();
+    await rendered();
+    await fixture.flush();
+    await fixture.flush();
+  };
+  const pickRange = async (action: string) => {
+    await click(range());
+    await click(fixture.root.querySelector<HTMLElement>(`[data-action="${action}"]`)!);
+  };
+  const openIntent = () => click(fixture.row('Match exactly').querySelector<HTMLElement>('.tree-row')!);
+
+  it('lists the intents under the changed files without changing the diffs, and shows them scrolled to the one chosen, from any range', async () => {
+    fixture.intentsAnswer = found;
+    await fixture.start();
+    await fixture.openTab();
+    await pickRange('range-uncommitted');
+
+    expect(fixture.rows().map(([label]) => label).slice(0, 5)).toEqual(['CHANGES', 'pool.ts', 'README.md', 'INTENTS', 'Match exactly']);
+    expect(shown()).toEqual(['Uncommitted', false]);
+
+    await openIntent();
+    expect(shown()).toEqual(['Intents', true]);
+    expect(fixture.scrolledIntents).toEqual([[1, undefined]]);
+    expect(fixture.listGets().at(-1)).not.toContain('from=HEAD');
+
+    await click(fixture.row('Match exactly').querySelector<HTMLElement>('.tree-caret')!);
+    await click(fixture.tree().querySelector<HTMLElement>('[data-action="intent-part"]')!);
+    expect(fixture.scrolledIntents.at(-1)).toEqual([1, 'src/match/pool.ts']);
+  });
+
+  it('keeps the intents when the tab is chosen again, and leaves them for a range, a changed file, a commit or another base', async () => {
+    fixture.intentsAnswer = found;
+    await fixture.start();
+    await fixture.openTab();
+    await openIntent();
+    await fixture.openTab();
+    expect(shown()).toEqual(['Intents', true]);
+
+    const ways: Array<[string, () => Promise<void>]> = [
+      ['All changes', () => pickRange('range-all')],
+      ['Uncommitted', () => click(fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!)],
+      [C3.slice(0, 7), () => click(fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!)],
+      ['All changes', async () => {
+        await click(range());
+        await click(fixture.root.querySelector<HTMLElement>('[data-action="range-change-base"]')!);
+        await click(fixture.root.querySelector<HTMLElement>('[data-action="range-base-repository"]')!);
+      }],
+    ];
+
+    for (const [label, leave] of ways) {
+      await openIntent();
+      expect(shown()).toEqual(['Intents', true]);
+      await leave();
+      expect(shown()).toEqual([expect.stringContaining(label), false]);
+    }
+  });
+
+  it('reads the intents only while the tree shows them or the diffs do', async () => {
+    fixture.intentsAnswer = found;
+    const { source } = await fixture.start(500);
+    const event = async () => {
+      source.emit('intents', { workItemId: 1, worktree: '/wt' });
+      await fixture.flush();
+    };
+    const chip = () => click(fixture.root.querySelector<HTMLElement>('.worktree-chip')!);
+    const resize = async (width: number) => {
+      window.innerWidth = width;
+      window.dispatchEvent(new Event('resize'));
+      await fixture.flush();
+    };
+
+    await fixture.openTab();
+    await event();
+    expect(reads()).toBe(0);
+
+    await chip();
+    expect(reads()).toBe(1);
+    await chip();
+    await event();
+    expect(reads()).toBe(1);
+
+    await chip();
+    await openIntent();
+    const opened = reads();
+
+    // The choice closed the flyout; the diffs show the intents.
+    expect(fixture.root.querySelector('.tree-open')).toBeNull();
+    await event();
+    expect(reads()).toBe(opened + 1);
+
+    await pickRange('range-all');
+    const left = reads();
+
+    await event();
+    expect(reads()).toBe(left);
+    await resize(1440);
+    expect(reads()).toBe(left + 1);
+    await resize(500);
+    await event();
+    expect(reads()).toBe(left + 1);
+  });
+
+  it('reads no intents while another tab covers the diffs that show them, and reads them when they show again', async () => {
+    fixture.intentsAnswer = found;
+    const { source } = await fixture.start(500);
+
+    await fixture.openTab();
+    await click(fixture.root.querySelector<HTMLElement>('.worktree-chip')!);
+    await openIntent();
+    await fixture.openFilesTab();
+    const left = reads();
+
+    source.emit('intents', { workItemId: 1, worktree: '/wt' });
+    await fixture.flush();
+    expect(reads()).toBe(left);
+
+    await fixture.openTab();
+    expect(reads()).toBe(left + 1);
+    expect(shown()).toEqual(['Intents', true]);
+  });
+
+  it("drops the intents of the base before when another base is chosen, though the changes cannot be read", async () => {
+    fixture.intentsAnswer = found;
+    await fixture.start();
+    await fixture.openTab();
+    await openIntent();
+    fixture.changesAnswers.push(...Array.from({ length: 4 }, () => ({ error: 'git is busy.' })));
+    await click(range());
+    await click(fixture.root.querySelector<HTMLElement>('[data-action="range-change-base"]')!);
+    await click(fixture.root.querySelector<HTMLElement>('[data-action="range-base-repository"]')!);
+    expect(fixture.row('Match exactly')).toBeUndefined();
+  });
+
+  it('offers nothing about intents in View options', async () => {
+    fixture.intentsAnswer = found;
+    await fixture.start();
+    await fixture.openTab();
+    await click(fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!);
+    expect(fixture.root.querySelector('.changes-more-menu')!.textContent).not.toMatch(/group|intent/i);
   });
 });

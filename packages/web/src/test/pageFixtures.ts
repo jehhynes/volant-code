@@ -214,7 +214,7 @@ export function noteScope(data: unknown): void {
 /**
  * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-tabs`
  * answer as their declarations say (selectionRoutes.ts, tabRoutes.ts), with nothing else kept, and so do the shown session's routes
- * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts) and the work item's one worktree (worktreeRoutes.ts), for a worktree
+ * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `intents`, `file`, `tree` and `stack` reads (changeRoutes.ts) and the work item's one worktree (worktreeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), a pool ticket's start draft (startDraftRoutes.ts), no held sessions, which stop
  * and restart (heldRoutes.ts), no repositories for the worktree browser (worktreeRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one harness and empty
@@ -254,6 +254,8 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { commands: [] };
     case 'upload':
       return { path: 'C:/Temp/volant-pasted/attached-1-notes.txt', image: false };
+    case 'intents':
+      return { blocks: 0, grouping: null, running: null, error: null };
     case 'changes': {
       const query = new URLSearchParams(url.split('?')[1] ?? '');
 

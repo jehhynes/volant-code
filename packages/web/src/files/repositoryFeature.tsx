@@ -195,16 +195,21 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       }
 
       // What was read against the base before goes at the press; a refusal reads it again.
-      repo.rebased(null);
+      dropBase();
       void call(ports.post, WORKTREE_BASE, { scopeGen: scope.scopeGen, opId: ports.newOp(), workItemId: scope.workItemId, path: wt, base }).then(async (answered) => {
         await rebase();
         if ('failed' in answered) repo.fail(String(answered.failed.body['error'] ?? t('files.baseFailed.error')));
       });
     },
   });
+  /** Drops what was read against the base before, a read on its way too. */
+  const dropBase = (): void => {
+    repo.rebased(null);
+    intents.reset();
+  };
   /** The view's base changed: the lists and trees read against the base before are read again. */
   const rebase = async (): Promise<void> => {
-    repo.rebased(null);
+    dropBase();
 
     if (changes.get().open) {
       await changes.refresh();
@@ -397,9 +402,9 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       ticks.viewedEvent(data);
     }
 
-    // A grouping of the worktree shown started, ended or failed, here or on another device.
+    // Finding the intents of the worktree shown started, ended or failed, here or on another device.
     if (data.type === 'intents' && data.workItemId === session.scope()?.workItemId && changes.get().open) {
-      void changes.refresh();
+      void intents.read();
     }
 
     // Another device picked a worktree, or showed one.
