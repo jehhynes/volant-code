@@ -13,7 +13,7 @@ it('finishes the mic listening when another provider is chosen, and lets the las
   const finish = vi.fn(() => expect(voice.provider()).toBe(first));
 
   voice.subscribe(() => void seen.push(voice.provider()));
-  voice.mics.join(finish);
+  voice.mics.join(finish, () => false);
   // The same provider again changes nothing.
   changed();
   expect([finish.mock.calls.length, first.release.mock.calls.length, seen.length]).toEqual([0, 0, 0]);

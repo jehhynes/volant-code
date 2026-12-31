@@ -156,7 +156,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     if (words === null) finish();
     return words;
   });
-  const stopSharing = composer.voice.mics.join(finish);
+  const stopSharing = composer.voice.mics.join(finish, () => dictation.running);
 
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(t('conversation.voice.hidden.error')), { signal });
   signal.addEventListener('abort', () => {

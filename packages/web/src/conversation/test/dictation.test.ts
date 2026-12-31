@@ -200,9 +200,13 @@ describe('the mics of a page', () => {
     const ends: string[] = [];
     const first = (): void => void ends.push('first');
     const second = (): void => void ends.push('second');
-    const leave = group.join(first);
+    let running = true;
+    const leave = group.join(first, () => running);
 
-    group.join(second);
+    group.join(second, () => false);
+    expect(group.dictating()).toBe(true);
+    running = false;
+    expect(group.dictating()).toBe(false);
     group.claim(first);
     expect(ends).toEqual(['second']);
     group.claim(null);

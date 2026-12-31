@@ -6,21 +6,26 @@ import type { DictationProvider, DictationRun, DictationStop } from '../plugins/
 import type { MicState } from './voiceControls.js';
 
 /**
- * The page's mics, so one dictation listens at a time: each joins with its finish, which ends its dictation at once with its words kept, and a
- * mic about to start finishes the others.
+ * The page's mics, so one dictation listens at a time: each joins with its finish, which ends its dictation at once with its words kept, and
+ * whether its dictation runs. A mic about to start finishes the others.
  */
 export class MicGroup {
-  readonly #mics = new Set<() => void>();
+  readonly #mics = new Map<() => void, () => boolean>();
 
-  /** Adds a mic's finish; gives its removal. */
-  join(finish: () => void): () => void {
-    this.#mics.add(finish);
+  /** Adds a mic's finish and whether its dictation has not ended yet; gives its removal. */
+  join(finish: () => void, running: () => boolean): () => void {
+    this.#mics.set(finish, running);
     return () => void this.#mics.delete(finish);
   }
 
   /** Finishes every mic but the one whose finish is `mine`; every one with null. */
   claim(mine: (() => void) | null): void {
-    for (const finish of [...this.#mics]) if (finish !== mine) finish();
+    for (const finish of [...this.#mics.keys()]) if (finish !== mine) finish();
+  }
+
+  /** Whether a dictation of any mic has not ended yet. */
+  dictating(): boolean {
+    return [...this.#mics.values()].some((running) => running());
   }
 }
 

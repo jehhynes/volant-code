@@ -454,7 +454,7 @@ export function composerFeature(
   /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
   const finishMine = (): void => dictation.finish();
 
-  signal.addEventListener('abort', voice.mics.join(finishMine));
+  signal.addEventListener('abort', voice.mics.join(finishMine, () => dictation.running));
 
   /** Keeps the box's text as the shown work item's reply, or as the draft of another kind shown, which is kept apart. */
   const keep = (): void => {

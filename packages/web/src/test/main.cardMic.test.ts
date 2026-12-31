@@ -133,6 +133,42 @@ describe("the question card's mic", () => {
     expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
   });
 
+  it('shows a needs-you alert without its chime while a mic dictates, which goes on, and chimes again once it ended', async () => {
+    speech();
+
+    const chimes = vi.fn(() => {
+      throw new Error('no sound');
+    });
+
+    vi.stubGlobal('AudioContext', chimes);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    localStorage.clear();
+
+    const { source } = start();
+    const needs = async (text: string): Promise<void> => {
+      source.emit('needs', { items: [{ workItemId: 2, message: `Volant Code: ${text}` }] });
+      await rendered();
+      expect([...root.querySelectorAll('.toast-text')].map((one) => one.textContent)).toContain(text);
+    };
+
+    await hello(source);
+
+    for (const mic of ['#composer button.mic', '.question-card button.mic']) {
+      chimes.mockClear();
+      await click(mic);
+      await needs(`Starting ${mic}`);
+      await heard((recognition) => recognition.listen());
+      await needs(`Listening ${mic}`);
+      expect(chimes).not.toHaveBeenCalled();
+      expect([FakeDictation.last!.stopped, FakeDictation.last!.aborted]).toEqual([false, false]);
+
+      await click(mic);
+      await heard((recognition) => recognition.end());
+      await needs(`Ended ${mic}`);
+      expect(chimes).toHaveBeenCalledOnce();
+    }
+  });
+
   it('listens with one recognition at a time: the card mic finishes the composer’s dictation, keeping its words, and the composer’s mic the card’s', async () => {
     speech();
 

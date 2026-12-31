@@ -45,7 +45,7 @@ None of these changes the original issue or ticket in its source.
 Press the bell above the list. Under **This device**, turn each kind of alert on or off for the device:
 
 - **In-app alerts** shows a card on the page. On by default.
-- **Alert sound** plays a chime. On by default.
+- **Alert sound** plays a chime, except while you dictate on the page. On by default.
 - **Notifications** shows a system notification, also while you look at something else. Off by default; the browser asks for permission when you turn it on.
 
 Volant has to be open on the device, in a browser or as an installed app. You get no alert for the conversation you are looking at.

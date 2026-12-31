@@ -881,7 +881,7 @@ describe('the hold-to-talk button', () => {
     const card = vi.fn();
     const finishCard = (): void => card();
 
-    composer.voice.mics.join(finishCard);
+    composer.voice.mics.join(finishCard, () => false);
     pointer('pointerdown');
     expect(card).toHaveBeenCalledTimes(1);
 

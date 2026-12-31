@@ -65,7 +65,7 @@ export interface StreamOwners {
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly answers: Pick<SelectAnswers, 'gone'>;
   readonly interactions: Pick<Interactions, 'notSent'>;
-  readonly composer: Pick<ComposerFeature, 'notSent'>;
+  readonly composer: Pick<ComposerFeature, 'notSent' | 'voice'>;
   readonly opened: Pick<OpenedSlice, 'open'>;
   readonly routing: Pick<RoutingSlice, 'waiting' | 'waitingEnvironment' | 'take'>;
   readonly choice: Pick<TabChoice, 'giveWay'>;
@@ -125,7 +125,8 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       notifyNeeds(items, open, (workItemId) => `${tag}${workItemId}`, (workItemId) => `${location.origin}${location.pathname}${workHash(workItemId, routeIdOf(environment, link?.id() ?? null))}`);
     }
 
-    if (alerts.sound) {
+    // The microphone would hear the chime, and an iPhone can interrupt the microphone's audio when the page opens or closes other audio.
+    if (alerts.sound && !composer.voice.mics.dictating()) {
       playChime();
     }
   };
