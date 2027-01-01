@@ -277,7 +277,7 @@ describe('the web page routes', () => {
           return { status: 200, body: { ...CHANGED, from: input.from ?? 'base' }, etag: 'e1' };
         }),
         handleFileRoute(FILE_RAW, async (input) =>
-          input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/png', bytes: Buffer.from('png') } } : { status: 404, body: { error: 'Only a picture or a PDF in this worktree can be opened as a file.' } },
+          input.path === 'clip.mp4' ? { status: 200, body: null, file: { mime: 'video/mp4', bytes: Buffer.from('0123456789') } } : input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/png', bytes: Buffer.from('png') } } : { status: 404, body: { error: 'Only a picture or a PDF in this worktree can be opened as a file.' } },
         ),
         // A local file a link names, read for the page's folder, and an artifact's file.
         ...localFileRoutes(async ({ key }, target, paired) => {
@@ -310,6 +310,11 @@ describe('the web page routes', () => {
             renameSync(join(folder, 'chat'), join(folder, 'chat-old'));
             symlinkSync(join(dir, 'outside'), join(folder, 'chat'), 'junction');
             return opened(checked);
+          }
+
+          // A recording and a video, which a paired device's page opens too.
+          if (name === 'chat/page/clip.mp4' || name === 'chat/page/talk.mp3') {
+            return opened(realpathSync.native(join(folder, name)));
           }
 
           return key === 'page-1' && ['chat/page.html', 'chat/page/my shot #1.png', 'chat/page/icons.ttf'].includes(name) ? opened(realpathSync.native(join(folder, name))) : null;
@@ -1593,6 +1598,18 @@ describe('the web page routes', () => {
     expect(raw.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     expect(raw.headers['x-content-type-options']).toBe('nosniff');
     expect(raw.body).toBe('png');
+    // A range of a video keeps the headers of the whole file.
+    const clip = (headers: Record<string, string>) => send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&wt=w1&path=clip.mp4&side=disk', { Cookie: cookie, ...headers });
+    const [wholeClip, someClip] = [await clip({}), await clip({ Range: 'bytes=2-4' })];
+
+    expect([wholeClip.status, wholeClip.body, wholeClip.headers['content-length'], wholeClip.headers['accept-ranges']]).toEqual([200, '0123456789', '10', 'bytes']);
+    expect([someClip.status, someClip.body, someClip.headers['content-length'], someClip.headers['content-range']]).toEqual([206, '234', '3', 'bytes 2-4/10']);
+    expect(someClip.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
+
+    for (const name of ['content-type', 'content-security-policy', 'cache-control', 'x-content-type-options', 'content-disposition']) {
+      expect(someClip.headers[name]).toBe(wholeClip.headers[name]);
+    }
+
     expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&wt=w1&path=notes.md&side=disk', { Cookie: cookie })).status).toBe(404);
     expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-2&wt=w1&path=shot.png&side=disk', { Cookie: cookie })).status).toBe(403);
     expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&wt=w1&path=shot.png&side=disk', {})).status).toBe(401);
@@ -1844,6 +1861,58 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {})).status).toBe(404);
   });
 
+  it('answers a range of an audio or video artifact, on this computer and a paired device, and sends any other file whole', async () => {
+    const { url } = await serve();
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const open = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const stream = open({ Host: `127.0.0.1:${http.port}`, Cookie: cookie });
+
+    await until(() => (http.clients() === 1 ? true : null));
+
+    const get = async (name: string, headers: Record<string, string>, key = 'page-1') => {
+      const reply = await send(http.port, 'GET', `/v1/conversation/artifact/${key}/chat/page/${name}`, headers);
+
+      return [reply.status, reply.body, reply.headers['content-length'], reply.headers['content-range'], reply.headers['accept-ranges']];
+    };
+
+    for (const name of ['clip.mp4', 'talk.mp3']) {
+      writeFileSync(join(dir, 'w1', 'chat', 'page', name), '0123456789');
+      expect(await get(name, {})).toEqual([200, '0123456789', '10', undefined, 'bytes']);
+      expect(await get(name, { Range: 'bytes=0-1' })).toEqual([206, '01', '2', 'bytes 0-1/10', 'bytes']);
+      expect(await get(name, { Range: 'bytes=7-' })).toEqual([206, '789', '3', 'bytes 7-9/10', 'bytes']);
+      expect(await get(name, { Range: 'bytes=-4' })).toEqual([206, '6789', '4', 'bytes 6-9/10', 'bytes']);
+      expect(await get(name, { Range: 'bytes=8-99' })).toEqual([206, '89', '2', 'bytes 8-9/10', 'bytes']);
+      expect(await get(name, { Range: 'bytes=-99' })).toEqual([206, '0123456789', '10', 'bytes 0-9/10', 'bytes']);
+      expect(await get(name, { Range: 'bytes=10-' })).toEqual([416, '', '0', 'bytes */10', 'bytes']);
+
+      for (const range of ['bytes=4-2', 'bytes=-', 'bytes=a-b', 'bytes=0-1,4-5', 'lines=0-1']) {
+        expect(await get(name, { Range: range })).toEqual([200, '0123456789', '10', undefined, 'bytes']);
+      }
+    }
+
+    writeFileSync(join(dir, 'w1', 'chat', 'page', 'icons.ttf'), 'ttf');
+    expect((await get('icons.ttf', { Range: 'bytes=0-1' })).slice(0, 2)).toEqual([200, 'ttf']);
+
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
+
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
+
+    const pairing = new URL((JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const phone = String((await send(http.port, 'GET', `${pairing.pathname}${pairing.search}`, ts)).headers['set-cookie']).split(';')[0]!;
+    const phoneStream = open({ ...ts, Cookie: phone });
+
+    await until(() => (http.clients() === 2 ? true : null));
+    expect(await get('clip.mp4', { ...ts, Range: 'bytes=0-1' }, 'page-2')).toEqual([206, '01', '2', 'bytes 0-1/10', 'bytes']);
+    phoneStream.destroy();
+    stream.destroy();
+  });
+
   it("serves no artifact file whose path was swapped for a junction out of its folder after the check", async () => {
     const { url } = await serve();
     const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
@@ -1903,6 +1972,13 @@ describe('the web page routes', () => {
     expect(picture.headers['content-length']).toBe('4');
     expect(picture.headers['cache-control']).toBe('no-store');
     expect(picture.headers['content-disposition']).toBe('inline');
+    // A video goes in the ranges Safari asks for.
+    writeFileSync(join(folder, 'clip.mp4'), '0123456789');
+    const clip = (range: string) => get('/v1/conversation/local-file-raw?pageKey=page-1&path=clip.mp4', { Cookie: cookie, Range: range });
+    const [some, none] = [await clip('bytes=0-1'), await clip('bytes=10-')];
+
+    expect([some.status, some.body, some.headers['content-type'], some.headers['content-length'], some.headers['content-range']]).toEqual([206, '01', 'video/mp4', '2', 'bytes 0-1/10']);
+    expect([none.status, none.body, none.headers['content-length'], none.headers['content-range']]).toEqual([416, '', '0', 'bytes */10']);
     // A PDF goes without the sandbox, since the browser's viewer does not run in one.
     const pdf = await get('/v1/conversation/local-file-raw?pageKey=page-1&path=doc.pdf');
 

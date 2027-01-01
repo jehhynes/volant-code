@@ -384,7 +384,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
       const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote, scopes: page.scopes }) : Promise.resolve(noArtifact());
 
-      const asked = { origin: request.headers.origin, files: `${origin.origin}${artifactRoute.route.path}${key}/` };
+      const asked = { origin: request.headers.origin, range: request.headers.range, files: `${origin.origin}${artifactRoute.route.path}${key}/` };
 
       reply.then((answer) => sendArtifact(response, answer.status === 200 ? (answer.artifact ?? null) : null, asked), (error: unknown) => failed(response, error));
       return true;
@@ -547,7 +547,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
               unsent();
               json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
             } else if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
-              sendFile(response, declared.route, reply.file, reply.etag === undefined ? undefined : { etag: reply.etag, asked: request.headers['if-none-match'] });
+              sendFile(response, declared.route, reply.file, request.headers.range, reply.etag === undefined ? undefined : { etag: reply.etag, asked: request.headers['if-none-match'] });
             } else {
               jsonCompressed(request, response, reply);
             }

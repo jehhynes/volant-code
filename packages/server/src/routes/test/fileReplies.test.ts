@@ -15,7 +15,7 @@ it("closes an HTML artifact's file when the page leaves before it is whole", asy
 
   const fd = openSync(path, 'r');
   const { ino } = fstatSync(fd);
-  const server = createServer((_request, response) => sendArtifact(response, { path, mime: 'text/html; charset=utf-8', sandboxed: true, fd, size }, { origin: undefined, files: '' }));
+  const server = createServer((_request, response) => sendArtifact(response, { path, mime: 'text/html; charset=utf-8', sandboxed: true, fd, size }, { origin: undefined, range: undefined, files: '' }));
 
   try {
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));

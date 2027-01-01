@@ -24,13 +24,49 @@ export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handl
 /** An artifact's or a plugin frame's file: opened, read from its handle no further than its checked size, or bytes the server holds. */
 export type ArtifactFile = { path: string; mime: string; sandboxed: boolean } & ({ fd: number; size: number } | { bytes: Buffer });
 
+/** What a request reads of a file: its status, the headers that say so, and its first and last byte, or null for no bytes. */
+interface FilePart {
+  status: 200 | 206 | 416;
+  headers: Record<string, string | number>;
+  bytes: { start: number; end: number } | null;
+}
+
+/**
+ * The part of a file of `size` bytes that `range`, the request's `Range` header, asks for. Safari plays audio and video only from a server that
+ * answers ranges. Any other file, several ranges and a malformed header get the whole file.
+ */
+function partOf(mime: string, size: number, range: string | undefined): FilePart {
+  const whole = size > 0 ? { start: 0, end: size - 1 } : null;
+
+  if (!/^(audio|video)\//.test(mime)) {
+    return { status: 200, headers: {}, bytes: whole };
+  }
+
+  const headers = { 'Accept-Ranges': 'bytes', 'Content-Length': size };
+  const [, first = '', last = ''] = /^bytes=(\d*)-(\d*)$/.exec(range ?? '') ?? [];
+
+  if ((first === '' && last === '') || (first !== '' && last !== '' && Number(last) < Number(first))) {
+    return { status: 200, headers, bytes: whole };
+  }
+
+  // With no first byte, the last number counts bytes from the file's end.
+  const start = first === '' ? Math.max(0, size - Number(last)) : Number(first);
+  const end = first === '' || last === '' ? size - 1 : Math.min(Number(last), size - 1);
+
+  if (start >= size) {
+    return { status: 416, headers: { ...headers, 'Content-Length': 0, 'Content-Range': `bytes */${size}` }, bytes: null };
+  }
+
+  return { status: 206, headers: { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}` }, bytes: { start, end } };
+}
+
 /**
  * A file route's answer, under its media type, inline, and under the artifacts' sandbox when its route sandboxes every file or it
  * is an SVG, so an SVG's scripts run with an opaque origin. A file opened for it is read from that handle, no further than its checked size.
  * Never cached, but for one with an `ETag`: the browser keeps it and asks again each time, and gets 304 while `asked`, the request's
- * `If-None-Match`, names that `ETag`.
+ * `If-None-Match`, names that `ETag`. `range` is the request's `Range`.
  */
-export function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile, cache?: { etag: string; asked: string | undefined }): void {
+export function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile, range: string | undefined, cache?: { etag: string; asked: string | undefined }): void {
   const size = 'bytes' in file ? file.bytes.length : file.size;
   const sandboxed = route.sandbox === 'every file' || file.mime === 'image/svg+xml';
   const cached = cache === undefined ? { 'Cache-Control': 'no-store' } : { 'Cache-Control': 'private, no-cache', ETag: cache.etag };
@@ -55,18 +91,27 @@ export function sendFile(response: ServerResponse, route: FileRoute<unknown>, fi
     return;
   }
 
-  response.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': size, ...cached, 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+  const part = partOf(file.mime, size, range);
 
-  if ('bytes' in file) {
-    response.end(file.bytes);
+  response.writeHead(part.status, { 'Content-Type': file.mime, 'Content-Length': size, ...part.headers, ...cached, 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+
+  if (part.bytes === null) {
+    response.end();
+
+    if ('handle' in file) {
+      void file.handle.close();
+    }
+  } else if ('bytes' in file) {
+    response.end(file.bytes.subarray(part.bytes.start, part.bytes.end + 1));
   } else {
-    pipeline(file.handle.createReadStream({ start: 0, end: Math.max(0, size - 1) }), response, () => {});
+    pipeline(file.handle.createReadStream(part.bytes), response, () => {});
   }
 }
 
-/** Who asked for an artifact's file: the request's `Origin`, and the address of its page key's files, `<origin><route path><key>/`. */
+/** Who asked for an artifact's file and for which bytes: the request's `Origin` and `Range`, and the address of its page key's files, `<origin><route path><key>/`. */
 export interface ArtifactRequest {
   origin: string | undefined;
+  range: string | undefined;
   files: string;
 }
 
@@ -88,26 +133,32 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
     return;
   }
 
-  response.writeHead(200, {
+  const part = partOf(file.mime, 'bytes' in file ? file.bytes.length : file.size, asked.range);
+
+  response.writeHead(part.status, {
     'Content-Type': file.mime,
+    ...part.headers,
     'Cache-Control': 'no-cache',
     Vary: vary(response, 'Origin'),
     ...(file.sandboxed ? { 'Content-Security-Policy': `${ARTIFACT_CSP}; connect-src ${asked.files}` } : {}),
     ...(asked.origin === 'null' ? { 'Access-Control-Allow-Origin': 'null' } : {}),
   });
 
-  if ('bytes' in file) {
-    response.end(file.bytes);
-    return;
-  }
+  if (part.bytes === null) {
+    if ('fd' in file) {
+      closeSync(file.fd);
+    }
 
-  if (!(file.size > 0)) {
-    closeSync(file.fd);
     response.end();
     return;
   }
 
-  const contents = createReadStream('', { fd: file.fd, start: 0, end: file.size - 1 });
+  if ('bytes' in file) {
+    response.end(file.bytes.subarray(part.bytes.start, part.bytes.end + 1));
+    return;
+  }
+
+  const contents = createReadStream('', { fd: file.fd, ...part.bytes });
 
   if (file.mime.startsWith('text/html')) {
     pipeline(contents, async function* (chunks: AsyncIterable<Buffer>) {
